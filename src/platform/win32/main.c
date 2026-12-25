@@ -499,7 +499,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
         }
         while (PeekMessageA(&m, NULL, 0, 0, PM_REMOVE)) DispatchMessageA(&m);
         load_livery();
-        view_build(&game, &rl, "ENTER");
+        view_build(&game, &rl, getenv("CR_LABEL") ? getenv("CR_LABEL") : "ENTER"); /* tests: START shows the texts of the console */
         draw(); glFinish();
         write_bmp(__argv[4]);
         int tris = 0;
