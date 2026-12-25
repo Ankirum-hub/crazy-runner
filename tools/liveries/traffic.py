@@ -35,7 +35,7 @@ def bonnet(key):
 
 
 def rear(key):
-    """64x32 for the rear window, seen from behind"""
+    """64x32 for the boot lid, seen from behind"""
     a, b, c = girls.GIRLS[key]["col"]
     return f'<rect width="64" height="32" fill="{b}"/>' + slab(-4, 18, 32, 8, a) + slab(50, 18, 32, 8, a) + bust(key, .19, 32, 15)
 
