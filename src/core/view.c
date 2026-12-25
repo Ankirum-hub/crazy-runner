@@ -1,5 +1,6 @@
 #include "view.h"
 #include "../gen/atlas_uv.h"
+#include "../gen/places_uv.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -91,6 +92,7 @@ static bool is_car(int id) { return id >= M_CAR && id <= M_CAR_LAST; }
 static int source(int id) { /* SRC_ id of a mesh, near version */
     id %= M_FAR;
     if (id >= M_ART && id <= M_ART_LAST) return CAR_LOOK[id - M_ART].art;
+    if (id >= M_SCENE && id <= M_SCENE_LAST) return SRC_SCENE_FIRST + id - M_SCENE;
     return is_car(id) ? CAR_LOOK[id - M_CAR].src : id >= M_WHEEL && id <= M_WHEEL_LAST ? CAR_LOOK[id - M_WHEEL].wheel : INST[id].src;
 }
 static const u8 FAR_SRC[SRC_COUNT] = { /* 0 = none */
@@ -130,7 +132,7 @@ void view_mesh_vertices(int id, Vtx *out) {
     }
 }
 
-/* ---- the look of one place; other biomes will be other rows of this kind ------------ */
+/* ---- the light of one place at one hour ------------ */
 typedef struct {
     Rgb sky_top, ground, park, fog, line, wall_top;
     Rgb shade, lamp;          /* tint of things between two street lamps, and right under one */
@@ -141,6 +143,17 @@ static const Biome TOKYO_NIGHT = {
     .line = { 236, 232, 236 }, .wall_top = { 206, 202, 220 }, .shade = { 150, 154, 204 }, .lamp = { 255, 220, 176 },
     .amb = { 0.70f, 0.74f, 0.96f }, .warm = { 0.42f, 0.26f, -0.06f },
 };
+static const Biome HOUR[TM_COUNT] = { /* everywhere else; the fog is the foot of the sky */
+    [TM_NIGHT] = { .ground = { 30, 28, 62 }, .line = { 236, 232, 236 }, .wall_top = { 206, 202, 220 }, .shade = { 150, 154, 204 }, .lamp = { 255, 220, 176 },
+                   .amb = { 0.70f, 0.74f, 0.96f }, .warm = { 0.42f, 0.26f, -0.06f } },
+    [TM_DAWN] = { .ground = { 104, 106, 138 }, .line = { 244, 240, 240 }, .wall_top = { 224, 218, 228 }, .shade = { 212, 212, 236 }, .lamp = { 255, 236, 214 },
+                  .amb = { 0.92f, 0.90f, 1.0f }, .warm = { 0.12f, 0.08f, 0 } },
+    [TM_DUSK] = { .ground = { 84, 54, 92 }, .line = { 244, 232, 230 }, .wall_top = { 220, 202, 214 }, .shade = { 214, 164, 178 }, .lamp = { 255, 206, 160 },
+                  .amb = { 0.96f, 0.76f, 0.82f }, .warm = { 0.22f, 0.16f, -0.02f } },
+    [TM_STORM] = { .ground = { 34, 36, 58 }, .line = { 224, 224, 232 }, .wall_top = { 186, 188, 206 }, .shade = { 144, 150, 186 }, .lamp = { 250, 214, 174 },
+                   .amb = { 0.68f, 0.72f, 0.90f }, .warm = { 0.38f, 0.24f, -0.04f } },
+};
+static const Rgb FOOT[PL_COUNT][TM_COUNT] = PLACE_FOOT;
 
 /* ---- helpers --------------------------------------------------------------------------- */
 #define BACK 4
@@ -151,7 +164,7 @@ static Node node[NODES];
 static float node0; /* distance from the player to node[0] */
 static RenderList *out;
 
-const int LAYER_AT[L_COUNT + 1] = { 0, 240, 600, 7000, 8300, 9500, 10900, MAX_DYN };
+const int LAYER_AT[L_COUNT + 1] = { 0, 240, 600, 3200, 9600, 10900, 12100, 13500, MAX_DYN };
 const s16 VIEW_WHITE[2] = { (UV_WHITE_U0 + UV_WHITE_U1) / 2, (UV_WHITE_V0 + UV_WHITE_V1) / 2 };
 typedef struct { s16 u0, v0, u1, v1; } Uv;
 #define UV(name) ((Uv){ UV_##name })
@@ -205,7 +218,12 @@ static Rgb mix(Rgb a, Rgb b, float t) {
 }
 static Rgb tint(Rgb a, Rgb b) { return (Rgb){ (u8)(a.r * b.r / 255), (u8)(a.g * b.g / 255), (u8)(a.b * b.b / 255) }; }
 
-#define LAMP_GAP 36.0f /* metres between street lamps */
+static Stop now;           /* place and hour in sight */
+static int now_leg;        /* -1: a road that stays in Tokyo at night, under the garage */
+static bool city(void) { return now.place == PL_TOKYO || now.place == PL_OSAKA; }
+#define LAMP_GAP (city() ? 36.0f : 72.0f) /* metres between street lamps */
+static float tube_from, tube_to; /* distance to the mouth and to the end of the next tunnel */
+static bool in_tube(float s) { return s >= tube_from && s < tube_to; }
 static float drive_dist, oncoming; /* metres driven; distance that moves the other carriageway */
 static const Biome *bio;
 static float lamp_at(float s) { /* 1 under a lamp, 0 between two */
@@ -241,6 +259,7 @@ static void panel_strip(int i, float x, float y0, float y1, Uv t) {
     pic(a, b, c, d, t, glow_tint[i], glow_tint[i + reach], 255);
 }
 
+#define SC(name) (M_SCENE + SRC_##name - SRC_SCENE_FIRST)
 typedef struct { float yaw, pitch, roll, sx, sy, sz; } Pose;
 static const Pose PLAIN = { 0, 0, 0, 1, 1, 1 };
 static Item *place(int mesh, const Mat34 *m, float s, float radius) {
@@ -258,7 +277,9 @@ static Item *place(int mesh, const Mat34 *m, float s, float radius) {
         it->ny[c] = (U[0] * m->m[0][c] + U[1] * m->m[1][c] + U[2] * m->m[2][c]) / len;
     }
     float l = lamp_at(s);
-    for (int c = 0; c < 3; c++) it->light[c] = bio->amb[c] + bio->warm[c] * l;
+    static const float TUBE[3] = { 1.02f, 0.84f, 0.76f };
+    bool tube = in_tube(s) && mesh != SC(PORTAL);
+    for (int c = 0; c < 3; c++) it->light[c] = tube ? TUBE[c] : bio->amb[c] + bio->warm[c] * l;
     float fine = mesh == M_COIN ? 0.05f : 0.2f; /* about one pixel on the console, less on small things */
     if (depth > (mesh == M_COIN ? 22 : 34) * view_detail && FAR_SRC[source(mesh)]) it->mesh = mesh + M_FAR;
     it->outline = depth > (mesh == M_COIN ? 30 : 70) * view_detail ? 0 : depth < 5 ? 0.022f : fminf(0.0044f * depth, fine);
@@ -278,7 +299,7 @@ static Item *add(int mesh, float s, float x, float y, Pose p) {
         m.m[k][2] = F[k] * p.sz;
         m.m[k][3] = o[k];
     }
-    return place(mesh, &m, s, mesh == M_OVERPASS ? 45 : mesh == M_SIGN || mesh == M_SIGN2 ? 12 : 9);
+    return place(mesh, &m, s, mesh == SC(PORTAL) ? 120 : mesh == M_OVERPASS || mesh == SC(SE_PYLON) ? 45 : mesh > M_SCENE && mesh <= M_SCENE_LAST ? 18 : mesh == M_SIGN || mesh == M_SIGN2 ? 12 : 9);
 }
 static void on_model(const Mat34 *m, float x, float y, float z, float *p) {
     for (int k = 0; k < 3; k++) p[k] = m->m[k][0] * x + m->m[k][1] * y + m->m[k][2] * z + m->m[k][3];
@@ -420,29 +441,40 @@ static void build_nodes(const Game *g) {
 static void build_sky(const Game *g) {
     enum { CUTS = 10 };
     float base = fmodf(g->heading * 0.25f, SKY_TURN) + SKY_TURN * 2; /* far things turn slowly, arcade style */
+    if (now.place == PL_FUJI) base = 0.95f + 0.28f * sinf(g->heading * 0.5f); /* the mountain stays in sight */
     const float R = 900, Y0 = -26, Y1 = 459, TOP = 1500; /* the picture spans -1.6 to 27 degrees */
     layer = L_SKY;
+    int top = now.time * 512; /* its quarter of the sheet */
     for (int k = 0; k < CUTS; k++) {
         float a0 = -1.25f + 2.5f * (float)k / CUTS, a1 = -1.25f + 2.5f * (float)(k + 1) / CUTS;
         float p[6][3] = { { sinf(a0) * R, Y0, cosf(a0) * R }, { sinf(a1) * R, Y0, cosf(a1) * R }, { sinf(a1) * R, Y1, cosf(a1) * R },
                           { sinf(a0) * R, Y1, cosf(a0) * R }, { sinf(a1) * R, TOP, cosf(a1) * R }, { sinf(a0) * R, TOP, cosf(a0) * R } };
         static const Rgb W = { 255, 255, 255 };
         int u0 = (int)((a0 + base) / SKY_TURN * 2048), u1 = (int)((a1 + base) / SKY_TURN * 2048);
-        pic(p[0], p[1], p[2], p[3], (Uv){ (s16)u0, 6, (s16)u1, 2042 }, W, W, 255);
-        pic(p[3], p[2], p[4], p[5], (Uv){ 40, 6, 40, 6 }, W, W, 255); /* plain top colour */
+        pic(p[0], p[1], p[2], p[3], (Uv){ (s16)u0, (s16)(top + 2), (s16)u1, (s16)(top + 510) }, W, W, 255);
+        pic(p[3], p[2], p[4], p[5], (Uv){ 40, (s16)(top + 2), 40, (s16)(top + 2) }, W, W, 255); /* plain top colour */
     }
 }
 
 static bool is_park(int id) { return (hash_u32((u32)(id / 22)) & 3) == 0; } /* stretches lined with cherry trees */
 
+#include "scenery.h" /* the rest of the country, tunnels, weather */
+
 static void build_road(const Game *g, const Biome *b) {
-    static const Rgb W = { 255, 255, 255 }, SODIUM = { 255, 178, 92 };
+    static const Rgb TUBE_TINT = { 236, 198, 176 };
+    bool closed = tube_to > TUBE_SIGHT && tube_from < TUBE_SIGHT; /* the far end of the tunnel is dark */
+    static const Rgb W = { 255, 255, 255 };
     int base = (int)floorf(g->dist / SEG_LEN) - BACK;
-    for (int i = 0; i < NODES; i++) glow_tint[i] = mix(b->shade, b->lamp, lamp_at(node0 + (float)i * SEG_LEN));
+    for (int i = 0; i < NODES; i++) {
+        float s = node0 + (float)i * SEG_LEN;
+        glow_tint[i] = now_leg >= 0 && route_tunnel(base + i) ? TUBE_TINT : mix(b->shade, b->lamp, lamp_at(s));
+    }
     for (int i = NODES - 2; i >= 0; i--) {
         int id = base + i;
         float curve = road_seg(&g->road, id)->curve, s = node0 + (float)i * SEG_LEN;
-        bool near = i < 26, park = is_park(id);
+        bool osaka = now.place == PL_OSAKA, near = i < 26, park = !osaka && is_park(id), tunnel = now_leg >= 0 && route_tunnel(id);
+        if (closed && s > TUBE_SIGHT) continue;
+        int k = now_leg >= 0 ? route_at(id) : 0;
         float p[4][3];
         layer = L_ROAD; /* the picture covers four segments */
         at(&node[i], -7.2f, 0, p[0]); at(&node[i], 7.2f, 0, p[1]); at(&node[i + 1], 7.2f, 0, p[2]); at(&node[i + 1], -7.2f, 0, p[3]);
@@ -452,6 +484,17 @@ static void build_road(const Game *g, const Biome *b) {
             Rgb k0 = glow_tint[i], k1 = glow_tint[i + 1];
             o[0] = o[3] = vtx(p[0], k0, 255, 0, v1); o[1] = vtx(p[1], k0, 255, 2048, v1);
             o[2] = o[4] = vtx(p[2], k1, 255, 2048, v0); o[5] = vtx(p[3], k1, 255, 0, v0);
+        }
+        if (tunnel) {
+            build_tube(i, id, s);
+            if (k == LEG_LEN - TUNNEL_LEN) build_mouth(s);
+            continue;
+        }
+        if (now_leg >= 0 && route_leg(id) != now_leg) continue; /* behind, before the tunnel */
+        if (!city()) {
+            build_country(i, id, s, now.place, k, curve, b);
+            if (s > -10 && !(id % 12)) street_lamps(i, s, 1.0f, 7.4f, b);
+            continue;
         }
         layer = L_WORLD;
         /* far away, one piece of wall and ground covers two segments: the even one draws, the odd one has nothing to do */
@@ -467,6 +510,7 @@ static void build_road(const Game *g, const Biome *b) {
             strip(i, f * 7.2f, 0.98f, f * 7.6f, 0.98f, b->wall_top);
             if (near) strip(i, f * 7.18f, 0.93f, f * 7.18f, 1.0f, INK);
         }
+        if (osaka) canal(i, id);
         if (!park && (hash_u32((u32)(id / 16) + 99) & 1)) panel_strip(i, -7.45f, 0.98f, 2.5f, UV(FENCE));
         /* the other carriageway, on the right because Japan drives on the left */
         strip(i, 7.6f, 0.0f, 15.8f, 0.0f, (Rgb){ 56, 56, 86 });
@@ -474,38 +518,28 @@ static void build_road(const Game *g, const Biome *b) {
         panel_strip(i, 15.8f, 0, 0.98f, UV(WALL));
         strip(i, 15.8f, 0.98f, 16.2f, 0.98f, b->wall_top);
         float gy = park ? -0.7f : -7;
-        strip(i, -7.6f, gy, -170, gy, park ? b->park : b->ground);
-        strip(i, 16.2f, gy, 180, gy, park ? b->park : b->ground);
+        strip(i, osaka ? -30 : -7.6f, gy, -170, gy, park ? b->park : b->ground);
+        strip(i, osaka ? 38 : 16.2f, gy, 180, gy, park ? b->park : b->ground);
         }
         reach = 1;
 
         if (s < -10) continue;
         /* roadside */
         u32 q = hash_u32((u32)id * 2654435761u);
-        Pose flip = PLAIN;
-        flip.yaw = 3.1415927f;
-        if (!(id % 6)) {
-            add(M_LAMP, s, 7.4f, 0.9f, PLAIN); add(M_LAMP, s, -7.4f, 0.9f, flip);
-            for (int side = -1; side <= 1; side += 2) {
-                float e[3], x = (float)side * 5.2f, fade = s < 150 ? 1 : (236 - s) / 86;
-                at(&node[i], x, 8.1f, e);
-                if (fade <= 0) continue;
-                if (s > 1) glow(e, 1.5f, SODIUM, (int)(210 * fade));
-                layer = L_BEAM;
-                if (s < 110) lay(s - 8, s + 8, x - 3.4f, x + 3.4f, 0.03f, UV(POOL), SODIUM, (int)(64 * (s < 60 ? 1 : (110 - s) / 50)), 2);
-            }
-        }
+        if (!(id % 6)) street_lamps(i, s, 0.9f, 7.4f, b);
+        if (now_leg >= 0 && k > LEG_LEN - TUNNEL_LEN - 6) continue; /* the hill of the tunnel */
+        if (osaka && k == 24) add(SC(OS_SIGN), s, -10.0f, 0, PLAIN);
         if (id % 47 == 20) add(id % 94 == 20 ? M_SIGN : M_SIGN2, s, 0, 0, PLAIN);
         if (id % 83 == 60) add(M_OVERPASS, s, 0, 0, PLAIN);
         for (int side = -1; side <= 1; side += 2) {
-            u32 k = side < 0 ? q : q >> 12;
+            u32 k = side < 0 ? q : q >> 12; /* dice */
             float off = side > 0 ? 9.0f : 0;
             if (park) {
                 Pose t = PLAIN;
                 t.yaw = (float)(k & 15) * 0.4f; t.sx = t.sy = t.sz = 0.9f + 0.05f * (float)(k >> 4 & 7);
                 if ((id + (side > 0)) & 1) add(M_SAKURA, s, (float)side * (10.6f + off + (float)(k & 3)), -0.6f, t);
             } else if ((id + (side > 0 ? 2 : 0)) % 3 == 0) {
-                add(M_TOWER_A + (int)(k % 6), s, (float)side * (17.0f + off + (float)(k >> 3 & 7) * 1.3f), 0, PLAIN);
+                add(osaka ? SC(OS_BLOCK) + (int)(k % 5) : M_TOWER_A + (int)(k % 6), s, (float)side * (17.0f + off + (float)(k >> 3 & 7) * 1.3f), 0, PLAIN);
             }
         }
     }
@@ -513,7 +547,7 @@ static void build_road(const Game *g, const Biome *b) {
     static const Rgb BEAM = { 255, 240, 206 };
     for (int k = 0; k < 6; k++) {
         float gap = 42, s = fmodf((float)k * gap + 6 * gap * 4000 + (float)(k * k % 5) * 6 - oncoming, 6 * gap) - 14;
-        if (s > 215) continue;
+        if (s > 215 || in_tube(s) || (closed && s > tube_from)) continue;
         Pose p = PLAIN;
         p.yaw = 3.1415927f;
         float x = k & 1 ? 9.7f : 13.7f, e[3];
@@ -529,6 +563,7 @@ static void build_road(const Game *g, const Biome *b) {
         }
     }
     (void)W;
+    build_tube_end();
 }
 
 /* small things drawn by hand on top of the models */
@@ -891,7 +926,7 @@ static void build_effects(const Game *g) {
         sprite(e, k & 2 ? r : -r, r * 0.86f, (float)k * 0.7f, UV(PUFF), (Rgb){ 214, 214, 240 }, (int)(230 * drift * (1 - t * t)));
     }
     int here = (int)floorf(g->dist / SEG_LEN);
-    if (is_park(here + 3)) for (int k = 0; k < 18; k++) {
+    if (now.place == PL_TOKYO && !in_tube(8) && is_park(here + 3)) for (int k = 0; k < 18; k++) {
         u32 q = hash_u32((u32)k + 500);
         float s = fmodf((float)(q % 400) * 0.1f + 40 * 4000 - g->dist, 40) - 4, a = g->state_time * (1.5f + (float)(k & 3) * 0.5f) + (float)k;
         Node n = sample(s);
@@ -1425,13 +1460,42 @@ static void build_garage_bottom(const Game *g) {
     button(GB_OK_X, GB_BUTTON_Y, GB_OK_W, GB_BUTTON_H, s, dim ? OFF : sure ? PINK : YELLOW, dim ? WHITE : INK);
 }
 
+/* what is in sight at this point of the road, and the colour of the air */
+static void choose_place(const Game *g, bool stay) {
+    now = (Stop){ PL_TOKYO, TM_NIGHT };
+    now_leg = -1;
+    tube_from = tube_to = 1e6f;
+    if (!stay) {
+        int seg = (int)floorf(g->dist / SEG_LEN), leg = route_leg(seg);
+        float end = (float)((leg + 1) * LEG_LEN) * SEG_LEN - g->dist;
+        tube_to = end; tube_from = end - TUNNEL_LEN * SEG_LEN;
+        now_leg = leg + (route_at(seg) >= LEG_LEN - 35); /* the exit still lies beyond what can be seen */
+        now = route_stop(g->route, now_leg);
+    }
+    static Biome b;
+    b = now.place == PL_TOKYO && now.time == TM_NIGHT ? TOKYO_NIGHT : HOUR[now.time];
+    out->clear = (Rgb){ 91, 63, 91 };
+    if (now.place || now.time) {
+        b.fog = out->clear = FOOT[now.place][now.time];
+        b.park = mix(b.ground, (Rgb){ 90, 120, 100 }, 0.3f);
+    }
+    bio = &b;
+    out->place = now.place;
+    /* the air turns brown on the way in, and clears towards the exit */
+    float in = fminf(1, fmaxf(0, (24 - tube_from) / 30)), end = fminf(1, fmaxf(0, (tube_to - 40) / 110));
+    out->fog = mix(b.fog, TUBE_FOG, in * end);
+    if (tube_from < 0 && tube_to > TUBE_SIGHT) out->clear = out->fog;
+}
+
 void view_build(const Game *g, RenderList *rl, const char *start_label) {
-    const Biome *b = bio = &TOKYO_NIGHT;
     out = rl;
     rl->focus = FOCUS;
     memset(rl->n, 0, sizeof rl->n);
     rl->n_item = rl->n_top = rl->n_bottom = 0;
-    rl->fog = b->fog; rl->clear = (Rgb){ 91, 63, 91 }; rl->fog_near = 45; rl->fog_far = 236;
+    choose_place(g, g->state == ST_GARAGE);
+    clock_now = g->state_time;
+    const Biome *b = bio;
+    rl->fog_near = now.time == TM_STORM ? 25 : 45; rl->fog_far = 236;
     if (g->state == ST_GARAGE) {
         open_stage();
         drive_dist = stage.dist;
@@ -1449,10 +1513,11 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
     oncoming = g->dist * 1.55f;
     build_nodes(g);
     build_camera(g);
-    build_sky(g);
+    if (tube_from > 0 || tube_to < TUBE_SIGHT) build_sky(g);
     build_road(g, b);
     build_actors(g, b);
     build_effects(g);
+    build_weather(g);
     build_top(g, start_label);
     build_bottom(g, start_label);
 }
@@ -1485,8 +1550,9 @@ void view_build_low(const Game *g, RenderList *rl) {
 
 void view_model(RenderList *rl, int mesh, float angle, float height) {
     static Game g;
-    bio = &TOKYO_NIGHT;
     out = rl;
+    choose_place(&g, true);
+    rl->place = view_mesh(mesh)->page > 1 ? view_mesh(mesh)->page - 1 : 0;
     memset(rl->n, 0, sizeof rl->n);
     rl->n_item = rl->n_top = rl->n_bottom = 0;
     rl->fog = rl->clear = (Rgb){ 120, 124, 150 }; rl->fog_near = 100; rl->fog_far = 236;

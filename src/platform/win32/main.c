@@ -171,8 +171,12 @@ static bool open_window(HINSTANCE inst, bool hidden) {
 /* ---- pictures: PNG files placed in the program, read by Windows itself (GDI+) ---- */
 #define EMBED(name, file) __asm__(".section .rdata,\"dr\"\n.balign 16\n.globl " #name "\n" #name ":\n.incbin \"src/gen/" file "\"\n.globl " \
                                   #name "_end\n" #name "_end:\n.byte 0\n.text\n"); extern const u8 name[], name##_end[]
-EMBED(png_atlas, "atlas.png"); EMBED(png_sky, "sky.png"); EMBED(png_road, "road.png"); EMBED(png_matcap, "matcap.png"); EMBED(png_cars, "cars.png");
+EMBED(png_atlas, "atlas.png"); EMBED(png_road, "road.png"); EMBED(png_matcap, "matcap.png"); EMBED(png_cars, "cars.png");
 EMBED(png_kurumi, "livery_kurumi.png"); EMBED(png_koharu, "livery_koharu.png"); EMBED(png_shiori, "livery_shiori.png");
+#define PLACE_PNG(X) X(country) X(fuji) X(town) X(hokkaido) X(osaka) X(sea) X(ito) X(kyoto)
+#define E(n) EMBED(png_place_##n, "place_" #n ".png"); EMBED(png_sky_##n, "sky_" #n ".png");
+EMBED(png_sky_tokyo, "sky_tokyo.png"); PLACE_PNG(E)
+#undef E
 EMBED(png_lune, "livery_lune.png"); EMBED(png_momoka, "livery_momoka.png");
 EMBED(png_karusamui, "livery_karusamui.png"); EMBED(png_ramenboro, "livery_ramenboro.png");
 typedef struct { UINT version; void *callback; BOOL a, b; } GpStart;
@@ -201,7 +205,7 @@ static bool load_picture(int id, const u8 *data, const u8 *end, bool repeat, boo
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, id == TEX_ROAD ? GL_REPEAT : 0x812F);
     if (mips) {
         glTexParameteri(GL_TEXTURE_2D, 0x8191 /* GENERATE_MIPMAP */, 1);
-        glTexParameteri(GL_TEXTURE_2D, 0x813D /* MAX_LEVEL */, id == TEX_ATLAS || id == TEX_CARS ? 3 : 8);
+        glTexParameteri(GL_TEXTURE_2D, 0x813D /* MAX_LEVEL */, id != TEX_ROAD ? 3 : 8);
         glTexParameterf(GL_TEXTURE_2D, 0x84FE /* MAX_ANISOTROPY */, 8);
     }
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, (GLsizei)w, (GLsizei)h, 0, 0x80E1 /* BGRA */, GL_UNSIGNED_BYTE, d.px);
@@ -290,9 +294,13 @@ static bool graphics_init(void) {
     const GpStart start = { .version = 1 };
     if (GdiplusStartup(&token, &start, NULL)) return false;
     glGenTextures(TEX_COUNT, tex);
-    bool ok = load_picture(TEX_ATLAS, png_atlas, png_atlas_end, false, true) && load_picture(TEX_SKY, png_sky, png_sky_end, true, false) &&
+    bool ok = load_picture(TEX_ATLAS, png_atlas, png_atlas_end, false, true) && load_picture(TEX_SKY, png_sky_tokyo, png_sky_tokyo_end, true, false) &&
               load_picture(TEX_ROAD, png_road, png_road_end, true, true) && load_picture(TEX_MATCAP, png_matcap, png_matcap_end, false, false) &&
               load_picture(TEX_CARS, png_cars, png_cars_end, false, true);
+    int place = 0;
+#define E(n) place++; ok = ok && load_picture(TEX_PLACE + place, png_place_##n, png_place_##n##_end, false, true) && load_picture(TEX_SKY + place, png_sky_##n, png_sky_##n##_end, true, false);
+    PLACE_PNG(E)
+#undef E
     glActiveTexture(0x84C1); glBindTexture(GL_TEXTURE_2D, tex[TEX_MATCAP]); glActiveTexture(0x84C0);
     return ok;
 }
@@ -323,8 +331,8 @@ static void set_mode(bool solid, bool fog, bool add) {
 }
 static void draw_layer(int l) {
     if (!scene->n[l]) return;
-    set_mode(l <= L_WORLD, l == L_ROAD || l == L_WORLD, l == L_BEAM || l == L_GLOW);
-    glBindTexture(GL_TEXTURE_2D, tex[l == L_SKY ? TEX_SKY : l == L_ROAD ? TEX_ROAD : TEX_ATLAS]);
+    set_mode(l <= L_WORLD, l >= L_ROAD && l <= L_WORLD, l == L_BEAM || l == L_GLOW);
+    glBindTexture(GL_TEXTURE_2D, tex[l == L_SKY ? TEX_SKY + scene->place : l == L_ROAD ? TEX_ROAD : l == L_PLACE ? TEX_PLACE + scene->place : TEX_ATLAS]);
     pointers(scene->dyn);
     glDrawArrays(GL_TRIANGLES, LAYER_AT[l], scene->n[l]);
 }
@@ -338,7 +346,7 @@ static void draw_items(void) {
         bool art = it->mesh >= M_ART && it->mesh <= M_ART_LAST;
         set_model(&it->m);
         pointers(mesh_v[it->mesh]);
-        glBindTexture(GL_TEXTURE_2D, tex[art ? TEX_LIVERY : m->cars ? TEX_CARS : TEX_ATLAS]);
+        glBindTexture(GL_TEXTURE_2D, tex[art ? TEX_LIVERY : view_page(m)]);
         glUniform4f(u_nx, it->nx[0] * N, it->nx[1] * N, it->nx[2] * N, 0);
         glUniform4f(u_ny, it->ny[0] * V, it->ny[1] * V, it->ny[2] * V, 0);
         glUniform4f(u_light, it->light[0], it->light[1], it->light[2], 0);
@@ -489,6 +497,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
             for (int i = 0; i < 36000 && !(game.events & mask); i++) { bot_drive(&game, &in); game_step(&game, &in); }
             for (int i = 0; i < atoi(__argv[6]); i++) { bot_drive(&game, &in); game_step(&game, &in); }
         }
+        if (getenv("CR_PLACE")) sscanf(getenv("CR_PLACE"), "%d %d", &route_place, &route_time); /* tests: "place hour" */
         if (getenv("CR_REPAIR")) { /* tests: "wrenches letters", then a crash if the letters are negative */
             int w = 0, l = 0;
             sscanf(getenv("CR_REPAIR"), "%d %d", &w, &l);

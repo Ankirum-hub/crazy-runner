@@ -1,6 +1,6 @@
 /* What one eye of one picture costs the 3DS graphics chip: vertices, triangles, pixels. No emulator reproduces
  * the console's real speed, so this counts the work instead. Usage: build\gpu_cost.exe [details]
- * In the environment: CR_LIVERY=1 the car wears a livery, CR_CAR and CR_OUTFIT choose the car and Hinata's clothes,
+ * In the environment: CR_PLACE="place hour" only that one (see places.h), CR_LIVERY=1 the car wears a livery, CR_CAR and CR_OUTFIT choose the car and Hinata's clothes,
  * CR_TITLE=1 counts the title screen instead of a run, CR_TITLE=2 its bottom screen, which is drawn once in two pictures. */
 #include "../src/core/view.h"
 #include <math.h>
@@ -88,6 +88,7 @@ int main(int argc, char **argv) {
     if (getenv("CR_LIVERY")) garage.livery[0] = view_livery_loaded = atoi(getenv("CR_LIVERY"));
     int title = getenv("CR_TITLE") ? atoi(getenv("CR_TITLE")) : 0;
     if (title == 2) { wide = 320; title_low = true; }
+    if (getenv("CR_PLACE")) sscanf(getenv("CR_PLACE"), "%d %d", &route_place, &route_time); /* -1: the whole journey */
     int frames = 0; double worst_v = 0, worst_p = 0;
     for (int i = 0; i < M_COUNT; i++) mv[i] = malloc(sizeof(Vtx) * (size_t)view_mesh(i)->nv), view_mesh_vertices(i, mv[i]);
     rl.dyn = dyn;
@@ -112,7 +113,7 @@ int main(int argc, char **argv) {
                 mesh_cost(it, mv[it->mesh], m->i, m->ni, false, &by_mesh[it->mesh]);
                 if (it->outline > 0 && m->no) mesh_cost(it, mv[it->mesh], m->i + m->ni, m->no, true, &by_ink[it->mesh]);
             }
-            static const int ORDER[] = { L_WORLD, L_ROAD, L_SKY, L_SHADOW, L_BEAM, L_SMOKE, L_GLOW }; /* as in draw_world() on the console */
+            static const int ORDER[] = { L_WORLD, L_PLACE, L_ROAD, L_SKY, L_SHADOW, L_BEAM, L_SMOKE, L_GLOW }; /* as in draw_world() on the console */
             for (int l = 0; l < L_COUNT; l++) layer_cost(ORDER[l]);
             for (int l = 0; l < L_COUNT; l++) after.miss += by_layer[l].miss, after.pix += by_layer[l].pix;
             for (int m = 0; m < M_COUNT; m++) after.miss += by_mesh[m].miss + by_ink[m].miss, after.pix += by_mesh[m].pix + by_ink[m].pix;
@@ -120,7 +121,7 @@ int main(int argc, char **argv) {
             frames++;
         }
     }
-    static const char *LN[L_COUNT] = { "sky", "road", "world", "shadow", "beam", "smoke", "glow" };
+    static const char *LN[L_COUNT] = { "sky", "road", "place", "world", "shadow", "beam", "smoke", "glow" };
     static const char *MN[M_FAR] = { [M_CAR] = "CAR", [M_WHEEL] = "WHEEL", [M_POLICE] = "POLICE", "SEDAN0", "SEDAN1", "SEDAN2", "TRUCK0", "TRUCK1", "TRUCK2", "RAMP", "PICKUP0", "PICKUP1", "PICKUP2", "COIN",
         "TOWER_A", "TOWER_B", "TOWER_C", "TOWER_D", "TOWER_E", "TOWER_F", "LAMP", "SIGN", "SIGN2", "OVERPASS", "SAKURA",
         [M_GIRL] = "GIRL", "GIRL_HEAD", "GIRL_ARM", "GIRL_LIDS", "GIRL_SEAT", "GIRL_SEAT_HEAD", [M_ART] = "LIVERY" };

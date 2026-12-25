@@ -5,6 +5,7 @@
 #include "game.h"
 #include "garage.h"
 #include "audio.h"
+#include "places.h"
 #include "../gen/meshes.h"
 
 typedef enum {
@@ -22,6 +23,7 @@ typedef enum {
     M_GIRL_IDOL, M_GIRL_IDOL_ARM, M_GIRL_IDOL_SEAT, M_GIRL_IDOL_HAT,
     M_GIRL_DESIGNER, M_GIRL_DESIGNER_ARM, M_GIRL_DESIGNER_SEAT, M_GIRL_DESIGNER_HAT,
     M_GIRL_PRINCESS, M_GIRL_PRINCESS_ARM, M_GIRL_PRINCESS_SEAT, M_GIRL_PRINCESS_HAT,
+    M_SCENE, M_SCENE_LAST = M_SCENE + SRC_SCENE_LAST - SRC_SCENE_FIRST, /* the roadside outside Tokyo, in the order of SRC_SCENE_FIRST */
     M_ART, M_ART_LAST = M_ART + CAR_COUNT - 1, /* M_ART + CarId: the livery over the bodywork, with the TEX_LIVERY picture */
     M_FAR,                    /* id + M_FAR: the simpler version drawn far away; the same mesh if there is none */
     M_COUNT = M_FAR * 2
@@ -52,6 +54,7 @@ typedef struct {
 typedef enum {
     L_SKY,                    /* sky picture, no fog */
     L_ROAD,                   /* road picture, fog */
+    L_PLACE,                  /* picture of the place (RenderList.place) with cut-outs, fog */
     L_WORLD,                  /* atlas with cut-outs, fog */
     L_SHADOW,                 /* atlas, see-through */
     L_BEAM,                   /* atlas, added light on the ground */
@@ -59,12 +62,14 @@ typedef enum {
     L_GLOW,                   /* atlas, added light */
     L_COUNT
 } Layer;
-typedef enum { TEX_ATLAS, TEX_SKY, TEX_ROAD, TEX_MATCAP, TEX_CARS, TEX_LIVERY, TEX_COUNT } TexId; /* models use the atlas, or TEX_CARS if Mesh.cars */
+/* TEX_PLACE + PlaceId: place_*.png, none for Tokyo; TEX_SKY + PlaceId: sky_*.png, four hours one below the other */
+typedef enum { TEX_ATLAS, TEX_ROAD, TEX_MATCAP, TEX_CARS, TEX_LIVERY, TEX_PLACE, TEX_SKY = TEX_PLACE + PL_COUNT, TEX_COUNT = TEX_SKY + PL_COUNT } TexId;
+static inline int view_page(const Mesh *m) { return m->page == 0 ? TEX_ATLAS : m->page == 1 ? TEX_CARS : TEX_PLACE + m->page - 1; }
 typedef struct { s16 x, y, w, h; u8 r, g, b, a; } Rect;
 
 #define MAX_ITEM 320
 #define MAX_RECT 3400
-#define MAX_DYN 13500
+#define MAX_DYN 16100
 #define NEAR_Z 0.6f
 #define FAR_Z 1200.0f
 #define FOV_Y 0.96f       /* radians */
@@ -79,6 +84,7 @@ typedef struct {
     Rgb fog;
     Rgb clear;                /* colour of the empty screen: the foot of the sky picture */
     float fog_near, fog_far;
+    int place;                /* PlaceId in sight: chooses TEX_SKY + place and TEX_PLACE + place */
     float focus;              /* FOCUS while driving, nearer when the camera stands close to something */
     int hidden;               /* rows at the foot of the picture that need not be drawn, the panel covers them */
     Vtx *dyn;                 /* MAX_DYN vertices, supplied by the platform; triangles, no culling */

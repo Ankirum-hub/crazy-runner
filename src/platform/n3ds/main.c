@@ -15,7 +15,24 @@
 #include "loose_shbin.h"
 #include "ink_shbin.h"
 #include "atlas_t3x.h"
-#include "sky_t3x.h"
+#define PLACES(X) X(country) X(fuji) X(town) X(hokkaido) X(osaka) X(sea) X(ito) X(kyoto) /* order of PlaceId */
+#include "sky_tokyo_t3x.h"
+#include "place_country_t3x.h"
+#include "sky_country_t3x.h"
+#include "place_fuji_t3x.h"
+#include "sky_fuji_t3x.h"
+#include "place_town_t3x.h"
+#include "sky_town_t3x.h"
+#include "place_hokkaido_t3x.h"
+#include "sky_hokkaido_t3x.h"
+#include "place_osaka_t3x.h"
+#include "sky_osaka_t3x.h"
+#include "place_sea_t3x.h"
+#include "sky_sea_t3x.h"
+#include "place_ito_t3x.h"
+#include "sky_ito_t3x.h"
+#include "place_kyoto_t3x.h"
+#include "sky_kyoto_t3x.h"
 #include "road_t3x.h"
 #include "matcap_t3x.h"
 #include "cars_t3x.h"
@@ -52,8 +69,9 @@ static void use_buffer(const Vtx *v) {
 static void uniform(int u, float x, float y, float z, float w) { C3D_FVUnifSet(GPU_VERTEX_SHADER, u, x, y, z, w); }
 
 static bool load_picture(int id, const void *data, size_t size, bool repeat, bool repeat_v) {
-    /* video memory is faster; ordinary memory if it is full */
-    Tex3DS_Texture t = Tex3DS_TextureImport(data, size, &tex[id], NULL, true);
+    /* video memory is faster; ordinary memory if it is full. The places stay out of it, to leave room for a livery */
+    bool place = id > TEX_PLACE && id != TEX_SKY && id < TEX_COUNT;
+    Tex3DS_Texture t = place ? NULL : Tex3DS_TextureImport(data, size, &tex[id], NULL, true);
     if (!t) t = Tex3DS_TextureImport(data, size, &tex[id], NULL, false);
     if (!t) return false;
     Tex3DS_TextureFree(t);
@@ -152,22 +170,28 @@ static bool upload(void) {
         gpu_mesh[i].v = linearAlloc(sizeof(Vtx) * m->nv);
         gpu_mesh[i].i = linearAlloc(sizeof(u16) * (m->ni + m->no));
         if (!gpu_mesh[i].v || !gpu_mesh[i].i) return false;
-        gpu_mesh[i].ni = m->ni; gpu_mesh[i].no = m->no; gpu_mesh[i].tex = m->cars ? TEX_CARS : TEX_ATLAS;
+        gpu_mesh[i].ni = m->ni; gpu_mesh[i].no = m->no; gpu_mesh[i].tex = view_page(m);
         adapt_mesh(i);
         memcpy(gpu_mesh[i].i, m->i, sizeof(u16) * (m->ni + m->no));
     }
-    return load_picture(TEX_ATLAS, atlas_t3x, atlas_t3x_size, false, false) && load_picture(TEX_SKY, sky_t3x, sky_t3x_size, true, false) &&
+    int place = 0;
+    bool ok = load_picture(TEX_ATLAS, atlas_t3x, atlas_t3x_size, false, false) && load_picture(TEX_SKY, sky_tokyo_t3x, sky_tokyo_t3x_size, true, false) &&
            load_picture(TEX_ROAD, road_t3x, road_t3x_size, true, true) && load_picture(TEX_MATCAP, matcap_t3x, matcap_t3x_size, false, false) &&
            load_picture(TEX_CARS, cars_t3x, cars_t3x_size, false, false);
+#define LOAD(n) place++; ok = ok && load_picture(TEX_PLACE + place, place_##n##_t3x, place_##n##_t3x_size, false, false) && \
+                          load_picture(TEX_SKY + place, sky_##n##_t3x, sky_##n##_t3x_size, true, false);
+    PLACES(LOAD) /* all at the start, so that nothing stops the game on the road */
+#undef LOAD
+    return ok;
 }
 
 static void draw_layer(int l, const C3D_Mtx *pv) {
     if (!scene->n[l]) return;
     bool solid = l <= L_WORLD;
     set_mode(solid ? D_SOLID : l == L_BEAM || l == L_GLOW ? D_LIGHT : D_CLEAR);
-    set_fog(l == L_ROAD || l == L_WORLD ? pv : NULL);
+    set_fog(l >= L_ROAD && l <= L_WORLD ? pv : NULL);
     C3D_DepthTest(true, GPU_GEQUAL, solid ? GPU_WRITE_ALL : GPU_WRITE_COLOR);
-    C3D_TexBind(0, &tex[l == L_SKY ? TEX_SKY : l == L_ROAD ? TEX_ROAD : TEX_ATLAS]);
+    C3D_TexBind(0, &tex[l == L_SKY ? TEX_SKY + scene->place : l == L_ROAD ? TEX_ROAD : l == L_PLACE ? TEX_PLACE + scene->place : TEX_ATLAS]);
     C3D_DrawArrays(GPU_TRIANGLES, LAYER_AT[l], scene->n[l]);
 }
 static C3D_Mtx item_mvp[MAX_ITEM];
@@ -223,6 +247,7 @@ static void draw_world(const RenderList *what, C3D_RenderTarget *t, float aspect
     draw_items(&pv);
     use_buffer(scene->dyn);
     draw_layer(L_WORLD, &pv);
+    draw_layer(L_PLACE, &pv);
     draw_layer(L_ROAD, &pv);
     draw_layer(L_SKY, &pv);
     draw_layer(L_SHADOW, &pv);
@@ -444,10 +469,10 @@ int main(void) {
 #if CR_SELFTEST == 3 /* the wardrobe */
         if (frames == 0) { garage.coins = 1234; garage_open(&game); garage_act(&game, GA_SWAP); garage_act(&game, GA_RIGHT); garage_act(&game, GA_OK); }
         if (++frames > 200) {
-#elif CR_SELFTEST == 5 /* the wrenches */
+#elif CR_SELFTEST == 6 /* the wrenches */
         if (frames == 0) { garage.coins = 9876; garage.letters = 3; garage.total = 48210; game.word_done = false; garage_open(&game); garage_act(&game, GA_SWAP); garage_act(&game, GA_SWAP); for (int i = 0; i < 3; i++) garage_act(&game, GA_OK); }
         if (++frames > 200) {
-#elif CR_SELFTEST == 4 /* the title screen, with a car and its livery on the bottom screen */
+#elif CR_SELFTEST == 5 /* the title screen, with a car and its livery on the bottom screen */
         if (frames == 0) { garage.owned |= 1u << CAR_HORIZON33; garage_act(&game, GA_LEFT); garage.livery[game.car] = 1; garage_done(GR_REPAINT); }
         bot_drive(&game, &in);
         in.start = in.jump = false;
@@ -458,6 +483,16 @@ int main(void) {
         if (frames == 250) garage_act(&game, GA_RIGHT); /* so that Hinata is saying a name when the picture is taken */
         if (++frames > 300) {
 #else
+#if CR_SELFTEST == 4 /* every place in turn, one picture of each */
+        static const u8 HOURS[PL_COUNT] = { TM_NIGHT, TM_STORM, TM_DUSK, TM_NIGHT, TM_STORM, TM_NIGHT, TM_DAWN, TM_DUSK, TM_NIGHT };
+        route_place = frames / 95 % PL_COUNT; route_time = HOURS[route_place];
+        if (frames % 95 == 93) {
+            char name[64];
+            snprintf(name, sizeof name, SAVE_DIR "/place%d.raw", route_place);
+            mkdir("sdmc:/3ds", 0777); mkdir(SAVE_DIR, 0777);
+            dump(name, GFX_TOP, GFX_LEFT, 400);
+        }
+#endif
         if (frames == 0) game_start(&game, 5, false);
         if (frames % 28 == 14) { garage.livery[game.car] = (u8)(garage.livery[game.car] % (LIVERY_COUNT - 1) + 1); garage_done(GR_REPAINT); }
         if (frames == 850) sound_keys(KEY_R, 0); /* so that the name of the station is in the picture */
