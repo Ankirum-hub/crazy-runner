@@ -326,7 +326,7 @@ static void draw(void) {
     }
     glViewport(0, 0, win_w, win_h);
     glDepthMask(1);
-    glClearColor(rl.fog.r / 255.0f, rl.fog.g / 255.0f, rl.fog.b / 255.0f, 1);
+    glClearColor(rl.clear.r / 255.0f, rl.clear.g / 255.0f, rl.clear.b / 255.0f, 1);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL);
     glUniformMatrix4fv(u_pv, 1, 0, pv);

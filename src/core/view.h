@@ -60,6 +60,7 @@ typedef struct { s16 x, y, w, h; u8 r, g, b, a; } Rect;
 typedef struct {
     Mat34 view;               /* world to camera, z forward */
     Rgb fog;
+    Rgb clear;                /* colour of the empty screen: the foot of the sky picture */
     float fog_near, fog_far;
     Vtx *dyn;                 /* MAX_DYN vertices, supplied by the platform; triangles, no culling */
     int n[L_COUNT];           /* vertices used in each layer, from LAYER_AT[layer] */

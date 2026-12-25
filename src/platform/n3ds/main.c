@@ -184,7 +184,7 @@ static void draw_world(C3D_RenderTarget *t, float iod) {
     C3D_Mtx proj, view = to_mtx(&rl.view), pv;
     Mtx_PerspStereoTilt(&proj, FOV_Y, C3D_AspectRatioTop, NEAR_Z, FAR_Z, iod, 8.0f, true);
     Mtx_Multiply(&pv, &proj, &view);
-    C3D_RenderTargetClear(t, C3D_CLEAR_ALL, (u32)rl.fog.r << 24 | (u32)rl.fog.g << 16 | (u32)rl.fog.b << 8 | 0xFF, 0);
+    C3D_RenderTargetClear(t, C3D_CLEAR_ALL, (u32)rl.clear.r << 24 | (u32)rl.clear.g << 16 | (u32)rl.clear.b << 8 | 0xFF, 0);
     C3D_FrameDrawOn(t);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, u_mvp, &pv);
     C3D_CullFace(GPU_CULL_NONE);

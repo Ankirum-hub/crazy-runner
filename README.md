@@ -80,7 +80,8 @@ Rosalina (L + bas + SELECT), puis « Miscellaneous options », puis « Dump DSP 
 - `src/core/audio.c` : radio, moteur, sirène et bruitages, sans code propre à une machine. `src/platform/n3ds/sound.c`
   le branche sur la 3DS. Windows n'a pas encore de son.
 - `src/gen` : modèles et textures exportés par `tools/build_models.py`. Ne pas modifier à la main.
-- `tests` : `test_core.c`, `shots.ps1` (captures Windows), `models.ps1` (un modèle seul), `emu3ds.ps1` (essai dans Azahar).
+- `tests` : `test_core.c`, `shots.ps1` (captures Windows), `models.ps1` (un modèle seul), `gpu_cost.c` (travail demandé
+  à la puce graphique de la 3DS, que l'émulateur ne montre pas), `emu3ds.ps1` (essai dans Azahar).
 
 Un portage consiste à écrire un nouveau dossier dans `src/platform`. Les textures sont
 peintes par `tools/paint.py` (1024x1024 au plus), l'ombrage est une petite image lue avec la normale du sommet et les

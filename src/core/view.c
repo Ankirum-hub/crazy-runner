@@ -317,7 +317,7 @@ static void build_nodes(const Game *g) {
 }
 
 #define SKY_TURN 1.99f /* angle covered by the sky picture before it repeats */
-/* nothing is drawn under the horizon: the screen is cleared with the same colour (the fog) */
+/* nothing is drawn under the horizon: the screen is cleared with the colour of the last row of the picture */
 static void build_sky(const Game *g) {
     enum { CUTS = 10 };
     float base = fmodf(g->heading * 0.25f, SKY_TURN) + SKY_TURN * 2; /* far things turn slowly, arcade style */
@@ -858,7 +858,7 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
     out = rl;
     memset(rl->n, 0, sizeof rl->n);
     rl->n_item = rl->n_top = rl->n_bottom = 0;
-    rl->fog = b->fog; rl->fog_near = 45; rl->fog_far = 236;
+    rl->fog = b->fog; rl->clear = (Rgb){ 91, 63, 91 }; rl->fog_near = 45; rl->fog_far = 236;
     drive_dist = g->dist;
     build_nodes(g);
     build_camera(g);
@@ -876,7 +876,7 @@ void view_model(RenderList *rl, int mesh, float angle, float height) {
     out = rl;
     memset(rl->n, 0, sizeof rl->n);
     rl->n_item = rl->n_top = rl->n_bottom = 0;
-    rl->fog = (Rgb){ 120, 124, 150 }; rl->fog_near = 100; rl->fog_far = 236;
+    rl->fog = rl->clear = (Rgb){ 120, 124, 150 }; rl->fog_near = 100; rl->fog_far = 236;
     game_start(&g, 1, false);
     build_nodes(&g);
     drive_dist = 0;
