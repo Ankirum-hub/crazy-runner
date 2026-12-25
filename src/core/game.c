@@ -216,6 +216,7 @@ void game_start(Game *g, u32 seed, bool demo) {
     g->best = best;
     g->car = car;
     g->rng = seed ? seed : 1;
+    g->route = seed;
     g->state = demo ? ST_TITLE : ST_PLAY;
     g->demo = demo;
     g->speed = SPEED_START;

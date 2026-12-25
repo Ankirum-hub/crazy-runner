@@ -68,6 +68,7 @@ typedef struct Game {
     EndReason end;
     Road road;
     u32 rng;
+    u32 route;                /* draws the places of this run: see places.h. Only looks */
     float time, state_time;
     float dist;               /* metres driven along the road */
     float t;                  /* position in the traffic frame */

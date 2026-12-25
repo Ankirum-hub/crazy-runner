@@ -6,7 +6,7 @@ $w64 = if ($env:W64DEVKIT) { $env:W64DEVKIT } else { "$env:USERPROFILE\CrazyRunn
 $env:PATH = "$w64\bin;$env:PATH"
 New-Item -ItemType Directory -Force build | Out-Null
 function Test-Exit($name) { if ($LASTEXITCODE -ne 0) { throw "$name failed ($LASTEXITCODE)" } }
-$core = "src/core/game.c", "src/core/road.c", "src/core/bot.c", "src/core/cars.c", "src/core/garage.c", "src/core/outfits.c"
+$core = "src/core/game.c", "src/core/road.c", "src/core/bot.c", "src/core/cars.c", "src/core/garage.c", "src/core/outfits.c", "src/core/places.c"
 if ($What -eq "models") {
     $bl = if ($env:BLENDER) { $env:BLENDER } else { "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" }
     & $bl --background --factory-startup --python-exit-code 1 --python tools/build_models.py; Test-Exit "models"

@@ -396,6 +396,16 @@ def road_things():
             c.rect(0, 20, 256, 24, (226, 214, 200))
             for k in range(4):  # orange reflectors
                 c.rect(k * 64 + 28, 17.5, k * 64 + 36, 26.5, INK); c.rect(k * 64 + 29.2, 18.7, k * 64 + 34.8, 25.3, (255, 168, 52))
+    c = cell("TUBE", 64, 24, (196, 190, 196))  # tiled wall of a tunnel, dirty near the road
+    r = random.Random(12)  # its own dice: the pictures below stay as they were
+    for k in range(9):
+        c.rect(k * 8 - .4, 0, k * 8 + .4, 24, (150, 146, 164))
+    for k in range(4):
+        c.rect(0, k * 8, 64, k * 8 + .8, (150, 146, 164))
+    c.rect(0, 0, 64, 3, (120, 112, 132)); c.rect(0, 0, 64, 1, INK)
+    for k in range(13):
+        x = r.random() * 64
+        c.line(x, 24, x + r.uniform(-2, 2), 24 - r.uniform(4, 14), 5, (104, 92, 108), .35, 1)
     c = cell("FENCE", 256, 64, (30, 40, 70), 0)  # noise barrier with see-through panes
     c.rect(0, 0, 256, 5, (118, 124, 156)); c.rect(0, 0, 256, 1.5, (196, 198, 214))
     c.rect(0, 30, 256, 33, (92, 98, 132)); c.rect(0, 58, 256, 64, (92, 98, 132))
@@ -746,6 +756,5 @@ def paint_all(gen):
     paint_cars.draw()
     CELLS = PAGES["atlas"]
     save(os.path.join(gen, "cars.png"), pack("cars"))
-    save(os.path.join(gen, "sky.png"), paint_sky())
     save(os.path.join(gen, "road.png"), paint_road())
     save(os.path.join(gen, "matcap.png"), paint_matcap())

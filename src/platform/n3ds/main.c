@@ -14,7 +14,20 @@
 #include "loose_shbin.h"
 #include "ink_shbin.h"
 #include "atlas_t3x.h"
-#include "sky_t3x.h"
+#define PLACES(X) X(country) X(fuji) X(town) X(hokkaido) X(osaka) X(sea) /* order of PlaceId */
+#include "sky_tokyo_t3x.h"
+#include "place_country_t3x.h"
+#include "sky_country_t3x.h"
+#include "place_fuji_t3x.h"
+#include "sky_fuji_t3x.h"
+#include "place_town_t3x.h"
+#include "sky_town_t3x.h"
+#include "place_hokkaido_t3x.h"
+#include "sky_hokkaido_t3x.h"
+#include "place_osaka_t3x.h"
+#include "sky_osaka_t3x.h"
+#include "place_sea_t3x.h"
+#include "sky_sea_t3x.h"
 #include "road_t3x.h"
 #include "matcap_t3x.h"
 #include "cars_t3x.h"
@@ -48,8 +61,9 @@ static void use_buffer(const Vtx *v) {
 static void uniform(int u, float x, float y, float z, float w) { C3D_FVUnifSet(GPU_VERTEX_SHADER, u, x, y, z, w); }
 
 static bool load_picture(int id, const void *data, size_t size, bool repeat, bool repeat_v) {
-    /* video memory is faster; ordinary memory if it is full */
-    Tex3DS_Texture t = Tex3DS_TextureImport(data, size, &tex[id], NULL, true);
+    /* video memory is faster; ordinary memory if it is full. The places stay out of it, to leave room for a livery */
+    bool place = id > TEX_PLACE && id != TEX_SKY && id < TEX_COUNT;
+    Tex3DS_Texture t = place ? NULL : Tex3DS_TextureImport(data, size, &tex[id], NULL, true);
     if (!t) t = Tex3DS_TextureImport(data, size, &tex[id], NULL, false);
     if (!t) return false;
     Tex3DS_TextureFree(t);
@@ -147,22 +161,28 @@ static bool upload(void) {
         gpu_mesh[i].v = linearAlloc(sizeof(Vtx) * m->nv);
         gpu_mesh[i].i = linearAlloc(sizeof(u16) * (m->ni + m->no));
         if (!gpu_mesh[i].v || !gpu_mesh[i].i) return false;
-        gpu_mesh[i].ni = m->ni; gpu_mesh[i].no = m->no; gpu_mesh[i].tex = m->cars ? TEX_CARS : TEX_ATLAS;
+        gpu_mesh[i].ni = m->ni; gpu_mesh[i].no = m->no; gpu_mesh[i].tex = view_page(m);
         adapt_mesh(i);
         memcpy(gpu_mesh[i].i, m->i, sizeof(u16) * (m->ni + m->no));
     }
-    return load_picture(TEX_ATLAS, atlas_t3x, atlas_t3x_size, false, false) && load_picture(TEX_SKY, sky_t3x, sky_t3x_size, true, false) &&
+    int place = 0;
+    bool ok = load_picture(TEX_ATLAS, atlas_t3x, atlas_t3x_size, false, false) && load_picture(TEX_SKY, sky_tokyo_t3x, sky_tokyo_t3x_size, true, false) &&
            load_picture(TEX_ROAD, road_t3x, road_t3x_size, true, true) && load_picture(TEX_MATCAP, matcap_t3x, matcap_t3x_size, false, false) &&
            load_picture(TEX_CARS, cars_t3x, cars_t3x_size, false, false);
+#define LOAD(n) place++; ok = ok && load_picture(TEX_PLACE + place, place_##n##_t3x, place_##n##_t3x_size, false, false) && \
+                          load_picture(TEX_SKY + place, sky_##n##_t3x, sky_##n##_t3x_size, true, false);
+    PLACES(LOAD) /* all at the start, so that nothing stops the game on the road */
+#undef LOAD
+    return ok;
 }
 
 static void draw_layer(int l, const C3D_Mtx *pv) {
     if (!rl.n[l]) return;
     bool solid = l <= L_WORLD;
     set_mode(solid ? D_SOLID : l == L_BEAM || l == L_GLOW ? D_LIGHT : D_CLEAR);
-    set_fog(l == L_ROAD || l == L_WORLD ? pv : NULL);
+    set_fog(l >= L_ROAD && l <= L_WORLD ? pv : NULL);
     C3D_DepthTest(true, GPU_GEQUAL, solid ? GPU_WRITE_ALL : GPU_WRITE_COLOR);
-    C3D_TexBind(0, &tex[l == L_SKY ? TEX_SKY : l == L_ROAD ? TEX_ROAD : TEX_ATLAS]);
+    C3D_TexBind(0, &tex[l == L_SKY ? TEX_SKY + rl.place : l == L_ROAD ? TEX_ROAD : l == L_PLACE ? TEX_PLACE + rl.place : TEX_ATLAS]);
     C3D_DrawArrays(GPU_TRIANGLES, LAYER_AT[l], rl.n[l]);
 }
 static C3D_Mtx item_mvp[MAX_ITEM];
@@ -215,6 +235,7 @@ static void draw_world(C3D_RenderTarget *t, float iod) {
     draw_items(&pv);
     use_buffer(rl.dyn);
     draw_layer(L_WORLD, &pv);
+    draw_layer(L_PLACE, &pv);
     draw_layer(L_ROAD, &pv);
     draw_layer(L_SKY, &pv);
     draw_layer(L_SHADOW, &pv);
