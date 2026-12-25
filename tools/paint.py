@@ -460,25 +460,6 @@ def liveries():
 def cars():
     W = (255, 255, 255)
 
-    def side(name, two_door, trim, extra=None):
-        """Darkening lines only: the car's paint shows through. Left = rear."""
-        c = cell(name, 256, 64, W)
-        L = (70, 64, 100)
-        c.rect(0, 0, 256, 7, (255, 255, 255)); c.rect(0, 27, 256, 30, (188, 186, 212)); c.rect(0, 30, 256, 31.4, L)
-        c.rect(0, 31.4, 256, 64, (214, 212, 232))
-        if trim:
-            c.rect(0, 40, 256, 45, (60, 56, 84)); c.rect(0, 40, 256, 41.4, (150, 148, 176))
-        doors = (96, 166) if two_door else (78, 118, 164)
-        for x in doors:
-            c.line(x, 0, x - 1.5, 56, 1.6, L)
-        c.rect(doors[0], 55, doors[-1], 56.6, L)
-        for x in doors[:-1]:
-            c.rect(x + 5, 14, x + 18, 19, (90, 86, 116)); c.rect(x + 5, 14, x + 18, 15.4, (246, 246, 250))
-        c.rect(222, 34, 232, 39, (255, 170, 70)); c.frame(28, 10, 40, 22, 1.2, L)
-        if extra:
-            extra(c)
-        return c
-
     c = cell("SIDE_COUPE", 256, 64, W)  # left = rear, top = belt line
     L, K = (84, 80, 116), (20, 20, 34)
     c.rect(0, 0, 256, 5, (255, 255, 255)); c.rect(0, 25, 256, 27, (196, 194, 220))
@@ -488,20 +469,9 @@ def cars():
     c.line(94, 40, 94, 55, 1.4, (8, 8, 14)); c.line(172, 40, 172, 55, 1.4, (8, 8, 14)); c.rect(94, 55, 172, 56.2, (8, 8, 14))
     c.rect(100, 11, 114, 17, K); c.rect(100, 11, 114, 12.6, (240, 240, 250))
     c.frame(24, 8, 36, 20, 1.2, L)
-    side("SIDE_SEDAN", False, True)
-    c = side("SIDE_VAN", False, False)
-
-    def cop(c):
-        c.rect(0, 26, 256, 64, (24, 24, 44)); c.rect(0, 26, 256, 28, INK); c.rect(0, 28, 256, 29.6, (70, 70, 110))
-    side("SIDE_POLICE", False, False, cop)
-
     def lamp(c, x, y, r):
         c.ell(x, y, r + 1.8, r + 1.8, (120, 122, 146)); c.ell(x, y, r + .6, r + .6, INK); c.ell(x, y, r, r, (196, 20, 34))
         c.ell(x, y, r * .74, r * .74, (255, 62, 48)); c.ell(x, y, r * .4, r * .4, (255, 190, 130)); c.ell(x - r * .3, y - r * .4, r * .22, r * .16, W)
-
-    def plate(c, x, y, s, taxi=False):
-        c.rect(x - 15, y - 8, x + 15, y + 8, INK); c.rect(x - 14, y - 7, x + 14, y + 7, (42, 128, 92) if taxi else (246, 246, 236))
-        c.text(s, x, y + 1.6, 7.6, W if taxi else (30, 96, 74), fit=25); c.rect(x - 6, y - 5.6, x + 6, y - 3.8, W if taxi else (30, 96, 74), .8)
 
     c = cell("REAR_COUPE", 192, 48, (22, 22, 38))
     c.rect(0, 0, 192, 2, (96, 96, 130)); c.rect(0, 35, 192, 48, (28, 28, 38)); c.rect(0, 35, 192, 36, INK)
@@ -537,30 +507,6 @@ def cars():
         c.rect(x0, 20, x0 + 32, 32, (12, 12, 20))
     c.rect(52, 8, 140, 32, (12, 12, 20)); c.rect(52, 19, 140, 21.4, (40, 40, 50)); c.rect(76, 10, 116, 30, INK); c.rect(77, 11, 115, 29, (246, 246, 236))
     c.text("31-86", 96, 21, 9.6, (30, 96, 74), fit=32); c.text("HORIZON AERO", 30, 42.4, 5.4, (226, 228, 240), fit=46)
-    c = cell("REAR_POLICE", 160, 36, (26, 24, 44))
-    for x0 in (6, 116):
-        c.rect(x0, 6, x0 + 38, 30, INK); c.rect(x0 + 1.5, 7.5, x0 + 36.5, 28.5, (236, 40, 44)); c.rect(x0 + 1.5, 7.5, x0 + 36.5, 14, (255, 120, 96))
-        c.rect(x0 + 1.5, 23, x0 + 36.5, 28.5, (255, 168, 60)); c.rect(x0 + 1.5, 17.5, x0 + 36.5, 18.6, INK)
-    plate(c, 80, 18, "警-110")
-    for n, col, s, taxi in (("REAR_TAXI", (255, 60, 48), "55-07", 1), ("REAR_SEDAN", (255, 52, 52), "19-94", 0)):
-        c = cell(n, 160, 36, (150, 150, 176))
-        c.rect(0, 0, 160, 2, W); c.rect(0, 31, 160, 36, (70, 68, 100))
-        for x0, d in ((4, 1), (112, -1)):
-            c.rect(x0, 5, x0 + 44, 27, INK)
-            for k, q in enumerate((col, col, (255, 166, 60)) if d > 0 else ((255, 166, 60), col, col)):
-                x = x0 + 1.5 + k * 14
-                c.rect(x, 6.5, x + 13, 25.5, q); c.rect(x, 6.5, x + 13, 12, mix(q, W, .45))
-        plate(c, 80, 17, s, taxi)
-    c = cell("REAR_VAN", 160, 36, W)
-    for x0 in (3, 143):
-        c.rect(x0, 1, x0 + 14, 35, INK); c.rect(x0 + 1.4, 2.4, x0 + 12.6, 18, (255, 52, 48)); c.rect(x0 + 1.4, 2.4, x0 + 12.6, 7, (255, 140, 120))
-        c.rect(x0 + 1.4, 19, x0 + 12.6, 26, (255, 170, 60)); c.rect(x0 + 1.4, 27, x0 + 12.6, 33.6, (240, 240, 244))
-    c.rect(22, 0, 23.4, 36, (70, 64, 100)); c.rect(136.6, 0, 138, 36, (70, 64, 100)); plate(c, 80, 20, "40-23"); c.rect(66, 5, 94, 8, (90, 86, 116))
-    c = cell("REAR_PICKUP", 160, 36, W)
-    c.rect(26, 3, 134, 33, (214, 212, 232)); c.frame(26, 3, 134, 33, 1.4, (80, 74, 110))
-    for x0 in (2, 140):
-        c.rect(x0, 2, x0 + 18, 34, INK); c.rect(x0 + 1.4, 3.4, x0 + 16.6, 18, (255, 52, 48)); c.rect(x0 + 1.4, 3.4, x0 + 16.6, 8, (255, 140, 120)); c.rect(x0 + 1.4, 19, x0 + 16.6, 32.6, (255, 170, 60))
-    c.text("ONIKUMA 4x4", 80, 18, 15, (60, 54, 90), fit=100, bold=.014)
     c = cell("FRONT", 160, 32, (30, 28, 50))
     for x0 in (4, 120):
         c.rect(x0, 5, x0 + 36, 25, (150, 152, 176)); c.rect(x0 + 1.5, 6.5, x0 + 34.5, 23.5, (255, 246, 206)); c.rect(x0 + 1.5, 16, x0 + 34.5, 23.5, (240, 214, 150))

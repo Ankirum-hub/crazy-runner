@@ -7,12 +7,15 @@
 /* ---- meshes ------------------------------------------------------------------------ */
 static const struct { u8 src; Rgb paint; } INST[M_FAR] = {
     [M_HORIZON] = { SRC_HORIZON, { 0, 0, 0 } },  [M_WHEEL] = { SRC_WHEEL, { 0, 0, 0 } },
-    [M_POLICE] = { SRC_POLICE, { 255, 255, 255 } },
-    [M_SEDAN0] = { SRC_TAXI, { 238, 160, 44 } },     [M_SEDAN1] = { SRC_SEDAN, { 206, 212, 226 } },
-    [M_SEDAN2] = { SRC_HATCH, { 184, 54, 66 } },     [M_TRUCK0] = { SRC_TRUCK_A, { 44, 90, 190 } },
+    [M_POLICE] = { SRC_PATROL, { 255, 255, 255 } },
+    /* saloons, by how often they are seen */
+    [M_SEDAN0] = { SRC_ROYAL, { 240, 240, 244 } },       [M_SEDAN0 + 1] = { SRC_SENTINEL, { 40, 62, 122 } },
+    [M_SEDAN0 + 2] = { SRC_ARROW, { 46, 46, 58 } },      [M_SEDAN0 + 3] = { SRC_SENTINEL, { 170, 176, 188 } },
+    [M_SEDAN0 + 4] = { SRC_ROYAL_TAXI, { 238, 160, 44 } }, [M_SEDAN0 + 5] = { SRC_ARROW, { 236, 234, 230 } },
+    [M_SEDAN0 + 6] = { SRC_SENTINEL, { 150, 44, 52 } },
+    [M_TRUCK0] = { SRC_TRUCK_A, { 44, 90, 190 } },
     [M_TRUCK1] = { SRC_TRUCK_B, { 40, 136, 146 } },  [M_TRUCK2] = { SRC_TRUCK_C, { 118, 66, 142 } },
-    [M_RAMP] = { SRC_RAMP, { 255, 255, 255 } },      [M_PICKUP0] = { SRC_PICKUP, { 200, 50, 54 } },
-    [M_PICKUP1] = { SRC_PICKUP, { 56, 128, 92 } },   [M_PICKUP2] = { SRC_PICKUP, { 214, 166, 96 } },
+    [M_RAMP] = { SRC_RAMP, { 255, 255, 255 } },      [M_PICKUP] = { SRC_PICKUP, { 40, 40, 52 } },
     [M_COIN] = { SRC_COIN, { 0, 0, 0 } },            [M_TOWER_A] = { SRC_TOWER_A, { 0, 0, 0 } },
     [M_TOWER_B] = { SRC_TOWER_B, { 0, 0, 0 } },      [M_TOWER_C] = { SRC_TOWER_C, { 0, 0, 0 } },
     [M_TOWER_D] = { SRC_TOWER_D, { 0, 0, 0 } },      [M_TOWER_E] = { SRC_TOWER_E, { 0, 0, 0 } },
@@ -32,7 +35,7 @@ bool view_paint_step(const Game *g, int dir) {
     return true;
 }
 static const u8 FAR_SRC[SRC_COUNT] = { /* 0 = none */
-    [SRC_SEDAN] = SRC_SEDAN_FAR, [SRC_TAXI] = SRC_TAXI_FAR, [SRC_HATCH] = SRC_HATCH_FAR, [SRC_TRUCK_A] = SRC_TRUCK_A_FAR,
+    [SRC_ROYAL] = SRC_ROYAL_FAR, [SRC_ROYAL_TAXI] = SRC_ROYAL_TAXI_FAR, [SRC_ARROW] = SRC_ARROW_FAR, [SRC_SENTINEL] = SRC_SENTINEL_FAR, [SRC_TRUCK_A] = SRC_TRUCK_A_FAR,
     [SRC_TRUCK_B] = SRC_TRUCK_B_FAR, [SRC_TRUCK_C] = SRC_TRUCK_C_FAR, [SRC_RAMP] = SRC_RAMP_FAR, [SRC_PICKUP] = SRC_PICKUP_FAR,
     [SRC_COIN] = SRC_COIN_FAR, [SRC_LAMP] = SRC_LAMP_FAR, [SRC_SAKURA] = SRC_SAKURA_FAR,
 };
@@ -412,7 +415,7 @@ static void build_road(const Game *g, const Biome *b) {
         Pose p = PLAIN;
         p.yaw = 3.1415927f;
         float x = k & 1 ? 9.7f : 13.7f, e[3];
-        int mesh = k == 3 ? M_TRUCK1 : M_SEDAN0 + k % 3;
+        int mesh = k == 3 ? M_TRUCK1 : M_SEDAN0 + k % (M_SEDAN_LAST - M_SEDAN0 + 1);
         float hl = k == 3 ? 6.1f : 2.1f;
         add(mesh, s, x, 0, p);
         shadow(s, x, 0.03f, k == 3 ? 1.3f : 0.9f, hl, (Rgb){ 12, 10, 28 });
@@ -587,8 +590,8 @@ static void build_actors(const Game *g, const Biome *b) {
             up = 13 * f - 11 * f * f; x += dir * 9 * f;
             p.yaw = dir * f * 5; p.roll = dir * f * 7; p.pitch = f * 3;
         }
-        int base = o->type == OB_SEDAN ? M_SEDAN0 : o->type == OB_TRUCK ? M_TRUCK0 : M_PICKUP0;
-        add(o->type == OB_RAMP ? M_RAMP : base + o->color % 3, s, x, up, p);
+        int mesh = o->type == OB_SEDAN ? M_SEDAN0 + o->color % (M_SEDAN_LAST - M_SEDAN0 + 1) : o->type == OB_TRUCK ? M_TRUCK0 + o->color % 3 : o->type == OB_RAMP ? M_RAMP : M_PICKUP;
+        add(mesh, s, x, up, p);
         if (o->fly > 0) continue;
         if (s < 150) shadow(s, o->x, 0.035f, o->type == OB_SEDAN ? 0.95f : 1.35f, hl + 0.15f, SHADE);
         if (s - hl < 1) continue;
@@ -660,7 +663,7 @@ static void build_actors(const Game *g, const Biome *b) {
         bool left = (int)(g->state_time * 9) & 1; /* turning red lamps, as on Japanese patrol cars */
         Node m = sample(s - 0.55f);
         float c[3];
-        at(&m, x + (left ? -0.28f : 0.28f), 1.48f, c);
+        at(&m, x + (left ? -0.28f : 0.28f), 1.38f, c);
         glow(c, 1.15f, (Rgb){ 255, 40, 36 }, 255); glow(c, 0.42f, (Rgb){ 255, 200, 180 }, 255);
         layer = L_BEAM;
         lay(s - 4, s + 9, x + (left ? -5 : -1), x + (left ? 1 : 5), 0.05f, UV(POOL), (Rgb){ 255, 40, 36 }, 90, 2);

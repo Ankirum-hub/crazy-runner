@@ -7,8 +7,8 @@
 #include "../gen/meshes.h"
 
 typedef enum {
-    M_HORIZON, M_WHEEL, M_POLICE, M_SEDAN0, M_SEDAN1, M_SEDAN2, M_TRUCK0, M_TRUCK1, M_TRUCK2, M_RAMP,
-    M_PICKUP0, M_PICKUP1, M_PICKUP2, M_COIN, M_TOWER_A, M_TOWER_B, M_TOWER_C, M_TOWER_D, M_TOWER_E, M_TOWER_F,
+    M_HORIZON, M_WHEEL, M_POLICE, M_SEDAN0, M_SEDAN_LAST = M_SEDAN0 + 6, M_TRUCK0, M_TRUCK1, M_TRUCK2, M_RAMP,
+    M_PICKUP, M_COIN, M_TOWER_A, M_TOWER_B, M_TOWER_C, M_TOWER_D, M_TOWER_E, M_TOWER_F,
     M_LAMP, M_SIGN, M_SIGN2, M_OVERPASS, M_SAKURA,
     M_FAR,                    /* id + M_FAR: the simpler version drawn far away; the same mesh if there is none */
     M_COUNT = M_FAR * 2

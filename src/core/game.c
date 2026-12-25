@@ -16,7 +16,7 @@ float ramp_height(float local) { return 0.14f + (RAMP_H - 0.14f) * clampf((local
 static void add_ob(Game *g, int type, float s, int lane) {
     for (int i = 0; i < MAX_OB; i++)
         if (!g->ob[i].type) {
-            g->ob[i] = (Obstacle){ (u8)type, (u8)rng_int(&g->rng, 3), 0, s, lane_x(lane), 0 };
+            g->ob[i] = (Obstacle){ (u8)type, (u8)rng_int(&g->rng, 252), 0, s, lane_x(lane), 0 };
             return;
         }
 }

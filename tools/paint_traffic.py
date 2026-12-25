@@ -53,19 +53,18 @@ def both(c, w, fn):
 
 def rears():
     # ROYAL: one dark red band across the whole boot, the plate in the middle
-    c = cell("REAR_ROYAL", 192, 44, (232, 232, 240))
-    c.rect(0, 0, 192, 1.6, W); c.rect(0, 33, 192, 34.4, (150, 146, 172)); c.rect(0, 34.4, 192, 44, (206, 204, 218))
-    c.rect(3, 9, 189, 32, INK); c.rect(3, 9, 189, 10.2, (214, 218, 234))
+    c = cell("REAR_ROYAL", 192, 30, (24, 22, 38))
+    c.rect(0, 0, 192, 1.4, (222, 226, 240)); c.rect(0, 28.6, 192, 30, (150, 152, 172))
 
     def lamps(m):
-        a, b = m(5, 58); lens(c, a, 11, b, 30.5, DEEP, 9)
-        a, b = m(6, 38); lens(c, a, 11.6, b, 21.5, RED, 5)
-        a, b = m(6, 24); lens(c, a, 22, b, 30, AMBER)
-        a, b = m(40, 57); lens(c, a, 22, b, 30, (232, 214, 214))
+        a, b = m(2, 64); lens(c, a, 2, b, 28, DEEP, 10)
+        a, b = m(3, 42); lens(c, a, 2.6, b, 15, RED, 6)
+        a, b = m(3, 22); lens(c, a, 15.6, b, 27.4, AMBER)
+        a, b = m(23, 42); lens(c, a, 15.6, b, 27.4, RED, 3)
+        a, b = m(44, 62); lens(c, a, 15.6, b, 27.4, (236, 216, 216))
     both(c, 192, lamps)
-    c.rect(62, 11, 130, 31, (48, 46, 66)); plate(c, 96, 21, "55-12", w=20)
-    c.text("ROYAL", 27, 5.2, 4.6, (96, 80, 40), sx=1.5); c.text("TOTOCAT", 162, 5.2, 4.6, (70, 66, 92), sx=1.4)
-    c.poly([(91, 6.6), (89.5, 2.4), (93, 4.6), (96, 1.6), (99, 4.6), (102.5, 2.4), (101, 6.6)], (200, 156, 60))  # cat ears, not a crown
+    c.rect(66, 2, 126, 28, (48, 46, 66)); plate(c, 96, 17.6, "55-12", w=20, h=8)
+    c.text("TOTOCAT", 96, 5.2, 4.4, (226, 210, 160), sx=1.5)
     # ARROW: wide lamps with amber corners, black centre
     c = cell("REAR_ARROW", 192, 44, (60, 60, 74))
     c.rect(0, 0, 192, 33, (44, 44, 56)); c.rect(0, 0, 192, 1.4, (150, 152, 172)); c.rect(0, 33, 192, 44, (96, 98, 112)); c.rect(0, 33, 192, 34.2, INK)
@@ -175,7 +174,6 @@ def paint():
     side("SIDE_SENTINEL", (50, 82, 124), 8, (27, 31, (44, 42, 60), False))
 
     def cop(c):
-        c.rect(0, 23, 192, 48, (34, 34, 54)); c.rect(0, 22, 192, 23, INK); c.rect(0, 24.4, 192, 25.4, (84, 84, 116))
-        c.text("警視庁", 106, 32, 9, (236, 238, 248), bold=.014, fit=34)
+        c.rect(0, 22, 192, 23.4, INK); c.rect(0, 24.4, 192, 25.6, W)
     side("SIDE_PATROL", (52, 86, 128), 8, (23, 24, INK, False), cop)
     rears(); fronts(); wheels()

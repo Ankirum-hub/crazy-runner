@@ -2,11 +2,12 @@
 
 build_models.py calls build(tools, far) twice, for the near and the far versions. `tools` gives its helpers
 (model, T, C, PAINT, shadings). Saloons are 2.0 m long each way, 0.8 m wide, about 1.25 m high: the game's rules count on it."""
+import math
 
 
 def build(B, far):
     T, C, PAINT, MATTE, GLOSS, METAL, UNLIT = B.T, B.C, B.PAINT, B.MATTE, B.GLOSS, B.METAL, B.UNLIT
-    C.update(rubber=((40, 38, 54), MATTE), silver_low=((172, 170, 178), GLOSS), gun_low=((104, 106, 120), GLOSS), navy_low=((34, 34, 54), GLOSS),
+    C.update(rubber=((40, 38, 54), MATTE), silver_low=((158, 152, 150), GLOSS), gun_low=((104, 106, 120), GLOSS), navy_low=((34, 34, 54), GLOSS),
              pipe=((40, 40, 52), GLOSS), lens_yellow=((255, 208, 56), UNLIT))
 
     def colour(mat):
@@ -30,6 +31,32 @@ def build(B, far):
         s = 1 if z > 0 else -1
         m.panel([(-x, y0, z), (x, y0, z), (x, y1, z - s * lean), (-x, y1, z - s * lean)], T(cell, "z", -s * x * -1 if s < 0 else x, x if s < 0 else -x, y0, y1, col, cap), (0, 0, s))
 
+    def wheels(m, x, zs, r, w, cell, n=12):
+        """outer face and tread only: the rest is never seen"""
+        n = 8 if far else n
+        ring = [(math.cos(2 * math.pi * (k + .5) / n), math.sin(2 * math.pi * (k + .5) / n)) for k in range(n)]
+        for z in zs:
+            for s in (-1, 1):
+                a, b = s * (x + w), s * (x - w)
+                m.panel([(a, r + r * v, z + r * u) for u, v in ring], T(cell, "x", z - r, z + r, 0, 2 * r), (s, 0, 0))
+                for k in range(n):
+                    (u0, v0), (u1, v1) = ring[k], ring[(k + 1) % n]
+                    m.panel([(a, r + r * v0, z + r * u0), (a, r + r * v1, z + r * u1), (b, r + r * v1, z + r * u1), (b, r + r * v0, z + r * u0)],
+                            "tyre", (0, v0 + v1, u0 + u1))
+
+    def arches(m, zs, y, r0, r1, x0, x1, mat, n=7):
+        """flat flare with a lip, and the dark hole behind the wheel"""
+        if far:
+            return
+        for z in zs:
+            P = [(math.cos(a), math.sin(a)) for a in (math.pi * (k / n * 1.10 - .05) for k in range(n + 1))]
+            for s in (-1, 1):
+                ring = lambda x, r, q: (s * x, y + r * q[1], z + r * q[0])
+                m.panel([ring(x0 + .068, r0, q) for q in P], "black", (s, 0, 0))
+                for a, b in zip(P, P[1:]):
+                    m.panel([ring(x1, r0, a), ring(x1, r0, b), ring(x1, r1, b), ring(x1, r1, a)], mat, (s, 0, 0))
+                    m.panel([ring(x1, r1, a), ring(x1, r1, b), ring(x0, r1 + .02, b), ring(x0, r1 + .02, a)], mat, (s * .4, a[1] + b[1], a[0] + b[0]))
+
     def mirrors(m, y, z, mat, x=.72):
         for s in (-1, 1):
             m.box(*sorted((s * x, s * (x + .20))), y, y + .12, z, z + .13, mat, .016)
@@ -48,13 +75,12 @@ def build(B, far):
         body(m, [(-2.04, .75, .34, .80, .865), (-1.94, .80, .25, .855, .915), (-1.2, .81, .22, .865, .92), (.84, .81, .22, .835, .89),
                  (1.86, .795, .24, .765, .82), (2.03, .76, .30, .72, .765)], "SIDE_ROYAL", PAINT, PAINT if taxi else "silver_low", (.84, 1.9))
         m.cabin(-1.54, .88, -.92, .14, .715, .59, .885, 1.29, PAINT, [(.53, .92), (.17, .50)], rear=(.05, .95, .09, .90))
-        bumper(m, -2.15, .80, .23, .47, .22, "silver_low", "rubber")
-        bumper(m, 2.13, .80, .22, .45, .22, "silver_low", "rubber")
-        face(m, "REAR_ROYAL", .745, .475, .81, -2.056, -.0)
+        bumper(m, -2.12, .785, .24, .47, .20, "silver_low", "rubber")
+        bumper(m, 2.11, .785, .23, .45, .20, "silver_low", "rubber")
+        face(m, "REAR_ROYAL", .735, .53, .765, -2.052)
         face(m, "FRONT_ROYAL", .735, .47, .72, 2.045)
-        for z in (-1.24, 1.26):
-            m.arch(z, .29, .325, .375, .755, .832, PAINT, 7)
-        m.wheels(.76, (-1.24, 1.26), .29, .12, "WHEEL_ROYAL")
+        arches(m, (-1.24, 1.26), .29, .325, .372, .755, .834, PAINT)
+        wheels(m, .732, (-1.24, 1.26), .29, .10, "WHEEL_ROYAL")
         mirrors(m, .90, .52, PAINT if taxi else "white")
         if not far:
             for s in (-1, 1):  # chrome along the windows
@@ -70,15 +96,14 @@ def build(B, far):
         body(m, [(-2.06, .74, .33, .765, .825), (-1.94, .80, .24, .82, .88), (-1.2, .812, .21, .825, .88), (.90, .812, .21, .775, .83),
                  (1.84, .785, .22, .665, .715), (2.04, .72, .29, .60, .64)], cell, mat, low, (.90, 1.9))
         m.cabin(-1.66, 1.02, -.92, .12, .715, .565, .85, 1.225, mat, [(.52, .93), (.15, .49)], rear=(.04, .96, .07, .91), bevel=.035)
-        bumper(m, -2.17, .795, .20, .45, .22, low, "chrome")
-        bumper(m, 2.13, .775, .18, .42, .24, low, "chrome")
+        bumper(m, -2.14, .785, .21, .45, .20, low, "chrome")
+        bumper(m, 2.11, .765, .19, .42, .22, low, "chrome")
         m.sym(.75, .832, .13, .25, -.86, .86, low, .018)                                          # skirts
         m.box(-.72, .72, .885, .935, -2.10, -1.90, mat, .02, top=(.03, .0, .06))                  # boot spoiler
         face(m, "REAR_ARROW", .735, .455, .785, -2.076)
         face(m, "FRONT_ARROW", .70, .43, .60, 2.05)
-        for z in (-1.24, 1.26):
-            m.arch(z, .29, .325, .372, .755, .835, mat, 7)
-        m.wheels(.765, (-1.24, 1.26), .29, .12, "WHEEL_ARROW")
+        arches(m, (-1.24, 1.26), .29, .325, .368, .755, .836, mat)
+        wheels(m, .733, (-1.24, 1.26), .29, .10, "WHEEL_ARROW")
         mirrors(m, .855, .62, mat)
         if not far:
             m.cyl("z", .52, .19, -2.16, .055, .08, "black", 8, ink=0, side="chrome")
@@ -94,19 +119,18 @@ def build(B, far):
         body(m, [(-1.93, .75, .34, .82, .87), (-1.86, .785, .25, .845, .895), (-1.1, .79, .22, .845, .895), (.88, .79, .22, .81, .86),
                  (1.80, .775, .24, .735, .785), (1.92, .75, .30, .70, .74)], "SIDE_SENTINEL", PAINT, PAINT, (.88, 1.8))
         m.cabin(-1.36, .98, -1.02, .26, .705, .60, .865, 1.285, PAINT, [(.55, .92), (.12, .51)], rear=(.07, .93, .09, .88), bevel=.03)
-        bumper(m, -2.06, .80, .25, .46, .24, "rubber", None)
-        bumper(m, 2.04, .80, .24, .45, .24, "rubber", None)
+        bumper(m, -2.03, .79, .26, .46, .20, "rubber", None)
+        bumper(m, 2.02, .79, .25, .45, .20, "rubber", None)
         if not far:
-            m.sym(.52, .70, .315, .375, 2.03, 2.052, "orange", 0)
+            m.sym(.52, .70, .315, .375, 2.01, 2.032, "orange", 0)
         face(m, "REAR_SENTINEL", .735, .475, .815, -1.946, 0, PAINT, GLOSS)
         for s in (-1, 1):
             a, b = s * .50, s * .735
             m.panel([(a, .50, -1.956), (b, .50, -1.956), (b, .80, -1.956), (a, .80, -1.956)], T("LAMP_SENTINEL", "z", a, b, .50, .80, cap=UNLIT), (0, 0, -1))
         m.panel([(-.17, .50, -1.956), (.17, .50, -1.956), (.17, .67, -1.956), (-.17, .67, -1.956)], T("PLATE", "z", -.17, .17, .50, .67, cap=UNLIT), (0, 0, -1))
         face(m, "FRONT_SENTINEL", .73, .465, .70, 1.935)
-        for z in (-1.16, 1.20):
-            m.arch(z, .28, .315, .358, .74, .812, PAINT, 7)
-        m.wheels(.745, (-1.16, 1.20), .28, .11, "WHEEL_SENTINEL")
+        arches(m, (-1.16, 1.20), .28, .315, .356, .74, .814, PAINT)
+        wheels(m, .714, (-1.16, 1.20), .28, .10, "WHEEL_SENTINEL")
         mirrors(m, .875, .58, "rubber", .70)
         return m
 
@@ -126,19 +150,19 @@ def build(B, far):
         # roll bar: two hoops, stays down to the bed, four round lamps with yellow covers
         m.tube([(-1.02, 1.80, -.62), (-.86, 2.50, -.62), (.86, 2.50, -.62), (1.02, 1.80, -.62)], .06, "pipe", 6, .02)
         if not far:
-            m.tube([(-1.02, 1.80, -.86), (-.88, 2.42, -.78), (.88, 2.42, -.78), (1.02, 1.80, -.86)], .045, "pipe", 5, .012)
+            m.tube([(-1.02, 1.80, -.86), (-.88, 2.42, -.78), (.88, 2.42, -.78), (1.02, 1.80, -.86)], .045, "pipe", 4, 0)
         for s in (-1, 1):
-            m.tube([(s * .87, 2.46, -.66), (s * 1.02, 1.86, -1.70)], .045, "pipe", 5, .015)
+            m.tube([(s * .87, 2.46, -.66), (s * 1.02, 1.86, -1.70)], .045, "pipe", 4, .015)
         for x in (-.63, -.21, .21, .63):
-            m.cyl("z", x, 2.68, -.62, .155, .07, "lens_yellow", 10, ink=.022, side="black")
+            m.cyl("z", x, 2.68, -.62, .155, .07, "lens_yellow", 9, ink=.022, side="black")
         # tubular bumper with an orange plate, warning strip on the frame: this is the height to pass
         for y in (1.10, .97):
-            m.tube([(-1.16, y, -2.36), (-1.10, y, -2.58), (1.10, y, -2.58), (1.16, y, -2.36)], .05, "pipe", 5, .016)
+            m.tube([(-1.16, y, -2.36), (-1.10, y, -2.58), (1.10, y, -2.58), (1.16, y, -2.36)], .05, "pipe", 5, .016 if y > 1 else 0)
         m.panel([(-.19, .96, -2.64), (.19, .96, -2.64), (.19, 1.12, -2.64), (-.19, 1.12, -2.64)], T("PLATE_ORANGE", "z", -.19, .19, .96, 1.12, cap=UNLIT), (0, 0, -1))
         m.panel([(-1.02, .885, -2.33), (1.02, .885, -2.33), (1.02, .965, -2.33), (-1.02, .965, -2.33)], T("HAZARD", "z", -1.2, 1.2, .89, 1.07, cap=UNLIT), (0, 0, -1))
-        for y in (1.02, 1.36):  # bull bar
-            m.tube([(-1.06, y, 2.40), (-1.0, y, 2.62), (1.0, y, 2.62), (1.06, y, 2.40)], .045, "pipe", 5, .015)
-        m.wheels(1.24, (-1.50, 1.50), .62, .20, "WHEEL_TOTOCAT", 14)
+        for y in (1.07, 1.40):  # bull bar
+            m.tube([(-1.06, y, 2.40), (-1.0, y, 2.62), (1.0, y, 2.62), (1.06, y, 2.40)], .045, "pipe", 4, 0)
+        wheels(m, 1.24, (-1.50, 1.50), .62, .20, "WHEEL_TOTOCAT", 14)
         for z in (-1.5, 1.5):  # square arch flares, mud flaps
             m.sym(1.0, 1.42, 1.27, 1.36, z - .56, z + .56, "pipe", .018, top=(0, .10, .10))
             m.sym(1.08, 1.40, .52, 1.27, z - .74, z - .70, "black", .012)
