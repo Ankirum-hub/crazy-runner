@@ -448,7 +448,7 @@ int main(void) {
         if (frames == 0) { garage.coins = 6543; garage.letters = 3; garage.total = 48210; garage_open(&game); garage_act(&game, GA_SWAP); garage_act(&game, GA_SWAP); for (int i = 0; i < 3; i++) garage_act(&game, GA_OK); }
         if (++frames > 200) {
 #elif CR_SELFTEST == 4 /* the title screen, with a car and its livery on the bottom screen */
-        if (frames == 0) { garage.owned |= 1u << CAR_HORIZON33; garage_act(&game, GA_LEFT); garage_act(&game, GA_LIVERY); }
+        if (frames == 0) { garage.owned |= 1u << CAR_HORIZON33; garage_act(&game, GA_LEFT); garage.livery[game.car] = 1; }
         bot_drive(&game, &in);
         in.start = in.jump = false;
         if (++frames > 300) {
@@ -470,8 +470,8 @@ int main(void) {
             dump(SAVE_DIR "/bottom.raw", GFX_BOTTOM, GFX_LEFT, 320);
             FILE *f = fopen(SAVE_DIR "/stats.txt", "w");
             if (f) {
-                fprintf(f, "fps %.1f cpu %.2f ms gpu %.2f ms t %.1f items %d world %d glow %d cmd %.2f detail %.2f linear free %lu vram free %lu livery %d\n", fps, C3D_GetProcessingTime(),
-                        C3D_GetDrawingTime(), game.time, rl.n_item, rl.n[L_WORLD], rl.n[L_GLOW], cmd, view_detail, (unsigned long)linearSpaceFree(), (unsigned long)vramSpaceFree(), view_livery_loaded);
+                fprintf(f, "fps %.1f cpu %.2f ms gpu %.2f ms t %.1f items %d world %d glow %d cmd %.2f detail %.2f linear free %lu vram free %lu livery %d top %d bottom %d\n", fps, C3D_GetProcessingTime(),
+                        C3D_GetDrawingTime(), game.time, rl.n_item, rl.n[L_WORLD], rl.n[L_GLOW], cmd, view_detail, (unsigned long)linearSpaceFree(), (unsigned long)vramSpaceFree(), view_livery_loaded, rl.n_top, rl.n_bottom);
                 sound_report(f, SAVE_DIR "/sound.raw");
                 fclose(f);
             }

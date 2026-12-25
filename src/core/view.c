@@ -1257,18 +1257,18 @@ static void build_tools_bottom(const Game *g) {
     wrench(14, 38, 5);
     text("YOU HAVE", 116, 42, 2, LEFT, false, WHITE);
     snprintf(s, sizeof s, "%d", garage.wrenches); text(s, 226, 36, 4, LEFT, true, YELLOW);
-    text("AFTER A CRASH, A WRENCH REPAIRS", 116, 76, 1, LEFT, false, CYAN);
-    text("YOUR CAR AND THE RUN GOES ON.", 116, 88, 1, LEFT, false, CYAN);
-    text("TWO WAYS TO WIN ONE:", 116, 106, 1, LEFT, false, WHITE);
+    glyphs("AFTER A CRASH, A WRENCH REPAIRS", 116, 82, 1, false, CYAN); /* small texts without shadow: MAX_RECT */
+    glyphs("YOUR CAR AND THE RUN GOES ON.", 116, 95, 1, false, CYAN);
     for (int k = 0; k < LETTERS_LEN; k++) { /* what the road has given so far */
         const char one[2] = { LETTERS[k], 0 };
         bool have = k < garage.letters;
         rect(44 + k * 40, 130, 32, 28, INK, 255); rect(46 + k * 40, 132, 28, 24, have ? YELLOW : OFF, 255);
         glyphs(one, 53 + k * 40, 134, 3, false, have ? INK : PANEL);
     }
-    text("FIND THE LETTERS ON THE ROAD", BOT_W / 2, 163, 1, CENTER, false, WHITE);
-    snprintf(s, sizeof s, "OR REACH %d POINTS IN ALL, YOU HAVE %d", garage_next_milestone(), garage.total);
-    text(s, BOT_W / 2, 180, 1, CENTER, false, WHITE);
+    static const char *const FIND = "FREE ONE: FIND THE LETTERS ON THE ROAD";
+    glyphs(FIND, (BOT_W - text_w(FIND, 1)) / 2, 165, 1, false, WHITE);
+    snprintf(s, sizeof s, "OR SCORE %d IN ALL YOUR RUNS (%d)", garage_next_milestone(), garage.total);
+    glyphs(s, (BOT_W - text_w(s, 1)) / 2, 180, 1, false, WHITE);
     if (view_debug[0]) text(view_debug, 50, 28, 1, LEFT, false, YELLOW);
     button(GB_BACK_X, GB_BUTTON_Y, GB_BACK_W, GB_BUTTON_H, "B BACK", OFF, WHITE);
     snprintf(s, sizeof s, full ? "BOX IS FULL" : sure ? "A YES, BUY IT" : "A BUY %d", WRENCH_PRICE);

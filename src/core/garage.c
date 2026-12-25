@@ -273,7 +273,6 @@ int garage_touch(int x, int y) {
     if (in(x, y, GB_BACK_X, GB_BUTTON_Y, GB_BACK_W, GB_BUTTON_H)) return GA_BACK;
     return GA_NONE;
 }
-<<<<<<< HEAD
 int garage_touch_title(int x, int y) {
     static const int HOME[4] = { GA_LIVERY, GA_OPEN, GA_SWAP, GA_DRIVE };
     if (in(x, y, 0, GB_HOME_ARROW_Y, GB_ARROW_W, GB_ARROW_H)) return GA_LEFT;
@@ -283,7 +282,4 @@ int garage_touch_title(int x, int y) {
     return GA_NONE;
 }
 bool garage_touch_open(const Game *g, int x, int y) { return g->state == ST_DEAD && may_open(g) && in(x, y, GB_OPEN_X, GB_OPEN_Y, GB_OPEN_W, GB_OPEN_H); }
-=======
 bool garage_touch_repair(const Game *g, int x, int y) { return g->state == ST_DEAD && g->can_repair && in(x, y, GB_FIX_X, GB_FIX_Y, GB_FIX_W, GB_FIX_H); }
-bool garage_touch_open(const Game *g, int x, int y) { return may_open(g) && in(x, y, GB_OPEN_X, GB_OPEN_Y, GB_OPEN_W, GB_OPEN_H); }
->>>>>>> origin/main
