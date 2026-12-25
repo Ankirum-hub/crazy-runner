@@ -12,7 +12,9 @@ LIFT = .004      # metres over the paint, so the two never flicker
 def zone(cell, n):
     if cell.startswith(("SIDE_", "CAB_")):
         return ("right" if n[0] > 0 else "left") if abs(n[0]) > .3 else None
-    return {"BONNET": "bonnet", "ROOF": "roof", "GLASS_REAR": "rear"}.get(cell)
+    if cell == "PLAIN":
+        return "deck" if n[1] > .8 else None
+    return {"CABBACK": "rear", "BONNET": "bonnet", "ROOF": "roof", "GLASS_REAR": "rear"}.get(cell)
 
 
 def take(m, cell, n, corners):
@@ -25,6 +27,11 @@ def take(m, cell, n, corners):
 def build(m, art):
     """fills the empty model `art` from the faces taken from m"""
     flat = dict(right=lambda p: (p[2], -p[1]), left=lambda p: (-p[2], -p[1]), bonnet=lambda p: (-p[0], p[2]), roof=lambda p: (p[0], -p[2]), rear=lambda p: (p[0], -p[1]))
+    deck = [(z, c) for z, c in m.art if z == "deck"]
+    m.art = [q for q in m.art if q[0] != "deck"]
+    if not any(z == "roof" for z, _ in m.art):  # open car: the boot takes the picture of the rear window
+        m.art += [("rear", c) for _, c in deck if all(p[2] < -1.1 and p[1] > .7 for p, _, _ in c)]
+        flat["rear"] = lambda p: (p[0], -p[2])
     box = {}
     for z, c in m.art:
         for p, _, _ in c:

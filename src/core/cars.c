@@ -25,6 +25,6 @@ const Paint PAINTS[PAINT_COUNT] = { /* invented names */
 };
 
 const Livery LIVERIES[LIVERY_COUNT] = { /* invented characters, drawn by tools/liveries */
-    { "", "NO LIVERY", "" }, { "kurumi", "KURUMI", "TWIN TURBO" }, { "hinata", "HINATA", "SIDE DRIFT" },
+    { "", "NO LIVERY", "" }, { "kurumi", "KURUMI", "TWIN TURBO" }, { "koharu", "KOHARU", "SIDE DRIFT" },
     { "shiori", "SHIORI", "COLD START" }, { "lune", "LUNE", "NIGHT WITCH" }, { "momoka", "MOMOKA", "FULL SERVICE" },
 };

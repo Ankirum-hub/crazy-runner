@@ -209,7 +209,7 @@ def kurumi():
     return back, neck() + body, face + front
 
 
-def hinata():
+def koharu():
     """blonde side tail, mechanic: goggles on the head, overalls, red neckerchief"""
     P = ("#ffd84e", "#e39c22", "#fff6bd")
     red, rd = "#e8343f", "#a81a30"
@@ -334,7 +334,7 @@ def momoka():
 
 GIRLS = dict(
     kurumi=dict(name="KURUMI", tag="TWIN TURBO", jp="胡桃", col=("#ff3f8e", "#2a2638", "#ffd23c"), draw=kurumi),
-    hinata=dict(name="HINATA", tag="SIDE DRIFT", jp="陽向", col=("#e8343f", "#2f6fb8", "#ffd84e"), draw=hinata),
+    koharu=dict(name="KOHARU", tag="SIDE DRIFT", jp="小春", col=("#e8343f", "#2f6fb8", "#ffd84e"), draw=koharu),
     shiori=dict(name="SHIORI", tag="COLD START", jp="詩織", col=("#3f8f7a", "#23365e", "#e2703a"), draw=shiori),
     lune=dict(name="LUNE", tag="NIGHT WITCH", jp="月魔女", col=("#7a58c8", "#271a4c", "#ffd86b"), draw=lune),
     momoka=dict(name="MOMOKA", tag="FULL SERVICE", jp="桃花", col=("#ff6fa5", "#25b6a4", "#ffffff"), draw=momoka),

@@ -3,7 +3,7 @@ import sys, os
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import girls, render
-TILT = dict(kurumi=-4, hinata=5, shiori=0, lune=4, momoka=-5)
+TILT = dict(kurumi=-4, koharu=5, shiori=0, lune=4, momoka=-5)
 s = ""
 for n, (k, g) in enumerate(girls.GIRLS.items()):
     x = 20 + n * 380

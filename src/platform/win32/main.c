@@ -160,8 +160,8 @@ static bool open_window(HINSTANCE inst, bool hidden) {
 /* ---- pictures: PNG files placed in the program, read by Windows itself (GDI+) ---- */
 #define EMBED(name, file) __asm__(".section .rdata,\"dr\"\n.balign 16\n.globl " #name "\n" #name ":\n.incbin \"src/gen/" file "\"\n.globl " \
                                   #name "_end\n" #name "_end:\n.byte 0\n.text\n"); extern const u8 name[], name##_end[]
-EMBED(png_atlas, "atlas.png"); EMBED(png_sky, "sky.png"); EMBED(png_road, "road.png"); EMBED(png_matcap, "matcap.png");
-EMBED(png_kurumi, "livery_kurumi.png"); EMBED(png_hinata, "livery_hinata.png"); EMBED(png_shiori, "livery_shiori.png");
+EMBED(png_atlas, "atlas.png"); EMBED(png_sky, "sky.png"); EMBED(png_road, "road.png"); EMBED(png_matcap, "matcap.png"); EMBED(png_cars, "cars.png");
+EMBED(png_kurumi, "livery_kurumi.png"); EMBED(png_koharu, "livery_koharu.png"); EMBED(png_shiori, "livery_shiori.png");
 EMBED(png_lune, "livery_lune.png"); EMBED(png_momoka, "livery_momoka.png");
 typedef struct { UINT version; void *callback; BOOL a, b; } GpStart;
 typedef struct { UINT w, h; INT stride, format; void *px; UINT_PTR reserved; } GpData;
@@ -189,7 +189,7 @@ static bool load_picture(int id, const u8 *data, const u8 *end, bool repeat, boo
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, id == TEX_ROAD ? GL_REPEAT : 0x812F);
     if (mips) {
         glTexParameteri(GL_TEXTURE_2D, 0x8191 /* GENERATE_MIPMAP */, 1);
-        glTexParameteri(GL_TEXTURE_2D, 0x813D /* MAX_LEVEL */, id == TEX_ATLAS ? 3 : 8);
+        glTexParameteri(GL_TEXTURE_2D, 0x813D /* MAX_LEVEL */, id == TEX_ATLAS || id == TEX_CARS ? 3 : 8);
         glTexParameterf(GL_TEXTURE_2D, 0x84FE /* MAX_ANISOTROPY */, 8);
     }
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, (GLsizei)w, (GLsizei)h, 0, 0x80E1 /* BGRA */, GL_UNSIGNED_BYTE, d.px);
@@ -201,7 +201,7 @@ static void load_livery(void) { /* see view_livery */
     int want = view_livery(&game);
     static int failed;
     if (!want || want == view_livery_loaded || want == failed) return;
-    static const struct { const u8 *a, *b; } P[LIVERY_COUNT] = { { 0, 0 }, { png_kurumi, png_kurumi_end }, { png_hinata, png_hinata_end },
+    static const struct { const u8 *a, *b; } P[LIVERY_COUNT] = { { 0, 0 }, { png_kurumi, png_kurumi_end }, { png_koharu, png_koharu_end },
         { png_shiori, png_shiori_end }, { png_lune, png_lune_end }, { png_momoka, png_momoka_end } };
     if (load_picture(TEX_LIVERY, P[want].a, P[want].b, false, true)) view_livery_loaded = want;
     else { view_livery_loaded = 0; failed = want; }
@@ -278,7 +278,8 @@ static bool graphics_init(void) {
     if (GdiplusStartup(&token, &start, NULL)) return false;
     glGenTextures(TEX_COUNT, tex);
     bool ok = load_picture(TEX_ATLAS, png_atlas, png_atlas_end, false, true) && load_picture(TEX_SKY, png_sky, png_sky_end, true, false) &&
-              load_picture(TEX_ROAD, png_road, png_road_end, true, true) && load_picture(TEX_MATCAP, png_matcap, png_matcap_end, false, false);
+              load_picture(TEX_ROAD, png_road, png_road_end, true, true) && load_picture(TEX_MATCAP, png_matcap, png_matcap_end, false, false) &&
+              load_picture(TEX_CARS, png_cars, png_cars_end, false, true);
     glActiveTexture(0x84C1); glBindTexture(GL_TEXTURE_2D, tex[TEX_MATCAP]); glActiveTexture(0x84C0);
     return ok;
 }
@@ -317,20 +318,18 @@ static void draw_layer(int l) {
 static void draw_items(void) {
     const float N = 0.47f / 4 / 127, V = 0.47f / 127, k = 1.0f / (rl.fog_far - rl.fog_near);
     set_mode(true, true, false);
-    glBindTexture(GL_TEXTURE_2D, tex[TEX_ATLAS]);
     glEnable(GL_CULL_FACE); glFrontFace(GL_CCW); glCullFace(GL_BACK);
     for (int i = 0; i < rl.n_item; i++) {
         const Item *it = &rl.item[i];
         const Mesh *m = view_mesh(it->mesh);
         bool art = it->mesh >= M_ART && it->mesh <= M_ART_LAST;
-        if (art) glBindTexture(GL_TEXTURE_2D, tex[TEX_LIVERY]);
         set_model(&it->m);
         pointers(mesh_v[it->mesh]);
+        glBindTexture(GL_TEXTURE_2D, tex[art ? TEX_LIVERY : m->cars ? TEX_CARS : TEX_ATLAS]);
         glUniform4f(u_nx, it->nx[0] * N, it->nx[1] * N, it->nx[2] * N, 0);
         glUniform4f(u_ny, it->ny[0] * V, it->ny[1] * V, it->ny[2] * V, 0);
         glUniform4f(u_light, it->light[0], it->light[1], it->light[2], 0);
         glDrawElements(GL_TRIANGLES, m->ni, GL_UNSIGNED_SHORT, m->i);
-        if (art) glBindTexture(GL_TEXTURE_2D, tex[TEX_ATLAS]);
         if (it->outline <= 0) continue;
         glUniform4f(u_fogp, -rl.fog_near * k, k, 1, it->outline / (127 * 62));
         glUniform4f(u_cap, 0, 0.875f, 0, 0);
@@ -457,6 +456,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
         if (getenv("CR_LIVERY")) memset(garage.livery, atoi(getenv("CR_LIVERY")) % LIVERY_COUNT, sizeof garage.livery); /* tests */
         game_init(&game, seed, 12345);
         if (steps >= 0) game_start(&game, seed, false);
+        if (getenv("CR_CAR")) game.car = atoi(getenv("CR_CAR")) % CAR_COUNT; /* tests: which car drives */
         for (int i = 0; i < abs(steps); i++) { Input in; bot_drive(&game, &in); if (steps < 0) in.jump = false; game_step(&game, &in); }
         if (__argc >= 7 && atoi(__argv[5])) { /* then run on until one of these events, plus some steps */
             u32 mask = (u32)atoi(__argv[5]);

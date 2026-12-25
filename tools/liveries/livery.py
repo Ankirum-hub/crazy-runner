@@ -8,8 +8,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 SIZE = 512
 AREA = dict(right=(0, 0, 512, 96), left=(0, 96, 512, 96), bonnet=(0, 192, 256, 192), roof=(256, 192, 256, 192), rear=(0, 384, 256, 80), icon=(384, 384, 128, 128))
-TILT = dict(kurumi=-4, hinata=5, shiori=0, lune=4, momoka=-5)
-TOP = dict(kurumi=-112, hinata=-112, shiori=-108, lune=-190, momoka=-128)  # top of the drawing
+TILT = dict(kurumi=-4, koharu=5, shiori=0, lune=4, momoka=-5)
+TOP = dict(kurumi=-112, koharu=-112, shiori=-108, lune=-190, momoka=-128)  # top of the drawing
 
 
 def slab(x, w, h, lean, col, y=0):
