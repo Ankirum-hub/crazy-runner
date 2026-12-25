@@ -296,21 +296,19 @@ def build(model, T, C):
     rings(k, [HEAD[0], HEAD[2], HEAD[4], HEAD[6]], skin, 10, 0, 80)
     lift(k, 0, .35)
     sh = Hair(-.12, .44)
-    # The side the player sees while driving, a few pixels tall: a round, shiny head, a first layer of locks that ends at
-    # the neck, then a second one close to the back. Few black lines: at that size they would turn into stripes.
-    rings(k, [(.20, .156, .140, -.020), (.31, .172, .172, -.008), (.39, .132, .134, -.004), (.445, .045, .050, -.004)], sh, 12, .028, 80)
-    curtain(k, 12, [(0, .150, .150, -.018, 1.20), (.42, .164, .150, -.040, 1.40), (.72, .184, .124, -.084, 1.66), (1, .196, .100, -.118, 1.78)],
-            [-.24, -.46, -.30, -.40], Hair(-.62, .40, 5, tone=.80), ink=.026)
-    curtain(k, 10, [(0, .085, .098, -.012, 1.10), (.16, .162, .172, -.012, 1.10), (.40, .188, .198, -.018, 1.18), (.72, .180, .182, -.030, 1.34), (1, .184, .166, -.046, 1.46)],
-            [.10, -.09, .05, -.05], Hair(-.16, .46, 5, tone=1.08), ink=.022, top=.428)
-    for j in range(5):                # partings, and shine between them
-        a = math.pi + (j - 2) * .52
-        strand(k, [(math.pi + (j - 2) * .36, .385, .02, .012), (a, .25, (.08, .12, .08, .11, .08)[j], .020), (a + (.05, -.05)[j % 2], .05, .008, .026)],
-               Hair(-.16, .46, 5, tone=(.80, 1.25)[j % 2]), .010, 0)
-    for s in (-1, 1):                 # a few loose locks on both sides
-        for y, w, out, end, back, tone in ((.04, .034, .232, -.10, -.15, 1.0), (-.10, .036, .238, -.29, -.17, .88)):
-            lock(k, [(s * .130, y + .06, w * .8, -.09), (s * .176, y + .01, w, -.11), (s * (out + .18) / 2, (y + end) / 2 - .01, w * .7, -.13), (s * out, end + (.03 if s > 0 else 0), .003, back)],
-                 Hair(-.50, .30, 5, tone=tone), 0, .030, .022)
+    # The side the player sees while driving, a few pixels tall: sleek hair in one smooth sheet that narrows down to the
+    # middle of the back, a band of shine, a few thin partings. No black lines inside: at that size they turn into stripes.
+    rings(k, [(.20, .150, .130, -.014), (.31, .164, .160, -.004), (.39, .124, .122, 0), (.445, .045, .050, -.004)], sh, 12, .028, 80)
+    n0 = len(k.v)
+    curtain(k, 14, [(0, .085, .098, -.012, 1.10), (.05, .134, .146, -.012, 1.10), (.12, .168, .180, -.013, 1.10), (.24, .188, .199, -.017, 1.14), (.42, .180, .186, -.028, 1.26),
+                    (.62, .168, .152, -.052, 1.44), (.84, .166, .122, -.082, 1.60), (1, .146, .100, -.098, 1.70)],
+            [-.30, -.36, -.35, -.41, -.39, -.45, -.42, -.48, -.42, -.45, -.39, -.41, -.35, -.36, -.30], Hair(-.62, .44, 7, tone=.96), ink=.024, top=.428)
+    for j in range(6):
+        a = math.pi + (j - 2.5) * .40
+        up = lambda y: .006 - .030 * max(0, .06 - y) / .4
+        strand(k, [(math.pi + (j - 2.5) * .30, .37, .012, .010), (a, .22, .030, .008), (a, .02, .034, up(.02)), (a + (.03, -.03)[j % 2], (-.16, -.24, -.20)[j % 3], .006, up(-.2))],
+               Hair(-.62, .44, 7, tone=(.80, 1.10)[j % 2]), .010, 0)
+    lift(k, n0, .8)
     n0 = len(k.v)
     for P in ([(-.02, .41, .025), (.08, .34, .055), (.168, .21, .004)], [(-.035, .42, .025), (-.115, .32, .055), (-.166, .13, .004)], [(-.04, .40, .02), (-.02, .28, .03), (.014, .14, .003)]):
         lock(k, P, sh, .016, .026, 0)
