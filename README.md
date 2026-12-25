@@ -1,8 +1,8 @@
 # Crazy Runner
 
 Course sans fin sur une autoroute japonaise des années 90, en cel-shading, pour New 3DS et Windows
-(portage PSP envisagé). Sept voitures à collectionner, une route générée à l'infini, quatre
-types d'obstacles, des pièces et la police.
+(portage PSP envisagé). Huit voitures à collectionner, une route générée à l'infini, un trafic
+de vingt véhicules, des pièces et la police.
 
 ![Tokyo de nuit](docs/preview/night.png)
 
@@ -24,9 +24,13 @@ Windows : F11 pour le plein écran. 3DS : SELECT affiche les images par seconde 
 l'écran titre pour quitter.
 
 - **Camion** : à éviter, ou à prendre par le toit.
-- **Voiture** : saute par-dessus. Retomber sur son toit fait rebondir (+50).
+- **Voiture** : saute par-dessus. Retomber sur son toit fait rebondir (+50). L'ARROW violette ou rose des bosozoku zigzague entre deux voies.
 - **Camion à rampe** : roule dessus pour décoller et passer de toit en toit. Les pièces y valent double.
+- **Dépanneuse TANAKA RESCUE** : un petit tremplin, juste assez haut pour atteindre le toit du camion suivant.
 - **Pick-up** : aplatis-toi pour passer dessous.
+- **Citerne ANKI** : son toit rond glisse et te pousse sur le côté. **Car NATSUMI TOUR** : le plus long toit.
+- **NATSUMI CARGO** : le camion de déménagement perd ses cartons. En toucher un ralentit et attire la police, sans finir la partie.
+- **Camionnette de patates douces** : on l'entend avant de la voir ; elle sème des pièces, mais elle est trop haute pour être sautée.
 - **Convoi** : après une rampe, les toits de camions se suivent en quinconce. Change de toit par le côté ou
   saute les trous ; la troisième voie reste toujours libre au sol.
 - **Radio** : six stations (city pop, eurobeat, jungle, jazz, classique, J-pop) et leurs animateurs japonais, une station « MY MUSIC » pour tes propres morceaux, et la position « off ». La station choisie est gardée.
@@ -51,6 +55,7 @@ Haut et Bas sa couleur, A achète (avec confirmation) ou choisit, START démarre
 | TANAKA Bite | 5 | 2 | 2 | 1 500 |
 | NATSUMI Matata | 5 | 3 | 2 | 2 000 |
 | ANKI Horizon 32 | 4 | 3 | 3 | 3 000 |
+| ANKI Horizon 33 500L | 5 | 5 | 5 | 100 000 |
 
 3 est la conduite de l'Horizon 31. Le robot gagne environ 200 pièces en 1 minute et 520 en 2 minutes (`tests/earnings.c`).
 Le score ne dépend pas de la qualité « pièces ». Ajouter une voiture : un nom dans `CarId`, une ligne dans `src/core/cars.c` et une ligne
@@ -113,6 +118,8 @@ Rosalina (L + bas + SELECT), puis « Miscellaneous options », puis « Dump DSP 
 - `src/core/audio.c` : radio, moteur, sirène et bruitages, sans code propre à une machine. `src/platform/n3ds/sound.c`
   le branche sur la 3DS. Windows n'a pas encore de son.
 - `src/gen` : modèles et textures exportés par `tools/build_models.py`. Ne pas modifier à la main.
+- `tools/traffic_models.py`, `tools/paint_traffic.py` : les véhicules du trafic. Leurs dimensions et leur comportement sont dans
+  `obstacle_shape` et `spawn_special` (`src/core/game.c`), leur aspect dans `LOOK` (`src/core/view.c`).
 - `tests` : `test_core.c`, `shots.ps1` (captures Windows), `models.ps1` (un modèle seul), `gpu_cost.c` (travail demandé
   à la puce graphique de la 3DS, que l'émulateur ne montre pas), `emu3ds.ps1` (essai dans Azahar).
 

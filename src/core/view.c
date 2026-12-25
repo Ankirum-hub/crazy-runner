@@ -1173,9 +1173,9 @@ static void build_garage_bottom(const Game *g) {
 void view_build(const Game *g, RenderList *rl, const char *start_label) {
     const Biome *b = bio = &TOKYO_NIGHT;
     out = rl;
+    rl->focus = FOCUS;
     memset(rl->n, 0, sizeof rl->n);
     rl->n_item = rl->n_top = rl->n_bottom = 0;
-    rl->focus = FOCUS;
     rl->fog = b->fog; rl->clear = (Rgb){ 91, 63, 91 }; rl->fog_near = 45; rl->fog_far = 236;
     if (g->state == ST_GARAGE) {
         open_stage();
