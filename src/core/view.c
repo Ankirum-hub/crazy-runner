@@ -628,7 +628,7 @@ static void build_actors(const Game *g, const Biome *b) {
     bool blink = g->invuln > 0 && g->state == ST_PLAY && ((int)(g->invuln * 20) & 1);
     shadow(0, g->x, g->support + 0.045f, 0.95f * p.sx, 2.2f, SHADE);
     layer = L_BEAM; /* headlights on the road */
-    if (g->state != ST_DEAD) lay(2.0f, 26, g->x - 3.6f + g->yaw * 5, g->x + 3.6f + g->yaw * 5, g->support + 0.05f, UV(BEAM), HEAD, 88, 5);
+    if (g->state != ST_DEAD) lay(1.9f, 30, g->x - 3.2f + g->yaw * 5, g->x + 3.2f + g->yaw * 5, g->support + 0.05f, UV(BEAM), HEAD, 150, 5);
     Item *car = blink ? NULL : add(M_HORIZON, 0, g->x, g->y, p);
     if (car) {
         Mat34 m = car->m;

@@ -636,10 +636,14 @@ def effects():
     for r, a in ((31, .34), (24, .36), (15, .4)):
         c.ell(32, 32, r, r, W, a)
     c = cell("BEAM", 64, 128, W, 0)
-    for w, a, h in ((31, .22, 0), (24, .26, 16), (16, .3, 34)):
-        c.poly([(28, 128), (36, 128), (32 + w, h + 12), (32 + w * .7, h + 2), (32 - w * .7, h + 2), (32 - w, h + 12)], W, a)
-    b = np.linspace(0, 1, 128 * SS)[:, None]
-    c.px[..., 3] *= b ** .8
+    # two lamps: each throws a soft cone that widens and fades; they meet in front of the car. y = 0 is far away
+    X, Y = np.meshgrid((np.arange(64 * SS) + .5) / SS, 1 - (np.arange(128 * SS) + .5) / SS / 128)
+    light = np.zeros(X.shape, np.float32)
+    for x0, x1 in ((23, 19), (41, 45)):
+        half = 3 + 14 * Y ** .8
+        d = np.abs(X - (x0 + (x1 - x0) * Y)) / half
+        light += np.clip(1 - d ** 2, 0, 1) ** 1.5 * np.clip(Y / .10, 0, 1) * np.clip((1 - Y) / .75, 0, 1) ** 1.2
+    c.px[..., 3] = np.clip(light * .8, 0, 1)
     c = cell("SHADOW", 48, 96, W, 0)
     for k in range(5):
         i = k * 1.5
