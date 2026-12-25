@@ -283,7 +283,7 @@ static bool garage_input(u32 kd) {
         return true;
     }
     int a = kd & KEY_LEFT ? GA_LEFT : kd & KEY_RIGHT ? GA_RIGHT : kd & KEY_UP ? GA_PAINT_PREV : kd & KEY_DOWN ? GA_PAINT_NEXT :
-            kd & KEY_A ? GA_OK : kd & (KEY_B | KEY_X) ? GA_BACK : kd & KEY_START ? GA_DRIVE : kd & KEY_Y ? GA_LIVERY : kd & KEY_TOUCH ? garage_touch(t.px, t.py) : GA_NONE;
+            kd & KEY_A ? GA_OK : kd & KEY_B ? GA_BACK : kd & KEY_X ? GA_SWAP : kd & KEY_START ? GA_DRIVE : kd & KEY_Y ? GA_LIVERY : kd & KEY_TOUCH ? garage_touch(t.px, t.py) : GA_NONE;
     garage_done(garage_act(&game, a));
     return true;
 }
@@ -420,7 +420,10 @@ int main(void) {
 
 #ifdef CR_SELFTEST
         static int frames;
-#if CR_SELFTEST == 2 /* the garage instead of the road */
+#if CR_SELFTEST == 3 /* the wardrobe */
+        if (frames == 0) { garage.coins = 1234; garage_open(&game); garage_act(&game, GA_SWAP); garage_act(&game, GA_RIGHT); garage_act(&game, GA_OK); }
+        if (++frames > 200) {
+#elif CR_SELFTEST == 2 /* the garage instead of the road */
         if (frames == 0) { garage.coins = 1234; garage_open(&game); garage_act(&game, GA_RIGHT); garage_act(&game, GA_RIGHT); garage_act(&game, GA_LIVERY); garage_act(&game, GA_OK); }
         if (++frames > 300) {
 #else

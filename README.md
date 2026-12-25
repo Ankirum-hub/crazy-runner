@@ -61,6 +61,12 @@ Haut et Bas sa couleur, A achète (avec confirmation) ou choisit, START démarre
 Le score ne dépend pas de la qualité « pièces ». Ajouter une voiture : un nom dans `CarId`, une ligne dans `src/core/cars.c` et une ligne
 dans `CAR_LOOK` (`src/core/view.c`). Sauvegarde : `garage.txt`, à côté de `best.txt`.
 
+![Garde-robe](docs/preview/wardrobe.png)
+
+X passe des voitures à la garde-robe de Hinata et retour. A achète (avec confirmation) ou lui fait porter la tenue ; essayer est gratuit.
+Tenues : uniforme (offert), office lady 500, street racer 1 000, maid 2 000, hakama 3 500, idol 6 000, designer 10 000, princess 20 000.
+Ajouter une tenue : un nom dans `OutfitId`, une ligne dans `src/core/outfits.c`, et son modèle dans `src/core/view.c`.
+
 ## Installer sur 3DS
 
 | Avec icône sur le menu HOME (`.cia`) | Pour le Homebrew Launcher (`.3dsx`) |

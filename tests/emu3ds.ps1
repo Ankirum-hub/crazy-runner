@@ -1,9 +1,11 @@
-# Runs the 3DS self-test build in Azahar and turns the dumped screens into build\3ds_*.png. -Test 1: the bot drives, 2: the garage
+# Runs the 3DS self-test build in Azahar and turns the dumped screens into build\3ds_*.png. -Test 1: the bot drives, 2: the garage, 3: the wardrobe
 param([int]$Test = 1)
 $root = Split-Path $PSScriptRoot -Parent
 $az = if ($env:AZAHAR) { $env:AZAHAR } else { "$env:USERPROFILE\CrazyRunnerTools\azahar\azahar-windows-msvc-2127.1.1" }
 $dir = "$root/src/platform/n3ds" -replace '\\', '/'
+Remove-Item "$root\src\platform\n3ds\selftest.3dsx", "$root\src\platform\n3ds\selftest.elf" -ErrorAction SilentlyContinue # never test an older program
 & C:\devkitPro\msys2\usr\bin\bash.exe -lc "export DEVKITPRO=/opt/devkitpro DEVKITARM=/opt/devkitpro/devkitARM; cd '$dir' && make -j8 TARGET=selftest BUILD=build_selftest$Test SELFTEST=$Test" | Select-String 'warning|error|built'
+if (-not (Test-Path "$root\src\platform\n3ds\selftest.3dsx")) { "FAILED: the 3DS build"; exit 1 }
 New-Item -ItemType Directory -Force "$az\user" | Out-Null
 $out = "$az\user\sdmc\3ds\CrazyRunner"
 Remove-Item "$out\stats.txt" -ErrorAction SilentlyContinue

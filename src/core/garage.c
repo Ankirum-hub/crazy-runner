@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 
-Garage garage = { .owned = 1 };
+Garage garage = { .owned = 1, .clothes = 1 };
 #define COINS_MAX 9999999
 
 /* ---- save file: one word and its values per line; unknown lines are skipped. It is written under another name
@@ -11,9 +11,13 @@ static int car_of(const char *key) {
     for (int i = 0; i < CAR_COUNT; i++) if (!strcmp(CARS[i].key, key)) return i;
     return -1;
 }
+static int outfit_of(const char *key) {
+    for (int i = 0; i < OUTFIT_COUNT; i++) if (!strcmp(OUTFITS[i].key, key)) return i;
+    return -1;
+}
 static void reset(void) {
     memset(&garage, 0, sizeof garage);
-    garage.owned = 1;
+    garage.owned = garage.clothes = 1;
     for (int i = 0; i < CAR_COUNT; i++) garage.paint[i] = CARS[i].paint;
 }
 static bool read_file(const char *path) {
@@ -32,11 +36,15 @@ static bool read_file(const char *path) {
             if (a) garage.owned |= 1u << i;
             if (b >= 0 && b < PAINT_COUNT) garage.paint[i] = (u8)b;
             if (c >= 0 && c < LIVERY_COUNT) garage.livery[i] = (u8)c;
-        } else if (!strncmp(line, "end", 3)) complete = true;
+        } else if (sscanf(line, "wear %31s", key) == 1) { if ((a = outfit_of(key)) >= 0) garage.outfit = a; }
+        else if (sscanf(line, "outfit %31s", key) == 1) { if ((a = outfit_of(key)) >= 0) garage.clothes |= 1u << a; }
+        else if (!strncmp(line, "end", 3)) complete = true;
     }
     fclose(f);
     if (!garage_owns(garage.car)) garage.car = 0;
     garage.shown = garage.car;
+    if (!garage_has_outfit(garage.outfit)) garage.outfit = 0;
+    garage.tried = garage.outfit;
     return complete;
 }
 void garage_load(const char *dir, int legacy_paint) {
@@ -56,6 +64,8 @@ bool garage_save(const char *dir) {
     if (!f) return false;
     fprintf(f, "coins %d\ndrive %s\n", garage.coins, CARS[garage.car].key);
     for (int i = 0; i < CAR_COUNT; i++) fprintf(f, "car %s %d %d %d\n", CARS[i].key, garage_owns(i), garage.paint[i], garage.livery[i]);
+    fprintf(f, "wear %s\n", OUTFITS[garage.outfit].key); /* versions without a wardrobe skip these lines */
+    for (int i = 0; i < OUTFIT_COUNT; i++) if (garage_has_outfit(i)) fprintf(f, "outfit %s\n", OUTFITS[i].key);
     fprintf(f, "end\n");
     bool ok = !ferror(f);
     ok = !fclose(f) && ok;
@@ -76,21 +86,58 @@ static void note(const Game *g, GarageNote n, float seconds) { garage.note = n; 
 GarageNote garage_note(const Game *g) { return g->state_time < garage.note_until ? garage.note : NOTE_NONE; }
 static void show(const Game *g, int car) { garage.shown = car; garage.shown_at = g->state_time; garage.note = NOTE_NONE; }
 
+static void try_on(const Game *g, int o) { garage.tried = o; garage.shown_at = g->state_time; garage.note = NOTE_NONE; }
+int garage_outfit(void) { return garage.wardrobe ? garage.tried : garage.outfit; }
+/* Asks once, then pays. True when the thing now belongs to the player. */
+static bool buy(Game *g, int price) {
+    if (garage.coins < price) { note(g, NOTE_POOR, 2.5f); g->ui_events |= EV_POWER_END; return false; }
+    if (garage_note(g) != NOTE_SURE) { note(g, NOTE_SURE, 6); g->ui_events |= EV_FLAT; return false; }
+    garage.coins -= price;
+    note(g, NOTE_BOUGHT, 2.5f);
+    g->ui_events |= EV_POWER;
+    return true;
+}
+
 static bool may_open(const Game *g) { return g->state == ST_TITLE || (g->state == ST_DEAD && g->state_time > 1); }
 bool garage_open(Game *g) {
     if (!may_open(g)) return false;
     garage_bank(g);
     g->state = ST_GARAGE;
     g->state_time = 0;
+    garage.wardrobe = false;
     show(g, garage.car);
     return true;
+}
+static int wardrobe_act(Game *g, int action) {
+    int o = garage.tried;
+    switch (action) {
+    case GA_LEFT: try_on(g, (o + OUTFIT_COUNT - 1) % OUTFIT_COUNT); g->ui_events |= EV_FLAT; return 0;
+    case GA_RIGHT: try_on(g, (o + 1) % OUTFIT_COUNT); g->ui_events |= EV_FLAT; return 0;
+    case GA_PAINT_PREV: case GA_PAINT_NEXT: /* up and down: the other row of the same column */
+        try_on(g, (o + (action == GA_PAINT_NEXT ? 2 : OUTFIT_COUNT - 2)) % OUTFIT_COUNT); g->ui_events |= EV_FLAT; return 0;
+    case GA_OK:
+        if (garage_has_outfit(o)) g->ui_events |= EV_COIN;
+        else if (buy(g, OUTFITS[o].price)) garage.clothes |= 1u << o;
+        else return 0;
+        garage.outfit = o;
+        return GR_SAVE;
+    case GA_BACK: case GA_SWAP:
+        garage.wardrobe = false;
+        show(g, garage.shown);
+        return 0;
+    default:
+        if (action >= GA_OUTFIT && action < GA_OUTFIT + OUTFIT_COUNT && action - GA_OUTFIT != o) { try_on(g, action - GA_OUTFIT); g->ui_events |= EV_FLAT; }
+        return 0;
+    }
 }
 int garage_act(Game *g, int action) {
     int c = garage.shown;
     if (g->state != ST_GARAGE) return 0;
     if (action != GA_NONE && action != GA_OK && garage.note == NOTE_SURE) garage.note = NOTE_NONE; /* no accidental purchase */
+    if (garage.wardrobe && action != GA_DRIVE) return wardrobe_act(g, action);
     switch (action) {
     case GA_NONE: return 0;
+    case GA_SWAP: garage.wardrobe = true; try_on(g, garage.outfit); g->ui_events |= EV_FLAT; return 0;
     case GA_LEFT: show(g, (c + CAR_COUNT - 1) % CAR_COUNT); g->ui_events |= EV_FLAT; return 0;
     case GA_RIGHT: show(g, (c + 1) % CAR_COUNT); g->ui_events |= EV_FLAT; return 0;
     case GA_PAINT_PREV: garage.paint[c] = (u8)((garage.paint[c] + PAINT_COUNT - 1) % PAINT_COUNT); return GR_REPAINT;
@@ -102,17 +149,16 @@ int garage_act(Game *g, int action) {
             g->ui_events |= EV_COIN;
             return GR_SAVE;
         }
-        if (garage.coins < CARS[c].price) { note(g, NOTE_POOR, 2.5f); g->ui_events |= EV_POWER_END; return 0; }
-        if (garage_note(g) != NOTE_SURE) { note(g, NOTE_SURE, 6); g->ui_events |= EV_FLAT; return 0; }
-        garage.coins -= CARS[c].price;
+        if (!buy(g, CARS[c].price)) return 0;
         garage.owned |= 1u << c;
         garage.car = g->car = c;
-        note(g, NOTE_BOUGHT, 2.5f);
-        g->ui_events |= EV_POWER;
         return GR_SAVE;
-    case GA_DRIVE:
+    case GA_DRIVE: /* she keeps what she wore if the outfit tried on is not bought */
+        if (garage.wardrobe && !garage_owns(c)) c = garage.car;
         if (!garage_owns(c)) { note(g, NOTE_LOCKED, 2.5f); g->ui_events |= EV_POWER_END; return 0; }
         garage.car = g->car = c;
+        if (garage.wardrobe && garage_has_outfit(garage.tried)) garage.outfit = garage.tried;
+        garage.wardrobe = false;
         game_start(g, rng_next(&g->rng), false);
         return GR_SAVE;
     case GA_BACK:
@@ -120,7 +166,7 @@ int garage_act(Game *g, int action) {
         game_start(g, rng_next(&g->rng), true);
         return GR_SAVE;
     default:
-        if (action - GA_PAINT < PAINT_COUNT) { garage.paint[c] = (u8)(action - GA_PAINT); return GR_REPAINT; }
+        if (action >= GA_PAINT && action < GA_PAINT + PAINT_COUNT) { garage.paint[c] = (u8)(action - GA_PAINT); return GR_REPAINT; }
         return 0;
     }
 }
@@ -133,10 +179,16 @@ int garage_paint_step(const Game *g, int dir) {
 
 static bool in(int x, int y, int x0, int y0, int w, int h) { return x >= x0 && x < x0 + w && y >= y0 && y < y0 + h; }
 int garage_touch(int x, int y) {
+    if (in(x, y, GB_SWAP_X, 0, GB_SWAP_W, GB_SWAP_H)) return GA_SWAP;
+    if (garage.wardrobe) {
+        for (int i = 0; i < OUTFIT_COUNT; i++)
+            if (in(x, y, GB_WEAR_X + i % 2 * GB_WEAR_STEP_X, GB_WEAR_Y + i / 2 * GB_WEAR_STEP_Y, GB_WEAR_W, GB_WEAR_H)) return GA_OUTFIT + i;
+    } else {
     if (in(x, y, 0, GB_ARROW_Y, GB_ARROW_W, GB_ARROW_H)) return GA_LEFT;
     if (in(x, y, 320 - GB_ARROW_W, GB_ARROW_Y, GB_ARROW_W, GB_ARROW_H)) return GA_RIGHT;
     if (in(x, y, GB_PAINT_X, GB_PAINT_Y - 3, GB_PAINT_STEP * PAINT_COUNT, GB_PAINT_SIZE + 6)) return GA_PAINT + (x - GB_PAINT_X) / GB_PAINT_STEP;
     if (in(x, y, GB_LIVERY_X, GB_LIVERY_Y, GB_LIVERY_W, GB_LIVERY_H)) return GA_LIVERY;
+    }
     if (in(x, y, GB_OK_X, GB_BUTTON_Y, GB_OK_W, GB_BUTTON_H)) return GA_OK;
     if (in(x, y, GB_BACK_X, GB_BUTTON_Y, GB_BACK_W, GB_BUTTON_H)) return GA_BACK;
     return GA_NONE;

@@ -83,7 +83,7 @@ static bool garage_input(void) {
         return true;
     }
     int a = hit[VK_LEFT] ? GA_LEFT : hit[VK_RIGHT] ? GA_RIGHT : hit[VK_UP] ? GA_PAINT_PREV : hit[VK_DOWN] ? GA_PAINT_NEXT : hit[VK_SPACE] || hit['A'] ? GA_OK :
-            hit[VK_ESCAPE] || hit[VK_BACK] || hit['B'] || hit['G'] ? GA_BACK : hit[VK_RETURN] ? GA_DRIVE : hit['Y'] ? GA_LIVERY : GA_NONE;
+            hit[VK_ESCAPE] || hit[VK_BACK] || hit['B'] ? GA_BACK : hit['X'] || hit['G'] ? GA_SWAP : hit[VK_RETURN] ? GA_DRIVE : hit['Y'] ? GA_LIVERY : GA_NONE;
     garage_done(garage_act(&game, a));
     return true;
 }
@@ -474,6 +474,14 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
             garage.shown = car % CAR_COUNT;
             Input none = { 0 };
             for (int i = 0; i < wait; i++) { if (i == wait - 30) garage_act(&game, GA_OK); game_step(&game, &none); }
+        }
+        const char *wear = getenv("CR_WARDROBE"); /* tests: "outfit steps", after CR_GARAGE */
+        int outfit, more;
+        if (wear && sscanf(wear, "%d %d", &outfit, &more) == 2) {
+            garage_act(&game, GA_SWAP);
+            garage_act(&game, GA_OUTFIT + outfit);
+            Input none = { 0 };
+            for (int i = 0; i < more; i++) game_step(&game, &none);
         }
         while (PeekMessageA(&m, NULL, 0, 0, PM_REMOVE)) DispatchMessageA(&m);
         load_livery();
