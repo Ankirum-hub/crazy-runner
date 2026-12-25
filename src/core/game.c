@@ -41,6 +41,45 @@ static void coin_arc(Game *g, float s, int lane, float rel) {
 
 static float rel_speed(const Game *g) { return fmaxf(g->speed - TRAFFIC_SPEED, 12.0f); }
 
+/* A ramp, then a road made of truck roofs. The runs alternate between the middle lane and one side, and
+ * overlap: change roof sideways, or jump the gap when the next run is straight ahead. The third lane
+ * (open) never gets a truck, so the convoy can always be passed on the ground. */
+static float spawn_convoy(Game *g, float s, float rel, float hard, int open) {
+    int side = 2 - open, lane = side; /* starting in the middle would trap cars on the far side */
+    int runs = 4 + rng_int(&g->rng, 3), per = (int)ceilf(rel * 0.95f / 12.6f);
+    float end[3] = { 0, 0, 0 }, busy = s;
+    if (per < 2) per = 2;
+    add_ob(g, OB_RAMP, s + 6, lane);
+    coin_line(g, s - 9, 3, 3.0f, lane, 0.6f, 1);
+    end[lane] = s + 12;
+    float rear = fmaxf(s + 7 + rel * 0.55f, s + 13); /* reached 0.55 s after take-off */
+    for (int k = 0; k < runs; k++) {
+        rear = fmaxf(rear, end[lane] + 1);
+        for (int n = 0; n < per; n++) {
+            float c = rear + 6 + 12.6f * (float)n;
+            add_ob(g, OB_TRUCK, c, lane);
+            coin_line(g, c - 2, 2, 4.0f, lane, TRUCK_H + 0.6f, 2);
+        }
+        float front = rear + 12.6f * (float)per - 0.6f;
+        end[lane] = front;
+        /* something to do on the ground lane as well */
+        float mid = (rear + front) * 0.5f;
+        if (mid - busy > rel * 1.5f && rng_float(&g->rng) < 0.6f + 0.35f * hard) { /* time to land and get ready again */
+            add_ob(g, rng_int(&g->rng, 2) ? OB_SEDAN : OB_PICKUP, mid, open);
+            busy = mid;
+        }
+        if (rng_float(&g->rng) < 0.28f) rear = front + rel * 0.46f;
+        else {
+            int to = lane == 1 ? side : 1;
+            rear = front - rel * 0.36f;
+            for (int c = 1; c <= 2 && k + 1 < runs; c++) /* coins show the way across */
+                add_coin(g, rear + 2 + rel * 0.09f * (float)c, lane_x(lane) + (lane_x(to) - lane_x(lane)) * (float)c / 3, TRUCK_H + 0.6f, 2);
+            lane = to;
+        }
+    }
+    return fmaxf(fmaxf(end[1], end[side]), busy + 6) + rel * 0.9f - s; /* room to land after the last roof */
+}
+
 /* Every row leaves at least one lane without a truck, so it can always be cleared. */
 static void spawn_row(Game *g) {
     float rel = rel_speed(g), s = g->next_row;
@@ -48,53 +87,48 @@ static void spawn_row(Game *g) {
     int open = rng_int(&g->rng, 3), a = (open + 1) % 3, b = (open + 2) % 3;
     float p = rng_float(&g->rng);
 
-    if (g->time < 4 && !g->demo) p = p * 0.3f; /* gentle first rows */
-    if (p < 0.18f) { /* one car to jump */
+    if (g->time < 4 && !g->demo) p = p * 0.24f; /* gentle first rows */
+    if (p < 0.13f) { /* one car to jump, sometimes a truck beside it */
         add_ob(g, OB_SEDAN, s, open);
         coin_arc(g, s, open, rel);
-        if (rng_float(&g->rng) < 0.3f + 0.5f * hard) add_ob(g, OB_SEDAN, s, a);
-    } else if (p < 0.34f) { /* one truck, coins beside it */
+        if (rng_float(&g->rng) < 0.3f + 0.4f * hard) add_ob(g, OB_SEDAN, s, a);
+        if (rng_float(&g->rng) < 0.5f) { add_ob(g, OB_TRUCK, s + 4, b); len = 10; }
+    } else if (p < 0.24f) { /* two trucks one after the other, coins beside them */
         add_ob(g, OB_TRUCK, s + 6, a);
-        coin_line(g, s, 6, 3.2f, open, 0.6f, 1);
-        len = 12;
-    } else if (p < 0.52f) { /* pickup tunnel */
+        add_ob(g, OB_TRUCK, s + 18 + rel * 0.25f, rng_int(&g->rng, 2) ? a : b);
+        coin_line(g, s, 7, 3.2f, open, 0.6f, 1);
+        len = 24 + rel * 0.25f;
+    } else if (p < 0.42f) { /* slalom between trucks */
+        int n = 3 + rng_int(&g->rng, 3), lane = a;
+        float step = 12 + rel * (0.46f - 0.14f * hard);
+        for (int k = 0; k < n; k++) {
+            float c = s + 6 + step * (float)k;
+            add_ob(g, OB_TRUCK, c, lane);
+            int next = (lane + 1 + rng_int(&g->rng, 2)) % 3;
+            coin_line(g, c - 3, 3, 3.0f, 3 - lane - next, 0.6f, 1); /* the lane that stays free */
+            lane = next;
+        }
+        len = step * (float)(n - 1) + 12;
+    } else if (p < 0.56f) { /* pickup tunnel */
         add_ob(g, OB_PICKUP, s, open);
         coin_line(g, s - 6, 5, 3.0f, open, 0.35f, 1);
-        if (rng_float(&g->rng) < 0.35f + 0.5f * hard) add_ob(g, OB_TRUCK, s + 6, b);
+        if (rng_float(&g->rng) < 0.5f + 0.4f * hard) add_ob(g, OB_TRUCK, s + 6, b);
         len = 6;
     } else if (p < 0.76f) { /* wall: two trucks and a way through */
         add_ob(g, OB_TRUCK, s + 6, a);
-        if (rng_float(&g->rng) < 0.45f + 0.5f * hard) add_ob(g, OB_TRUCK, s + 6 + 5 * rng_float(&g->rng), b);
+        if (rng_float(&g->rng) < 0.6f + 0.4f * hard) add_ob(g, OB_TRUCK, s + 6 + 5 * rng_float(&g->rng), b);
         float q = rng_float(&g->rng);
         if (q < 0.30f * hard + 0.15f) { add_ob(g, OB_SEDAN, s + 6, open); coin_arc(g, s + 6, open, rel); }
         else if (q < 0.60f * hard + 0.25f) { add_ob(g, OB_PICKUP, s + 6, open); coin_line(g, s, 4, 3.0f, open, 0.35f, 1); }
         else coin_line(g, s, 5, 3.2f, open, 0.6f, 1);
         len = 16;
-    } else { /* ramp truck, then roof-to-roof groups: risky, pays double */
-        int lane = a, groups = 2 + rng_int(&g->rng, 2);
-        int per = (int)ceilf(rel * 0.75f / 12.6f);
-        add_ob(g, OB_RAMP, s + 6, lane);
-        coin_line(g, s - 9, 3, 3.0f, lane, 0.6f, 1);
-        float rear = s + 7 + rel * 0.55f; /* reached 0.55 s after take-off */
-        if (rear < s + 13) rear = s + 13;
-        for (int k = 0; k < groups; k++) {
-            for (int n = 0; n < per; n++) {
-                float c = rear + 6 + 12.6f * (float)n;
-                add_ob(g, OB_TRUCK, c, lane);
-                coin_line(g, c - 3, 3, 3.0f, lane, TRUCK_H + 0.6f, 2);
-            }
-            /* something to do on the ground lane as well */
-            float mid = rear + 6.3f * (float)per;
-            if (rng_float(&g->rng) < 0.4f + 0.4f * hard)
-                add_ob(g, rng_int(&g->rng, 2) ? OB_SEDAN : OB_PICKUP, mid, k & 1 ? open : b);
-            rear += 12.6f * (float)per + rel * 0.48f;
-        }
-        len = rear - s;
+    } else { /* risky, pays double */
+        open = rng_int(&g->rng, 2) * 2;
+        len = spawn_convoy(g, s, rel, hard, open);
     }
     g->last_open = open;
-    g->next_row = s + len + rel * (1.55f - 0.50f * hard);
+    g->next_row = s + len + rel * (1.42f - 0.42f * hard);
 }
-
 /* ---- life cycle ----------------------------------------------------------------- */
 void game_start(Game *g, u32 seed, bool demo) {
     int best = g->best;
@@ -336,6 +370,15 @@ void game_step(Game *g, const Input *in) {
     float tp = g->on_ramp ? 0.39f : g->grounded ? 0 : clampf(g->vy * 0.035f, -0.25f, 0.35f);
     g->pitch += (tp - g->pitch) * 0.22f;
     g->shake = approach(g->shake, 0, STEP * 1.8f);
+    g->high += ((g->grounded ? g->y : clampf(g->high, g->y - 2.4f, g->y)) - g->high) * 0.10f;
+    float block = 0; /* a truck ahead hides the road: the camera climbs to look over it */
+    for (int i = 0; i < MAX_OB; i++) {
+        const Obstacle *o = &g->ob[i];
+        float dz = o->s - g->t;
+        if ((o->type != OB_TRUCK && o->type != OB_RAMP && o->type != OB_PICKUP) || dz < -2 || dz > 75) continue;
+        block = fmaxf(block, clampf(1.6f - fabsf(o->x - g->x) / 4.5f, 0, 1) * clampf((75 - dz) / 25, 0, 1));
+    }
+    g->crowd += (block - g->crowd) * (block > g->crowd ? 0.06f : 0.02f);
     for (int i = 0; i < MAX_SPARK; i++) {
         Spark *p = &g->spark[i];
         if (p->life <= 0) continue;

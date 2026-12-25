@@ -262,7 +262,7 @@ static void build_road(const Game *g, const Biome *b) {
         Pose flip = PLAIN;
         flip.yaw = 3.1415927f;
         if (!(id % 6)) { add(M_LAMP, s, 7.4f, 0.9f, PLAIN); add(M_LAMP, s, -7.4f, 0.9f, flip); }
-        if (id % 47 == 20) add(M_SIGN, s, 0, 0, PLAIN);
+        if (id % 47 == 20) { Pose tall = PLAIN; tall.sy = 2.07f; add(M_SIGN, s, 0, 0, tall); } /* keeps the road visible from a roof */
         bool park = (hash_u32((u32)(id / 22)) & 3) == 0; /* stretches lined with cherry trees */
         for (int side = -1; side <= 1; side += 2) {
             u32 k = side < 0 ? q : q >> 12;
@@ -331,12 +331,12 @@ static void build_actors(const Game *g, const Biome *b) {
 }
 
 static void build_camera(const Game *g) {
-    float back = 6.9f + 5.0f * g->police_near, hop = g->y * 0.62f;
-    Node n = sample(-back), m = sample(9);
+    float back = 7.3f + 5.0f * g->police_near + 1.5f * g->crowd, hop = g->high + (g->y - g->high) * 0.45f, up = 3.5f + 1.7f * g->crowd;
+    Node n = sample(-back), m = sample(7.5f);
     float j = g->shake * 0.22f, jx = sinf(g->state_time * 71) * j, jy = cosf(g->state_time * 83) * j;
     float eye[3], look[3], f[3], len = 0;
-    at(&n, g->x * 0.74f + jx, 3.0f + 0.9f * g->police_near + hop + jy, eye);
-    at(&m, g->x * 0.84f, 1.0f + hop * 0.9f, look);
+    at(&n, g->x * 0.74f + jx, up + 0.9f * g->police_near + hop + jy, eye);
+    at(&m, g->x * 0.84f, 0.9f + hop, look);
     for (int k = 0; k < 3; k++) { f[k] = look[k] - eye[k]; len += f[k] * f[k]; }
     len = sqrtf(len);
     for (int k = 0; k < 3; k++) f[k] /= len;

@@ -1,55 +1,83 @@
-/* Simple driver for the title screen demo and the automated tests. */
+/* Simple driver for the title screen demo and the automated tests: it imagines a few ways to go
+ * (stay or change lane, now or a little later) over the next seconds and picks the cheapest. */
 #include "game.h"
 #include <math.h>
 #include <string.h>
 
+#define PLAN_DT 0.05f
+#define PLAN_STEPS 46
+
+typedef struct { float s, x, hl, hw; int type; } Near;
+
+static float plan_cost(const Game *g, const Near *near, int n, float rel, float target, float delay) {
+    float start = (float)(int)lroundf(g->x / LANE_W) * LANE_W, x = g->x, vx = g->vx, cost = 0, air = 0;
+    bool roof = g->y > TRUCK_H - 0.6f;
+    for (int k = 1; k <= PLAN_STEPS; k++) {
+        float t = (float)k * PLAN_DT, d = (t <= delay ? start : target) - x, z = rel * t;
+        float steer = d > 1 ? 1 : d < -1 ? -1 : d;
+        vx += (steer * 10.5f - vx) * 11.0f * PLAN_DT * 0.75f;
+        x += vx * PLAN_DT;
+        bool carried = false, solid = false, busy = false;
+        for (int i = 0; i < n; i++) {
+            const Near *o = &near[i];
+            float dz = o->s - z, dx = fabsf(o->x - x);
+            if (dx > o->hw + PLAYER_HW + 0.12f || fabsf(dz) > o->hl + PLAYER_HL + 0.8f) continue;
+            if (o->type == OB_TRUCK) { if (roof) carried = true; else solid = true; }
+            else if (o->type == OB_RAMP) {
+                if (!roof && dx < 0.9f && dz > o->hl - 2) return cost - 2; /* take off */
+                solid |= !roof;
+            }
+            else if (!roof || t > 1.2f) { if (dx > 1.0f && fabsf(vx) > 1.5f) solid = true; else busy = true; }
+        }
+        if (solid) return cost + 100 - 25 * t;
+        if (busy) cost += 0.25f;
+        if (roof && !carried) {
+            if (t < 1.3f) cost += 0.6f;
+            air += PLAN_DT;
+            if (air > 0.8f) roof = false; /* back on the ground by then */
+        } else air = 0;
+    }
+    return cost;
+}
+
 void bot_drive(const Game *g, Input *in) {
     memset(in, 0, sizeof *in);
     float rel = fmaxf(g->speed * g->speed_mul - TRAFFIC_SPEED, 8);
-    float cost[3] = { 0, 0, 0 };
-    for (int l = 0; l < 3; l++) {
-        float lx = (float)(l - 1) * LANE_W;
-        cost[l] = fabsf(lx - g->x) * 1.2f + (l == 1 ? 0 : 0.6f);
-        for (int i = 0; i < MAX_OB; i++) {
-            const Obstacle *o = &g->ob[i];
-            if (!o->type || fabsf(o->x - lx) > 1.5f) continue;
-            float hl = obstacle_half_len(o->type), dz = o->s - g->t;
-            float rear = dz - hl, front = dz + hl;
-            if (front < -3) continue;
-            float t = rear / rel; /* seconds until contact */
-            if (t > 2.6f) continue;
-            if (o->type == OB_TRUCK && g->y < TRUCK_H - 0.5f && !(g->vy > -4 && g->y > 2.4f)) cost[l] += 60 - 12 * fmaxf(t, 0);
-            else if (o->type == OB_RAMP) cost[l] += rear < 3 && !g->on_ramp && fabsf(g->x - lx) > 1.2f ? 80 : -4;
-            else if (o->type == OB_SEDAN || o->type == OB_PICKUP)
-                cost[l] += rear < 4 && fabsf(g->x - lx) > 1.4f ? 50 : 5;
-        }
-        for (int i = 0; i < MAX_COIN; i++) {
-            const Coin *c = &g->coin[i];
-            float dz = c->s - g->t;
-            if (c->on && fabsf(c->x - lx) < 1 && dz > 0 && dz < rel * 1.6f && c->y < 3) cost[l] -= 0.5f;
-        }
-        /* a vehicle alongside in between blocks the way */
-        for (int i = 0; i < MAX_OB; i++) {
-            const Obstacle *o = &g->ob[i];
-            float dz = o->s - g->t;
-            if (!o->type || o->type == OB_RAMP || g->y > 2.6f) continue;
-            if (fabsf(dz) < obstacle_half_len(o->type) + 2.5f && fabsf(o->x - g->x) > 1.3f &&
-                (o->x - g->x) * (lx - g->x) > 0 && fabsf(lx - g->x) > 1.2f) cost[l] += 70;
-        }
-    }
-    int best = 0;
-    for (int l = 1; l < 3; l++) if (cost[l] < cost[best]) best = l;
-    float dx = (float)(best - 1) * LANE_W - g->x;
-    in->steer = dx > 1 ? 1 : dx < -1 ? -1 : dx;
-    float support_end = -1;
+    Near near[MAX_OB];
+    int n = 0;
     for (int i = 0; i < MAX_OB; i++) {
         const Obstacle *o = &g->ob[i];
-        if (!o->type || fabsf(o->x - g->x) > 1.9f) continue;
-        float rear = o->s - g->t - obstacle_half_len(o->type) - PLAYER_HL;
-        float front = o->s - g->t + obstacle_half_len(o->type);
+        float dz = o->s - g->t;
+        if (!o->type || dz < -12 || dz > rel * 2.6f + 12) continue;
+        near[n++] = (Near){ dz, o->x, obstacle_half_len(o->type), o->type == OB_SEDAN ? 0.8f : 1.2f, o->type };
+    }
+    float best = 1e9f, aim = 0;
+    for (int l = -1; l <= 1; l++)
+        for (int w = 0; w < 4; w++) {
+            float lx = (float)l * LANE_W, c = plan_cost(g, near, n, rel, lx, 0.2f * (float)w);
+            c += fabsf(lx - g->x) * 0.25f + (l ? 0.3f : 0) + 0.05f * (float)w;
+            for (int i = 0; i < MAX_COIN; i++) {
+                const Coin *q = &g->coin[i];
+                float dz = q->s - g->t;
+                if (q->on && dz > 0 && dz < rel * 1.6f && fabsf(q->x - lx) < 1 && fabsf(q->y - g->y) < 2) c -= 0.25f;
+            }
+            if (c < best) { best = c; aim = w ? (float)(int)lroundf(g->x / LANE_W) * LANE_W : lx; }
+        }
+    float dx = aim - g->x;
+    in->steer = dx > 1 ? 1 : dx < -1 ? -1 : dx;
+    float support_end = -1;
+    for (int i = 0; i < n; i++) {
+        const Near *o = &near[i];
+        if (fabsf(o->x - g->x) > 1.9f) continue;
+        float rear = o->s - o->hl - PLAYER_HL, front = o->s + o->hl;
         if (o->type == OB_SEDAN && rear > -1 && rear < rel * 0.14f + 0.6f && g->y < 1) in->jump = true;
-        if (o->type == OB_PICKUP && rear < rel * 0.30f && front > -3) in->duck = true;
+        if (o->type == OB_PICKUP && rear < rel * 0.30f && front > -3 && g->y < 1.5f) in->duck = true;
         if (o->type == OB_TRUCK && g->y >= TRUCK_H - 0.1f && front > 0 && rear < 1.5f) support_end = fmaxf(support_end, front);
     }
+    for (int k = 0; k < 3 && support_end > 0; k++) /* bumper to bumper trucks make one long roof */
+        for (int i = 0; i < n; i++) {
+            const Near *o = &near[i];
+            if (o->type == OB_TRUCK && fabsf(o->x - g->x) < 1.9f && o->s > support_end && o->s - o->hl < support_end + 2) support_end = o->s + o->hl;
+        }
     if (g->grounded && support_end > 0 && support_end < rel * 0.06f + 1.0f) in->jump = true;
 }

@@ -59,6 +59,16 @@ int main(void) {
     for (int i = 0; i < 200 && g.state == ST_PLAY; i++) { run(0, -1, false, 1); roof |= g.grounded && fabsf(g.y - TRUCK_H) < 0.01f; }
     CHECK(roof, "must land on the truck roof");
 
+    /* from one roof to the truck beside it, driving sideways or jumping */
+    for (int j = 0; j < 2; j++) {
+        scene(OB_TRUCK, 0, 0);
+        g.ob[1] = (Obstacle){ OB_TRUCK, 0, 0, 12, 3.6f }; g.ob[2] = (Obstacle){ OB_TRUCK, 0, 0, 24.6f, 3.6f };
+        g.y = g.support = TRUCK_H;
+        float low = 9;
+        for (int i = 0; i < 40; i++) { run(g.x < 3.4f ? 1 : 0, j && i == 2 ? 0 : -1, false, 1); low = fminf(low, g.y); }
+        CHECK(g.state == ST_PLAY && low > TRUCK_H - 0.01f && g.x > 3, "roof to roof sideways (%d): x %.2f, lowest %.2f", j, g.x, low);
+    }
+
     /* side scrapes: forgiven once, busted if repeated in time, forgiven again later */
     scene(OB_TRUCK, 3.6f, 0); e = 0;
     for (int i = 0; i < 40 && !(e & EV_SCRAPE); i++) { g.ob[0].s = g.t; e |= run(1, -1, false, 1); }

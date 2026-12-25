@@ -39,8 +39,8 @@ typedef enum { END_NONE, END_CRASH, END_BUSTED } EndReason;
 enum { EV_JUMP = 1, EV_COIN = 2, EV_SCRAPE = 4, EV_CRASH = 8, EV_BUSTED = 16, EV_LAND = 32,
        EV_LAUNCH = 64, EV_STOMP = 128, EV_FLAT = 256 }; /* hooks for sound */
 
-#define MAX_OB 64
-#define MAX_COIN 160
+#define MAX_OB 96
+#define MAX_COIN 256
 #define MAX_SPARK 32
 
 typedef struct Game {
@@ -59,6 +59,7 @@ typedef struct Game {
     float flat, flat_v;       /* 0 = normal, 1 = pancake; springy */
     float duck_time, jump_buffer, invuln;
     float yaw, roll, pitch, spin;
+    float high, crowd;        /* for the camera: height of the ground under the car, trucks blocking the view (0..1) */
     /* pursuit */
     float police, police_near; /* seconds left; 0..1 eased, for drawing */
     /* world */
