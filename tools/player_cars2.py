@@ -275,24 +275,85 @@ for s in (-1, 1):
 pipes(m, (-.40, -.28), .29, -2.28, .05)
 wheel_model("E112", .335, .13)
 
-# --- NATSUMI Dorito: all curves, lamps up, a rotary note ------------------------------------------
+# --- NATSUMI Dorito: one rounded body from nose to tail, glass bubble behind, lamps up -------------------
 m = model("CAR_DORITO")
-h = Hull(m, "DORITO", [(-2.10, .72, .44, .76, .83), (-1.92, .825, .34, .84, .91), (-1.21, .88, .24, .86, .955), (-.55, .85, .21, .82, .895), (.45, .845, .21, .785, .855), (.85, .855, .21, .77, .855, .46, .84),
-                       (1.22, .875, .23, .735, .835, .46, .79), (1.72, .81, .28, .61, .68, .42, .665), (1.98, .70, .35, .52, .57, .38, .56)], (.80, 1.92), .04)
-cab(m, [(-1.74, .92), (-1.42, 1.04), (-.74, 1.215), (-.30, 1.265), (-.04, 1.255), (.82, .84)], .705, .42, .86, rear=(1,), inset=(.11, .05), bevel=.06,
-    wins=[[(-.64, .915), (.50, .89), (.0, 1.185), (-.36, 1.205), (-.62, 1.10)]])
-for z, w in ((-1.21, .88), (1.22, .875)):
-    m.arch(z, .32, .345, .41, w - .07, w + .02, h.side)
-bumper(m, [(-2.22, .68, .28, .58), (-2.02, .82, .26, .60), (-1.62, .88, .24, .52)], bevel=.045)
-m.box(-.60, .60, .18, .30, -2.20, -1.8, "trim", .015, bevel=.02)
-bumper(m, [(1.56, .86, .24, .54), (1.92, .77, .21, .52), (2.16, .56, .20, .47)], bevel=.045)
-m.box(-.60, .60, .13, .20, 1.86, 2.19, "trim", .02, top=(.03, 0, .04), bevel=.015)
-face(m, "REAR", "DORITO", -2.125, .03); face(m, "CHIN", "DORITO", 2.178)
-raised(m, .43, .69, 1.36, 1.66, .64, .945)
-m.box(-.60, .60, 1.095, 1.125, -2.20, -1.96, PAINT, .022, top=(0, .02, .02), bevel=.01)
-slab(m, [(-2.24, 1.10), (-2.02, .90), (-1.72, .93), (-1.80, .99), (-1.98, 1.14), (-2.22, 1.17)], .70, .60, PAINT)
-mirrors(m, .74, .90, .56, PAINT, .17, .11)
-plate(m, "DORITO", 0, .42, -2.235); pipes(m, (.48,), .25, -2.24, .085, .10)
+FD = [(-2.23, .66, .36, .52, .67, .735, .40, .75), (-2.13, .80, .31, .52, .74, .825, .46, .85), (-1.92, .868, .27, .53, .79, .885, .48, .915), (-1.58, .895, .25, .54, .82, .915, .50, .935),
+      (-1.21, .905, .24, .55, .83, .915, .50, .93), (-.72, .872, .22, .54, .785, .865, .50, .875), (-.10, .842, .21, .52, .755, .835, .50, .85), (.45, .842, .21, .51, .75, .83, .50, .85),
+      (.86, .868, .21, .51, .765, .845, .46, .83), (1.22, .888, .22, .51, .765, .84, .43, .785), (1.52, .87, .23, .50, .715, .79, .41, .725), (1.79, .81, .24, .48, .625, .69, .39, .655),
+      (2.00, .70, .25, .45, .535, .585, .36, .57), (2.13, .55, .27, .41, .465, .50, .30, .495)]  # z, half width, sill, widest, shoulder, top of the wing, x and y of the bonnet
+
+
+def fd_at(z, x):
+    """height of the body between the wings"""
+    for a, b in zip(FD, FD[1:]):
+        if a[0] <= z <= b[0]:
+            w, yd, xi, yi = (a[k] + (b[k] - a[k]) * (z - a[0]) / (b[0] - a[0]) for k in (1, 5, 6, 7))
+            return yi if x <= xi else yi + (yd - yi) * min(1, (x - xi) / (w - .17 - xi))
+
+
+sfd = side_t("DORITO")
+(hr, *yr), (hc, *yc) = REAR["DORITO"], CHIN["DORITO"]
+rear, chin = T("REAR_DORITO", "z", -hr, hr, *yr, cap=UNLIT), T("CHIN_DORITO", "z", hc, -hc, *yc, cap=UNLIT)
+m.over = ((lambda n, c: c.z < -1.95 and n.z < -.30 and n.y < .75, rear), (lambda n, c: c.z > 1.85 and n.z > .30 and n.y < .75, chin))
+m.loft([(z, [(w - .12, yb), (w - .025, yb + .07), (w, ym), (w - .022, ym + (ys - ym) * .62), (w - .075, ys), (w - .17, yd), (xi, yi)]) for z, w, yb, ym, ys, yd, xi, yi in FD],
+       lambda n, c: sfd if abs(n.x) > .55 else T("BONNET", "y", -.8, .8, .84, 1.98, PAINT, GLOSS) if n.y > .75 and .84 < c.z < 1.98 else "black" if n.y < -.6 else PAINT, .035, .018)
+m.over = ()
+# the glasshouse: z, foot, height of the side glass, of the roof, half width at the foot
+GH = [(-1.80, .895, .905, .42), (-1.42, .955, 1.005, .56), (-1.05, 1.02, 1.105, .645), (-.68, 1.085, 1.185, .69), (-.34, 1.115, 1.222, .705), (-.02, 1.09, 1.20, .71), (.36, .965, 1.045, .71), (.80, .835, .845, .705)]
+
+
+def gh_ring(z, off=0):
+    for a, b in zip(GH, GH[1:]):
+        if a[0] <= z <= b[0]:
+            ys, yt, xb = (a[k] + (b[k] - a[k]) * (z - a[0]) / (b[0] - a[0]) for k in (1, 2, 3))
+            xs, h = xb - .44 * (ys - .80), yt - ys
+            return [(xb + off, .80), (xs + off, ys + off * .4), (xs - .10 + off * .5, ys + h * .72 + off), (xs * .5, yt + off)]
+
+
+def gh_patch(zs, foot, mat, off):
+    """glass that follows the roof from side to side; foot: how far down the sides it reaches"""
+    rows = []
+    for z in zs:
+        (xb, y0), b, c, d = gh_ring(z, off)
+        r = [(b[0] + (xb - b[0]) * foot, b[1] + (y0 - b[1]) * foot), b, c, d]
+        rows.append([(x, y, z) for x, y in r] + [(-x, y, z) for x, y in reversed(r)])
+    for a, b in zip(rows, rows[1:]):
+        for k in range(len(a) - 1):
+            m.panel([a[k], a[k + 1], b[k + 1], b[k]], mat, (a[k][0] + a[k + 1][0], .8, 0))
+
+
+m.loft([(z, gh_ring(z)) for z, *_ in GH], lambda n, c: T("ROOF", "y", -.62, .62, -.70, -.02, PAINT, GLOSS) if n.y > .9 and -.7 < c.z < 0 else PAINT, .03, 0)
+gh_patch((-1.69, -1.42, -1.05, -.73), .62, "trim", .007); gh_patch((-1.63, -1.42, -1.05, -.78), .50, T("GLASS_REAR", "y", -.62, .62, -.76, -1.66, cap=GLOSS), .013)
+gh_patch((.03, .36, .77), .10, "trim", .007); gh_patch((.07, .36, .71), -.02, T("GLASS_SIDE", "y", .62, -.62, .73, .05, cap=GLOSS), .013)
+for s in (-1, 1):  # door glass like a drop, black gill behind it
+    def strip(cols, mat, off):
+        P = [[(s * (gh_ring(z)[0][0] - .44 * (y - .80) + off), y, z) for y in q] for z, *q in cols]
+        for a, b in zip(P, P[1:]):
+            m.panel([a[0], a[1], b[1], b[0]], mat, (s, .4, 0))
+    strip([(.70, .865, .868), (.36, .862, .955), (-.02, .862, 1.078), (-.34, .866, 1.10), (-.56, .885, 1.075), (-.70, .93, 1.02), (-.735, .965, .985)], "trim", .007)
+    strip([(.60, .885, .890), (.36, .882, .935), (-.02, .882, 1.055), (-.34, .886, 1.077), (-.50, .895, 1.062)], T("GLASS_SIDE", "x", -.62, .80, .88, 1.08, cap=GLOSS), .013)
+for z in (-1.21, 1.22):
+    m.arch(z, .32, .345, .378, .82, .912, sfd)
+m.box(-.56, .56, .225, .36, -2.215, -1.8, "trim", .012, bevel=.03)
+m.loft([(1.72, [(.80, .205), (.80, .235)]), (2.00, [(.70, .20), (.70, .232)]), (2.16, [(.50, .20), (.49, .23)])], "trim", .018, .01)  # thin black lip, bent like the nose
+for s in (-1, 1):  # lamps up: rounded lid that falls back to the bonnet, black mask, glass
+    x0, x1, z1, yf = .43, .70, 1.70, fd_at(1.70, .56)
+    lidm = lambda n, c: "trim" if n.z > .5 else PAINT
+    ring = lambda z, y, d: (z, [(s * x, v, z) for x, v in ((x0 + d, yf - .07), (x0 + d, y - .045), (x0 + d + .05, y), (x1 - d - .06, y), (x1 - d, y - .06), (x1 - d, yf - .07))])
+    A = [ring(1.28, fd_at(1.28, .56) + .012, .03), ring(1.50, yf + .195, .008), ring(z1, yf + .205, 0)]
+    n = 6
+    m.part([q for _, r in A for q in r], [tuple(range(n)), tuple(range(2 * n, 3 * n))] + [(k * n + q, k * n + (q + 1) % n, k * n + n + (q + 1) % n, k * n + n + q) for k in range(2) for q in range(n)], lidm, .022, .008)
+    u, v = sorted((s * (x0 + .035), s * (x1 - .045)))
+    f0, f1 = yf + .035, yf + .175
+    m.panel([(u + .02, f0, z1 + .008), (v - .02, f0, z1 + .008), (v, f0 + .02, z1 + .008), (v, f1 - .02, z1 + .008), (v - .02, f1, z1 + .008), (u + .02, f1, z1 + .008), (u, f1 - .02, z1 + .008), (u, f0 + .02, z1 + .008)],
+            T("LAMP_BOX", "z", u, v, f0, f1, cap=UNLIT), (0, 0, 1))
+m.loft([(-2.25, [(.70, 1.085), (.70, 1.112)]), (-2.02, [(.70, 1.065), (.70, 1.10)])], PAINT, .022, .008)
+slab(m, [(-2.27, 1.055), (-2.12, .955), (-2.00, .875), (-1.56, .925), (-1.72, .985), (-1.98, 1.115), (-2.26, 1.15)], .765, .665, PAINT, bevel=.02)
+for s in (-1, 1):  # round mirrors on a foot
+    m.part([(s * x, y, z) for z, d in ((.52, 0), (.68, .035)) for x, y in ((.80, .885 + d * .6), (.955, .895 + d * .6), (.985, .945), (.94, 1.0 - d), (.83, .995 - d), (.785, .94))],
+           [tuple(range(6)), tuple(range(6, 12))] + [(k, (k + 1) % 6, 6 + (k + 1) % 6, 6 + k) for k in range(6)], PAINT, .018, .012)
+    m.panel([(s * x, y, .512) for x, y in ((.815, .90), (.945, .91), (.965, .945), (.93, .985), (.84, .98), (.805, .94))], "cyan", (0, 0, -1))
+plate(m, "DORITO", 0, .43, -2.262); pipes(m, (.50,), .27, -2.24, .078, .10)
 wheel_model("DORITO", .325, .125)
 
 # --- NATSUMI Space: a white flying saucer of 1967 ---------------------------------------------------

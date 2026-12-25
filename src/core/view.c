@@ -97,7 +97,7 @@ static const CarLook CAR_LOOK[CAR_COUNT] = { /* measured on the models of tools/
     [CAR_E112] = { .src = SRC_CAR_E112, .wheel = SRC_WHEEL_E112, .art = SRC_CAR_E112_ART, .wx = 0.835f, .wxr = 0.87f, .wy = 0.335f, .zf = 1.28f, .zr = -1.27f, .ws = 1,
         .lx = { 0.52f, 0.68f }, .ly = 0.665f, .lz = -2.18f, .hw = 1.04f, .hl = 2.2f, .rear = -2.27f, .top = 1.18f, .mz = -0.18f },
     [CAR_DORITO] = { .src = SRC_CAR_DORITO, .wheel = SRC_WHEEL_DORITO, .art = SRC_CAR_DORITO_ART, .wx = 0.8f, .wy = 0.325f, .zf = 1.22f, .zr = -1.21f, .ws = 1,
-        .lx = { 0.42f, 0.57f }, .ly = 0.7f, .lz = -2.16f, .hw = 0.97f, .hl = 2.1f, .rear = -2.22f, .top = 1.265f, .mz = -0.22f },
+        .lx = { 0.52f, 0.71f }, .ly = 0.705f, .lz = -2.20f, .hw = 0.97f, .hl = 2.1f, .rear = -2.25f, .top = 1.222f, .mz = -0.36f },
     [CAR_SPACE] = { .src = SRC_CAR_SPACE, .wheel = SRC_WHEEL_SPACE, .art = SRC_CAR_SPACE_ART, .wx = 0.73f, .wy = 0.31f, .zf = 1.14f, .zr = -1.05f, .ws = 1,
         .lx = { 0.42f, 0.52f }, .ly = 0.67f, .lz = -2.15f, .hw = 0.88f, .hl = 2.05f, .rear = -2.18f, .top = 1.2f, .mz = -0.22f },
     [CAR_GTO] = { .src = SRC_CAR_GTO, .wheel = SRC_WHEEL_GTO, .art = SRC_CAR_GTO_ART, .wx = 0.74f, .wy = 0.315f, .zf = 1.17f, .zr = -1.16f, .ws = 1,

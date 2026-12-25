@@ -64,6 +64,7 @@ class Model:
     def __init__(self, name):
         self.name, self.v, self.i, self.o, self.lut, self.page = name, [], [], [], {}, PAGE
         self.art = [] if PAGE in ("cars", "cars2") else None  # painted faces, kept for a livery (livery_parts.py)
+        self.over = ()   # (test(normal, centre), picture): cut-out pictures laid on the faces of a part, for lamps on curved ends
         self.rnd, self.flush = random.Random(name), ()  # flush: places along z where two parts meet without a line
 
     def vert(self, p, n, nw, rgba, uv):
@@ -152,6 +153,11 @@ class Model:
                 livery_parts.take(self, m.cell if isinstance(m, T) else "PLAIN", g(f.normal), kept)
             for k in range(1, len(c) - 1):
                 self.i += [c[0], c[k], c[k + 1]]
+            for test, t in self.over:
+                if test(g(f.normal), g(f.calc_center_median())):
+                    c = [self.corner(q + n * .008, n, t) for q, n, _ in kept]
+                    for k in range(1, len(c) - 1):
+                        self.i += [c[0], c[k], c[k + 1]]
         bm.free()
 
     # --- shapes -----------------------------------------------------------------
