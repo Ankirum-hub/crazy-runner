@@ -1,5 +1,6 @@
 # Radio hosts. One line per announcement: file | VOICEVOX style id | speed | pitch | intonation | Japanese text | caption shown in game
-# 2 = Shikoku Metan (0.vvm), 81 = Aoyama Ryusei "hot-blooded" (15.vvm), 11 = Kurono Takehiro (4.vvm)
+# 2 = Shikoku Metan (0.vvm), 81 = Aoyama Ryusei "hot-blooded" (15.vvm), 11 = Kurono Takehiro (4.vvm),
+# 84 = Aoyama Ryusei "gentle" (15.vvm), 14 = Meimei Himari (1.vvm), 8 = Kasukabe Tsumugi (0.vvm)
 city_h1|2|1.0|0|1.2|ホライゾン・エフエム、はちじゅうはってんいち。ミカです。今夜も首都高から、素敵なシティポップをお届けします。|THIS IS MIKA. CITY POP ALL NIGHT LONG.
 city_h2|2|1.0|0|1.2|夜景がきれいですね。窓を少し開けて、海の風を感じてみませんか？|OPEN THE WINDOW AND FEEL THE SEA BREEZE.
 city_h3|2|1.02|0|1.2|交通情報です。湾岸線は、トラックがとても多いそうです。屋根の上は、すいています。|TRAFFIC NEWS: THE TRUCK ROOFS ARE CLEAR.
@@ -15,3 +16,18 @@ jungle_h2|11|1.08|-0.02|1.1|午前二時の高速道路。聞こえるのは、�
 jungle_h3|11|1.08|-0.02|1.1|このラジオ局の場所は秘密だ。トラックの荷台から放送している、なんて言えないな。|WE ARE NOT INSIDE A TRUCK. FORGET THAT.
 jungle_h4|11|1.08|-0.02|1.1|ピックアップを見たら、頭を下げろ。それだけだ。|SEE A PICKUP? GET DOWN. THAT IS ALL.
 jungle_h5|11|1.08|-0.02|1.1|次のブレイクビーツは速いぞ。振り落とされるな。|FAST BREAKS NEXT. HOLD ON.
+jazz_h1|84|1.0|-0.02|1.1|ブルー・ラウンジ、ひゃくいちてんご。ショウです。コーヒーを片手に、ゆっくり走りましょう。|SHO HERE. COFFEE, JAZZ AND THE ROAD.
+jazz_h2|84|1.0|-0.02|1.1|雨の夜には、ウッドベースがよく似合います。今夜は晴れですが。|A DOUBLE BASS SUITS THE RAIN. IT IS DRY.
+jazz_h3|84|1.0|-0.02|1.1|ジャズは即興です。車線変更も、即興でどうぞ。|JAZZ IS IMPROVISED. SO ARE LANE CHANGES.
+jazz_h4|84|1.0|-0.02|1.1|後ろのサイレンは、曲の一部ではありません。お気をつけて。|THAT SIREN IS NOT PART OF THE SONG.
+jazz_h5|84|1.0|-0.02|1.1|次の一曲は、眠らない街に捧げます。|NEXT SONG: FOR THE CITY THAT NEVER SLEEPS.
+classic_h1|14|0.98|0|1.1|グランド・クラシック、きゅうじゅうにてんさん。レイコでございます。優雅な夜をお過ごしください。|REIKO HERE. HAVE AN ELEGANT EVENING.
+classic_h2|14|0.98|0|1.1|トラックの屋根の上でも、姿勢は美しく。|GOOD POSTURE, EVEN ON A TRUCK ROOF.
+classic_h3|14|0.98|0|1.1|演奏中は、クラクションをお控えください。|NO HORNS DURING THE PERFORMANCE, PLEASE.
+classic_h4|14|0.98|0|1.1|ただいまの衝突音は、打楽器ではございません。|THAT CRASH WAS NOT THE PERCUSSION.
+classic_h5|14|0.98|0|1.1|次の名曲を、時速二百キロでお楽しみください。|NEXT MASTERPIECE, AT 200 KM/H.
+jpop_h1|8|1.1|0|1.3|キラキラ・エフエム、ななじゅうななてんなな！ハルだよ！今夜も一緒に歌おうね！|HARU HERE! LET'S SING TOGETHER!
+jpop_h2|8|1.1|0|1.3|コインを百枚集めたら、いいことあるかも！|100 COINS MIGHT BRING YOU LUCK!
+jpop_h3|8|1.1|0|1.3|リクエストありがとう！運転中は、メールしないでね！|THANKS FOR THE REQUESTS! DON'T TEXT!
+jpop_h4|8|1.1|0|1.3|ジャンプのタイミングは、サビに合わせてね！|JUMP ON THE CHORUS!
+jpop_h5|8|1.1|0|1.3|次の曲も、大きな声で歌っちゃおう！|NEXT SONG: SING IT OUT LOUD!
