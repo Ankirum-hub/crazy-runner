@@ -6,6 +6,9 @@ GIRL_SEAT, GIRL_SEAT_HEAD: at the wheel, very light, because she is small on the
 Like the cars she looks towards +z, so her right hand is at +x. Heads and the arm have their origin at the joint.
 Heads are drawn .42 tall and then made smaller by HEAD_SIZE."""
 import math
+from types import SimpleNamespace
+
+import outfits
 
 HEAD_SIZE = .64
 SKIN, LASH = (255, 210, 172), (58, 20, 30)
@@ -49,6 +52,7 @@ def build(model, T, C):
     C.update(COLOURS)
     OUTLINE = (14, 12, 30)
     BOX8 = [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+    SHOE_FACES = [(k * 4 + q, k * 4 + (q + 1) % 4, k * 4 + 4 + (q + 1) % 4, k * 4 + 4 + q) for k in range(4) for q in range(4)] + [(0, 1, 2, 3), (16, 17, 18, 19)]
 
     class Hair:
         """colour by strand and height: light at the crown of the head, dark tips. along: which coordinate runs along the strands"""
@@ -261,7 +265,7 @@ def build(model, T, C):
         x = s * .072                  # loafer
         f = [(-.046, .030, .062), (.0, .034, .070), (.055, .040, .056), (.115, .040, .042), (.152, .026, .030)]
         pts = [(x + q * w, y * t, z + fz) for z, w, y in f for q, t in ((-1, 0), (1, 0), (.72, 1), (-.72, 1))]
-        b.part(pts, [(k * 4 + q, k * 4 + (q + 1) % 4, k * 4 + 4 + (q + 1) % 4, k * 4 + 4 + q) for k in range(4) for q in range(4)] + [(0, 1, 2, 3), (16, 17, 18, 19)], "shoe", .020, 0, 40)
+        b.part(pts, SHOE_FACES, "shoe", .020, 0, 40)
     n0 = len(b.v)
     b.tube([(-.105, 1.262, -.002), (-.142, 1.236, 0), (-.166, 1.16, -.004), (-.190, 1.05, -.008), (-.208, .90, .028), (-.213, .845, .046)], [.028, .044, .046, .041, .036, .038], "navy", 10, .024)
     b.tube([(-.2155, .850, .044), (-.217, .832, .050)], .034, "shirt", 10, .014)
@@ -272,15 +276,17 @@ def build(model, T, C):
         for p, q in fingers:
             m.tube([p, tuple((a + c) / 2 for a, c in zip(p, q)), q], [.0095, .0090, .0065], "skin", 5, .010)
         m.tube(thumb, [.0105, .0095, .007], "skin", 5, .010)
-    hand(b, [(-.228, .838, .032), (-.206, .838, .032), (-.206, .838, .072), (-.228, .838, .072), (-.230, .765, .036), (-.212, .765, .036), (-.212, .765, .088), (-.230, .765, .088)],
+    LEFT_HAND = ([(-.228, .838, .032), (-.206, .838, .032), (-.206, .838, .072), (-.228, .838, .072), (-.230, .765, .036), (-.212, .765, .036), (-.212, .765, .088), (-.230, .765, .088)],
          [((-.221, .770, .043 + k * .0125), (-.216, .690 + abs(k - 1.6) * .010, .050 + k * .0125)) for k in range(4)], [(-.212, .815, .072), (-.204, .785, .094), (-.204, .755, .098)])
+    hand(b, *LEFT_HAND)
     lift(b, n0, .75)
 
     a = model("GIRL_ARM")             # her right arm, raised; origin at the shoulder
     a.tube([(-.048, .004, -.002), (-.012, -.020, 0), (.020, -.080, .014), (.082, -.178, .045), (.126, -.055, .110), (.140, .010, .128)], [.028, .044, .046, .042, .037, .038], "navy", 10, .024)
     a.tube([(.139, .004, .1265), (.143, .022, .132)], .034, "shirt", 10, .014)
-    hand(a, [(.124, .016, .122), (.166, .016, .122), (.166, .016, .144), (.124, .016, .144), (.118, .090, .134), (.172, .088, .134), (.172, .088, .152), (.118, .090, .152)],
+    RIGHT_HAND = ([(.124, .016, .122), (.166, .016, .122), (.166, .016, .144), (.124, .016, .144), (.118, .090, .134), (.172, .088, .134), (.172, .088, .152), (.118, .090, .152)],
          [((.125 + k * .0135, .086, .143), (.112 + k * .0215, .160 - abs(k - 1.4) * .011, .146)) for k in range(4)], [(.124, .036, .138), (.102, .064, .146), (.094, .092, .148)])
+    hand(a, *RIGHT_HAND)
     lift(a, 0, .75)
 
     # --- at the wheel: origin on the seat cushion ------------------------------------------------------
@@ -314,3 +320,4 @@ def build(model, T, C):
         lock(k, P, sh, .016, .026, 0)
     lift(k, n0, .6)
     shrink(k)
+    outfits.build(model, C, SimpleNamespace(**locals()))

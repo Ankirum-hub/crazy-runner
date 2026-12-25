@@ -435,6 +435,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     }
     rl.dyn = dyn;
     MSG m;
+    if (getenv("CR_OUTFIT")) view_outfit = atoi(getenv("CR_OUTFIT")); /* tests: what the driver wears */
     if (__argc >= 6 && !strcmp(__argv[1], "--model")) {
         if (__argc >= 7) {
             int id = atoi(__argv[2]);

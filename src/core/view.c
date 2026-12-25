@@ -32,6 +32,8 @@ static const struct { u8 src; Rgb paint; } INST[M_FAR] = {
     [M_GIRL] = { SRC_GIRL, { 0, 0, 0 } },            [M_GIRL_HEAD] = { SRC_GIRL_HEAD, { 0, 0, 0 } },
     [M_GIRL_ARM] = { SRC_GIRL_ARM, { 0, 0, 0 } },    [M_GIRL_LIDS] = { SRC_GIRL_LIDS, { 0, 0, 0 } },
     [M_GIRL_SEAT] = { SRC_GIRL_SEAT, { 0, 0, 0 } },  [M_GIRL_SEAT_HEAD] = { SRC_GIRL_SEAT_HEAD, { 0, 0, 0 } },
+    [M_GIRL_OFFICE] = { SRC_GIRL_OFFICE, { 0, 0, 0 } }, [M_GIRL_OFFICE_ARM] = { SRC_GIRL_OFFICE_ARM, { 0, 0, 0 } },
+    [M_GIRL_OFFICE_SEAT] = { SRC_GIRL_OFFICE_SEAT, { 0, 0, 0 } },
 };
 /* The model of each car of cars.h. Lengths in metres. */
 typedef struct {
@@ -655,6 +657,13 @@ static void draw_gear(const Game *g, const Mat34 *m) {
 }
 /* ---- Hinata, the driver ----------------------------------------------------------------------------- */
 #define GIRL_INK 0.45f /* her outline is finer than that of the cars: she is small and her face must stay clear */
+/* her clothes: body and raised arm when she stands, body at the wheel; an empty row = the school uniform */
+typedef struct { u8 body, arm, seat; } GirlLook;
+static const GirlLook GIRL_LOOK[8] = {
+    { M_GIRL, M_GIRL_ARM, M_GIRL_SEAT }, { M_GIRL_OFFICE, M_GIRL_OFFICE_ARM, M_GIRL_OFFICE_SEAT },
+};
+int view_outfit;
+static const GirlLook *girl_look(void) { return &GIRL_LOOK[view_outfit > 0 && view_outfit < 8 && GIRL_LOOK[view_outfit].body ? view_outfit : 0]; }
 /* a part of her hung at (x, y, z) of its parent, turned by yaw, pitch and roll */
 static void add_limb(int mesh, const Mat34 *m, float s, float x, float y, float z, float yaw, float pitch, float roll) {
     Mat34 h = hinge(m, x, y, z, yaw, pitch), r = h;
@@ -666,23 +675,24 @@ static void add_limb(int mesh, const Mat34 *m, float s, float x, float y, float 
 /* standing, feet at (s, x, y); yaw 0 = her back to the camera, pi = facing it; t: a running clock. For menus only. */
 static void add_girl(float s, float x, float y, float yaw, float t) {
     float breath = sinf(t * 2.1f), turn = 0.10f * sinf(t * 0.7f), tilt = 0.05f * sinf(t * 1.1f), w = fmodf(t, 7);
+    const GirlLook *look = girl_look();
     Pose p = PLAIN;
     p.yaw = yaw; p.sy = 1 + 0.004f * breath;
-    Item *it = add(M_GIRL, s, x, y, p);
+    Item *it = add(look->body, s, x, y, p);
     if (!it) return;
     it->outline *= GIRL_INK;
     Mat34 m = it->m;
     float wave = w < 2.4f ? sinf(w / 2.4f * 3.1415927f) * sinf(w * 9) * 0.16f : 0;
     add_limb(M_GIRL_HEAD, &m, s, 0, 1.36f, 0, turn, 0, tilt);
     if (fmodf(t, 3.7f) > 3.58f) add_limb(M_GIRL_LIDS, &m, s, 0, 1.36f, 0, turn, 0, tilt);
-    add_limb(M_GIRL_ARM, &m, s, 0.154f, 1.257f, 0, 0, 0, wave + 0.02f * breath);
+    add_limb(look->arm, &m, s, 0.154f, 1.257f, 0, 0, 0, wave + 0.02f * breath);
 }
 /* at the wheel: seat = place of the cushion on the car; steer turns her head, wind moves her hair */
 #define SEAT_SIZE 1.22f /* a little larger than life: she is seen from far behind and must show over the roll bar */
 static void add_driver(const Mat34 *car, const float *seat, float steer, float t) {
     Mat34 m = hinge(car, seat[0], seat[1], seat[2], 0, 0);
     for (int k = 0; k < 3; k++) for (int c = 0; c < 3; c++) m.m[k][c] *= SEAT_SIZE;
-    add_limb(M_GIRL_SEAT, &m, 0, 0, 0, 0, 0, 0, 0);
+    add_limb(girl_look()->seat, &m, 0, 0, 0, 0, 0, 0, 0);
     add_limb(M_GIRL_SEAT_HEAD, &m, 0, 0, 0.56f, 0, steer * 0.8f + 0.03f * sinf(t * 7), 0.03f * sinf(t * 9.3f), -steer * 0.25f);
 }
 /* OB_ type, then 4 + K_ kind: first mesh, number of versions, tail lamps (distance from the middle, height; 0 = none) */
