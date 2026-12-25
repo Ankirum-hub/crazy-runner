@@ -1,6 +1,6 @@
 /* What one eye of one picture costs the 3DS graphics chip: vertices, triangles, pixels. No emulator reproduces
  * the console's real speed, so this counts the work instead. Usage: build\gpu_cost.exe [details]
- * With CR_LIVERY=1 in the environment the car wears a livery. */
+ * In the environment: CR_LIVERY=1 the car wears a livery, CR_CAR and CR_OUTFIT choose the car and Hinata's clothes. */
 #include "../src/core/view.h"
 #include <math.h>
 #include <stdio.h>
@@ -87,7 +87,10 @@ int main(int argc, char **argv) {
     for (int i = 0; i < M_COUNT; i++) mv[i] = malloc(sizeof(Vtx) * (size_t)view_mesh(i)->nv), view_mesh_vertices(i, mv[i]);
     rl.dyn = dyn;
     for (u32 seed = 1; seed <= 4; seed++) {
-        game_init(&g, seed, 0); game_start(&g, seed, false);
+        game_init(&g, seed, 0);
+        if (getenv("CR_CAR")) g.car = atoi(getenv("CR_CAR")) % CAR_COUNT;
+        if (getenv("CR_OUTFIT")) garage.outfit = atoi(getenv("CR_OUTFIT")) % OUTFIT_COUNT;
+        game_start(&g, seed, false);
         for (int t = 0; t < 7200 && g.state == ST_PLAY; t++) {
             Input in; bot_drive(&g, &in); game_step(&g, &in);
             if (t % 150) continue;
