@@ -28,6 +28,6 @@ const Paint PAINTS[PAINT_COUNT] = { /* invented names */
 const Livery LIVERIES[LIVERY_COUNT] = { /* invented characters and brands, drawn by tools/liveries */
     { "", "NO LIVERY", "", { 0 } }, { "kurumi", "KURUMI", "TWIN TURBO", { 0 } }, { "koharu", "KOHARU", "SIDE DRIFT", { 0 } },
     { "shiori", "SHIORI", "COLD START", { 0 } }, { "lune", "LUNE", "NIGHT WITCH", { 0 } }, { "momoka", "MOMOKA", "FULL SERVICE", { 0 } },
-    { "karusonic", "KARUSONIC", "COOL AIR", { 12, 92, 196 } }, { "maruboro", "MARUBORO", "RAMEN", { 216, 32, 44 } },
+    { "karusamui", "KARUSAMUI", "COOL AIR", { 12, 92, 196 } }, { "ramenboro", "RAMENBORO", "RAMEN", { 216, 32, 44 } },
 };
 bool livery_is_team(int livery) { Rgb c = LIVERIES[livery].team; return c.r || c.g || c.b; }
