@@ -1,9 +1,10 @@
-/* Windows layer: Win32 window, OpenGL 1.1, keyboard and XInput pad. No external library.
+/* Windows layer: Win32 window, OpenGL 2.0, keyboard and XInput pad. No external library.
  *
  *   CrazyRunner.exe                      play
  *   CrazyRunner.exe --shot N seed file   let the bot drive N steps, save a BMP, quit (tests);
  *                                        a negative N shows the title screen; two more
- *                                        arguments, events and M, run on until an event + M steps */
+ *                                        arguments, events and M, run on until an event + M steps
+ *   CrazyRunner.exe --model id angle height file    picture of one model (tests) */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <GL/gl.h>
@@ -127,57 +128,212 @@ static bool open_window(HINSTANCE inst, bool hidden) {
     return true;
 }
 
+/* ---- pictures: PNG files placed in the program, read by Windows itself (GDI+) ---- */
+#define EMBED(name, file) __asm__(".section .rdata,\"dr\"\n.balign 16\n.globl " #name "\n" #name ":\n.incbin \"src/gen/" file "\"\n.globl " \
+                                  #name "_end\n" #name "_end:\n.byte 0\n.text\n"); extern const u8 name[], name##_end[]
+EMBED(png_atlas, "atlas.png"); EMBED(png_sky, "sky.png"); EMBED(png_road, "road.png"); EMBED(png_matcap, "matcap.png");
+typedef struct { UINT version; void *callback; BOOL a, b; } GpStart;
+typedef struct { UINT w, h; INT stride, format; void *px; UINT_PTR reserved; } GpData;
+__declspec(dllimport) int WINAPI GdiplusStartup(ULONG_PTR *, const GpStart *, void *);
+__declspec(dllimport) int WINAPI GdipCreateBitmapFromStream(void *, void **);
+__declspec(dllimport) int WINAPI GdipBitmapLockBits(void *, const INT *, UINT, INT, GpData *);
+__declspec(dllimport) int WINAPI GdipGetImageWidth(void *, UINT *);
+__declspec(dllimport) int WINAPI GdipGetImageHeight(void *, UINT *);
+__declspec(dllimport) void *WINAPI SHCreateMemStream(const BYTE *, UINT);
+static GLuint tex[TEX_COUNT];
+
+static bool load_picture(int id, const u8 *data, const u8 *end, bool repeat, bool mips) {
+    void *bmp = NULL;
+    UINT w = 0, h = 0;
+    void *stream = SHCreateMemStream(data, (UINT)(end - data));
+    if (!stream || GdipCreateBitmapFromStream(stream, &bmp)) return false;
+    GdipGetImageWidth(bmp, &w); GdipGetImageHeight(bmp, &h);
+    const INT r[4] = { 0, 0, (INT)w, (INT)h };
+    GpData d = { 0 };
+    if (GdipBitmapLockBits(bmp, r, 1, 0x26200A /* 32 bit ARGB */, &d)) return false;
+    glBindTexture(GL_TEXTURE_2D, tex[id]);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, mips ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, repeat ? GL_REPEAT : 0x812F /* clamp to edge */);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, id == TEX_ROAD ? GL_REPEAT : 0x812F);
+    if (mips) {
+        glTexParameteri(GL_TEXTURE_2D, 0x8191 /* GENERATE_MIPMAP */, 1);
+        glTexParameteri(GL_TEXTURE_2D, 0x813D /* MAX_LEVEL */, id == TEX_ATLAS ? 3 : 8);
+        glTexParameterf(GL_TEXTURE_2D, 0x84FE /* MAX_ANISOTROPY */, 8);
+    }
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, (GLsizei)w, (GLsizei)h, 0, 0x80E1 /* BGRA */, GL_UNSIGNED_BYTE, d.px);
+    while (glGetError()) {} /* a driver without anisotropic filtering just ignores it */
+    return true;
+}
+
+/* ---- shader: same sums as scene.v.pica and the texture stages of the 3DS layer ---- */
+typedef char GLchar_;
+#define GLF(ret, name, ...) typedef ret(APIENTRY *PFN_##name)(__VA_ARGS__); static PFN_##name name
+GLF(GLuint, glCreateShader, GLenum); GLF(void, glShaderSource, GLuint, GLsizei, const GLchar_ *const *, const GLint *);
+GLF(void, glCompileShader, GLuint); GLF(void, glGetShaderiv, GLuint, GLenum, GLint *);
+GLF(void, glGetShaderInfoLog, GLuint, GLsizei, GLsizei *, GLchar_ *);
+GLF(GLuint, glCreateProgram, void); GLF(void, glAttachShader, GLuint, GLuint); GLF(void, glLinkProgram, GLuint);
+GLF(void, glUseProgram, GLuint); GLF(GLint, glGetUniformLocation, GLuint, const GLchar_ *);
+GLF(void, glBindAttribLocation, GLuint, GLuint, const GLchar_ *);
+GLF(void, glUniform1i, GLint, GLint); GLF(void, glUniform4f, GLint, GLfloat, GLfloat, GLfloat, GLfloat);
+GLF(void, glUniformMatrix4fv, GLint, GLsizei, GLboolean, const GLfloat *);
+GLF(void, glVertexAttribPointer, GLuint, GLint, GLenum, GLboolean, GLsizei, const void *);
+GLF(void, glEnableVertexAttribArray, GLuint); GLF(void, glActiveTexture, GLenum);
+static const char *const VS =
+    "#version 120\n"
+    "attribute vec3 pos; attribute vec4 nrm; attribute vec4 clr; attribute vec2 uv;\n"
+    "uniform mat4 pv, model; uniform vec4 nx, ny, light, fogp, cap;\n"
+    "varying vec4 c; varying vec2 t, m;\n"
+    "void main() {\n"
+    "  gl_Position = pv * (model * vec4(pos + nrm.xyz * nrm.w * fogp.w, 1.0));\n"
+    "  float unlit = step(2.5, nrm.w);\n"
+    "  c.rgb = clr.rgb * mix(light.rgb, vec3(1.0), unlit);\n"
+    "  c.a = clamp(fogp.x + fogp.y * gl_Position.w, 0.0, fogp.z) + clr.a * light.w;\n"
+    "  t = uv / 2048.0;\n"
+    "  m = vec2(dot(nx.xyz, nrm.xyz) + nrm.w * cap.x + cap.y, 0.5 - dot(ny.xyz, nrm.xyz));\n"
+    "}\n";
+static const char *const FS =
+    "#version 120\n"
+    "uniform sampler2D atlas, matcap; uniform vec4 fogc; varying vec4 c; varying vec2 t, m;\n"
+    "void main() {\n"
+    "  vec4 a = texture2D(atlas, t);\n"
+    "  if (fogc.w > 0.5) {\n"
+    "    if (a.a < 0.5) discard;\n"
+    "    vec4 s = texture2D(matcap, m);\n"
+    "    vec3 k = min(a.rgb * c.rgb * s.rgb * 2.0 + s.a, 1.0);\n"
+    "    gl_FragColor = vec4(mix(k, fogc.rgb, c.a), 1.0);\n"
+    "  } else gl_FragColor = a * c;\n"
+    "}\n";
+static GLint u_pv, u_model, u_nx, u_ny, u_light, u_fogp, u_cap, u_fogc;
+
+static GLuint shader(GLenum kind, const char *src) {
+    GLuint s = glCreateShader(kind);
+    GLint ok = 0;
+    glShaderSource(s, 1, &src, NULL); glCompileShader(s); glGetShaderiv(s, 0x8B81, &ok);
+    if (!ok) {
+        char log[1024] = "";
+        glGetShaderInfoLog(s, sizeof log, NULL, log);
+        MessageBoxA(NULL, log, "Crazy Runner", MB_ICONERROR);
+        exit(1);
+    }
+    return s;
+}
+static bool graphics_init(void) {
+#define GET(name) if (!(name = (PFN_##name)(void *)wglGetProcAddress(#name))) return false
+    GET(glCreateShader); GET(glShaderSource); GET(glCompileShader); GET(glGetShaderiv); GET(glGetShaderInfoLog); GET(glCreateProgram);
+    GET(glAttachShader); GET(glLinkProgram); GET(glUseProgram); GET(glGetUniformLocation); GET(glBindAttribLocation); GET(glUniform1i);
+    GET(glUniform4f); GET(glUniformMatrix4fv); GET(glVertexAttribPointer); GET(glEnableVertexAttribArray); GET(glActiveTexture);
+    GLuint p = glCreateProgram();
+    glAttachShader(p, shader(0x8B31, VS)); glAttachShader(p, shader(0x8B30, FS));
+    glBindAttribLocation(p, 0, "pos"); glBindAttribLocation(p, 1, "nrm"); glBindAttribLocation(p, 2, "clr"); glBindAttribLocation(p, 3, "uv");
+    glLinkProgram(p); glUseProgram(p);
+    u_pv = glGetUniformLocation(p, "pv"); u_model = glGetUniformLocation(p, "model"); u_nx = glGetUniformLocation(p, "nx");
+    u_ny = glGetUniformLocation(p, "ny"); u_light = glGetUniformLocation(p, "light"); u_fogp = glGetUniformLocation(p, "fogp");
+    u_cap = glGetUniformLocation(p, "cap"); u_fogc = glGetUniformLocation(p, "fogc");
+    glUniform1i(glGetUniformLocation(p, "atlas"), 0); glUniform1i(glGetUniformLocation(p, "matcap"), 1);
+    for (GLuint k = 0; k < 4; k++) glEnableVertexAttribArray(k);
+    ULONG_PTR token;
+    const GpStart start = { .version = 1 };
+    if (GdiplusStartup(&token, &start, NULL)) return false;
+    glGenTextures(TEX_COUNT, tex);
+    bool ok = load_picture(TEX_ATLAS, png_atlas, png_atlas_end, false, true) && load_picture(TEX_SKY, png_sky, png_sky_end, true, false) &&
+              load_picture(TEX_ROAD, png_road, png_road_end, true, true) && load_picture(TEX_MATCAP, png_matcap, png_matcap_end, false, false);
+    glActiveTexture(0x84C1); glBindTexture(GL_TEXTURE_2D, tex[TEX_MATCAP]); glActiveTexture(0x84C0);
+    return ok;
+}
+
 /* ---- drawing ---- */
-static void mul_mat(const Mat34 *a) {
-    float m[16] = { a->m[0][0], a->m[1][0], a->m[2][0], 0, a->m[0][1], a->m[1][1], a->m[2][1], 0,
-                    a->m[0][2], a->m[1][2], a->m[2][2], 0, a->m[0][3], a->m[1][3], a->m[2][3], 1 };
-    glMultMatrixf(m);
+static void set_model(const Mat34 *a) {
+    const float m[16] = { a->m[0][0], a->m[1][0], a->m[2][0], 0, a->m[0][1], a->m[1][1], a->m[2][1], 0,
+                          a->m[0][2], a->m[1][2], a->m[2][2], 0, a->m[0][3], a->m[1][3], a->m[2][3], 1 };
+    glUniformMatrix4fv(u_model, 1, 0, m);
+}
+static const Mat34 IDENTITY = { { { 1, 0, 0, 0 }, { 0, 1, 0, 0 }, { 0, 0, 1, 0 } } };
+static void pointers(const Vtx *v) {
+    glVertexAttribPointer(0, 3, GL_FLOAT, 0, sizeof(Vtx), &v->x);
+    glVertexAttribPointer(1, 4, GL_BYTE, 0, sizeof(Vtx), &v->nx);
+    glVertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, 1, sizeof(Vtx), &v->r);
+    glVertexAttribPointer(3, 2, GL_SHORT, 0, sizeof(Vtx), &v->u);
+}
+/* solid: shaded, cut-outs, fog; otherwise see-through with the vertex alpha */
+static void set_mode(bool solid, bool fog, bool add) {
+    float k = 1.0f / (rl.fog_far - rl.fog_near);
+    glUniform4f(u_fogc, rl.fog.r / 255.0f, rl.fog.g / 255.0f, rl.fog.b / 255.0f, solid ? 1 : 0);
+    glUniform4f(u_fogp, -rl.fog_near * k, k, fog ? 1 : 0, 0);
+    glUniform4f(u_light, 1, 1, 1, solid ? 0 : 1);
+    glUniform4f(u_cap, 0.25f, 0.125f, 0, 0);
+    if (solid) glDisable(GL_BLEND); else glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, add ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(solid);
+}
+static void draw_layer(int l) {
+    if (!rl.n[l]) return;
+    set_mode(l <= L_WORLD, l == L_ROAD || l == L_WORLD, l == L_BEAM || l == L_GLOW);
+    glBindTexture(GL_TEXTURE_2D, tex[l == L_SKY ? TEX_SKY : l == L_ROAD ? TEX_ROAD : TEX_ATLAS]);
+    pointers(rl.dyn);
+    glDrawArrays(GL_TRIANGLES, LAYER_AT[l], rl.n[l]);
+}
+static void draw_items(void) {
+    const float N = 0.47f / 4 / 127, V = 0.47f / 127, k = 1.0f / (rl.fog_far - rl.fog_near);
+    set_mode(true, true, false);
+    glBindTexture(GL_TEXTURE_2D, tex[TEX_ATLAS]);
+    glEnable(GL_CULL_FACE); glFrontFace(GL_CCW); glCullFace(GL_BACK);
+    for (int i = 0; i < rl.n_item; i++) {
+        const Item *it = &rl.item[i];
+        const Mesh *m = view_mesh(it->mesh);
+        set_model(&it->m);
+        pointers(mesh_v[it->mesh]);
+        glUniform4f(u_nx, it->nx[0] * N, it->nx[1] * N, it->nx[2] * N, 0);
+        glUniform4f(u_ny, it->ny[0] * V, it->ny[1] * V, it->ny[2] * V, 0);
+        glUniform4f(u_light, it->light[0], it->light[1], it->light[2], 0);
+        glDrawElements(GL_TRIANGLES, m->ni, GL_UNSIGNED_SHORT, m->i);
+        if (it->outline <= 0) continue;
+        glUniform4f(u_fogp, -rl.fog_near * k, k, 1, it->outline / (127 * 62));
+        glUniform4f(u_cap, 0, 0.875f, 0, 0);
+        glUniform4f(u_nx, 0, 0, 0, 0); glUniform4f(u_ny, 0, 0, 0, 0);
+        glDrawElements(GL_TRIANGLES, m->no, GL_UNSIGNED_SHORT, m->i + m->ni);
+        glUniform4f(u_fogp, -rl.fog_near * k, k, 1, 0);
+        glUniform4f(u_cap, 0.25f, 0.125f, 0, 0);
+    }
+    glDisable(GL_CULL_FACE);
+    set_model(&IDENTITY);
+    glUniform4f(u_nx, 0, 0, 0, 0); glUniform4f(u_ny, 0, 0, 0, 0);
 }
 static void rects(const Rect *r, int n, float ox, float oy, float k) {
-    glBegin(GL_QUADS);
+    static Vtx v[MAX_RECT * 6];
     for (int i = 0; i < n; i++, r++) {
         float x0 = ox + r->x * k, y0 = oy + r->y * k, x1 = x0 + r->w * k, y1 = y0 + r->h * k;
-        glColor4ub(r->r, r->g, r->b, r->a);
-        glVertex2f(x0, y0); glVertex2f(x1, y0); glVertex2f(x1, y1); glVertex2f(x0, y1);
+        Vtx a = { x0, y0, 0, 0, 0, 0, 0, r->r, r->g, r->b, r->a, VIEW_WHITE[0], VIEW_WHITE[1] }, b = a, c = a, d = a;
+        b.x = x1; c.x = x1; c.y = y1; d.y = y1;
+        v[i * 6] = v[i * 6 + 3] = a; v[i * 6 + 1] = b; v[i * 6 + 2] = v[i * 6 + 4] = c; v[i * 6 + 5] = d;
     }
-    glEnd();
-}
-static void pointers(const Vtx *v) {
-    glVertexPointer(3, GL_FLOAT, sizeof(Vtx), &v->x);
-    glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(Vtx), &v->r);
+    pointers(v);
+    glDrawArrays(GL_TRIANGLES, 0, n * 6);
 }
 static void draw(void) {
     float f = 1 / tanf(FOV_Y / 2), asp = (float)win_w / (float)win_h;
-    float proj[16] = { f / asp, 0, 0, 0, 0, f, 0, 0, 0, 0, (FAR_Z + NEAR_Z) / (FAR_Z - NEAR_Z), 1,
-                       0, 0, -2 * FAR_Z * NEAR_Z / (FAR_Z - NEAR_Z), 0 };
-    GLfloat fog[4] = { rl.fog.r / 255.0f, rl.fog.g / 255.0f, rl.fog.b / 255.0f, 1 };
-    glViewport(0, 0, win_w, win_h);
-    glClearColor(fog[0], fog[1], fog[2], 1);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDisable(GL_BLEND);
-    glMatrixMode(GL_PROJECTION); glLoadMatrixf(proj);
-    glMatrixMode(GL_MODELVIEW); glLoadIdentity(); mul_mat(&rl.view);
-    glEnableClientState(GL_VERTEX_ARRAY); glEnableClientState(GL_COLOR_ARRAY);
-    glFogi(GL_FOG_MODE, GL_LINEAR);
-    glFogf(GL_FOG_START, rl.fog_near); glFogf(GL_FOG_END, rl.fog_far); glFogfv(GL_FOG_COLOR, fog);
-    pointers(rl.dyn);
-    glDisable(GL_CULL_FACE); glDisable(GL_FOG);
-    glDrawArrays(GL_TRIANGLES, 0, rl.n_sky);
-    glEnable(GL_FOG);
-    glDrawArrays(GL_TRIANGLES, rl.n_sky, rl.n_dyn - rl.n_sky);
-    glEnable(GL_CULL_FACE); glFrontFace(GL_CCW); glCullFace(GL_BACK);
-    for (int i = 0; i < rl.n_item; i++) {
-        const Mesh *m = view_mesh(rl.item[i].mesh);
-        glPushMatrix();
-        mul_mat(&rl.item[i].m);
-        pointers(mesh_v[rl.item[i].mesh]);
-        glDrawElements(GL_TRIANGLES, m->ni, GL_UNSIGNED_SHORT, m->i);
-        glPopMatrix();
+    const float P[4] = { f / asp, f, (FAR_Z + NEAR_Z) / (FAR_Z - NEAR_Z), -2 * FAR_Z * NEAR_Z / (FAR_Z - NEAR_Z) };
+    float pv[16];
+    for (int c = 0; c < 4; c++) {
+        const Mat34 *w = &rl.view;
+        pv[c * 4] = w->m[0][c] * P[0]; pv[c * 4 + 1] = w->m[1][c] * P[1];
+        pv[c * 4 + 2] = w->m[2][c] * P[2] + (c == 3 ? P[3] : 0); pv[c * 4 + 3] = w->m[2][c];
     }
-    glDisable(GL_CULL_FACE); glDisable(GL_FOG); glDisable(GL_DEPTH_TEST);
-    glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glMatrixMode(GL_PROJECTION); glLoadIdentity(); glOrtho(0, win_w, win_h, 0, -1, 1);
-    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    glViewport(0, 0, win_w, win_h);
+    glDepthMask(1);
+    glClearColor(rl.fog.r / 255.0f, rl.fog.g / 255.0f, rl.fog.b / 255.0f, 1);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL);
+    glUniformMatrix4fv(u_pv, 1, 0, pv);
+    set_model(&IDENTITY);
+    for (int l = L_SKY; l <= L_BEAM; l++) draw_layer(l);
+    draw_items();
+    draw_layer(L_SMOKE); draw_layer(L_GLOW);
+    glDisable(GL_DEPTH_TEST);
+    set_mode(false, false, false);
+    const float ortho[16] = { 2.0f / (float)win_w, 0, 0, 0, 0, -2.0f / (float)win_h, 0, 0, 0, 0, 1, 0, -1, 1, 0, 1 };
+    glUniformMatrix4fv(u_pv, 1, 0, ortho);
+    glBindTexture(GL_TEXTURE_2D, tex[TEX_ATLAS]);
     float k = fminf((float)win_w / TOP_W, (float)win_h / TOP_H);
     rects(rl.top, rl.n_top, ((float)win_w - TOP_W * k) / 2, ((float)win_h - TOP_H * k) / 2, k);
     if (game.state != ST_TITLE) { /* the 3DS lower screen becomes a small dashboard */
@@ -226,6 +382,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     SetProcessDPIAware();
     bool shot = __argc >= 5 && !strcmp(__argv[1], "--shot");
     if (!open_window(inst, shot)) { MessageBoxA(NULL, "OpenGL is not available.", "Crazy Runner", MB_ICONERROR); return 1; }
+    if (!graphics_init()) { MessageBoxA(NULL, "OpenGL 2.0 is not available.", "Crazy Runner", MB_ICONERROR); return 1; }
     pad_init();
     for (int i = 0; i < M_COUNT; i++) {
         mesh_v[i] = malloc(sizeof(Vtx) * (size_t)view_mesh(i)->nv);
@@ -233,6 +390,13 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     }
     rl.dyn = dyn;
     MSG m;
+    if (__argc >= 6 && !strcmp(__argv[1], "--model")) {
+        game_init(&game, 1, 0);
+        view_model(&rl, atoi(__argv[2]), (float)atof(__argv[3]), (float)atof(__argv[4]));
+        draw(); glFinish();
+        write_bmp(__argv[5]);
+        return 0;
+    }
     if (shot) {
         int steps = atoi(__argv[2]);
         u32 seed = (u32)atoi(__argv[3]);
@@ -249,10 +413,13 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
         view_build(&game, &rl, "ENTER");
         draw(); glFinish();
         write_bmp(__argv[4]);
+        int tris = 0;
+        for (int i = 0; i < L_COUNT; i++) tris += rl.n[i] / 3;
+        for (int i = 0; i < rl.n_item; i++) tris += (view_mesh(rl.item[i].mesh)->ni + (rl.item[i].outline > 0 ? view_mesh(rl.item[i].mesh)->no : 0)) / 3;
         FILE *f = fopen("build/shot.log", "a");
         if (f) {
-            fprintf(f, "%s: state %d t %.1f km/h %.0f items %d dyn %d top %d bottom %d glerr %u\n", __argv[4], game.state,
-                    game.time, game.speed * 3.6f, rl.n_item, rl.n_dyn, rl.n_top, rl.n_bottom, (unsigned)glGetError());
+            fprintf(f, "%s: state %d t %.1f km/h %.0f items %d dyn %d %d %d %d %d %d %d tris %d top %d bottom %d glerr %u\n", __argv[4], game.state,
+                    game.time, game.speed * 3.6f, rl.n_item, rl.n[0], rl.n[1], rl.n[2], rl.n[3], rl.n[4], rl.n[5], rl.n[6], tris, rl.n_top, rl.n_bottom, (unsigned)glGetError());
             fclose(f);
         }
         return 0;

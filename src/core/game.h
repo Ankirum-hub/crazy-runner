@@ -27,9 +27,15 @@
 #define PLAYER_FLAT_H 0.55f
 #define POLICE_TIME 7.0f      /* a second scrape within this time = busted */
 #define SPAWN_AHEAD 235.0f
+#define JET_TIME 7.0f         /* bonuses, in seconds */
+#define MAGNET_TIME 10.0f
+#define TURBO_TIME 6.0f
+#define JET_Y 8.0f            /* cruising height of the flying car */
 
 typedef enum { OB_NONE, OB_SEDAN, OB_TRUCK, OB_RAMP, OB_PICKUP } ObType;
-typedef struct { u8 type, color, bumped; float s, x; } Obstacle;
+typedef struct { u8 type, color, bumped; float s, x, fly; } Obstacle; /* fly: seconds since it was knocked away, 0 = driving */
+typedef enum { PW_NONE, PW_JET, PW_MAGNET, PW_TURBO, PW_SAVED } PowerType; /* PW_SAVED: only a message, the extra life was used */
+typedef struct { u8 type; float s, x, y; } Power;
 typedef struct { bool on; u8 value; float s, x, y; } Coin;
 typedef struct { float x, y, z, vx, vy, vz, life; Rgb c; } Spark; /* player-relative */
 
@@ -37,11 +43,13 @@ typedef struct { float steer; bool jump, duck, start; } Input; /* jump, start: p
 typedef enum { ST_TITLE, ST_PLAY, ST_PAUSE, ST_DEAD } State;
 typedef enum { END_NONE, END_CRASH, END_BUSTED } EndReason;
 enum { EV_JUMP = 1, EV_COIN = 2, EV_SCRAPE = 4, EV_CRASH = 8, EV_BUSTED = 16, EV_LAND = 32,
-       EV_LAUNCH = 64, EV_STOMP = 128, EV_FLAT = 256 }; /* hooks for sound */
+       EV_LAUNCH = 64, EV_STOMP = 128, EV_FLAT = 256,
+       EV_POWER = 512 /* bonus picked up */, EV_SMASH = 1024 /* vehicle knocked away */, EV_POWER_END = 2048 }; /* hooks for sound */
 
 #define MAX_OB 96
 #define MAX_COIN 256
 #define MAX_SPARK 32
+#define MAX_POWER 4
 
 typedef struct Game {
     State state;
@@ -60,6 +68,15 @@ typedef struct Game {
     float duck_time, jump_buffer, invuln;
     float yaw, roll, pitch, spin;
     float high, crowd;        /* for the camera: height of the ground under the car, trucks blocking the view (0..1) */
+    /* bonuses: seconds left */
+    float jet, magnet, turbo;
+    float boost;              /* 1, up to 2 with the turbo */
+    float safe;               /* while positive, vehicles in the way are knocked aside */
+    bool glide;               /* coming down softly after the jet */
+    int life;                 /* extra life from the turbo: survives one crash */
+    Power power[MAX_POWER];
+    float next_power, popup;  /* time of the next bonus; seconds left of the message */
+    int last_power, popup_type;
     /* pursuit */
     float police, police_near; /* seconds left; 0..1 eased, for drawing */
     /* world */
@@ -70,7 +87,8 @@ typedef struct Game {
     float next_row;
     int last_open;
     /* result */
-    int coins, score, best, bonus;
+    int coins, score, best;
+    float bonus;
     bool new_best;
     float shake;
     u32 events;
@@ -80,6 +98,7 @@ typedef struct Game {
 void game_init(Game *g, u32 seed, int best);
 void game_start(Game *g, u32 seed, bool demo);
 void game_step(Game *g, const Input *in);
+static inline float game_velocity(const Game *g) { return g->speed * g->speed_mul * g->boost; }
 float obstacle_half_len(int type);
 float ramp_height(float local); /* local z from the truck's centre */
 void bot_drive(const Game *g, Input *in);

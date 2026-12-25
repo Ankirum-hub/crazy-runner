@@ -28,7 +28,7 @@ C = dict(  # name: colour, shading
     orange=((255, 160, 56), UNLIT), yellow=((255, 206, 70), MATTE), gold=((255, 186, 24), GLOSS), blue=((40, 84, 190), GLOSS),
     green=((24, 130, 92), MATTE), trunk=((96, 66, 84), MATTE), lamp=((255, 240, 196), UNLIT), sodium=((255, 206, 124), UNLIT),
     police=((34, 36, 60), GLOSS), concrete=((122, 120, 150), MATTE), night=((36, 36, 70), UNLIT), night2=((62, 58, 96), UNLIT),
-    cyan=((120, 214, 240), UNLIT), flap=((190, 44, 52), MATTE),
+    gunmetal=((92, 96, 122), GLOSS), cyan=((120, 214, 240), UNLIT), flap=((190, 44, 52), MATTE),
 )
 INK = (14, 12, 30)
 
@@ -280,41 +280,48 @@ def shell(m, st, cell, mat, top=None, lower=None):
 
 
 # --- ANKI Horizon 31 ---------------------------------------------------------------
-# An 80s Japanese box coupe pushed into caricature: ruler-straight body, huge flares,
-# deep chin, oversized wing and four round rear lamps. No real badge or exact panel.
+# A caricature of the straight-edged Japanese coupes of 1987: long, low, flat bonnet, thick rear
+# pillar, solid spoiler standing on the boot, four round lamps in a black louvred panel, grey
+# lower body. Every badge and word on it is invented.
 def coupe(m, mat, side, police=False):
     W = 0.80
-    shell(m, [(-2.16, W - .05, .34, .82, .875), (-2.05, W, .24, .875, .93), (-1.30, W, .20, .885, .94), (0.80, W, .20, .85, .90),
-              (1.92, W - .01, .22, .725, .775), (2.14, W - .05, .28, .63, .69)], side, mat, top=(.8, 1.95))
-    m.cabin(-1.44, 0.84, -0.84, 0.10, 0.70, 0.565, 0.90, 1.335, mat, [(.40, .92), (.09, .34)])
-    low = "white" if not police else "police"
-    m.box(-0.79, 0.79, 0.17, 0.44, -2.27, -2.04, low, 0.03, top=(.02, .03, 0), bevel=.03)          # rear bumper
-    m.box(-0.46, 0.46, 0.14, 0.25, -2.24, -2.02, "dark", 0.015)
-    m.box(-0.80, 0.80, 0.13, 0.40, 1.96, 2.30, low, 0.03, top=(.03, 0, .10), bevel=.03)             # chin
-    m.box(-0.50, 0.50, 0.19, 0.31, 2.20, 2.31, "black", 0)
-    m.sym(0.74, 0.835, 0.15, 0.30, -0.86, 0.88, low, 0.02, bevel=.02)                               # skirts
+    low = "police" if police else "gunmetal"
+    shell(m, [(-2.24, W - .05, .36, .80, .845), (-2.14, W - .01, .26, .85, .90), (-1.30, W, .22, .865, .915), (0.86, W, .21, .825, .875),
+              (1.95, W - .015, .23, .755, .805), (2.20, W - .05, .30, .70, .745)], side, mat, top=(.86, 2.05))
+    # low, long roof; short quarter window ahead of a thick pillar
+    m.cabin(-1.52, 0.90, -0.84, 0.05, 0.70, 0.555, 0.88, 1.285, mat, [(.40, .93), (.235, .375)], rear=(.05, .95, .07, .90), bevel=.035)
+    m.box(-0.80, 0.80, 0.42, 0.52, -2.37, -2.10, "black", 0.02, top=(.01, .02, 0), bevel=.02)                 # bumper: black strip
+    m.box(-0.80, 0.80, 0.21, 0.43, -2.37, -2.10, mat if not police else low, 0.028, bevel=.03)                # painted part
+    m.box(-0.72, 0.72, 0.13, 0.23, -2.30, -2.05, low, 0.018, top=(-.05, -.04, 0))
+    m.box(-0.81, 0.81, 0.23, 0.46, 2.02, 2.34, low, 0.028, top=(.03, 0, .04), bevel=.03)                      # front bumper
+    m.box(-0.79, 0.79, 0.10, 0.23, 2.04, 2.38, low, 0.022, top=(0, 0, .04))                                   # chin blade
+    for s in (-1, 1):  # bumpers wrap round to the wheels
+        m.box(*sorted((s * .70, s * .812)), .23, .46, 1.74, 2.06, low, 0.02)
+        m.box(*sorted((s * .70, s * .805)), .21, .43, -2.12, -1.72, mat if not police else low, 0.02)
+        m.box(*sorted((s * .70, s * .805)), .43, .52, -2.12, -1.72, "black", 0.015)
+    m.panel([(-.76, .115, 2.386), (.76, .115, 2.386), (.76, .45, 2.35), (-.76, .45, 2.35)], T("CHIN_COUPE", "z", .76, -.76, .115, .45), (0, 0, 1))
+    m.sym(0.735, 0.825, 0.13, 0.27, -0.88, 0.90, low, 0.02, bevel=.02)                                        # sills
     for z in (-1.30, 1.32):
-        m.arch(z, 0.31, 0.355, 0.455, 0.755, 0.885, mat)
-    for s in (-1, 1):  # mirrors
-        m.box(*sorted((s * 0.73, s * 0.92)), 0.91, 1.03, 0.50, 0.64, mat, 0.018, bevel=.02)
-        m.box(*sorted((s * 0.76, s * 0.90)), 0.925, 1.015, 0.485, 0.50, "cyan", 0)
-    m.panel([(-.74, .515, -2.176), (.74, .515, -2.176), (.74, .835, -2.176), (-.74, .835, -2.176)],
-            T("REAR_POLICE" if police else "REAR_COUPE", "z", -.74, .74, .515, .835, cap=UNLIT), (0, 0, -1))
-    m.panel([(-.72, .46, 2.165), (.72, .46, 2.165), (.72, .64, 2.165), (-.72, .64, 2.165)], T("FRONT", "z", .72, -.72, .46, .64, cap=UNLIT), (0, 0, 1))
-    for x in ((0.42, 0.58) if not police else (0.5,)):
-        m.cyl("z", x, 0.235, -2.30, 0.062, 0.07, "black", 10, ink=0.012, side="chrome")
+        m.arch(z, 0.31, 0.345, 0.405, 0.755, 0.845, mat)
+    for s in (-1, 1):  # square mirrors, side indicator
+        m.box(*sorted((s * 0.72, s * 0.93)), 0.90, 1.03, 0.52, 0.66, "black", 0.018, bevel=.02)
+        m.box(*sorted((s * 0.76, s * 0.91)), 0.915, 1.015, 0.505, 0.52, "cyan", 0)
+        m.box(*sorted((s * 0.79, s * 0.822)), 0.60, 0.655, 1.78, 1.92, "orange", 0)
+    y0, y1 = (.52, .83)
+    m.panel([(-.745, y0, -2.262), (.745, y0, -2.262), (.745, y1, -2.262), (-.745, y1, -2.262)],
+            T("REAR_POLICE" if police else "REAR_COUPE", "z", -.745, .745, y0, y1, cap=UNLIT), (0, 0, -1))
+    m.panel([(-.735, .49, 2.225), (.735, .49, 2.225), (.735, .69, 2.225), (-.735, .69, 2.225)], T("NOSE_COUPE", "z", .735, -.735, .49, .69, cap=UNLIT), (0, 0, 1))
+    for x in (-0.56, -0.42):
+        m.cyl("z", x, 0.175, -2.36, 0.062, 0.09, "black", 10, ink=0.012, side="chrome")
 
 
 h = model("HORIZON")
 coupe(h, PAINT, "SIDE_COUPE")
-h.sym(0.52, 0.60, 0.92, 1.13, -2.06, -1.92, "dark", 0.015)                                            # wing
-h.loft([(-2.24, [(.80, 1.135), (.80, 1.165)]), (-2.02, [(.80, 1.135), (.80, 1.20)]), (-1.86, [(.80, 1.13), (.80, 1.15)])], PAINT, 0.028)
-for s in (-1, 1):
-    x = sorted((s * .80, s * .845))
-    h.box(*x, 1.02, 1.25, -2.27, -1.83, "white", 0.02, top=(0, .05, .10), bevel=.012)
-h.box(-0.22, 0.22, 0.845, 0.915, 0.98, 1.42, "black", 0.015, top=(0.03, 0.02, 0.16))                  # bonnet scoop
-h.box(-0.30, 0.30, 0.80, 0.88, 1.0, 1.56, PAINT, 0.012, top=(0.04, 0.0, 0.3))
-h.tube([(-.5, 1.32, -.72), (-.5, 1.62, -1.02)], .012, "black", 4, ink=0)                              # aerial
+# one-piece spoiler standing on the boot, its ends running down to the wings
+sp = lambda n, c: T("SPOILER", "z", -.78, .78, .93, 1.075, PAINT, GLOSS) if n.z < -.6 else PAINT
+h.loft([(-2.30, [(.755, .955), (.745, 1.075)]), (-2.17, [(.785, .90), (.765, 1.085)]), (-1.98, [(.79, .88), (.765, 1.03)]), (-1.80, [(.78, .87), (.75, .925)])], sp, 0.028, .018)
+h.panel([(-.72, .985, -2.312), (-.20, .985, -2.312), (-.20, 1.045, -2.309), (-.72, 1.045, -2.309)], T("BADGE", "z", -.72, -.20, .985, 1.045, cap=UNLIT), (0, 0, -1))
+h.tube([(-.56, 1.27, .10), (-.56, 1.30, .02)], .02, "black", 4, ink=0)
 
 w = model("WHEEL")  # the player's wheels steer and turn: outer face towards +x
 w.cyl("x", 0, 0, 0, 0.31, 0.12, T("WHEEL_SPORT", "x", -.31, .31, -.31, .31), 18, ink=0.02, side="tyre", bevel=.02)

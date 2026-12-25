@@ -1,4 +1,4 @@
-# Builds Crazy Runner. Usage: .\build.ps1 [win|3ds|release|test|models|all]
+﻿# Builds Crazy Runner. Usage: .\build.ps1 [win|3ds|release|test|models|all]
 param([string]$What = "all")
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
@@ -16,13 +16,13 @@ if ($What -in "test", "all") {
     & "$PSScriptRoot\build\test_core.exe"; Test-Exit "tests"
 }
 if ($What -in "win", "all") {
-    gcc -std=gnu11 -O2 -Wall -Wextra -mwindows src/platform/win32/main.c src/core/view.c src/gen/meshes.c $core -o build/CrazyRunner.exe -static -lopengl32 -lgdi32 -luser32 -lm; Test-Exit "Windows build"
+    gcc -std=gnu11 -O2 -Wall -Wextra -mwindows src/platform/win32/main.c src/core/view.c src/gen/meshes.c $core -o build/CrazyRunner.exe -static -lopengl32 -lgdi32 -luser32 -lgdiplus -lshlwapi -lm; Test-Exit "Windows build"
     "OK build\CrazyRunner.exe"
 }
 if ($What -in "3ds", "release", "all") {
     $dkp = if ($env:DEVKITPRO -and (Test-Path $env:DEVKITPRO)) { $env:DEVKITPRO } else { "C:\devkitPro" }
     $dir = "$PSScriptRoot\src\platform\n3ds" -replace '\\', '/'
-    & "$dkp\msys2\usr\bin\bash.exe" -lc "export DEVKITPRO=/opt/devkitpro DEVKITARM=/opt/devkitpro/devkitARM; cd '$dir' && make"; Test-Exit "3DS build"
+    & "$dkp\msys2\usr\bin\bash.exe" -lc "export DEVKITPRO=/opt/devkitpro DEVKITARM=/opt/devkitpro/devkitARM; cd '$dir' && make -j8"; Test-Exit "3DS build"
     Copy-Item src\platform\n3ds\CrazyRunner.3dsx build\ -Force
     "OK build\CrazyRunner.3dsx"
     # installable version: same program, with an icon and a banner on the HOME menu

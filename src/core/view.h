@@ -65,4 +65,6 @@ extern char view_debug[64]; /* shown on the bottom screen when not empty */
 
 /* start_label: what to press, e.g. "START" on 3DS, "ENTER" on Windows */
 void view_build(const Game *g, RenderList *rl, const char *start_label);
+/* one model alone, for checking its shape; angle in degrees, 0 = from behind */
+void view_model(RenderList *rl, int mesh, float angle, float height);
 #endif

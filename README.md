@@ -22,6 +22,10 @@ l'écran titre pour quitter.
 - **Voiture** : saute par-dessus. Retomber sur son toit fait rebondir (+50).
 - **Camion à rampe** : roule dessus pour décoller et passer de toit en toit. Les pièces y valent double.
 - **Pick-up** : aplatis-toi pour passer dessous.
+- **Convoi** : après une rampe, les toits de camions se suivent en quinconce. Change de toit par le côté ou
+  saute les trous ; la troisième voie reste toujours libre au sol.
+- **Bonus** : le jet fait voler la voiture 7 s, l'aimant sur le capot attire les pièces 10 s, le turbo double la
+  vitesse et triple le score 6 s, avec une vie supplémentaire qui sert au prochain choc de face.
 - **Police** : un premier frottement l'attire ; un second dans les 7 secondes et tu es arrêté. Un choc de
   face termine la partie.
 

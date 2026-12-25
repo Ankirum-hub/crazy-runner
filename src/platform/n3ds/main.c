@@ -3,11 +3,16 @@
  * SELECT shows frame rate and CPU/GPU load; on the title screen L+R quits. */
 #include <3ds.h>
 #include <citro3d.h>
+#include <tex3ds.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
 #include "../../core/view.h"
 #include "scene_shbin.h"
+#include "atlas_t3x.h"
+#include "sky_t3x.h"
+#include "road_t3x.h"
+#include "matcap_t3x.h"
 
 #define TRANSFER (GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(0) | GX_TRANSFER_RAW_COPY(0) | \
     GX_TRANSFER_IN_FORMAT(GX_TRANSFER_FMT_RGBA8) | GX_TRANSFER_OUT_FORMAT(GX_TRANSFER_FMT_RGB8) | \
@@ -15,19 +20,62 @@
 #define SAVE_DIR "sdmc:/3ds/CrazyRunner"
 #define SAVE_FILE SAVE_DIR "/best.txt"
 
-static int u_mvp, u_fogc, u_fogp;
-static struct { Vtx *v; u16 *i; int ni; } gpu_mesh[SRC_COUNT + M_COUNT];
+static int u_mvp, u_nx, u_ny, u_light, u_fogp, u_cap;
+static C3D_Tex tex[TEX_COUNT];
+static struct { Vtx *v; u16 *i; int ni, no; } gpu_mesh[SRC_COUNT + M_COUNT];
 static RenderList rl;
 static Game game;
 
 static void use_buffer(const Vtx *v) {
     C3D_BufInfo *b = C3D_GetBufInfo();
     BufInfo_Init(b);
-    BufInfo_Add(b, v, sizeof(Vtx), 2, 0x10);
+    BufInfo_Add(b, v, sizeof(Vtx), 4, 0x3210);
 }
-static void set_fog(bool on) {
+static void uniform(int u, float x, float y, float z, float w) { C3D_FVUnifSet(GPU_VERTEX_SHADER, u, x, y, z, w); }
+
+static bool load_picture(int id, const void *data, size_t size, bool repeat, bool repeat_v) {
+    /* video memory is faster; ordinary memory if it is full */
+    Tex3DS_Texture t = Tex3DS_TextureImport(data, size, &tex[id], NULL, true);
+    if (!t) t = Tex3DS_TextureImport(data, size, &tex[id], NULL, false);
+    if (!t) return false;
+    Tex3DS_TextureFree(t);
+    C3D_TexSetFilter(&tex[id], GPU_LINEAR, GPU_LINEAR);
+    if (tex[id].maxLevel) { C3D_TexSetFilterMipmap(&tex[id], GPU_LINEAR); C3D_TexSetLodBias(&tex[id], -0.6f); }
+    C3D_TexSetWrap(&tex[id], repeat ? GPU_REPEAT : GPU_CLAMP_TO_EDGE, repeat_v ? GPU_REPEAT : GPU_CLAMP_TO_EDGE);
+    return true;
+}
+
+/* solid: picture x colour x light, shading picture (rgb doubled, alpha added), then fog, with cut-outs;
+ * otherwise see-through with the vertex alpha */
+static void set_mode(bool solid, bool fog, bool add) {
     float k = 1.0f / (rl.fog_far - rl.fog_near);
-    C3D_FVUnifSet(GPU_VERTEX_SHADER, u_fogp, -rl.fog_near * k, k, on ? 1.0f : 0.0f, 0);
+    uniform(u_fogp, -rl.fog_near * k, k, fog ? 1.0f : 0.0f, 0);
+    uniform(u_light, 1, 1, 1, solid ? 0 : 1);
+    uniform(u_cap, 0.25f, 0.125f, 0, 0);
+    C3D_TexEnv *e = C3D_GetTexEnv(0);
+    C3D_TexEnvInit(e);
+    C3D_TexEnvSrc(e, C3D_Both, GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
+    C3D_TexEnvFunc(e, C3D_RGB, GPU_MODULATE);
+    C3D_TexEnvFunc(e, C3D_Alpha, solid ? GPU_REPLACE : GPU_MODULATE);
+    for (int i = 1; i < 4; i++) C3D_TexEnvInit(C3D_GetTexEnv(i));
+    if (solid) {
+        e = C3D_GetTexEnv(1);
+        C3D_TexEnvSrc(e, C3D_RGB, GPU_PREVIOUS, GPU_TEXTURE1, 0);
+        C3D_TexEnvFunc(e, C3D_RGB, GPU_MODULATE);
+        C3D_TexEnvScale(e, C3D_RGB, GPU_TEVSCALE_2);
+        e = C3D_GetTexEnv(2);
+        C3D_TexEnvSrc(e, C3D_RGB, GPU_PREVIOUS, GPU_TEXTURE1, 0);
+        C3D_TexEnvOpRgb(e, GPU_TEVOP_RGB_SRC_COLOR, GPU_TEVOP_RGB_SRC_ALPHA, 0);
+        C3D_TexEnvFunc(e, C3D_RGB, GPU_ADD);
+        e = C3D_GetTexEnv(3);
+        C3D_TexEnvColor(e, (u32)rl.fog.b << 16 | (u32)rl.fog.g << 8 | rl.fog.r | 0xFF000000u);
+        C3D_TexEnvSrc(e, C3D_RGB, GPU_CONSTANT, GPU_PREVIOUS, GPU_PRIMARY_COLOR);
+        C3D_TexEnvOpRgb(e, GPU_TEVOP_RGB_SRC_COLOR, GPU_TEVOP_RGB_SRC_COLOR, GPU_TEVOP_RGB_SRC_ALPHA);
+        C3D_TexEnvFunc(e, C3D_RGB, GPU_INTERPOLATE);
+    }
+    C3D_AlphaTest(solid, GPU_GREATER, 127);
+    C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, solid ? GPU_ONE : GPU_SRC_ALPHA, solid ? GPU_ZERO : add ? GPU_ONE : GPU_ONE_MINUS_SRC_ALPHA,
+                   GPU_ONE, GPU_ZERO);
 }
 static C3D_Mtx to_mtx(const Mat34 *a) {
     C3D_Mtx m;
@@ -40,44 +88,72 @@ static bool upload(void) {
     for (int i = 0; i < M_COUNT; i++) {
         const Mesh *m = view_mesh(i);
         gpu_mesh[i].v = linearAlloc(sizeof(Vtx) * m->nv);
-        gpu_mesh[i].i = linearAlloc(sizeof(u16) * m->ni);
+        gpu_mesh[i].i = linearAlloc(sizeof(u16) * (m->ni + m->no));
         if (!gpu_mesh[i].v || !gpu_mesh[i].i) return false;
-        gpu_mesh[i].ni = m->ni;
+        gpu_mesh[i].ni = m->ni; gpu_mesh[i].no = m->no;
         view_mesh_vertices(i, gpu_mesh[i].v);
-        memcpy(gpu_mesh[i].i, m->i, sizeof(u16) * m->ni);
+        memcpy(gpu_mesh[i].i, m->i, sizeof(u16) * (m->ni + m->no));
     }
-    return true;
+    return load_picture(TEX_ATLAS, atlas_t3x, atlas_t3x_size, false, false) && load_picture(TEX_SKY, sky_t3x, sky_t3x_size, true, false) &&
+           load_picture(TEX_ROAD, road_t3x, road_t3x_size, true, true) && load_picture(TEX_MATCAP, matcap_t3x, matcap_t3x_size, false, false);
 }
 
+static void draw_layer(int l) {
+    if (!rl.n[l]) return;
+    bool solid = l <= L_WORLD;
+    set_mode(solid, l == L_ROAD || l == L_WORLD, l == L_BEAM || l == L_GLOW);
+    C3D_DepthTest(true, GPU_GEQUAL, solid ? GPU_WRITE_ALL : GPU_WRITE_COLOR);
+    C3D_TexBind(0, &tex[l == L_SKY ? TEX_SKY : l == L_ROAD ? TEX_ROAD : TEX_ATLAS]);
+    C3D_DrawArrays(GPU_TRIANGLES, LAYER_AT[l], rl.n[l]);
+}
+static void draw_items(const C3D_Mtx *pv) {
+    const float N = 0.47f / 4 / 127, V = 0.47f / 127, k = 1.0f / (rl.fog_far - rl.fog_near);
+    C3D_Mtx mvp;
+    set_mode(true, true, false);
+    C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
+    C3D_CullFace(GPU_CULL_BACK_CCW);
+    C3D_TexBind(0, &tex[TEX_ATLAS]);
+    int bound = -1;
+    for (int i = 0; i < rl.n_item; i++) {
+        const Item *it = &rl.item[i];
+        C3D_Mtx m = to_mtx(&it->m);
+        Mtx_Multiply(&mvp, pv, &m);
+        C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, u_mvp, &mvp);
+        uniform(u_nx, it->nx[0] * N, it->nx[1] * N, it->nx[2] * N, 0);
+        uniform(u_ny, it->ny[0] * V, it->ny[1] * V, it->ny[2] * V, 0);
+        uniform(u_light, it->light[0], it->light[1], it->light[2], 0);
+        if (bound != it->mesh) use_buffer(gpu_mesh[bound = it->mesh].v);
+        C3D_DrawElements(GPU_TRIANGLES, gpu_mesh[bound].ni, C3D_UNSIGNED_SHORT, gpu_mesh[bound].i);
+        if (it->outline <= 0) continue;
+        uniform(u_fogp, -rl.fog_near * k, k, 1, it->outline / (127 * 62));
+        uniform(u_cap, 0, 0.875f, 0, 0);
+        uniform(u_nx, 0, 0, 0, 0);
+        uniform(u_ny, 0, 0, 0, 0);
+        C3D_DrawElements(GPU_TRIANGLES, gpu_mesh[bound].no, C3D_UNSIGNED_SHORT, gpu_mesh[bound].i + gpu_mesh[bound].ni);
+        uniform(u_fogp, -rl.fog_near * k, k, 1, 0);
+        uniform(u_cap, 0.25f, 0.125f, 0, 0);
+    }
+    C3D_CullFace(GPU_CULL_NONE);
+    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, u_mvp, pv);
+    uniform(u_nx, 0, 0, 0, 0);
+    uniform(u_ny, 0, 0, 0, 0);
+}
 static void draw_world(C3D_RenderTarget *t, float iod) {
-    C3D_Mtx proj, view = to_mtx(&rl.view), pv, mvp;
+    C3D_Mtx proj, view = to_mtx(&rl.view), pv;
     Mtx_PerspStereoTilt(&proj, FOV_Y, C3D_AspectRatioTop, NEAR_Z, FAR_Z, iod, 8.0f, true);
     Mtx_Multiply(&pv, &proj, &view);
     C3D_RenderTargetClear(t, C3D_CLEAR_ALL, (u32)rl.fog.r << 24 | (u32)rl.fog.g << 16 | (u32)rl.fog.b << 8 | 0xFF, 0);
     C3D_FrameDrawOn(t);
-    C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
-    C3D_FVUnifSet(GPU_VERTEX_SHADER, u_fogc, rl.fog.r / 255.0f, rl.fog.g / 255.0f, rl.fog.b / 255.0f, 1);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, u_mvp, &pv);
+    uniform(u_nx, 0, 0, 0, 0);
+    uniform(u_ny, 0, 0, 0, 0);
     C3D_CullFace(GPU_CULL_NONE);
     use_buffer(rl.dyn);
-    set_fog(false);
-    C3D_DrawArrays(GPU_TRIANGLES, 0, rl.n_sky);
-    set_fog(true);
-    C3D_DrawArrays(GPU_TRIANGLES, rl.n_sky, rl.n_dyn - rl.n_sky);
-    C3D_CullFace(GPU_CULL_BACK_CCW);
-    int bound = -1;
-    for (int i = 0; i < rl.n_item; i++) {
-        const Item *it = &rl.item[i];
-        const float *f = rl.view.m[2], *r = rl.view.m[0];
-        float x = it->m.m[0][3], y = it->m.m[1][3], z = it->m.m[2][3];
-        float depth = f[0] * x + f[1] * y + f[2] * z + f[3], side = r[0] * x + r[1] * y + r[2] * z + r[3];
-        if (depth < -9 || fabsf(side) > depth * 0.95f + 24) continue; /* out of sight */
-        C3D_Mtx m = to_mtx(&it->m);
-        Mtx_Multiply(&mvp, &pv, &m);
-        C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, u_mvp, &mvp);
-        if (bound != it->mesh) use_buffer(gpu_mesh[bound = it->mesh].v);
-        C3D_DrawElements(GPU_TRIANGLES, gpu_mesh[it->mesh].ni, C3D_UNSIGNED_SHORT, gpu_mesh[it->mesh].i);
-    }
+    for (int l = L_SKY; l <= L_BEAM; l++) draw_layer(l);
+    draw_items(&pv);
+    use_buffer(rl.dyn);
+    draw_layer(L_SMOKE);
+    draw_layer(L_GLOW);
 }
 
 /* rectangles become triangles once per frame, then both eyes reuse them */
@@ -85,7 +161,7 @@ static int rect_vertices(const Rect *r, int n, Vtx *o) {
     Vtx *s = o;
     for (int i = 0; i < n; i++, r++) {
         float x0 = r->x, y0 = r->y, x1 = x0 + r->w, y1 = y0 + r->h;
-        Vtx a = { x0, y0, 0.5f, r->r, r->g, r->b, r->a }, b = a, c = a, d = a;
+        Vtx a = { x0, y0, 0.5f, 0, 0, 0, 0, r->r, r->g, r->b, r->a, VIEW_WHITE[0], VIEW_WHITE[1] }, b = a, c = a, d = a;
         b.x = x1; c.x = x1; c.y = y1; d.y = y1;
         *o++ = a; *o++ = b; *o++ = c; *o++ = a; *o++ = c; *o++ = d;
     }
@@ -97,7 +173,8 @@ static void draw_panel(const Vtx *v, int n, float w, float h) {
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, u_mvp, &m);
     C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
     C3D_CullFace(GPU_CULL_NONE);
-    set_fog(false);
+    set_mode(false, false, false);
+    C3D_TexBind(0, &tex[TEX_ATLAS]);
     use_buffer(v);
     C3D_DrawArrays(GPU_TRIANGLES, 0, n);
 }
@@ -147,21 +224,22 @@ int main(void) {
     shaderProgramSetVsh(&prog, &dvlb->DVLE[0]);
     C3D_BindProgram(&prog);
     u_mvp = shaderInstanceGetUniformLocation(prog.vertexShader, "mvp");
-    u_fogc = shaderInstanceGetUniformLocation(prog.vertexShader, "fogc");
+    u_nx = shaderInstanceGetUniformLocation(prog.vertexShader, "nx");
+    u_ny = shaderInstanceGetUniformLocation(prog.vertexShader, "ny");
+    u_light = shaderInstanceGetUniformLocation(prog.vertexShader, "light");
     u_fogp = shaderInstanceGetUniformLocation(prog.vertexShader, "fogp");
+    u_cap = shaderInstanceGetUniformLocation(prog.vertexShader, "cap");
     C3D_AttrInfo *attr = C3D_GetAttrInfo();
     AttrInfo_Init(attr);
     AttrInfo_AddLoader(attr, 0, GPU_FLOAT, 3);
-    AttrInfo_AddLoader(attr, 1, GPU_UNSIGNED_BYTE, 4);
-    C3D_TexEnv *env = C3D_GetTexEnv(0);
-    C3D_TexEnvInit(env);
-    C3D_TexEnvSrc(env, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
-    C3D_TexEnvFunc(env, C3D_Both, GPU_REPLACE);
-    C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA, GPU_ONE, GPU_ZERO);
+    AttrInfo_AddLoader(attr, 1, GPU_BYTE, 4);
+    AttrInfo_AddLoader(attr, 2, GPU_UNSIGNED_BYTE, 4);
+    AttrInfo_AddLoader(attr, 3, GPU_SHORT, 2);
 
     /* two sets: the GPU reads one while the CPU fills the other */
     Vtx *dyn[2], *top[2], *bottom[2];
     bool ok = upload();
+    C3D_TexBind(1, &tex[TEX_MATCAP]);
     for (int i = 0; i < 2; i++) {
         dyn[i] = linearAlloc(sizeof(Vtx) * MAX_DYN);
         top[i] = linearAlloc(sizeof(Vtx) * MAX_RECT * 6);
@@ -203,8 +281,8 @@ int main(void) {
             dump(SAVE_DIR "/bottom.raw", GFX_BOTTOM, GFX_LEFT, 320);
             FILE *f = fopen(SAVE_DIR "/stats.txt", "w");
             if (f) {
-                fprintf(f, "fps %.1f cpu %.2f ms gpu %.2f ms t %.1f items %d dyn %d linear free %lu\n", fps, C3D_GetProcessingTime(),
-                        C3D_GetDrawingTime(), game.time, rl.n_item, rl.n_dyn, (unsigned long)linearSpaceFree());
+                fprintf(f, "fps %.1f cpu %.2f ms gpu %.2f ms t %.1f items %d world %d glow %d linear free %lu\n", fps, C3D_GetProcessingTime(),
+                        C3D_GetDrawingTime(), game.time, rl.n_item, rl.n[L_WORLD], rl.n[L_GLOW], (unsigned long)linearSpaceFree());
                 fclose(f);
             }
             break;
