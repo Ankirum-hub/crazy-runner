@@ -109,7 +109,8 @@ int main(int argc, char **argv) {
     }
     static const char *LN[L_COUNT] = { "sky", "road", "world", "shadow", "beam", "smoke", "glow" };
     static const char *MN[M_FAR] = { [M_CAR] = "CAR", [M_WHEEL] = "WHEEL", [M_POLICE] = "POLICE", "SEDAN0", "SEDAN1", "SEDAN2", "TRUCK0", "TRUCK1", "TRUCK2", "RAMP", "PICKUP0", "PICKUP1", "PICKUP2", "COIN",
-        "TOWER_A", "TOWER_B", "TOWER_C", "TOWER_D", "TOWER_E", "TOWER_F", "LAMP", "SIGN", "SIGN2", "OVERPASS", "SAKURA" };
+        "TOWER_A", "TOWER_B", "TOWER_C", "TOWER_D", "TOWER_E", "TOWER_F", "LAMP", "SIGN", "SIGN2", "OVERPASS", "SAKURA",
+        "GIRL", "GIRL_HEAD", "GIRL_ARM", "GIRL_LIDS", "GIRL_SEAT", "GIRL_SEAT_HEAD" };
     Cost loose = { 0 }, mesh = { 0 }, ink = { 0 }, all = { 0 };
     for (int l = 0; l < L_COUNT; l++) { if (argc > 1) line(LN[l], &by_layer[l], frames); sum(&loose, &by_layer[l]); }
     for (int m = 0; m < M_COUNT; m++) {

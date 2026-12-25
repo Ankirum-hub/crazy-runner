@@ -43,7 +43,7 @@ class T:
         a, b = {"x": (p[2], p[1]), "z": (p[0], p[1]), "y": (p[0], p[2])}[self.axis]
         a0, a1, b0, b1 = self.r
         s, t = min(1, max(0, (a - a0) / (a1 - a0))), min(1, max(0, (b - b0) / (b1 - b0)))
-        u0, v0, u1, v1 = paint.UV[self.cell]
+        u0, v0, u1, v1 = paint.UVS[PAGE][self.cell]
         return round(u0 + (u1 - u0) * s), round(v1 + (v0 - v1) * t)
 
 
@@ -54,15 +54,15 @@ def resolve(m, p):
     if isinstance(m, T):
         col = (200, 200, 200, 252) if m.col == PAINT else tuple(m.col) + (255,)
         return col, m.cap, m.uv(p)
-    u0, v0, u1, v1 = paint.UV["WHITE"]
+    u0, v0, u1, v1 = paint.UVS[PAGE]["WHITE"]
     w = ((u0 + u1) // 2, (v0 + v1) // 2)
     return ((200, 200, 200, 252), GLOSS, w) if m == PAINT else (C[m][0] + (255,), C[m][1], w)
 
 
 class Model:
     def __init__(self, name):
-        self.name, self.v, self.i, self.o, self.lut = name, [], [], [], {}
-        self.rnd = random.Random(name)
+        self.name, self.v, self.i, self.o, self.lut, self.page = name, [], [], [], {}, PAGE
+        self.rnd, self.flush = random.Random(name), ()  # flush: places along z where two parts meet without a line
 
     def vert(self, p, n, nw, rgba, uv):
         k = tuple(round(q, 4) for q in p) + tuple(round(q * 127) for q in n) + (int(nw),) + tuple(rgba) + tuple(uv)
@@ -111,9 +111,13 @@ class Model:
                         ns.append(f.normal.copy())
                 n = sum(ns, Vector())
                 n = n.normalized() if n.length > 1e-6 else Vector((0, 0, 1))
+                if any(abs(v.co.y - q) < .001 for q in self.flush):
+                    n = Vector((n.x, 0, n.z)).normalized()
                 far = 1 / max(0.55, min((n.dot(o) for o in ns), default=1))
                 hull[v] = self.vert(g(v.co), g(n), min(127, 62 * far * self.rnd.uniform(0.72, 1.2)), INK + (255,), uv)
             for f in bm.faces:
+                if any(all(abs(v.co.y - q) < .001 for v in f.verts) for q in self.flush):
+                    continue
                 c = [hull[v] for v in f.verts]
                 for k in range(1, len(c) - 1):
                     self.o += [c[0], c[k + 1], c[k]]
@@ -254,6 +258,7 @@ class Model:
 
 BOX = [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
 MODELS = []
+PAGE = "atlas"  # the texture of the models being built: "cars" for the player's cars
 FAR = False  # while True, the shapes below come out simpler: the version drawn far away
 
 
@@ -266,12 +271,13 @@ def model(name):
 
 if "notex" in ARGS:  # same layout, old pictures: quicker while working on shapes
     import json
-    paint.UV.update({k: tuple(v) for k, v in json.load(open(os.path.join(ROOT, "build", "uv.json"))).items()})
+    for page, uv in json.load(open(os.path.join(ROOT, "build", "uv.json"))).items():
+        paint.UVS[page].update({k: tuple(v) for k, v in uv.items()})
 else:
     import json
     os.makedirs(GEN, exist_ok=True); os.makedirs(os.path.join(ROOT, "build"), exist_ok=True)
     paint.paint_all(GEN)
-    json.dump(paint.UV, open(os.path.join(ROOT, "build", "uv.json"), "w"))
+    json.dump(paint.UVS, open(os.path.join(ROOT, "build", "uv.json"), "w"))
 
 
 def shell(m, st, cell, mat, top=None, lower=None):
@@ -326,16 +332,11 @@ def coupe(m, mat, side, police=False):
         m.cyl("z", x, 0.175, -2.36, 0.062, 0.09, "black", 10, ink=0.012, side="chrome")
 
 
-h = model("HORIZON")
-coupe(h, PAINT, "SIDE_COUPE")
-# one-piece spoiler standing on the boot, its ends running down to the wings
-sp = lambda n, c: T("SPOILER", "z", -.78, .78, .93, 1.075, PAINT, GLOSS) if n.z < -.6 else PAINT
-h.loft([(-2.30, [(.755, .955), (.745, 1.075)]), (-2.17, [(.785, .90), (.765, 1.085)]), (-1.98, [(.79, .88), (.765, 1.03)]), (-1.80, [(.78, .87), (.75, .925)])], sp, 0.028, .018)
-h.panel([(-.71, .965, -2.314), (-.47, .965, -2.314), (-.47, 1.05, -2.310), (-.71, 1.05, -2.310)], T("BADGE", "z", -.71, -.47, .965, 1.05, cap=UNLIT), (0, 0, -1))
-h.tube([(-.56, 1.27, .10), (-.56, 1.30, .02)], .02, "black", 4, ink=0)
-
-w = model("WHEEL")  # the player's wheels steer and turn: outer face towards +x
-w.cyl("x", 0, 0, 0, 0.31, 0.12, T("WHEEL_SPORT", "x", -.31, .31, -.31, .31), 18, ink=0.02, side="tyre", bevel=.02)
+# the cars the player drives, in their own file but with the names of this one
+PAGE = "cars"
+exec(compile(open(os.path.join(ROOT, "tools", "player_cars.py"), encoding="utf-8").read(), "player_cars.py", "exec"))
+driver.build(model, T, C)
+PAGE = "atlas"
 
 p = model("POLICE")
 coupe(p, "white", "SIDE_POLICE", True)
@@ -476,7 +477,6 @@ for FAR in (False, True):
     traffic()
     roadside()
 FAR = False
-driver.build(model, T, C)
 
 # --- Scenery (Tokyo elevated expressway) -------------------------------------------------
 SIDE, FRONT_, BACK_ = (255, 250, 255), (206, 200, 232), (120, 116, 160)
@@ -576,7 +576,7 @@ def export():
                 f.write(",".join(map(str, (m.i + m.o)[a:a + 24])) + ",\n")
             f.write("};\n")
         f.write("\nconst Mesh g_src_meshes[SRC_COUNT] = {\n")
-        f.write("".join(f"    {{v_{m.name}, i_{m.name}, {len(m.v)}, {len(m.i)}, {len(m.o)}}},\n" for m in MODELS) + "};\n")
+        f.write("".join(f"    {{v_{m.name}, i_{m.name}, {len(m.v)}, {len(m.i)}, {len(m.o)}, {int(m.page == 'cars')}}},\n" for m in MODELS) + "};\n")
 
 
 export()
