@@ -1,0 +1,366 @@
+#include "audio.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#define STB_VORBIS_HEADER_ONLY
+#include "../third_party/stb_vorbis.c"
+
+#define TAU 6.2831853f
+#define MAX_STATION 8
+#define MAX_CLIP 24           /* songs, and host lines, per station */
+#define RING 32768            /* one second of radio, power of two */
+#define BLOCK 1024
+#define barrier() __sync_synchronize()
+
+static float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
+
+/* ---- stations --------------------------------------------------------------------- */
+typedef struct { char file[32], title[44], artist[28]; } Clip;
+typedef struct { char name[24], freq[8]; Clip song[MAX_CLIP], host[MAX_CLIP]; int songs, hosts; } Station;
+static Station *stations;
+static int n_station;
+static char dir[64];
+
+static void field(char *out, size_t n, char **p) { /* next "|" separated field */
+    size_t len = strcspn(*p, "|\r\n"), use = len < n ? len : n - 1;
+    memcpy(out, *p, use);
+    out[use] = 0;
+    *p += len;
+    if (**p == '|') ++*p;
+}
+static void load_stations(void) {
+    char path[96], line[200], kind[12];
+    snprintf(path, sizeof path, "%s/stations.txt", dir);
+    FILE *f = fopen(path, "r");
+    if (!f) return;
+    while (fgets(line, sizeof line, f)) {
+        char *p = line;
+        field(kind, sizeof kind, &p);
+        if (!strcmp(kind, "station")) {
+            if (n_station == MAX_STATION) break;
+            Station *s = &stations[n_station++];
+            field(s->name, sizeof s->name, &p); field(s->freq, sizeof s->freq, &p);
+        } else if (n_station) {
+            Station *s = &stations[n_station - 1];
+            bool song = !strcmp(kind, "track");
+            int *n = song ? &s->songs : &s->hosts;
+            if ((!song && strcmp(kind, "host")) || *n == MAX_CLIP) continue;
+            Clip *c = song ? &s->song[(*n)++] : &s->host[(*n)++];
+            field(c->file, sizeof c->file, &p); field(c->title, sizeof c->title, &p); field(c->artist, sizeof c->artist, &p);
+        }
+    }
+    fclose(f);
+}
+
+/* ---- radio: one thread writes the ring, another reads it --------------------------- */
+static s16 (*ring)[2];
+static volatile u32 ring_w, ring_r, ring_skip; /* sample counters; everything before ring_skip is dropped */
+static volatile int wanted = -1;               /* station asked for by the game thread */
+static int playing = -2;                       /* station the radio thread is on */
+static stb_vorbis *song;
+static bool host_next;
+static int last_song = -1, last_host = -1, failures;
+static u32 radio_rng = 1;
+/* what is on air, for the screen: the clip whose first sample is at now_at */
+static const Clip *volatile now_clip;
+static volatile bool now_host;
+static volatile u32 now_at, now_id;
+
+static int pick(int n, int last) {
+    int k = rng_int(&radio_rng, n);
+    return n > 1 && k == last ? (k + 1) % n : k;
+}
+static void next_clip(const Station *s) {
+    bool host = (host_next && s->hosts) || !s->songs;
+    int *last = host ? &last_host : &last_song;
+    if (host && !s->hosts) return;
+    int k = *last = pick(host ? s->hosts : s->songs, *last);
+    const Clip *c = host ? &s->host[k] : &s->song[k];
+    char path[112];
+    snprintf(path, sizeof path, "%s/%s", dir, c->file);
+    song = stb_vorbis_open_filename(path, NULL, NULL);
+    if (song && stb_vorbis_get_info(song).sample_rate != AUDIO_RATE) { stb_vorbis_close(song); song = NULL; }
+    host_next = !host;
+    failures = song ? 0 : failures + 1;
+    if (!song) return;
+    now_clip = c; now_host = host; now_at = ring_w;
+    barrier();
+    now_id++;
+}
+bool audio_decode(void) {
+    int st = wanted;
+    if (st != playing) {
+        if (song) stb_vorbis_close(song);
+        song = NULL;
+        playing = st;
+        host_next = true; /* a station greets whoever tunes in */
+        last_song = last_host = -1;
+        failures = 0;
+        now_clip = NULL;
+        ring_skip = ring_w;
+        barrier();
+    }
+    if (st < 0 || failures > 8) return false;
+    if (!song) { next_clip(&stations[st]); return song != NULL; }
+    if (RING - (ring_w - ring_r) < BLOCK) return false;
+    u32 at = ring_w & (RING - 1), room = RING - at;
+    int n = stb_vorbis_get_samples_short_interleaved(song, 2, ring[at], (int)(room < BLOCK ? room : BLOCK) * 2);
+    if (n <= 0) { stb_vorbis_close(song); song = NULL; return true; }
+    barrier();
+    ring_w += (u32)n;
+    return true;
+}
+
+/* ---- sound effects: drawn once at start-up, then only copied -------------------------- */
+enum { S_COIN, S_JUMP, S_FLAT, S_LAND, S_LAUNCH, S_STOMP, S_SCRAPE, S_CRASH, S_BUSTED, S_POWER, S_SMASH, S_POWER_END,
+       S_SHIFT, S_TUNE, S_COUNT };
+static const float SECONDS[S_COUNT] = { 0.28f, 0.22f, 0.24f, 0.20f, 0.50f, 0.30f, 0.45f, 1.50f, 1.20f, 0.60f, 0.70f, 0.45f, 0.22f, 0.45f };
+static s16 *fx[S_COUNT];
+static int fx_len[S_COUNT];
+
+static float square(float ph) { ph -= floorf(ph); return ph < 0.5f ? 1.0f : -1.0f; }
+static void make_fx(int id) {
+    u32 r = 77u + (u32)id;
+    float ph = 0, ph2 = 0, low = 0, low2 = 0, len = SECONDS[id];
+    for (int i = 0; i < fx_len[id]; i++) {
+        float t = (float)i / AUDIO_RATE, u = t / len, v = 0, f = 0;
+        float white = rng_float(&r) * 2 - 1;
+        switch (id) {
+        case S_COIN: f = t < 0.06f ? 987.8f : 1318.5f; ph += f / AUDIO_RATE;
+            v = (square(ph) * 0.35f + sinf(ph * TAU) * 0.65f) * expf(-t * 11) * 0.55f; break;
+        case S_JUMP: f = 220 + 520 * u; ph += f / AUDIO_RATE; low += (white - low) * 0.25f;
+            v = (sinf(ph * TAU) * 0.55f + low * 0.5f) * (1 - u); break;
+        case S_FLAT: f = 520 * expf(-t * 9) + 90; ph += f / AUDIO_RATE; ph2 += 27.0f / AUDIO_RATE;
+            v = sinf(ph * TAU) * (0.7f + 0.3f * sinf(ph2 * TAU)) * (1 - u) * 0.8f; break;
+        case S_LAND: f = 150 * expf(-t * 14) + 45; ph += f / AUDIO_RATE; low += (white - low) * 0.12f;
+            v = (sinf(ph * TAU) * 0.9f + low * 0.9f) * expf(-t * 18); break;
+        case S_LAUNCH: low += (white - low) * (0.03f + 0.35f * u); ph += (180 + 700 * u * u) / AUDIO_RATE;
+            v = (low * 1.1f + sinf(ph * TAU) * 0.25f) * sinf(u * TAU / 2); break;
+        case S_STOMP: f = 190 + 420 * sinf(clampf(u * 1.4f, 0, 1) * TAU / 4); ph += f / AUDIO_RATE;
+            v = (sinf(ph * TAU) + 0.3f * sinf(ph * TAU * 3)) * expf(-t * 9) * 0.7f; break;
+        case S_SCRAPE: low += (white - low) * 0.55f; low2 += (low - low2) * 0.10f; ph += 2350.0f / AUDIO_RATE; ph2 += 3170.0f / AUDIO_RATE;
+            v = ((low - low2) * 0.9f + (sinf(ph * TAU) + sinf(ph2 * TAU)) * 0.13f * (0.5f + 0.5f * white)) * (1 - u) * (1 - u); break;
+        case S_CRASH: case S_SMASH: low += (white - low) * (0.05f + 0.6f * expf(-t * 7)); f = 95 * expf(-t * 5) + 32; ph += f / AUDIO_RATE;
+            v = low * 1.3f * expf(-t * 4) + sinf(ph * TAU) * 0.8f * expf(-t * 5);
+            if (rng_int(&r, 2600) == 0) low2 = 1; /* falling glass */
+            low2 *= 0.9985f; ph2 += (3100 + 900 * low2) / AUDIO_RATE;
+            v += sinf(ph2 * TAU) * low2 * 0.16f * (1 - u); break;
+        case S_BUSTED: f = 392 - 60 * floorf(t / 0.24f); if (f < 212) f = 212; ph += (f + 5 * sinf(t * 38)) / AUDIO_RATE;
+            v = (square(ph) * 0.25f + sinf(ph * TAU) * 0.4f) * (1 - u); break;
+        case S_POWER: { static const float N[6] = { 523.3f, 659.3f, 784, 1046.5f, 1318.5f, 1568 };
+            int k = (int)(t / 0.065f); f = N[k > 5 ? 5 : k]; ph += f / AUDIO_RATE;
+            v = (square(ph) * 0.22f + sinf(ph * TAU) * 0.4f) * (1 - u); break; }
+        case S_POWER_END: f = 900 - 620 * u; ph += f / AUDIO_RATE; v = (square(ph) * 0.2f + sinf(ph * TAU) * 0.35f) * (1 - u); break;
+        case S_SHIFT: low += (white - low) * 0.6f; low2 += (low - low2) * 0.2f; /* turbo blow-off */
+            v = (low - low2) * sinf(clampf(u * 6, 0, 1) * TAU / 4) * (1 - u) * (0.75f + 0.25f * sinf(t * 310)); break;
+        case S_TUNE: low += (white - low) * 0.5f; f = 600 + 900 * sinf(t * 23) * sinf(t * 7); ph += f / AUDIO_RATE; /* between two stations */
+            v = low * 0.45f + sinf(ph * TAU) * 0.10f; v *= clampf((1 - u) * 5, 0, 1); break;
+        }
+        if (i > fx_len[id] - 200) v *= (float)(fx_len[id] - i) / 200.0f;
+        fx[id][i] = (s16)(clampf(v, -1, 1) * 32000);
+    }
+}
+
+/* Engine note: two turns of a straight six, at low and high load. */
+#define WAVE 1024
+static s16 engine_wave[2][WAVE + 1], siren_wave[WAVE + 1];
+static void make_waves(void) {
+    static const float LOW[13] = { 0, .10f, .16f, .34f, .12f, .10f, .55f, .06f, .06f, .20f, .03f, .03f, .16f };
+    static const float HIGH[13] = { 0, .05f, .10f, .28f, .08f, .10f, .50f, .10f, .10f, .34f, .08f, .08f, .32f };
+    for (int i = 0; i <= WAVE; i++) {
+        float a = (float)i / WAVE * TAU, lo = 0, hi = 0;
+        for (int k = 1; k < 13; k++) { /* odd phases keep it from sounding like an organ */
+            lo += LOW[k] * sinf(a * (float)k + (float)(k * k) * 1.7f);
+            hi += HIGH[k] * sinf(a * (float)k + (float)(k * k) * 0.9f);
+        }
+        engine_wave[0][i] = (s16)(tanhf(lo * 1.3f) * 15000);
+        engine_wave[1][i] = (s16)(tanhf(hi * 1.9f) * 15000);
+        siren_wave[i] = (s16)((sinf(a) * 0.72f + sinf(a * 2) * 0.16f + sinf(a * 3) * 0.20f) * 15000);
+    }
+}
+
+/* ---- shared with the mixer --------------------------------------------------------- */
+typedef struct { const s16 *s; int len; float pos, rate, vol; } Voice;
+#define MAX_VOICE 10
+static Voice voice[MAX_VOICE];
+#define QUEUE 32
+static struct { u8 id; float rate, vol; } queue[QUEUE];
+static volatile u32 queue_w, queue_r;
+static volatile float to_engine_hz, to_engine_vol, to_engine_load, to_siren_vol, to_wind_vol, to_jet_vol, to_radio_vol = 0.8f;
+
+static void play(int id, float rate, float vol) {
+    if (queue_w - queue_r >= QUEUE) return;
+    queue[queue_w % QUEUE].id = (u8)id;
+    queue[queue_w % QUEUE].rate = rate;
+    queue[queue_w % QUEUE].vol = vol;
+    barrier();
+    queue_w++;
+}
+
+void audio_mix(s16 *stereo, int frames) {
+    static float eng_ph, eng_hz = 60, eng_vol, load, sir_ph, sir_vol, sir_t, wind, wind_vol, jet, jet_vol, radio_vol;
+    static u32 r = 9;
+    while (queue_r != queue_w) {
+        barrier();
+        int slot = 0; /* a free voice, or else the one closest to its end */
+        for (int i = 0; i < MAX_VOICE; i++) {
+            if (!voice[i].s) { slot = i; break; }
+            if ((float)voice[i].len - voice[i].pos < (float)voice[slot].len - voice[slot].pos) slot = i;
+        }
+        int id = queue[queue_r % QUEUE].id;
+        voice[slot] = (Voice){ fx[id], fx_len[id], 0, queue[queue_r % QUEUE].rate, queue[queue_r % QUEUE].vol };
+        barrier();
+        queue_r++;
+    }
+    u32 skip = ring_skip, w = ring_w, rd = ring_r;
+    barrier();
+    if ((int32_t)(skip - rd) > 0) rd = skip;
+    float hz1 = to_engine_hz, ev1 = to_engine_vol, ld1 = to_engine_load, sv1 = to_siren_vol, wv1 = to_wind_vol, jv1 = to_jet_vol, rv1 = to_radio_vol;
+    /* Japanese patrol cars sweep slowly between about 430 and 870 Hz */
+    float sweep = 0.5f - 0.5f * cosf(sir_t * TAU / 4.0f), sir_inc = (430 + 440 * sweep) * WAVE / AUDIO_RATE;
+    sir_t += (float)frames / AUDIO_RATE;
+    if (sir_t > 4) sir_t -= 4;
+    float ease = 1.0f - expf(-(float)frames / (AUDIO_RATE * 0.05f)), k = ease / (float)frames;
+    float d_hz = (hz1 - eng_hz) * k, d_ev = (ev1 - eng_vol) * k, d_ld = (ld1 - load) * k, d_sv = (sv1 - sir_vol) * k,
+          d_wv = (wv1 - wind_vol) * k, d_jv = (jv1 - jet_vol) * k, d_rv = (rv1 - radio_vol) * k;
+    for (int i = 0; i < frames; i++) {
+        float m = 0, l = 0, rr = 0;
+        eng_hz += d_hz; eng_vol += d_ev; load += d_ld; sir_vol += d_sv; wind_vol += d_wv; jet_vol += d_jv; radio_vol += d_rv;
+        if (rd != w) {
+            l = ring[rd & (RING - 1)][0] * radio_vol; rr = ring[rd & (RING - 1)][1] * radio_vol;
+            rd++;
+        }
+        if (eng_vol > 0.001f) {
+            eng_ph += eng_hz * (float)WAVE / AUDIO_RATE;
+            while (eng_ph >= WAVE) eng_ph -= WAVE;
+            int p = (int)eng_ph;
+            float f = eng_ph - (float)p;
+            float a = engine_wave[0][p] + (engine_wave[0][p + 1] - engine_wave[0][p]) * f;
+            float b = engine_wave[1][p] + (engine_wave[1][p + 1] - engine_wave[1][p]) * f;
+            m += (a + (b - a) * load) * eng_vol;
+        }
+        if (sir_vol > 0.001f) {
+            sir_ph += sir_inc;
+            while (sir_ph >= WAVE) sir_ph -= WAVE;
+            m += siren_wave[(int)sir_ph] * sir_vol;
+        }
+        if (wind_vol > 0.001f || jet_vol > 0.001f) {
+            r = r * 1664525u + 1013904223u;
+            wind += ((float)(s16)(r >> 16) - wind) * 0.06f;
+            jet += ((float)(s16)(r >> 16) - jet) * 0.30f;
+            m += wind * wind_vol + (jet * 0.5f + wind) * jet_vol;
+        }
+        for (int j = 0; j < MAX_VOICE; j++) {
+            Voice *v = &voice[j];
+            if (!v->s) continue;
+            m += v->s[(int)v->pos] * v->vol;
+            v->pos += v->rate;
+            if (v->pos >= (float)v->len) v->s = NULL;
+        }
+        stereo[i * 2] = (s16)clampf(l + m, -32767, 32767);
+        stereo[i * 2 + 1] = (s16)clampf(rr + m, -32767, 32767);
+    }
+    barrier();
+    ring_r = rd;
+}
+
+/* ---- game side --------------------------------------------------------------------- */
+void audio_step(const Game *g) {
+    static int gear, combo;
+    static float since_coin, rpm = 0.4f;
+    u32 e = g->events;
+    if (e & EV_COIN) { /* quick runs of coins climb the scale */
+        static const float SCALE[8] = { 1, 1.122f, 1.26f, 1.335f, 1.498f, 1.682f, 1.888f, 2 };
+        combo = since_coin < 0.6f ? combo + 1 : 0;
+        since_coin = 0;
+        play(S_COIN, SCALE[combo > 7 ? 7 : combo], 0.30f);
+    } else since_coin += STEP;
+    if (e & EV_JUMP) play(S_JUMP, 1, 0.32f);
+    if (e & EV_FLAT) play(S_FLAT, 1, 0.42f);
+    if (e & EV_LAND) play(S_LAND, 1, 0.60f);
+    if (e & EV_LAUNCH) play(S_LAUNCH, 1, 0.55f);
+    if (e & EV_STOMP) play(S_STOMP, 1, 0.50f);
+    if (e & EV_SCRAPE) play(S_SCRAPE, 1, 0.55f);
+    if (e & EV_CRASH) play(S_CRASH, 1, 0.80f);
+    if (e & EV_BUSTED) play(S_BUSTED, 1, 0.55f);
+    if (e & EV_POWER) play(S_POWER, 1, 0.45f);
+    if (e & EV_SMASH) play(S_SMASH, 1.2f, 0.65f);
+    if (e & EV_POWER_END) play(S_POWER_END, 1, 0.40f);
+
+    bool drive = g->state == ST_PLAY, dead = g->state == ST_DEAD, title = g->state == ST_TITLE;
+    float v = game_velocity(g);
+    /* six gears spread over the speeds of the game; past the last one the engine just screams */
+    static const float TOP[6] = { 24, 32, 41, 50, 60, 78 };
+    if (gear < 5 && v > TOP[gear]) { gear++; if (drive && v > 20) play(S_SHIFT, 1, 0.22f); }
+    else if (gear > 0 && v < TOP[gear - 1] * 0.86f) gear--;
+    float want = clampf(v / TOP[gear], 0.18f, 1.6f);
+    if (drive && !g->grounded) want += 0.12f; /* wheels spin freely */
+    rpm += (want - rpm) * 0.16f;
+    to_engine_hz = 14 + 46 * rpm; /* wave = two crank turns: 1700 to 7200 rpm */
+    to_engine_load = drive ? clampf(rpm * 1.1f, 0, 1) : 0.1f;
+    bool fly = drive && g->jet > 0;
+    to_jet_vol = fly ? 0.45f * clampf(g->jet * 3, 0, 1) : 0;
+    to_engine_vol = fly ? 0.05f : drive ? 0.15f + 0.05f * rpm : dead && g->end == END_BUSTED ? 0.10f : 0;
+    to_wind_vol = drive ? clampf((v - 25) / 60, 0, 1) * 0.35f : 0;
+    to_siren_vol = drive || dead ? g->police_near * 0.17f : 0;
+    to_radio_vol = g->state == ST_PAUSE ? 0.35f : dead ? 0.55f : title ? 0.80f : 0.72f;
+}
+
+static float popup;
+void audio_tune(int step) {
+    if (!n_station) return;
+    int n = n_station + 1; /* 0 = off */
+    wanted = (wanted + 1 + step + n) % n - 1;
+    popup = 3.5f;
+    play(S_TUNE, 1, 0.35f);
+}
+int audio_station(void) { return wanted; }
+
+void audio_hud(RadioHud *h, float dt) {
+    static u32 shown;
+    static const Clip *clip;
+    static bool host;
+    int st = wanted;
+    memset(h, 0, sizeof *h);
+    if (!n_station) return;
+    if (popup > 0) popup -= dt;
+    if (!now_clip) clip = NULL;
+    if (now_id != shown && (int32_t)(ring_r - now_at) >= 0) { /* the listener has reached it */
+        barrier();
+        shown = now_id; clip = now_clip; host = now_host;
+    }
+    if (st < 0) { snprintf(h->station, sizeof h->station, "RADIO OFF"); h->popup = popup; return; }
+    snprintf(h->station, sizeof h->station, "%s %s", stations[st].name, stations[st].freq);
+    const Clip *c = clip;
+    if (!c) snprintf(h->line, sizeof h->line, "TUNING...");
+    else if (host) snprintf(h->line, sizeof h->line, "%s: %s", c->artist, c->title);
+    else snprintf(h->line, sizeof h->line, "%s - %s", c->title, c->artist);
+    h->popup = popup;
+}
+
+/* ---- life cycle ---------------------------------------------------------------------- */
+bool audio_init(const char *radio_dir, int station, u32 seed) {
+    radio_rng = seed ? seed : 1;
+    snprintf(dir, sizeof dir, "%s", radio_dir);
+    stations = calloc(MAX_STATION, sizeof *stations);
+    ring = calloc(RING, sizeof *ring);
+    if (!stations || !ring) return false;
+    for (int i = 0; i < S_COUNT; i++) {
+        fx_len[i] = (int)(SECONDS[i] * AUDIO_RATE);
+        if (!(fx[i] = malloc((size_t)fx_len[i] * 2))) return false;
+        make_fx(i);
+    }
+    make_waves();
+    load_stations();
+    wanted = station >= n_station ? 0 : station;
+    if (!n_station) wanted = -1;
+    popup = 3.5f;
+    return true;
+}
+void audio_exit(void) {
+    if (song) stb_vorbis_close(song);
+    song = NULL;
+    for (int i = 0; i < S_COUNT; i++) free(fx[i]);
+    free(ring); free(stations);
+}

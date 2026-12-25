@@ -1,5 +1,6 @@
 /* Nintendo 3DS layer: citro3d, stereoscopic top screen, dashboard on the bottom screen.
  * Controls: circle pad or d-pad, A jump, B or down flatten, START or touch pause.
+ * L and R change the radio station.
  * SELECT shows frame rate and CPU/GPU load; on the title screen L+R quits. */
 #include <3ds.h>
 #include <citro3d.h>
@@ -13,6 +14,7 @@
 #include "sky_t3x.h"
 #include "road_t3x.h"
 #include "matcap_t3x.h"
+#include "sound.h"
 
 #define TRANSFER (GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(0) | GX_TRANSFER_RAW_COPY(0) | \
     GX_TRANSFER_IN_FORMAT(GX_TRANSFER_FMT_RGBA8) | GX_TRANSFER_OUT_FORMAT(GX_TRANSFER_FMT_RGB8) | \
@@ -250,6 +252,7 @@ int main(void) {
     bool stats = false;
     float fps = 60;
     game_init(&game, (u32)svcGetSystemTick(), saved);
+    sound_init(SAVE_DIR);
     u32 frame = C3D_FrameCounter(0);
     u64 tick = svcGetSystemTick();
     while (ok && aptMainLoop()) {
@@ -259,6 +262,7 @@ int main(void) {
         hidCircleRead(&c);
         if (game.state == ST_TITLE && (kh & KEY_L) && (kh & KEY_R)) break;
         if (kd & KEY_SELECT) stats = !stats;
+        sound_keys(kd, kh);
         Input in = { 0 };
         in.steer = c.dx > 20 || c.dx < -20 ? c.dx / 140.0f : 0;
         if (kh & KEY_DLEFT) in.steer -= 1;
@@ -283,6 +287,7 @@ int main(void) {
             if (f) {
                 fprintf(f, "fps %.1f cpu %.2f ms gpu %.2f ms t %.1f items %d world %d glow %d linear free %lu\n", fps, C3D_GetProcessingTime(),
                         C3D_GetDrawingTime(), game.time, rl.n_item, rl.n[L_WORLD], rl.n[L_GLOW], (unsigned long)linearSpaceFree());
+                sound_report(f, SAVE_DIR "/sound.raw");
                 fclose(f);
             }
             break;
@@ -293,7 +298,7 @@ int main(void) {
         int steps = (int)(now - frame);
         frame = now;
         steps = steps < 1 ? 1 : steps > 4 ? 4 : steps;
-        for (int i = 0; i < steps; i++) { game_step(&game, &in); in.jump = in.start = false; }
+        for (int i = 0; i < steps; i++) { game_step(&game, &in); sound_step(&game); in.jump = in.start = false; }
         if (game.best != saved) save_best(saved = game.best);
 
         flip ^= 1;
@@ -302,8 +307,9 @@ int main(void) {
         fps += ((float)SYSCLOCK_ARM11 / (float)(t - tick) - fps) * 0.05f;
         tick = t;
         view_debug[0] = 0;
-        if (stats) snprintf(view_debug, sizeof view_debug, "FPS %.1f  CPU %.0f%%  GPU %.0f%%", fps,
-                            C3D_GetProcessingTime() * 6.0f, C3D_GetDrawingTime() * 6.0f);
+        if (stats) snprintf(view_debug, sizeof view_debug, "FPS %.1f  CPU %.0f%%  GPU %.0f%%  SND %.0f%%", fps,
+                            C3D_GetProcessingTime() * 6.0f, C3D_GetDrawingTime() * 6.0f, sound_load() * 100);
+        sound_hud(&view_radio, (float)steps * STEP);
         view_build(&game, &rl, "START");
         int nt = rect_vertices(rl.top, rl.n_top, top[flip]), nb = rect_vertices(rl.bottom, rl.n_bottom, bottom[flip]);
 
@@ -323,6 +329,7 @@ int main(void) {
         draw_panel(bottom[flip], nb, BOT_W, BOT_H);
         C3D_FrameEnd(0);
     }
+    sound_exit();
     shaderProgramFree(&prog);
     DVLB_Free(dvlb);
     C3D_Fini();

@@ -320,7 +320,7 @@ coupe(h, PAINT, "SIDE_COUPE")
 # one-piece spoiler standing on the boot, its ends running down to the wings
 sp = lambda n, c: T("SPOILER", "z", -.78, .78, .93, 1.075, PAINT, GLOSS) if n.z < -.6 else PAINT
 h.loft([(-2.30, [(.755, .955), (.745, 1.075)]), (-2.17, [(.785, .90), (.765, 1.085)]), (-1.98, [(.79, .88), (.765, 1.03)]), (-1.80, [(.78, .87), (.75, .925)])], sp, 0.028, .018)
-h.panel([(-.72, .985, -2.312), (-.20, .985, -2.312), (-.20, 1.045, -2.309), (-.72, 1.045, -2.309)], T("BADGE", "z", -.72, -.20, .985, 1.045, cap=UNLIT), (0, 0, -1))
+h.panel([(-.71, .965, -2.314), (-.47, .965, -2.314), (-.47, 1.05, -2.310), (-.71, 1.05, -2.310)], T("BADGE", "z", -.71, -.47, .965, 1.05, cap=UNLIT), (0, 0, -1))
 h.tube([(-.56, 1.27, .10), (-.56, 1.30, .02)], .02, "black", 4, ink=0)
 
 w = model("WHEEL")  # the player's wheels steer and turn: outer face towards +x

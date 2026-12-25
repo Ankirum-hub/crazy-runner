@@ -1,4 +1,4 @@
-﻿# Runs the 3DS self-test build in Azahar and turns the dumped screens into build\3ds_*.png
+# Runs the 3DS self-test build in Azahar and turns the dumped screens into build\3ds_*.png
 $root = Split-Path $PSScriptRoot -Parent
 $az = if ($env:AZAHAR) { $env:AZAHAR } else { "$env:USERPROFILE\CrazyRunnerTools\azahar\azahar-windows-msvc-2127.1.1" }
 $dir = "$root/src/platform/n3ds" -replace '\\', '/'

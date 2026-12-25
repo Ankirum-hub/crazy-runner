@@ -1,0 +1,17 @@
+# Radio hosts. One line per announcement: file | VOICEVOX style id | speed | pitch | intonation | Japanese text | caption shown in game
+# 2 = Shikoku Metan (0.vvm), 81 = Aoyama Ryusei "hot-blooded" (15.vvm), 11 = Kurono Takehiro (4.vvm)
+city_h1|2|1.0|0|1.2|ホライゾン・エフエム、はちじゅうはってんいち。ミカです。今夜も首都高から、素敵なシティポップをお届けします。|THIS IS MIKA. CITY POP ALL NIGHT LONG.
+city_h2|2|1.0|0|1.2|夜景がきれいですね。窓を少し開けて、海の風を感じてみませんか？|OPEN THE WINDOW AND FEEL THE SEA BREEZE.
+city_h3|2|1.02|0|1.2|交通情報です。湾岸線は、トラックがとても多いそうです。屋根の上は、すいています。|TRAFFIC NEWS: THE TRUCK ROOFS ARE CLEAR.
+city_h4|2|1.0|0|1.2|リスナーさんからのお便りです。車がぺちゃんこになりました、でも元気です。うふふ、良かったですね。|A LISTENER GOT FLATTENED. STILL FINE!
+city_h5|2|1.0|0|1.2|次の曲は、大切な人と、夜のドライブにどうぞ。|NEXT SONG: FOR A NIGHT DRIVE FOR TWO.
+euro_h1|81|1.15|0|1.35|ターボ・ユーロ、ひゃくさんじゅう！リョウだ！アクセル全開で行くぞ！|RYO HERE! FOOT TO THE FLOOR!
+euro_h2|81|1.15|0|1.35|ブレーキ？そんなものは忘れろ！次のコーナーも、全開だ！|BRAKES? FORGET THEM!
+euro_h3|81|1.15|0|1.35|後ろを見ろ！パトカーだ！捕まるなよ！|LOOK BEHIND YOU! POLICE!
+euro_h4|81|1.15|0|1.35|コインは全部いただきだ！新しい車が、お前を待っているぜ！|GRAB EVERY COIN! A NEW CAR IS WAITING!
+euro_h5|81|1.15|0|1.35|まだまだ行くぞ！次の曲で、限界を超えろ！|NEXT SONG: BREAK YOUR LIMITS!
+jungle_h1|11|1.08|-0.02|1.1|ミッドナイト・ジャングル、きゅうじゅうよんてんなな。ケンだ。眠れないやつだけ、ついてこい。|KEN HERE. ONLY THE SLEEPLESS MAY FOLLOW.
+jungle_h2|11|1.08|-0.02|1.1|午前二時の高速道路。聞こえるのは、エンジンと、ベースだけ。|2 AM. JUST THE ENGINE AND THE BASS.
+jungle_h3|11|1.08|-0.02|1.1|このラジオ局の場所は秘密だ。トラックの荷台から放送している、なんて言えないな。|WE ARE NOT INSIDE A TRUCK. FORGET THAT.
+jungle_h4|11|1.08|-0.02|1.1|ピックアップを見たら、頭を下げろ。それだけだ。|SEE A PICKUP? GET DOWN. THAT IS ALL.
+jungle_h5|11|1.08|-0.02|1.1|次のブレイクビーツは速いぞ。振り落とされるな。|FAST BREAKS NEXT. HOLD ON.

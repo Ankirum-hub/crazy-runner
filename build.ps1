@@ -1,4 +1,4 @@
-﻿# Builds Crazy Runner. Usage: .\build.ps1 [win|3ds|release|test|models|all]
+# Builds Crazy Runner. Usage: .\build.ps1 [win|3ds|release|test|models|radio|all]
 param([string]$What = "all")
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
@@ -11,9 +11,22 @@ if ($What -eq "models") {
     $bl = if ($env:BLENDER) { $env:BLENDER } else { "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" }
     & $bl --background --factory-startup --python-exit-code 1 --python tools/build_models.py; Test-Exit "models"
 }
+if ($What -eq "radio") { # songs in music\ and lines in tools\radio\hosts.txt -> assets\romfs\radio
+    $bl = if ($env:BLENDER) { $env:BLENDER } else { "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" }
+    $py = Get-ChildItem "$(Split-Path $bl)\*\python\bin\python.exe" | Select-Object -First 1
+    $env:PYTHONIOENCODING = "utf-8"
+    $vv = if ($env:VOICEVOX) { $env:VOICEVOX } else { "$env:USERPROFILE\CrazyRunnerTools\voicevox" }
+    if (Test-Path $vv) { & $py.FullName tools/radio/voices.py; Test-Exit "voices" }
+    & $bl --background --factory-startup --python-exit-code 1 --python tools/radio/build_radio.py; Test-Exit "radio"
+}
 if ($What -in "test", "all") {
     gcc -std=c11 -O2 -Wall -Wextra tests/test_core.c $core -o build/test_core.exe -lm; Test-Exit "test build"
     & "$PSScriptRoot\build\test_core.exe"; Test-Exit "tests"
+    $vorbis = "src/core/vorbis.c"
+    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_audio.c src/core/audio.c $vorbis $core -o build/test_audio.exe -lm; Test-Exit "audio test build"
+    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_songs.c $vorbis -o build/test_songs.exe -lm; Test-Exit "song test build"
+    & "$PSScriptRoot\build\test_audio.exe" assets/romfs/radio build/audio_test.wav; Test-Exit "audio tests"
+    & "$PSScriptRoot\build\test_songs.exe" assets/romfs/radio; Test-Exit "song tests"
 }
 if ($What -in "win", "all") {
     gcc -std=gnu11 -O2 -Wall -Wextra -mwindows src/platform/win32/main.c src/core/view.c src/gen/meshes.c $core -o build/CrazyRunner.exe -static -lopengl32 -lgdi32 -luser32 -lgdiplus -lshlwapi -lm; Test-Exit "Windows build"
@@ -22,6 +35,7 @@ if ($What -in "win", "all") {
 if ($What -in "3ds", "release", "all") {
     $dkp = if ($env:DEVKITPRO -and (Test-Path $env:DEVKITPRO)) { $env:DEVKITPRO } else { "C:\devkitPro" }
     $dir = "$PSScriptRoot\src\platform\n3ds" -replace '\\', '/'
+    Remove-Item "$dir/CrazyRunner.3dsx" -ErrorAction SilentlyContinue # make does not notice new songs
     & "$dkp\msys2\usr\bin\bash.exe" -lc "export DEVKITPRO=/opt/devkitpro DEVKITARM=/opt/devkitpro/devkitARM; cd '$dir' && make -j8"; Test-Exit "3DS build"
     Copy-Item src\platform\n3ds\CrazyRunner.3dsx build\ -Force
     "OK build\CrazyRunner.3dsx"

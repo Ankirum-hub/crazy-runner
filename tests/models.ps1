@@ -1,4 +1,4 @@
-﻿# Pictures of single models. Usage: tests\models.ps1 "id,angle,height" ... -> build\model_*.png
+# Pictures of single models. Usage: tests\models.ps1 "id,angle,height" ... -> build\model_*.png
 param([string[]]$Views = @("0,35,1.9", "0,205,1.5"))
 Set-Location (Split-Path $PSScriptRoot -Parent)
 Add-Type -AssemblyName System.Drawing

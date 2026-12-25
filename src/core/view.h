@@ -3,6 +3,7 @@
 #ifndef CR_VIEW_H
 #define CR_VIEW_H
 #include "game.h"
+#include "audio.h"
 #include "../gen/meshes.h"
 
 typedef enum {
@@ -62,6 +63,7 @@ typedef struct {
 extern const int LAYER_AT[L_COUNT + 1];
 extern const s16 VIEW_WHITE[2]; /* a plain white spot of the atlas */
 extern char view_debug[64]; /* shown on the bottom screen when not empty */
+extern RadioHud view_radio;   /* filled by the platform; nothing is shown while station is empty */
 
 /* start_label: what to press, e.g. "START" on 3DS, "ENTER" on Windows */
 void view_build(const Game *g, RenderList *rl, const char *start_label);

@@ -5,6 +5,9 @@ BasicInfo:
   CompanyCode             : "00"
   Logo                    : Homebrew
 
+RomFs:
+  RootPath                : assets/romfs
+
 TitleInfo:
   Category                : Application
   UniqueId                : 0xFA831

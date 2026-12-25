@@ -1,0 +1,24 @@
+# Radio stations. To add a song: put the audio file (wav, flac, ogg or mp3) in the music folder at the root of
+# the project, add a line under its station, then run:  .\build.ps1 radio
+#
+# [ name | frequency | style | host | prefix of the host's lines in hosts.txt | voice credit ]
+# file | title | artist | licence | page it comes from
+# Titles and artists are drawn by the game: capital letters, digits and simple punctuation only.
+
+[ HORIZON FM | 88.1 | CITY POP | MIKA | city | VOICEVOX:四国めたん ]
+sunlit_turnpike.mp3   | SUNLIT TURNPIKE    | FREEVIBEVAULT | CC BY 4.0 | https://freevibevault.com/track/hfxa2ephxvs5n83g2epgga6i
+seaside_signal.mp3    | SEASIDE TURN SIGNAL | FREEVIBEVAULT | CC BY 4.0 | https://freevibevault.com/track/c4fn7bffl4w5j3hmhew6io33
+avenue_sundown.mp3    | AVENUE SUNDOWN     | FREEVIBEVAULT | CC BY 4.0 | https://freevibevault.com/track/z0m62jyw8gkrgneqty1z0kdt
+twilight_overpass.mp3 | TWILIGHT OVERPASS  | FREEVIBEVAULT | CC BY 4.0 | https://freevibevault.com/track/t1jxi5q0ggnrublvsjncpfag
+
+[ TURBO EURO | 130.0 | EUROBEAT | RYO | euro | VOICEVOX:青山龍星 ]
+fever_stadium.ogg     | FEVER STADIUM      | MINTODOG | CC0 1.0 | https://opengameart.org/content/fever-stadium
+fever_climax.ogg      | FEVER STADIUM CLIMAX | MINTODOG | CC0 1.0 | https://opengameart.org/content/fever-stadium
+technomania.flac      | TECHNOMANIA101     | FUPI | CC0 1.0 | https://opengameart.org/content/technomania101-2000s-europop-electronic-dance-music
+italo_nights.mp3      | ITALO NIGHTS       | COSMAC | CC BY 3.0 | https://opengameart.org/content/italo-nights
+
+[ MIDNIGHT JUNGLE | 94.7 | JUNGLE | KEN | jungle | VOICEVOX:玄野武宏 ]
+final_hour.ogg        | FINAL HOUR         | ISAIAH658 | CC0 1.0 | https://opengameart.org/content/final-hour
+null_function.ogg     | NULL FUNCTION      | CONGUSBONGUS | CC BY 4.0 | https://opengameart.org/content/null-function
+hyper_ultra.wav       | HYPER ULTRA-RACING | CYNICMUSIC | CC0 1.0 | https://opengameart.org/content/hyper-ultra-racing
+minute_dnb.wav        | 1 MINUTE DNB       | OF FAR DIFFERENT NATURE | CC BY 4.0 | https://opengameart.org/content/1-minute-dnb

@@ -170,7 +170,7 @@ static Item *place(int mesh, const Mat34 *m, float s, float radius) {
     float l = lamp_at(s);
     for (int c = 0; c < 3; c++) it->light[c] = bio->amb[c] + bio->warm[c] * l;
     float fine = mesh == M_COIN ? 0.05f : 0.2f; /* about one pixel on the console, less on small things */
-    it->outline = depth > (mesh == M_COIN ? 45 : 95) ? 0 : depth < 5 ? 0.022f : fminf(0.0044f * depth, fine);
+    it->outline = depth > (mesh == M_COIN ? 45 : 75) ? 0 : depth < 5 ? 0.022f : fminf(0.0044f * depth, fine);
     return it;
 }
 static Item *add(int mesh, float s, float x, float y, Pose p) {
@@ -237,6 +237,7 @@ static const u8 FONT[59][5] = {
     {0x3F,0x40,0x38,0x40,0x3F},{0x63,0x14,8,0x14,0x63},{3,4,0x78,4,3},{0x61,0x59,0x49,0x4D,0x43},
 };
 char view_debug[64];
+RadioHud view_radio;
 static Rect *panel;
 static int *panel_n;
 static void rect(int x, int y, int w, int h, Rgb c, int a) {
@@ -295,7 +296,7 @@ static void build_nodes(const Game *g) {
 }
 
 #define SKY_TURN 1.99f /* angle covered by the sky picture before it repeats */
-static void build_sky(const Game *g, const Biome *b) {
+static void build_sky(const Game *g) {
     enum { CUTS = 10 };
     float base = fmodf(g->heading * 0.25f, SKY_TURN) + SKY_TURN * 2; /* far things turn slowly, arcade style */
     const float R = 900, Y0 = -26, Y1 = 459, TOP = 1500; /* the picture spans -1.6 to 27 degrees */
@@ -309,7 +310,7 @@ static void build_sky(const Game *g, const Biome *b) {
         pic(p[0], p[1], p[2], p[3], (Uv){ (s16)u0, 6, (s16)u1, 2042 }, W, W, 255);
         pic(p[3], p[2], p[4], p[5], (Uv){ 40, 6, 40, 6 }, W, W, 255); /* plain top colour */
         float q[2][3] = { { p[0][0], -700, p[0][2] }, { p[1][0], -700, p[1][2] } };
-        pic(q[0], q[1], p[1], p[0], (Uv){ 40, 2040, 40, 2040 }, b->fog, b->fog, 255);
+        pic(q[0], q[1], p[1], p[0], (Uv){ 40, 2040, 40, 2040 }, W, W, 255);
     }
 }
 
@@ -350,8 +351,8 @@ static void build_road(const Game *g, const Biome *b) {
         panel_strip(i, 15.8f, 0, 0.98f, UV(WALL));
         strip(i, 15.8f, 0.98f, 16.2f, 0.98f, b->wall_top);
         float gy = park ? -0.7f : -7;
-        strip(i, -7.6f, gy, -90, gy, park ? b->park : b->ground);
-        strip(i, 16.2f, gy, 100, gy, park ? b->park : b->ground);
+        strip(i, -7.6f, gy, -170, gy, park ? b->park : b->ground);
+        strip(i, 16.2f, gy, 180, gy, park ? b->park : b->ground);
 
         if (s < -10) continue;
         /* roadside */
@@ -684,10 +685,20 @@ static void build_camera(const Game *g) {
 }
 
 /* ---- HUD ------------------------------------------------------------------------------------ */
+static void build_radio_popup(const Game *g) { /* a new station: a few seconds on the top screen */
+    const RadioHud *r = &view_radio;
+    if (r->popup <= 0 || !r->station[0] || g->state == ST_DEAD || g->state == ST_PAUSE) return;
+    int w = text_w(r->line, 1), y = g->state == ST_TITLE ? 150 : 34;
+    if (w < text_w(r->station, 2)) w = text_w(r->station, 2);
+    rect(0, y, w + 18, 32, INK, 170); rect(0, y, 4, 32, PINK, 255);
+    text(r->station, 10, y + 4, 2, LEFT, false, CYAN);
+    text(r->line, 10, y + 21, 1, LEFT, false, WHITE);
+}
 static void build_top(const Game *g, const char *label) {
     char s[48];
     panel = out->top; panel_n = &out->n_top;
     bool blink = (int)(g->state_time * 2.5f) & 1;
+    build_radio_popup(g);
     if (g->state == ST_TITLE) {
         text("CRAZY", TOP_W / 2 - 34, 26, 7, CENTER, true, YELLOW);
         text("RUNNER", TOP_W / 2 + 14, 82, 7, CENTER, true, PINK);
@@ -752,6 +763,11 @@ static void build_bottom(const Game *g, const char *label) {
     text("ANKI HORIZON 31", 10, 9, 1, LEFT, false, WHITE);
     snprintf(s, sizeof s, "%s: %s", label, g->state == ST_PAUSE ? "RESUME" : "PAUSE");
     text(s, BOT_W - 10, 9, 1, RIGHT, false, CYAN);
+    if (view_radio.station[0]) {
+        snprintf(s, sizeof s, "L< %s >R", view_radio.station);
+        text(s, 10, 30, 1, LEFT, false, YELLOW);
+        text(view_radio.line, 10, 39, 1, LEFT, false, WHITE);
+    }
     float kmh = g->state == ST_PAUSE ? 0 : game_velocity(g) * 3.6f;
     int lit = (int)(kmh / 250 * 24);
     for (int k = 0; k < 24; k++) { /* rev bar */
@@ -785,7 +801,7 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
     drive_dist = g->dist;
     build_nodes(g);
     build_camera(g);
-    build_sky(g, b);
+    build_sky(g);
     build_road(g, b);
     build_actors(g, b);
     build_effects(g);
