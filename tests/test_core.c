@@ -38,6 +38,11 @@ int main(void) {
     scene(OB_PICKUP, 0.8f, 30); run(0, -1, true, 200);
     CHECK(g.state == ST_PLAY, "flattened car passes under the pickup");
 
+    scene(OB_PICKUP, 0, 30); g.ob[0].kind = K_LAND; run(0, -1, true, 200);
+    CHECK(g.state == ST_PLAY, "and under the 4x4");
+    scene(OB_PICKUP, 0, 30); g.ob[0].kind = K_LAND; run(0, -1, false, 200);
+    CHECK(g.state == ST_DEAD, "4x4 without flattening must crash");
+
     int ok = 0;
     for (int j = 0; j < 90; j++) { scene(OB_SEDAN, 0, 40); run(0, j, false, 150); ok += g.state == ST_PLAY; }
     CHECK(ok >= 8, "jump window over a sedan is only %d steps", ok);
@@ -111,6 +116,13 @@ int main(void) {
         GIVE(PW_LETTER); run(0, -1, false, 60);
     }
     CHECK(g.letters == 0 && g.won == 1 && g.popup_type == PW_WRENCH, "the whole word gives one wrench");
+    for (int again = 0; again < 2; again++) { /* no more letters in that run, new ones in the next */
+        int letters = 0;
+        game_start(&g, 9, false); g.won = !again;
+        for (int i = 0; i < 60 * 60 && g.state == ST_PLAY; i++) { Input in; bot_drive(&g, &in); game_step(&g, &in); for (int k = 0; k < MAX_POWER; k++) letters += g.power[k].type == PW_LETTER; }
+        CHECK(again ? letters > 0 : letters == 0, "letters on the road (%d): %d", again, letters);
+    }
+
 
     scene(0, 0, 0); g.next_power = 1e9f; GIVE(PW_MAGNET); e = run(0, -1, false, 40);
     for (int k = 0; k < 10; k++) g.coin[k] = (Coin){ true, 1, g.t + 40 + 3 * (float)k, k & 1 ? 3.6f : -3.6f, 0.6f };

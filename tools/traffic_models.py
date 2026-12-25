@@ -192,6 +192,41 @@ def build(B, far):
         mirrors(m, 1.76, .72, "pipe", 1.05)
         return m
 
+    # --- TOTOCAT LAND: a tall square 4x4 on the same stilts, four lamps on its roof -----------------------
+    def land(name):
+        m = B.model(name)
+        m.box(-1.02, 1.02, .96, 1.16, -2.20, 2.20, "dark", .02)
+        side = lambda n, c: "pipe" if n.y < -.5 else PAINT
+        m.box(-1.12, 1.12, 1.12, 1.80, -2.28, .98, side, .04, bevel=.04)                         # body
+        m.box(-.84, .84, 1.14, 1.80, .96, 2.26, side, .035, top=(.05, 0, .05), bevel=.05)        # narrow bonnet
+        m.sym(.82, 1.18, 1.36, 1.66, .94, 2.24, PAINT, .03, top=(.02, 0, .05), bevel=.04)        # flat wings
+        m.cabin(-2.26, .96, -2.20, .66, 1.09, 1.00, 1.78, 2.46, PAINT, [(.04, .40), (.45, .68), (.72, .93)])
+        m.box(-1.03, 1.03, 2.45, 2.53, -2.24, .72, "white", .022, top=(.06, .06, .08))           # white roof with a gutter
+        for x0, x1, col, cap in ((-1.09, -.87, (255, 255, 255), UNLIT), (-.87, .87, PAINT, GLOSS), (.87, 1.09, (255, 255, 255), UNLIT)):  # lamps shine, doors are painted
+            m.panel([(x0, 1.18, -2.295), (x1, 1.18, -2.295), (x1, 1.78, -2.295), (x0, 1.78, -2.295)], T("REAR_LAND", "z", -1.09, 1.09, 1.18, 1.78, col, cap), (0, 0, -1))
+        face(m, "FRONT_LAND", .80, 1.24, 1.66, 2.275, .03)
+        # spare wheel on the right-hand door
+        m.cyl("z", .34, 1.62, -2.42, .40, .10, "tyre", 12, ink=.025)
+        m.panel([(.34 + .40 * math.cos(math.pi * k / 6), 1.62 + .40 * math.sin(math.pi * k / 6), -2.525) for k in range(12)], T("WHEEL_TOTOCAT", "z", -.06, .74, 1.22, 2.02, cap=UNLIT), (0, 0, -1))
+        # roof bar: four round lamps with yellow covers, as on the pickup
+        m.box(-.86, .86, 2.56, 2.62, .30, .38, "pipe", .015)
+        for x in (-.63, -.21, .21, .63):
+            m.cyl("z", x, 2.76, .34, .155, .07, "lens_yellow", 9, ink=.022, side="black")
+        if not far:
+            m.tube([(1.14, 1.62, 1.30), (1.16, 1.78, 1.02), (1.06, 2.56, .74), (1.06, 2.66, .84)], .05, "pipe", 5, .012)  # snorkel
+            m.sym(1.115, 1.15, 1.30, 1.36, -2.20, .92, "pipe", .008)
+        for y in (1.10, .97):
+            m.tube([(-1.14, y, -2.24), (-1.08, y, -2.46), (1.08, y, -2.46), (1.14, y, -2.24)], .05, "pipe", 5, .016 if y > 1 else 0)
+        m.panel([(-.79, .96, -2.52), (-.41, .96, -2.52), (-.41, 1.12, -2.52), (-.79, 1.12, -2.52)], T("PLATE_ORANGE", "z", -.79, -.41, .96, 1.12, cap=UNLIT), (0, 0, -1))
+        m.panel([(-1.02, .885, -2.23), (1.02, .885, -2.23), (1.02, .965, -2.23), (-1.02, .965, -2.23)], T("HAZARD", "z", -1.2, 1.2, .89, 1.07, cap=UNLIT), (0, 0, -1))
+        m.tube([(-1.10, 1.12, 2.22), (-1.04, 1.12, 2.46), (1.04, 1.12, 2.46), (1.10, 1.12, 2.22)], .07, "pipe", 5, .014)
+        wheels(m, 1.24, (-1.42, 1.46), .62, .20, "WHEEL_TOTOCAT", 14)
+        for z in (-1.42, 1.46):
+            m.sym(1.0, 1.42, 1.27, 1.36, z - .56, z + .56, "pipe", .018, top=(0, .10, .10))
+            m.sym(1.08, 1.40, .52, 1.27, z - .74, z - .70, "black", .012)
+        mirrors(m, 1.86, .66, "pipe", 1.08)
+        return m
+
     royal("ROYAL")
     royal("ROYAL_TAXI", True)
     royal("ITASHA_1", itasha="1")
@@ -200,6 +235,7 @@ def build(B, far):
     arrow("PATROL", "white", "navy_low", "SIDE_PATROL", True)
     sentinel("SENTINEL")
     pickup("PICKUP")
+    land("LAND")
 
     # ======== trucks, coaches and the special ones =====================================================
     TL = 6.0  # half length of the trucks

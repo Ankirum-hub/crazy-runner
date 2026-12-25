@@ -23,6 +23,7 @@ static const struct { u8 src; Rgb paint; } INST[M_FAR] = {
     [M_TANKER] = { SRC_TANKER, { 40, 84, 176 } },    [M_RESCUE] = { SRC_RESCUE, { 0, 0, 0 } },
     [M_ITASHA0] = { SRC_ITASHA_1, { 240, 240, 244 } }, [M_ITASHA1] = { SRC_ITASHA_2, { 240, 240, 244 } },
     [M_SWEET] = { SRC_SWEET, { 0, 0, 0 } },          [M_CRATE] = { SRC_CRATE, { 0, 0, 0 } },
+    [M_LAND0] = { SRC_LAND, { 206, 178, 126 } },     [M_LAND1] = { SRC_LAND, { 62, 104, 84 } },   [M_LAND2] = { SRC_LAND, { 176, 52, 46 } },
     [M_COIN] = { SRC_COIN, { 0, 0, 0 } },            [M_TOWER_A] = { SRC_TOWER_A, { 0, 0, 0 } },
     [M_TOWER_B] = { SRC_TOWER_B, { 0, 0, 0 } },      [M_TOWER_C] = { SRC_TOWER_C, { 0, 0, 0 } },
     [M_TOWER_D] = { SRC_TOWER_D, { 0, 0, 0 } },      [M_TOWER_E] = { SRC_TOWER_E, { 0, 0, 0 } },
@@ -94,7 +95,7 @@ static int source(int id) { /* SRC_ id of a mesh, near version */
 }
 static const u8 FAR_SRC[SRC_COUNT] = { /* 0 = none */
     [SRC_ROYAL] = SRC_ROYAL_FAR, [SRC_ROYAL_TAXI] = SRC_ROYAL_TAXI_FAR, [SRC_ARROW] = SRC_ARROW_FAR, [SRC_SENTINEL] = SRC_SENTINEL_FAR, [SRC_TRUCK_A] = SRC_TRUCK_A_FAR,
-    [SRC_TRUCK_B] = SRC_TRUCK_B_FAR, [SRC_TRUCK_C] = SRC_TRUCK_C_FAR, [SRC_RAMP] = SRC_RAMP_FAR, [SRC_PICKUP] = SRC_PICKUP_FAR,
+    [SRC_TRUCK_B] = SRC_TRUCK_B_FAR, [SRC_TRUCK_C] = SRC_TRUCK_C_FAR, [SRC_RAMP] = SRC_RAMP_FAR, [SRC_PICKUP] = SRC_PICKUP_FAR, [SRC_LAND] = SRC_LAND_FAR,
     [SRC_POUET] = SRC_POUET_FAR, [SRC_ESTATE] = SRC_ESTATE_FAR, [SRC_BOSO] = SRC_BOSO_FAR, [SRC_DEKO] = SRC_DEKO_FAR, [SRC_CARGO] = SRC_CARGO_FAR,
     [SRC_ITASHA_1] = SRC_ITASHA_1_FAR, [SRC_ITASHA_2] = SRC_ITASHA_2_FAR,
     [SRC_COACH] = SRC_COACH_FAR, [SRC_TANKER] = SRC_TANKER_FAR, [SRC_RESCUE] = SRC_RESCUE_FAR, [SRC_SWEET] = SRC_SWEET_FAR,
@@ -750,7 +751,7 @@ static const Look LOOK[4 + K_COUNT] = {
     [4 + K_POUET] = { M_POUET0, 3, 0.46f, 0.64f }, [4 + K_ESTATE] = { M_ESTATE0, 2, 0.62f, 0.62f }, [4 + K_BOSO] = { M_BOSO0, 2, 0.55f, 0.60f },
     [4 + K_CRATE] = { M_CRATE, 1, 0, 0 }, [4 + K_DEKO] = { M_DEKO, 1, 0.98f, 0.66f }, [4 + K_CARGO] = { M_CARGO, 1, 0.98f, 0.66f },
     [4 + K_COACH] = { M_COACH, 1, 0.96f, 1.18f }, [4 + K_TANKER] = { M_TANKER, 1, 0.98f, 0.66f }, [4 + K_SWEET] = { M_SWEET, 1, 0.55f, 0.66f },
-    [4 + K_RESCUE] = { M_RESCUE, 1, 0.93f, 0.38f },
+    [4 + K_RESCUE] = { M_RESCUE, 1, 0.93f, 0.38f }, [4 + K_LAND] = { M_LAND0, 3, 0.97f, 1.47f },
 };
 static void build_actors(const Game *g, const Biome *b) {
     static const Rgb SHADE = { 12, 10, 28 }, TAIL = { 255, 44, 40 }, HEAD = { 255, 236, 190 }, W = { 255, 255, 255 };
@@ -1090,7 +1091,7 @@ static void build_bottom(const Game *g, const char *label) {
     rect(0, 26, BOT_W, 2, PINK, 255);
     snprintf(s, sizeof s, "%s %s", CARS[g->car].brand, CARS[g->car].model);
     text(s, 10, 9, 1, LEFT, false, WHITE);
-    snprintf(s, sizeof s, "%s: %s", label, g->state == ST_PAUSE ? "RESUME" : "PAUSE", gap);
+    snprintf(s, sizeof s, "%s: %s", label, g->state == ST_PAUSE ? "RESUME" : "PAUSE");
     text(s, BOT_W - 10, 9, 1, RIGHT, false, CYAN);
     if (view_radio.station[0]) {
         snprintf(s, sizeof s, "L< %s >R", view_radio.station);
