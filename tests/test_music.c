@@ -52,7 +52,7 @@ int main(int argc, char **argv) {
     audio_exit();
     n_station = n_mine = 0;
     snprintf(p, sizeof p, "%s/nothing", argv[1]);
-    check(audio_init(argv[2], p, 3, 3), "init without songs");
+    check(audio_init(argv[2], p, 6, 3), "init without songs");
     for (int i = 0; i < 100; i++) { audio_decode(); audio_mix(out, 533); }
     audio_hud(&h, STEP);
     printf("%s | %s\n", h.station, h.line);
