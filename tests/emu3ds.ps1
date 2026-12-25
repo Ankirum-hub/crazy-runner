@@ -1,0 +1,32 @@
+# Runs the 3DS self-test build in Azahar and turns the dumped screens into build\3ds_*.png
+$root = Split-Path $PSScriptRoot -Parent
+$az = if ($env:AZAHAR) { $env:AZAHAR } else { "$env:USERPROFILE\CrazyRunnerTools\azahar\azahar-windows-msvc-2127.1.1" }
+$dir = "$root/src/platform/n3ds" -replace '\\', '/'
+& C:\devkitPro\msys2\usr\bin\bash.exe -lc "export DEVKITPRO=/opt/devkitpro DEVKITARM=/opt/devkitpro/devkitARM; cd '$dir' && make TARGET=selftest BUILD=build_selftest SELFTEST=1" | Select-String 'warning|error|built'
+New-Item -ItemType Directory -Force "$az\user" | Out-Null
+$out = "$az\user\sdmc\3ds\CrazyRunner"
+Remove-Item "$out\stats.txt" -ErrorAction SilentlyContinue
+$p = Start-Process "$az\azahar.exe" -ArgumentList "`"$root\src\platform\n3ds\selftest.3dsx`"" -PassThru -WorkingDirectory $az
+for ($i = 0; $i -lt 40 -and -not (Test-Path "$out\stats.txt"); $i++) { Start-Sleep 1 }
+Start-Sleep 1
+if (-not $p.HasExited) { Stop-Process -Id $p.Id }
+if (-not (Test-Path "$out\stats.txt")) { "no result after $i s"; exit 1 }
+Get-Content "$out\stats.txt"
+Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
+using System.Drawing; using System.IO;
+public static class Fb {
+    public static void Save(string raw, int w, string png) {
+        byte[] d = File.ReadAllBytes(raw);
+        using (var b = new Bitmap(w, 240)) {
+            for (int x = 0; x < w; x++) for (int y = 0; y < 240; y++) {
+                int o = (x * 240 + 239 - y) * 3;
+                b.SetPixel(x, y, Color.FromArgb(d[o + 2], d[o + 1], d[o]));
+            }
+            b.Save(png);
+        }
+    }
+}
+'@
+[Fb]::Save("$out\left.raw", 400, "$root\build\3ds_left.png")
+[Fb]::Save("$out\right.raw", 400, "$root\build\3ds_right.png")
+[Fb]::Save("$out\bottom.raw", 320, "$root\build\3ds_bottom.png")

@@ -1,0 +1,102 @@
+/* Headless checks: rules one by one, then the bot over many seeds. */
+#include "../src/core/game.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int fails;
+#define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL %s:%d ", __FILE__, __LINE__); printf(__VA_ARGS__); puts(""); } } while (0)
+
+static Game g;
+/* an empty road with one obstacle ahead */
+static void scene(int type, float x, float ahead) {
+    memset(&g, 0, sizeof g);
+    game_start(&g, 7, false);
+    g.next_row = 1e9f;
+    g.time = 60;
+    if (type) g.ob[0] = (Obstacle){ (u8)type, 0, 0, ahead, x };
+}
+static u32 run(float steer, int jump_at, bool duck, int steps) {
+    u32 ev = 0;
+    for (int i = 0; i < steps && g.state == ST_PLAY; i++) {
+        Input in = { steer, i == jump_at, duck, false };
+        game_step(&g, &in);
+        ev |= g.events;
+    }
+    return ev;
+}
+
+int main(void) {
+    u32 e;
+    scene(OB_TRUCK, 0, 30); run(0, -1, false, 200);
+    CHECK(g.state == ST_DEAD && g.end == END_CRASH, "truck head-on must crash");
+    scene(OB_SEDAN, 0, 30); run(0, -1, false, 200);
+    CHECK(g.state == ST_DEAD && g.end == END_CRASH, "sedan head-on must crash");
+    scene(OB_PICKUP, 0, 30); run(0, -1, false, 200);
+    CHECK(g.state == ST_DEAD, "pickup without flattening must crash");
+    scene(OB_PICKUP, 0.8f, 30); run(0, -1, true, 200);
+    CHECK(g.state == ST_PLAY, "flattened car passes under the pickup");
+
+    int ok = 0;
+    for (int j = 0; j < 90; j++) { scene(OB_SEDAN, 0, 40); run(0, j, false, 150); ok += g.state == ST_PLAY; }
+    CHECK(ok >= 8, "jump window over a sedan is only %d steps", ok);
+    printf("sedan jump window: %d steps\n", ok);
+
+    scene(OB_RAMP, 0, 40); e = run(0, -1, false, 60);
+    float top = 0;
+    scene(OB_RAMP, 0, 40);
+    for (int i = 0; i < 200; i++) { run(0, -1, false, 1); top = fmaxf(top, g.y); }
+    CHECK(top > TRUCK_H + 0.8f && g.state == ST_PLAY, "ramp apex %.2f", top);
+    printf("ramp apex: %.2f m\n", top);
+
+    /* ramp then a truck placed like spawn_row does: land on its roof */
+    scene(OB_RAMP, 0, 40);
+    float rel = 0; { Input z = { 0 }; game_step(&g, &z); rel = g.speed - TRAFFIC_SPEED; }
+    g.ob[1] = (Obstacle){ OB_TRUCK, 0, 0, 41 + rel * 0.55f + 6, 0 };
+    g.ob[2] = (Obstacle){ OB_TRUCK, 0, 0, 41 + rel * 0.55f + 18.6f, 0 };
+    bool roof = false;
+    for (int i = 0; i < 200 && g.state == ST_PLAY; i++) { run(0, -1, false, 1); roof |= g.grounded && fabsf(g.y - TRUCK_H) < 0.01f; }
+    CHECK(roof, "must land on the truck roof");
+
+    /* side scrapes: forgiven once, busted if repeated in time, forgiven again later */
+    scene(OB_TRUCK, 3.6f, 0); e = 0;
+    for (int i = 0; i < 40 && !(e & EV_SCRAPE); i++) { g.ob[0].s = g.t; e |= run(1, -1, false, 1); }
+    CHECK((e & EV_SCRAPE) && g.state == ST_PLAY && g.police > 0, "first scrape is forgiven");
+    for (int i = 0; i < 70; i++) { g.ob[0].s = g.t; g.x = 0; g.vx = 0; run(0, -1, false, 1); }
+    for (int i = 0; i < 40; i++) { g.ob[0].s = g.t; run(1, -1, false, 1); }
+    CHECK(g.state == ST_DEAD && g.end == END_BUSTED, "second scrape too soon is busted");
+    scene(OB_TRUCK, 3.6f, 0);
+    for (int i = 0; i < 40 && g.police <= 0; i++) { g.ob[0].s = g.t; run(1, -1, false, 1); }
+    CHECK(g.police > 0, "scraped again");
+    g.ob[0].type = 0; run(0, -1, false, 60 * 8);
+    CHECK(g.police <= 0, "police gives up");
+
+    /* bot over many seeds */
+    double total = 0; float best = 0; int crash = 0, bust = 0, long_runs = 0;
+    u32 seen = 0;
+    int max_ob = 0, max_coin = 0;
+    const int N = 300;
+    for (int s = 1; s <= N; s++) {
+        memset(&g, 0, sizeof g);
+        game_start(&g, (u32)s * 7919u, false);
+        for (int i = 0; i < 60 * 180 && g.state == ST_PLAY; i++) {
+            Input in; bot_drive(&g, &in); game_step(&g, &in); seen |= g.events;
+            int no = 0, nc = 0;
+            for (int k = 0; k < MAX_OB; k++) no += g.ob[k].type != 0;
+            for (int k = 0; k < MAX_COIN; k++) nc += g.coin[k].on;
+            if (no > max_ob) max_ob = no;
+            if (nc > max_coin) max_coin = nc;
+            if (!isfinite(g.x) || !isfinite(g.y) || !isfinite(g.flat)) { CHECK(0, "not finite, seed %d", s); break; }
+        }
+        total += g.time; if (g.time > best) best = g.time;
+        if (g.time > 60) long_runs++;
+        crash += g.end == END_CRASH; bust += g.end == END_BUSTED;
+    }
+    printf("bot: %d runs, mean %.1f s, best %.1f s, >60 s: %d, crash %d, busted %d, max obstacles %d/%d, coins %d/%d, events 0x%x\n",
+           N, total / N, best, long_runs, crash, bust, max_ob, MAX_OB, max_coin, MAX_COIN, seen);
+    CHECK(max_ob < MAX_OB && max_coin < MAX_COIN, "entity pools overflow");
+    CHECK(best > 100, "some bot should last 100 s");
+    printf(fails ? "%d FAILED\n" : "ALL OK\n", fails);
+    return fails != 0;
+}
