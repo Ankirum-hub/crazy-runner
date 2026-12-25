@@ -23,8 +23,8 @@
 #include "livery_shiori_t3x.h"
 #include "livery_lune_t3x.h"
 #include "livery_momoka_t3x.h"
-#include "livery_karusonic_t3x.h"
-#include "livery_maruboro_t3x.h"
+#include "livery_karusamui_t3x.h"
+#include "livery_ramenboro_t3x.h"
 #include "sound.h"
 
 #define TRANSFER (GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(0) | GX_TRANSFER_RAW_COPY(0) | \
@@ -66,8 +66,8 @@ static int livery_at = TEX_LIVERY;
 static void load_livery(void) {
     const struct { const void *data; size_t size; } P[LIVERY_COUNT] = { { NULL, 0 }, { livery_kurumi_t3x, livery_kurumi_t3x_size },
         { livery_koharu_t3x, livery_koharu_t3x_size }, { livery_shiori_t3x, livery_shiori_t3x_size }, { livery_lune_t3x, livery_lune_t3x_size },
-        { livery_momoka_t3x, livery_momoka_t3x_size }, { livery_karusonic_t3x, livery_karusonic_t3x_size },
-        { livery_maruboro_t3x, livery_maruboro_t3x_size } };
+        { livery_momoka_t3x, livery_momoka_t3x_size }, { livery_karusamui_t3x, livery_karusamui_t3x_size },
+        { livery_ramenboro_t3x, livery_ramenboro_t3x_size } };
     int want = view_livery(&game);
     static int failed;
     if (!want || want == view_livery_loaded || want == failed) return;

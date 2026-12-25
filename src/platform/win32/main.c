@@ -167,7 +167,7 @@ static bool open_window(HINSTANCE inst, bool hidden) {
 EMBED(png_atlas, "atlas.png"); EMBED(png_sky, "sky.png"); EMBED(png_road, "road.png"); EMBED(png_matcap, "matcap.png"); EMBED(png_cars, "cars.png");
 EMBED(png_kurumi, "livery_kurumi.png"); EMBED(png_koharu, "livery_koharu.png"); EMBED(png_shiori, "livery_shiori.png");
 EMBED(png_lune, "livery_lune.png"); EMBED(png_momoka, "livery_momoka.png");
-EMBED(png_karusonic, "livery_karusonic.png"); EMBED(png_maruboro, "livery_maruboro.png");
+EMBED(png_karusamui, "livery_karusamui.png"); EMBED(png_ramenboro, "livery_ramenboro.png");
 typedef struct { UINT version; void *callback; BOOL a, b; } GpStart;
 typedef struct { UINT w, h; INT stride, format; void *px; UINT_PTR reserved; } GpData;
 __declspec(dllimport) int WINAPI GdiplusStartup(ULONG_PTR *, const GpStart *, void *);
@@ -208,7 +208,7 @@ static void load_livery(void) { /* see view_livery */
     if (!want || want == view_livery_loaded || want == failed) return;
     static const struct { const u8 *a, *b; } P[LIVERY_COUNT] = { { 0, 0 }, { png_kurumi, png_kurumi_end }, { png_koharu, png_koharu_end },
         { png_shiori, png_shiori_end }, { png_lune, png_lune_end }, { png_momoka, png_momoka_end },
-        { png_karusonic, png_karusonic_end }, { png_maruboro, png_maruboro_end } };
+        { png_karusamui, png_karusamui_end }, { png_ramenboro, png_ramenboro_end } };
     if (load_picture(TEX_LIVERY, P[want].a, P[want].b, false, true)) view_livery_loaded = want;
     else { view_livery_loaded = 0; failed = want; }
 }
