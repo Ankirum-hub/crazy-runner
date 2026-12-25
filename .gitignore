@@ -5,3 +5,4 @@ build_selftest/
 *.elf
 *.map
 __pycache__/
+!3ds/CrazyRunner.3dsx
