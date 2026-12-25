@@ -33,12 +33,15 @@ def build(B, far):
 
     def wheels(m, x, zs, r, w, cell, n=12):
         """outer face and tread only: the rest is never seen"""
-        n = 8 if far else n
+        n = 6 if far else n
         ring = [(math.cos(2 * math.pi * (k + .5) / n), math.sin(2 * math.pi * (k + .5) / n)) for k in range(n)]
         for z in zs:
             for s in (-1, 1):
                 a, b = s * (x + w), s * (x - w)
                 m.panel([(a, r + r * v, z + r * u) for u, v in ring], T(cell, "x", z - r, z + r, 0, 2 * r), (s, 0, 0))
+                if far:  # one dark patch instead of the tread
+                    m.panel([(a, 0, z - r), (b, 0, z - r), (b, r, z - r), (a, r, z - r)], "tyre", (0, 0, -1))
+                    continue
                 for k in range(n):
                     (u0, v0), (u1, v1) = ring[k], ring[(k + 1) % n]
                     m.panel([(a, r + r * v0, z + r * u0), (a, r + r * v1, z + r * u1), (b, r + r * v1, z + r * u1), (b, r + r * v0, z + r * u0)],
@@ -214,7 +217,8 @@ def build(B, far):
         m.panel([(-w + .15, a, z1 - .10), (w - .15, a, z1 - .10), (w - .17, b, z1 - .19), (-w + .17, b, z1 - .19)], T("GLASS_SIDE", "z", 1, -1, a, b, cap=GLOSS), (0, 0, 1))
         m.panel([(-w + .10, y0 + .12, z1 + .01), (w - .10, y0 + .12, z1 + .01), (w - .10, y0 + .48, z1 - .02), (-w + .10, y0 + .48, z1 - .02)],
                 T(front, "z", w - .10, -w + .10, y0 + .12, y0 + .48, cap=UNLIT), (0, 0, 1))
-        m.box(-w - .02, w + .02, y0 - .12, y0 + .10, z1 - .3, z1 + .08, "grey", .03, bevel=.04)
+        if not far:
+            m.box(-w - .02, w + .02, y0 - .12, y0 + .10, z1 - .3, z1 + .08, "grey", .03, bevel=.04)
         for s in (-1, 1):
             p, q = z0 + (z1 - z0) * .15, z1 - .35
             m.panel([(s * (w - .022), a, p), (s * (w - .022), a, q), (s * (w - .055), b, q - .14), (s * (w - .055), b, p)], T("GLASS_SIDE", "x", p, q, a, b, cap=GLOSS), (s, 0, 0))
@@ -241,12 +245,14 @@ def build(B, far):
             m.box(-1.22, 1.22, .24, .60, TL - .2, TL + .22, "chrome", .03, top=(.03, 0, .06), bevel=.05)
             m.box(-1.12, 1.12, 2.30, 2.42, TL - .42, TL + .10, "chrome", .02, top=(.02, 0, .10))           # visor
         else:
-            m.sym(.92, 1.16, .38, .74, -1.7, .9, "chrome", .02, bevel=.05)                                  # tank
-            for q in range(5):  # side marker lights
+            if not far:
+                m.sym(.92, 1.16, .38, .74, -1.7, .9, "chrome", .02, bevel=.05)                              # tank
+            for q in range(0 if far else 5):  # side marker lights
                 z = -TL + .7 + q * 1.75
                 for s in (-1, 1):
                     m.panel([(s * 1.232, .84, z), (s * 1.232, .84, z + .18), (s * 1.232, .94, z + .18), (s * 1.232, .94, z)], "orange", (s, 0, 0))
-        m.sym(.72, 1.18, .12, .50, -TL + .55, -TL + .60, "flap", .015)
+        if not far:
+            m.sym(.72, 1.18, .12, .50, -TL + .55, -TL + .60, "flap", .015)
         m.panel([(-1.10, 3.02, -TL - .012), (-.94, 3.02, -TL - .012), (-.94, 3.12, -TL - .012), (-1.10, 3.12, -TL - .012)], "red", (0, 0, -1))
         m.panel([(1.10, 3.02, -TL - .012), (.94, 3.02, -TL - .012), (.94, 3.12, -TL - .012), (1.10, 3.12, -TL - .012)], "red", (0, 0, -1))
         cab(m, TL - 2.1, TL, 2.75, PAINT)
