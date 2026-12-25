@@ -6,6 +6,7 @@
 #define CR_GAME_H
 #include "types.h"
 #include "road.h"
+#include "cars.h"
 
 #define STEP (1.0f / 60.0f)
 #define LANE_W 3.6f
@@ -41,7 +42,7 @@ typedef struct { bool on; u8 value; float s, x, y; } Coin;
 typedef struct { float x, y, z, vx, vy, vz, life; Rgb c; } Spark; /* player-relative */
 
 typedef struct { float steer; bool jump, duck, start; } Input; /* jump, start: pressed this step */
-typedef enum { ST_TITLE, ST_PLAY, ST_PAUSE, ST_DEAD } State;
+typedef enum { ST_TITLE, ST_PLAY, ST_PAUSE, ST_DEAD, ST_GARAGE } State;
 typedef enum { END_NONE, END_CRASH, END_BUSTED } EndReason;
 enum { EV_JUMP = 1, EV_COIN = 2, EV_SCRAPE = 4, EV_CRASH = 8, EV_BUSTED = 16, EV_LAND = 32,
        EV_LAUNCH = 64, EV_STOMP = 128, EV_FLAT = 256,
@@ -88,11 +89,14 @@ typedef struct Game {
     float next_row;
     int last_open;
     /* result */
-    int coins, score, best;
+    int car;                  /* CarId; stays from one run to the next */
+    int coins, picked, score, best; /* coins: what the run earns; picked: before the car's coin quality, for the score */
+    float coin_part;          /* fraction of a coin still owed */
+    bool banked;              /* the coins are already in the savings */
     float bonus;
     bool new_best;
     float shake;
-    u32 events;
+    u32 events, ui_events;    /* ui_events: from the garage, heard at the next step */
     bool demo;                /* the bot drives, on the title screen */
 } Game;
 

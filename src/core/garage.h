@@ -1,0 +1,54 @@
+/* The player's cars and coins: rules of the garage screen, and the save file. Drawing is in view.c. */
+#ifndef CR_GARAGE_H
+#define CR_GARAGE_H
+#include "game.h"
+
+typedef enum { NOTE_NONE, NOTE_POOR, NOTE_SURE, NOTE_BOUGHT, NOTE_LOCKED } GarageNote;
+typedef struct {
+    int coins;                /* savings */
+    u32 owned;                /* one bit per car */
+    int car;                  /* the one that is driven */
+    u8 paint[CAR_MAX];
+    u8 livery[CAR_MAX];       /* 0 = plain paint; room for drawings on the bodywork later */
+    /* the garage screen */
+    int shown;                /* the car on the turntable, owned or not */
+    float shown_at, note_until; /* on the clock Game.state_time */
+    GarageNote note;          /* see garage_note */
+} Garage;
+extern Garage garage;
+
+/* legacy_paint: paint of the only car in versions without a garage, used when there is no save yet */
+void garage_load(const char *dir, int legacy_paint);
+bool garage_save(const char *dir);
+static inline bool garage_owns(int car) { return garage.owned >> car & 1; }
+
+bool garage_bank(Game *g);    /* puts the coins of the run in the savings, once; true if there was something to save */
+
+typedef enum { GA_NONE, GA_LEFT, GA_RIGHT, GA_PAINT_PREV, GA_PAINT_NEXT, GA_OK, GA_BACK, GA_DRIVE, GA_PAINT } GarageAction; /* GA_PAINT + n: that paint */
+enum { GR_REPAINT = 1, GR_SAVE = 2 }; /* what the platform has to do: copy the shown car's vertices again, save */
+bool garage_open(Game *g);    /* from the title or after a run */
+int garage_act(Game *g, int action);
+GarageNote garage_note(const Game *g); /* what to tell the player now */
+int garage_paint_step(const Game *g, int dir); /* on the title screen and in the pause */
+
+/* the bottom screen of the garage, for drawing and for touching */
+#define GB_ARROW_W 44
+#define GB_ARROW_Y 32
+#define GB_ARROW_H 58
+#define GB_PAINT_X 17
+#define GB_PAINT_Y 160
+#define GB_PAINT_STEP 26
+#define GB_PAINT_SIZE 24
+#define GB_OK_X 104
+#define GB_OK_W 206
+#define GB_BACK_X 10
+#define GB_BACK_W 84
+#define GB_BUTTON_Y 200
+#define GB_BUTTON_H 32
+#define GB_OPEN_X 80          /* GARAGE button on the title and after a run */
+#define GB_OPEN_Y 214
+#define GB_OPEN_W 160
+#define GB_OPEN_H 24
+int garage_touch(int x, int y);           /* an action */
+bool garage_touch_open(const Game *g, int x, int y);
+#endif

@@ -10,12 +10,12 @@
 typedef struct { float s, x, hl, hw; int type; } Near;
 
 static float plan_cost(const Game *g, const Near *near, int n, float rel, float target, float delay) {
-    float start = (float)(int)lroundf(g->x / LANE_W) * LANE_W, x = g->x, vx = g->vx, cost = 0, air = 0;
+    float turn = car_turn(g->car), start = (float)(int)lroundf(g->x / LANE_W) * LANE_W, x = g->x, vx = g->vx, cost = 0, air = 0;
     bool roof = g->y > TRUCK_H - 0.6f;
     for (int k = 1; k <= PLAN_STEPS; k++) {
         float t = (float)k * PLAN_DT, d = (t <= delay ? start : target) - x, z = rel * t;
         float steer = d > 1 ? 1 : d < -1 ? -1 : d;
-        vx += (steer * 10.5f - vx) * 11.0f * PLAN_DT * 0.75f;
+        vx += (steer * 10.5f * turn - vx) * 11.0f * turn * PLAN_DT * 0.75f;
         x += vx * PLAN_DT;
         bool carried = false, solid = false, busy = false;
         for (int i = 0; i < n; i++) {
