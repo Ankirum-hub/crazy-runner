@@ -1082,7 +1082,7 @@ static void build_garage(const Game *g) {
         on_model(&car->m, k->lx[i & 1] * (i < 2 ? -1.0f : 1.0f), k->ly, k->lz - 0.08f, e);
         glow(e, 0.30f, TAIL, (int)(150 * cosf(yaw)));
     }
-    shadow(GIRL_AT[0], GIRL_AT[1], 0.05f, 0.12f, 0.10f, SHADE);
+    shadow(GIRL_AT[0], GIRL_AT[1], 0.012f, 0.12f, 0.10f, SHADE);
     add_girl(GIRL_AT[0], GIRL_AT[1], 0, 3.1415927f + 0.30f, g->state_time); /* the driver, facing the camera */
 }
 /* The wardrobe: Hinata alone under the lamp. She faces the camera, then turns round once to show the back. */
@@ -1091,8 +1091,8 @@ static void build_wardrobe(const Game *g) {
     float t = g->state_time - garage.shown_at, k = (fmodf(t, 9) - 4) / 4; /* 4 s still, 4 s turning, 1 s still */
     k = k < 0 ? 0 : k > 1 ? 1 : k * k * (3 - 2 * k);
     layer = L_BEAM;
-    lay(-1.1f, 1.1f, -1.1f, 1.1f, 0.035f, UV(POOL), RING, 100, 2);
-    shadow(0, 0, 0.05f, 0.05f, 0.02f, SHADE);
+    lay(-1.1f, 1.1f, -1.1f, 1.1f, 0.012f, UV(POOL), RING, 100, 2); /* flat on the road: the 3DS draws it over her shoes otherwise */
+    shadow(0, 0, 0.008f, 0.05f, 0.02f, SHADE);
     add_girl(0, 0, 0, 3.1415927f + 0.22f + 6.2831853f * k, g->state_time);
 }
 static void garage_camera(void) {
