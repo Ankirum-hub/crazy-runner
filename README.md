@@ -17,6 +17,7 @@ types d'obstacles, des pièces et la police.
 | S'aplatir | Bas, S ou Ctrl | B ou Bas | B ou Bas |
 | Démarrer, pause | Entrée | Start | START ou écran tactile |
 | Changer de radio | | | L et R |
+| Couleur de la voiture (écran titre et pause) | Gauche et Droite | | Gauche et Droite |
 
 Windows : F11 pour le plein écran. 3DS : SELECT affiche les images par seconde et la charge ; L+R sur
 l'écran titre pour quitter.

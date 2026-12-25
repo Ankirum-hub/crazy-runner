@@ -1,6 +1,6 @@
 /* Nintendo 3DS layer: citro3d, stereoscopic top screen, dashboard on the bottom screen.
  * Controls: circle pad or d-pad, A jump, B or down flatten, START or touch pause.
- * L and R change the radio station.
+ * L and R change the radio station. Left and right choose the paint on the title screen and in the pause.
  * SELECT shows frame rate and CPU/GPU load; on the title screen L+R quits. */
 #include <3ds.h>
 #include <citro3d.h>
@@ -184,14 +184,19 @@ static void draw_panel(const Vtx *v, int n, float w, float h) {
 static int load_best(void) {
     int v = 0;
     FILE *f = fopen(SAVE_FILE, "r");
-    if (f) { if (fscanf(f, "%d", &v) != 1) v = 0; fclose(f); }
+    if (f) { 
+        int n = fscanf(f, "%d %d", &v, &view_paint); /* files of older versions hold the score alone */
+        if (n < 1) v = 0;
+        if (n < 2 || view_paint < 0 || view_paint >= PAINT_COUNT) view_paint = 0;
+        fclose(f);
+    }
     return v;
 }
 static void save_best(int v) {
     mkdir("sdmc:/3ds", 0777);
     mkdir(SAVE_DIR, 0777);
     FILE *f = fopen(SAVE_FILE, "w");
-    if (f) { fprintf(f, "%d\n", v); fclose(f); }
+    if (f) { fprintf(f, "%d %d\n", v, view_paint); fclose(f); }
 }
 
 #ifdef CR_SELFTEST
@@ -240,6 +245,7 @@ int main(void) {
 
     /* two sets: the GPU reads one while the CPU fills the other */
     Vtx *dyn[2], *top[2], *bottom[2];
+    int saved = load_best(), flip = 0; /* before upload(): the file holds the paint too */
     bool ok = upload();
     C3D_TexBind(1, &tex[TEX_MATCAP]);
     for (int i = 0; i < 2; i++) {
@@ -248,7 +254,6 @@ int main(void) {
         bottom[i] = linearAlloc(sizeof(Vtx) * MAX_RECT * 6);
         ok = ok && dyn[i] && top[i] && bottom[i];
     }
-    int saved = load_best(), flip = 0;
     bool stats = false;
     float fps = 60;
     game_init(&game, (u32)svcGetSystemTick(), saved);
@@ -263,6 +268,10 @@ int main(void) {
         if (game.state == ST_TITLE && (kh & KEY_L) && (kh & KEY_R)) break;
         if (kd & KEY_SELECT) stats = !stats;
         sound_keys(kd, kh);
+        if ((kd & (KEY_LEFT | KEY_RIGHT)) && view_paint_step(&game, kd & KEY_RIGHT ? 1 : -1)) {
+            view_mesh_vertices(M_HORIZON, gpu_mesh[M_HORIZON].v);
+            save_best(saved);
+        }
         Input in = { 0 };
         in.steer = c.dx > 20 || c.dx < -20 ? c.dx / 140.0f : 0;
         if (kh & KEY_DLEFT) in.steer -= 1;

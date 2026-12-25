@@ -15,6 +15,12 @@ typedef enum {
 const Mesh *view_mesh(int id);
 void view_mesh_vertices(int id, Vtx *out); /* copy with the instance's paint applied */
 
+/* Paint of the player's car (upper body; the lower body is always black). It can be changed on the
+ * title screen and in the pause. After a change the platform copies the M_HORIZON vertices again. */
+#define PAINT_COUNT 8
+extern int view_paint;        /* 0..PAINT_COUNT-1, 0 = the original grey */
+bool view_paint_step(const Game *g, int dir); /* next or previous paint; false if it cannot change now */
+
 typedef struct {
     int mesh;
     Mat34 m;

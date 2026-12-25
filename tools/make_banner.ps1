@@ -57,6 +57,17 @@ public static class Banner {
             }
         }
     }
+    public static void Icon(string car, string png) {
+        using (Bitmap big = new Bitmap(192, 192)) using (Graphics g = Graphics.FromImage(big)) using (Bitmap small = new Bitmap(48, 48)) using (Graphics q = Graphics.FromImage(small)) {
+            g.SmoothingMode = SmoothingMode.AntiAlias; g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            using (LinearGradientBrush sky = new LinearGradientBrush(new Rectangle(0, 0, 192, 192), Color.FromArgb(20, 22, 66), Color.FromArgb(150, 96, 140), 90f)) g.FillRectangle(sky, 0, 0, 192, 192);
+            using (Brush moon = new SolidBrush(Color.FromArgb(252, 246, 220))) g.FillEllipse(moon, 112, 14, 56, 56);
+            using (Brush road = new SolidBrush(Color.FromArgb(46, 46, 74))) g.FillRectangle(road, 0, 128, 192, 64);
+            using (Bitmap c = Car(car)) g.DrawImage(c, new Rectangle(-2, 56, 196, 119), new Rectangle(385, 250, 695, 420), GraphicsUnit.Pixel);
+            q.InterpolationMode = InterpolationMode.HighQualityBicubic; q.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            q.DrawImage(big, new Rectangle(0, 0, 48, 48)); small.Save(png);
+        }
+    }
     public static void Silence(string wav) { // 16-bit mono, 22050 Hz, half a second
         int n = 11025 * 2;
         using (BinaryWriter w = new BinaryWriter(File.Create(wav))) {
@@ -68,5 +79,6 @@ public static class Banner {
 }
 '@
 [Banner]::Draw("$root\docs\preview\horizon_rear.png", "$out\banner.png")
+[Banner]::Icon("$root\docs\preview\horizon_rear.png", "$root\src\platform\n3ds\icon.png")
 [Banner]::Silence("$out\banner.wav")
 "OK $out\banner.png"

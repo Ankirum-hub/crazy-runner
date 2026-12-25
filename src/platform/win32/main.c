@@ -49,14 +49,19 @@ static int load_best(void) {
     int v = 0;
     save_path(p, sizeof p);
     FILE *f = fopen(p, "r");
-    if (f) { if (fscanf(f, "%d", &v) != 1) v = 0; fclose(f); }
+    if (f) { 
+        int n = fscanf(f, "%d %d", &v, &view_paint); /* files of older versions hold the score alone */
+        if (n < 1) v = 0;
+        if (n < 2 || view_paint < 0 || view_paint >= PAINT_COUNT) view_paint = 0;
+        fclose(f);
+    }
     return v;
 }
 static void save_best(int v) {
     char p[MAX_PATH];
     save_path(p, sizeof p);
     FILE *f = fopen(p, "w");
-    if (f) { fprintf(f, "%d\n", v); fclose(f); }
+    if (f) { fprintf(f, "%d %d\n", v, view_paint); fclose(f); }
 }
 
 /* ---- window ---- */
@@ -391,6 +396,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     rl.dyn = dyn;
     MSG m;
     if (__argc >= 6 && !strcmp(__argv[1], "--model")) {
+        if (__argc >= 7) { view_paint = atoi(__argv[6]) % PAINT_COUNT; view_mesh_vertices(M_HORIZON, mesh_v[M_HORIZON]); }
         game_init(&game, 1, 0);
         view_model(&rl, atoi(__argv[2]), (float)atof(__argv[3]), (float)atof(__argv[4]));
         draw(); glFinish();
@@ -425,6 +431,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
         return 0;
     }
     int saved = load_best();
+    view_mesh_vertices(M_HORIZON, mesh_v[M_HORIZON]);
     game_init(&game, GetTickCount(), saved);
     LARGE_INTEGER freq, last, now;
     QueryPerformanceFrequency(&freq); QueryPerformanceCounter(&last);
@@ -433,6 +440,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     while (!quit) {
         while (PeekMessageA(&m, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageA(&m); }
         if (hit[VK_F11]) toggle_fullscreen();
+        int turn = (hit[VK_RIGHT] || hit['D'] ? 1 : 0) - (hit[VK_LEFT] || hit['A'] || hit['Q'] ? 1 : 0);
+        if (turn && view_paint_step(&game, turn)) { view_mesh_vertices(M_HORIZON, mesh_v[M_HORIZON]); save_best(saved); }
         QueryPerformanceCounter(&now);
         acc += (double)(now.QuadPart - last.QuadPart) / (double)freq.QuadPart;
         last = now;

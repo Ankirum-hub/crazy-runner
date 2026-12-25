@@ -6,7 +6,7 @@
 
 /* ---- meshes ------------------------------------------------------------------------ */
 static const struct { u8 src; Rgb paint; } INST[M_COUNT] = {
-    [M_HORIZON] = { SRC_HORIZON, { 34, 48, 118 } },  [M_WHEEL] = { SRC_WHEEL, { 0, 0, 0 } },
+    [M_HORIZON] = { SRC_HORIZON, { 0, 0, 0 } },  [M_WHEEL] = { SRC_WHEEL, { 0, 0, 0 } },
     [M_POLICE] = { SRC_POLICE, { 255, 255, 255 } },
     [M_SEDAN0] = { SRC_TAXI, { 238, 160, 44 } },     [M_SEDAN1] = { SRC_SEDAN, { 206, 212, 226 } },
     [M_SEDAN2] = { SRC_HATCH, { 184, 54, 66 } },     [M_TRUCK0] = { SRC_TRUCK_A, { 44, 90, 190 } },
@@ -20,6 +20,17 @@ static const struct { u8 src; Rgb paint; } INST[M_COUNT] = {
     [M_SIGN] = { SRC_SIGN, { 0, 0, 0 } },            [M_SIGN2] = { SRC_SIGN2, { 0, 0, 0 } },
     [M_OVERPASS] = { SRC_OVERPASS, { 0, 0, 0 } },    [M_SAKURA] = { SRC_SAKURA, { 0, 0, 0 } },
 };
+static const struct { const char *name; Rgb c; } PAINT[PAINT_COUNT] = { /* invented names */
+    { "SHUTTER GREY", { 124, 122, 119 } }, { "PAPER WHITE", { 232, 232, 236 } }, { "ASPHALT BLACK", { 44, 44, 56 } },
+    { "MIDNIGHT BLUE", { 34, 48, 118 } }, { "BAY BLUE", { 40, 108, 196 } }, { "SIGNAL RED", { 190, 34, 44 } },
+    { "TOUGE GREEN", { 34, 104, 78 } }, { "SODIUM GOLD", { 206, 156, 66 } },
+};
+int view_paint;
+bool view_paint_step(const Game *g, int dir) {
+    if (g->state != ST_TITLE && g->state != ST_PAUSE) return false;
+    view_paint = (view_paint + (dir > 0 ? 1 : PAINT_COUNT - 1)) % PAINT_COUNT;
+    return true;
+}
 const Mesh *view_mesh(int id) { return &g_src_meshes[INST[id].src]; }
 
 /* Same formula as tone() in tools/build_models.py. */
@@ -34,7 +45,7 @@ void view_mesh_vertices(int id, Vtx *out) {
     for (int i = 0; i < m->nv; i++) {
         out[i] = m->v[i];
         if (out[i].a >= 250 && out[i].a < 255) {
-            Rgb c = tone_color(INST[id].paint, out[i].a - 250);
+            Rgb c = tone_color(id == M_HORIZON ? PAINT[view_paint].c : INST[id].paint, out[i].a - 250);
             out[i].r = c.r; out[i].g = c.g; out[i].b = c.b;
         }
         out[i].a = 255;
@@ -694,6 +705,18 @@ static void build_radio_popup(const Game *g) { /* a new station: a few seconds o
     text(r->station, 10, y + 4, 2, LEFT, false, CYAN);
     text(r->line, 10, y + 21, 1, LEFT, false, WHITE);
 }
+static void build_paints(int y) { /* one square per paint, the chosen one framed and named */
+    char s[32];
+    int x = TOP_W / 2 - (PAINT_COUNT * 16 - 4) / 2;
+    rect(x - 20, y - 4, PAINT_COUNT * 16 + 36, 30, INK, 170);
+    text("<", x - 11, y + 3, 1, CENTER, false, CYAN); text(">", x + PAINT_COUNT * 16 + 7, y + 3, 1, CENTER, false, CYAN);
+    for (int k = 0; k < PAINT_COUNT; k++, x += 16) {
+        if (k == view_paint) rect(x - 2, y - 2, 16, 16, WHITE, 255);
+        rect(x, y, 12, 12, INK, 255); rect(x + 1, y + 1, 10, 6, PAINT[k].c, 255); /* the lower half stays black, like the car */
+    }
+    snprintf(s, sizeof s, "%s", PAINT[view_paint].name);
+    text(s, TOP_W / 2, y + 17, 1, CENTER, false, WHITE);
+}
 static void build_top(const Game *g, const char *label) {
     char s[48];
     panel = out->top; panel_n = &out->n_top;
@@ -703,8 +726,9 @@ static void build_top(const Game *g, const char *label) {
         text("CRAZY", TOP_W / 2 - 34, 26, 7, CENTER, true, YELLOW);
         text("RUNNER", TOP_W / 2 + 14, 82, 7, CENTER, true, PINK);
         snprintf(s, sizeof s, "PRESS %s TO START", label);
-        if (!blink) text(s, TOP_W / 2, 196, 2, CENTER, false, WHITE);
-        if (g->best > 0) { snprintf(s, sizeof s, "BEST %d", g->best); text(s, TOP_W / 2, 220, 1, CENTER, false, CYAN); }
+        if (!blink) text(s, TOP_W / 2, 186, 2, CENTER, false, WHITE);
+        build_paints(208);
+        if (g->best > 0) { snprintf(s, sizeof s, "BEST %d", g->best); text(s, TOP_W - 10, 8, 1, RIGHT, false, CYAN); }
         return;
     }
     rect(0, 3, 104, 24, INK, 150); rect(TOP_W - 82, 3, 82, 24, INK, 150);
@@ -739,8 +763,9 @@ static void build_top(const Game *g, const char *label) {
             rect(TOP_W / 2 - 50, 26, (int)(100 * g->police / POLICE_TIME), 4, RED, 255);
         } else if (g->time < 1.6f) text("GO!", TOP_W / 2, 60, 5, CENTER, true, YELLOW);
     } else if (g->state == ST_PAUSE) {
-        rect(0, 84, TOP_W, 66, INK, 170);
-        text("PAUSED", TOP_W / 2, 100, 5, CENTER, true, WHITE);
+        rect(0, 74, TOP_W, 92, INK, 170);
+        text("PAUSED", TOP_W / 2, 84, 5, CENTER, true, WHITE);
+        build_paints(132);
     } else if (g->state_time > 0.7f) {
         bool crash = g->end == END_CRASH;
         rect(0, 62, TOP_W, 124, INK, 180);
@@ -784,7 +809,6 @@ static void build_bottom(const Game *g, const char *label) {
     snprintf(s, sizeof s, "%d", g->coins); text(s, 138, 198, 2, LEFT, false, WHITE);
     text("BEST", 218, 184, 1, LEFT, false, PINK);
     snprintf(s, sizeof s, "%d", g->best); text(s, 218, 198, 2, LEFT, false, WHITE);
-    if (view_debug[0]) text(view_debug, 12, 160, 1, LEFT, false, YELLOW);
     if (view_debug[0]) text(view_debug, 12, 160, 1, LEFT, false, YELLOW);
     if (g->police > 0) {
         bool odd = (int)(g->state_time * 6) & 1;
@@ -833,6 +857,7 @@ void view_model(RenderList *rl, int mesh, float angle, float height) {
         rl->view.m[k][3] = -(row[k][0] * eye[0] + row[k][1] * eye[1] + row[k][2] * eye[2]);
     }
     Item *it = add(mesh, 0, 0, 0, PLAIN);
+    if (it) it->light[0] = it->light[1] = it->light[2] = 1; /* true colours */
     if (it && mesh == M_HORIZON) {
         Mat34 mm = it->m;
         for (int k = 0; k < 4; k++) add_wheel(&mm, k & 1 ? 0.76f : -0.76f, 0.31f, k & 2 ? 1.32f : -1.30f, k & 2 ? -0.35f : 0, 0);

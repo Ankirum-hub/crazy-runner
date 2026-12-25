@@ -28,7 +28,7 @@ C = dict(  # name: colour, shading
     orange=((255, 160, 56), UNLIT), yellow=((255, 206, 70), MATTE), gold=((255, 186, 24), GLOSS), blue=((40, 84, 190), GLOSS),
     green=((24, 130, 92), MATTE), trunk=((96, 66, 84), MATTE), lamp=((255, 240, 196), UNLIT), sodium=((255, 206, 124), UNLIT),
     police=((34, 36, 60), GLOSS), concrete=((122, 120, 150), MATTE), night=((36, 36, 70), UNLIT), night2=((62, 58, 96), UNLIT),
-    gunmetal=((92, 96, 122), GLOSS), cyan=((120, 214, 240), UNLIT), flap=((190, 44, 52), MATTE),
+    jet=((32, 32, 42), GLOSS), cyan=((120, 214, 240), UNLIT), flap=((190, 44, 52), MATTE),
 )
 INK = (14, 12, 30)
 
@@ -281,28 +281,29 @@ def shell(m, st, cell, mat, top=None, lower=None):
 
 # --- ANKI Horizon 31 ---------------------------------------------------------------
 # A caricature of the straight-edged Japanese coupes of 1987: long, low, flat bonnet, thick rear
-# pillar, solid spoiler standing on the boot, four round lamps in a black louvred panel, grey
-# lower body. Every badge and word on it is invented.
+# pillar, solid spoiler standing on the boot, four round lamps in a black louvred panel. Two-tone:
+# the upper body takes the paint chosen by the player, the lower body and bumpers stay black. Every badge and word on it is invented.
 def coupe(m, mat, side, police=False):
     W = 0.80
-    low = "police" if police else "gunmetal"
+    low = "police" if police else "jet"
+    two = T(side, "x", -2.24, 2.20, 0.18, 0.94, mat if mat == PAINT else C[mat][0], GLOSS)  # same two tones on the arches
     shell(m, [(-2.24, W - .05, .36, .80, .845), (-2.14, W - .01, .26, .85, .90), (-1.30, W, .22, .865, .915), (0.86, W, .21, .825, .875),
               (1.95, W - .015, .23, .755, .805), (2.20, W - .05, .30, .70, .745)], side, mat, top=(.86, 2.05))
     # low, long roof; short quarter window ahead of a thick pillar
     m.cabin(-1.52, 0.90, -0.84, 0.05, 0.70, 0.555, 0.88, 1.285, mat, [(.40, .93), (.235, .375)], rear=(.05, .95, .07, .90), bevel=.035)
     m.box(-0.80, 0.80, 0.42, 0.52, -2.37, -2.10, "black", 0.02, top=(.01, .02, 0), bevel=.02)                 # bumper: black strip
-    m.box(-0.80, 0.80, 0.21, 0.43, -2.37, -2.10, mat if not police else low, 0.028, bevel=.03)                # painted part
+    m.box(-0.80, 0.80, 0.21, 0.43, -2.37, -2.10, low, 0.028, bevel=.03)
     m.box(-0.72, 0.72, 0.13, 0.23, -2.30, -2.05, low, 0.018, top=(-.05, -.04, 0))
     m.box(-0.81, 0.81, 0.23, 0.46, 2.02, 2.34, low, 0.028, top=(.03, 0, .04), bevel=.03)                      # front bumper
     m.box(-0.79, 0.79, 0.10, 0.23, 2.04, 2.38, low, 0.022, top=(0, 0, .04))                                   # chin blade
     for s in (-1, 1):  # bumpers wrap round to the wheels
         m.box(*sorted((s * .70, s * .812)), .23, .46, 1.74, 2.06, low, 0.02)
-        m.box(*sorted((s * .70, s * .805)), .21, .43, -2.12, -1.72, mat if not police else low, 0.02)
+        m.box(*sorted((s * .70, s * .805)), .21, .43, -2.12, -1.72, low, 0.02)
         m.box(*sorted((s * .70, s * .805)), .43, .52, -2.12, -1.72, "black", 0.015)
     m.panel([(-.76, .115, 2.386), (.76, .115, 2.386), (.76, .45, 2.35), (-.76, .45, 2.35)], T("CHIN_COUPE", "z", .76, -.76, .115, .45), (0, 0, 1))
     m.sym(0.735, 0.825, 0.13, 0.27, -0.88, 0.90, low, 0.02, bevel=.02)                                        # sills
     for z in (-1.30, 1.32):
-        m.arch(z, 0.31, 0.345, 0.405, 0.755, 0.845, mat)
+        m.arch(z, 0.31, 0.345, 0.405, 0.755, 0.845, two)
     for s in (-1, 1):  # square mirrors, side indicator
         m.box(*sorted((s * 0.72, s * 0.93)), 0.90, 1.03, 0.52, 0.66, "black", 0.018, bevel=.02)
         m.box(*sorted((s * 0.76, s * 0.91)), 0.915, 1.015, 0.505, 0.52, "cyan", 0)
