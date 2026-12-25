@@ -241,7 +241,7 @@ class Model:
             f += [(0, 1, 2, 3), tuple(n * 4 + q for q in range(4))]
             self.part(pts, f, mat, 0.02, 0, 40)
 
-    def cabin(self, zr, zf, rr, rf, xb, xt, yb, yt, mat, side, roof=None, rear=(.08, .92, .10, .86), bevel=0.05):
+    def cabin(self, zr, zf, rr, rf, xb, xt, yb, yt, mat, side, roof=None, rear=(.08, .92, .10, .86), bevel=0.05, glass="GLASS_REAR"):
         """painted greenhouse with window panes: zr..zf at the belt, rr..rf at the roof; side: [(s0, s1)] panes"""
         p = [(-xb, yb, zr), (xb, yb, zr), (xb, yb, zf), (-xb, yb, zf), (-xt, yt, rr), (xt, yt, rr), (xt, yt, rf), (-xt, yt, rf)]
         rt = T("ROOF", "y", -xt, xt, rr, rf, mat if isinstance(mat, str) and mat == PAINT else C[mat][0], GLOSS)
@@ -255,7 +255,7 @@ class Model:
             n = n if n.dot(mid) > 0 else -n
             u0, u1, v0, v1 = box
             self.panel([tuple(f(u, v) + n * 0.012) for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))], t, n)
-        pane((p[0], p[1], p[5], p[4]), rear, T("GLASS_REAR", "z", -xb, xb, yb, yt, cap=GLOSS))
+        pane((p[0], p[1], p[5], p[4]), rear, T(glass, "z", -xb, xb, yb, yt, cap=GLOSS))
         pane((p[3], p[2], p[6], p[7]), (.07, .93, .08, .88), T("GLASS_SIDE", "z", xb, -xb, yb, yt, cap=GLOSS))
         for k in ((1, 2, 6, 5), (0, 3, 7, 4)):
             for s0, s1 in side:
@@ -344,119 +344,7 @@ exec(compile(open(os.path.join(ROOT, "tools", "player_cars.py"), encoding="utf-8
 driver.build(model, T, C)
 PAGE = "atlas"
 
-p = model("POLICE")
-coupe(p, "white", "SIDE_POLICE", True)
-p.wheels(0.76, (-1.30, 1.32), 0.31)
-p.box(-0.52, 0.52, 1.335, 1.385, -0.52, -0.22, "dark", 0.015)
-p.sym(0.05, 0.52, 1.385, 1.52, -0.50, -0.24, "red", 0.02, top=(.03, .03, .03))
-p.box(-0.05, 0.05, 1.385, 1.50, -0.48, -0.26, "chrome", 0)
-
-def traffic():
-    # --- Traffic --------------------------------------------------------------------------
-    def saloon(name, rear, mat, side):
-        t = model(name)
-        shell(t, [(-2.0, .74, .32, .76, .82), (-1.88, .80, .24, .81, .865), (-1.2, .81, .22, .82, .87), (0.85, .81, .22, .79, .84),
-                  (1.78, .79, .24, .68, .73), (1.99, .73, .30, .58, .64)], side, mat, top=(.85, 1.8))
-        t.box(-.78, .78, .22, .40, -2.08, -1.9, "grey", .025, bevel=.03)
-        t.box(-.78, .78, .22, .38, 1.86, 2.07, "grey", .025, bevel=.03)
-        for z in (-1.22, 1.22):
-            t.arch(z, .29, .325, .375, .755, .835, mat, 7)
-        t.panel([(-.72, .43, -2.012), (.72, .43, -2.012), (.72, .74, -2.012), (-.72, .74, -2.012)], T(rear, "z", -.72, .72, .43, .74, cap=UNLIT), (0, 0, -1))
-        t.panel([(-.68, .42, 2.0), (.68, .42, 2.0), (.68, .59, 2.0), (-.68, .59, 2.0)], T("FRONT", "z", .68, -.68, .42, .59, cap=UNLIT), (0, 0, 1))
-        t.wheels(.76, (-1.22, 1.22), .29)
-        return t
-
-
-    t = saloon("SEDAN", "REAR_SEDAN", PAINT, "SIDE_SEDAN")  # low commuter, jump over it
-    t.cabin(-1.52, .98, -1.0, .22, .72, .575, .85, 1.255, PAINT, [(.54, .93), (.10, .50)])
-    t = saloon("TAXI", "REAR_TAXI", PAINT, "SIDE_SEDAN")
-    t.cabin(-1.46, .96, -1.06, .24, .72, .59, .85, 1.255, PAINT, [(.54, .93), (.10, .50)])
-    t.box(-.21, .21, 1.25, 1.42, -.46, -.26, T("TAXI", "z", -.21, .21, 1.25, 1.42, cap=UNLIT), .02, top=(.03, .02, .02))
-    t = saloon("HATCH", "REAR_VAN", PAINT, "SIDE_VAN")
-    t.cabin(-1.96, 1.0, -1.72, .20, .73, .61, .84, 1.27, PAINT, [(.62, .94), (.33, .59), (.06, .30)])
-    t.box(-.55, .55, 1.24, 1.30, -1.98, -1.70, PAINT, .02, bevel=.015)
-
-    TL = 6.0  # half length of both trucks
-
-
-    def cab(m, z0, z1, top, mat):
-        m.box(-1.15, 1.15, .50, top, z0, z1, mat, .045, top=(.08, 0, .24), bevel=.07)
-        m.panel([(-1.0, top * .56, z1 - .11), (1.0, top * .56, z1 - .11), (.98, top * .87, z1 - .19), (-.98, top * .87, z1 - .19)], T("GLASS_SIDE", "z", 1, -1, top * .56, top * .87, cap=GLOSS), (0, 0, 1))
-        m.panel([(-1.05, .62, z1 + .01), (1.05, .62, z1 + .01), (1.05, .98, z1 - .02), (-1.05, .98, z1 - .02)], T("FRONT", "z", 1.05, -1.05, .62, .98, cap=UNLIT), (0, 0, 1))
-        m.box(-1.17, 1.17, .38, .60, z1 - .3, z1 + .08, "grey", .03, bevel=.04)
-        for s in (-1, 1):
-            z = (z0 + .30, z1 - .35)
-            m.panel([(s * 1.128, top * .55, z[0]), (s * 1.128, top * .55, z[1]), (s * 1.095, top * .84, z[1] - .14), (s * 1.095, top * .84, z[0])],
-                    T("GLASS_SIDE", "x", z[0], z[1], top * .55, top * .84, cap=GLOSS), (s, 0, 0))
-            m.box(*sorted((s * 1.18, s * 1.34)), top * .58, top * .84, z1 - .30, z1 - .22, "black", .015)
-        m.sym(.35, .47, top, top + .07, z1 - .5, z1 - .4, "orange", 0); m.box(-.06, .06, top, top + .07, z1 - .5, z1 - .4, "orange", 0)
-
-
-    def readable(cell, z0, z1, y0, y1):
-        """side picture whose text reads correctly from both sides"""
-        return lambda n: T(cell, "x", *((z1, z0) if n.x < 0 else (z0, z1)), y0, y1)
-
-
-    def truck(name, k):
-        m = model(name)  # tall box truck: avoid, or ride on the roof (3.2 m)
-        zf = TL - 2.2
-        m.box(-.95, .95, .52, .80, -TL + .05, TL - .6, "dark", .02)
-        sd, dr = readable("BOX_" + k, -TL, zf, .80, 3.20), T("DOOR_" + k, "z", -1.22, 1.22, .80, 3.20)
-        rf = T("BOXROOF", "y", -1.22, 1.22, -TL, zf)
-        m.box(-1.22, 1.22, .80, 3.20, -TL, zf, lambda n, c: sd(n) if abs(n.x) > .7 else dr if n.z < -.7 else rf if n.y > .7 else "grey", .05, bevel=.04)
-        m.box(-1.20, 1.20, .52, .80, -TL - .06, -TL + .1, "dark", .025)
-        m.panel([(-1.14, .54, -TL - .07), (1.14, .54, -TL - .07), (1.14, .78, -TL - .07), (-1.14, .78, -TL - .07)], T("TAIL_TRUCK", "z", -1.14, 1.14, .54, .78, cap=UNLIT), (0, 0, -1))
-        m.sym(.72, 1.18, .12, .50, -TL + .55, -TL + .60, "flap", .015)
-        for q in range(5):  # side marker lights
-            z = -TL + .7 + q * 1.75
-            m.sym(1.20, 1.25, .84, .93, z, z + .16, "orange", 0)
-        m.sym(.92, 1.16, .38, .74, -1.7, .9, "chrome", .02, bevel=.05)                                      # tank
-        m.sym(1.02, 1.08, .34, .70, -2.3, 3.2, "grey", 0)
-        m.sym(.98, 1.12, 3.02, 3.12, -TL - .045, -TL, "red", 0)
-        cab(m, TL - 2.1, TL, 2.75, PAINT)
-        m.wheels(1.02, (-4.6, -3.5, 4.6), .48, .17, "WHEEL_TRUCK")
-
-
-    for q in "ABC":
-        truck("TRUCK_" + q, q)
-
-    RAMP_LEN = 7.0
-    ra = model("RAMP")  # car carrier: 7 m ramp up to a 3 m deck
-    z0, z1, H = -TL, -TL + RAMP_LEN, 3.0
-    pts = [(s * 1.2, y, z) for s in (-1, 1) for y, z in ((0.02, z0), (H - 0.16, z1), (H, z1), (0.14, z0))]
-    rt = T("RAMP", "y", -1.2, 1.2, z0, TL - 2.0, cap=UNLIT, col=(236, 228, 236))
-    ra.part(pts, [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], lambda n, c: rt if n.y > .5 else "grey", .05)
-    ra.box(-1.2, 1.2, H - .16, H, z1, TL - 2.0, lambda n, c: rt if n.y > .5 else "grey", .05)
-    for s in (-1, 1):  # side rails with lamps: the way up is visible from afar
-        ra.tube([(s * 1.24, .22, z0 + .1), (s * 1.24, H + .06, z1), (s * 1.24, H + .06, TL - 2.0)], .055, "yellow", 5, .02)
-        for q in range(6):
-            f = .06 + q * .175
-            ra.box(s * 1.24 - .05, s * 1.24 + .05, .24 + (H - .14) * f, .34 + (H - .14) * f, z0 + RAMP_LEN * f - .05, z0 + RAMP_LEN * f + .05, "sodium", 0)
-    ra.box(-.95, .95, .52, .85, -2.2, TL - .5, "dark", .02)
-    for z in (-.6, 1.0, 3.4):
-        ra.sym(.95, 1.10, .8, H - .15 if z > 1 else .14 + (H - .14) * (z - z0) / RAMP_LEN - .2, z - .08, z + .08, "grey", .02)
-    cab(ra, TL - 1.9, TL, 2.70, "blue")
-    ra.sym(1.02, 1.22, .30, .52, z0 + .30, z0 + .62, "red", .015)
-    ra.wheels(1.02, (-1.6, -.5, 4.7), .48, .17, "WHEEL_TRUCK")
-
-    pk = model("PICKUP")  # absurdly lifted pickup: flatten and pass under (0.88 m clearance)
-    pk.box(-1.10, 1.10, .96, 1.14, -2.35, 2.35, "dark", .02)
-    pk.box(-1.20, 1.20, 1.12, 1.66, -2.45, 2.45, lambda n, c: T("REAR_PICKUP", "z", -1.2, 1.2, 1.12, 1.66, PAINT, GLOSS) if n.z < -.8 else PAINT, .04, bevel=.06)
-    for s in (-1, 1):  # lit lamps over the painted panel
-        pk.panel([(s * 1.17, 1.16, -2.462), (s * .90, 1.16, -2.462), (s * .90, 1.62, -2.462), (s * 1.17, 1.62, -2.462)], T("REAR_PICKUP", "z", -1.2, 1.2, 1.12, 1.66, cap=UNLIT), (0, 0, -1))
-    pk.panel([(-1.0, 1.70, -2.28), (1.0, 1.70, -2.28), (1.0, 1.70, -.42), (-1.0, 1.70, -.42)], "black", (0, 1, 0))
-    pk.sym(1.0, 1.20, 1.64, 1.84, -2.45, -.40, PAINT, .025, bevel=.03)
-    pk.box(-1.20, 1.20, 1.64, 1.84, -2.45, -2.30, PAINT, .025, bevel=.03)
-    pk.cabin(-.42, 1.30, -.30, .72, 1.08, .92, 1.64, 2.33, PAINT, [(.10, .86)])
-    pk.tube([(-1.0, 1.7, -.62), (-.92, 2.44, -.62), (.92, 2.44, -.62), (1.0, 1.7, -.62)], .055, "chrome", 6, .02)
-    for x in (-.6, -.2, .2, .6):
-        pk.cyl("z", x, 2.56, -.62, .12, .07, "lamp", 10, ink=.02, side="black")
-    pk.panel([(-1.1, 1.2, 2.462), (1.1, 1.2, 2.462), (1.1, 1.5, 2.462), (-1.1, 1.5, 2.462)], T("FRONT", "z", 1.1, -1.1, 1.2, 1.5, cap=UNLIT), (0, 0, 1))
-    pk.box(-1.2, 1.2, .89, 1.07, -2.52, -2.36, T("HAZARD", "z", -1.2, 1.2, .89, 1.07, cap=UNLIT), .02)
-    pk.wheels(1.24, (-1.50, 1.50), .62, .20, "WHEEL_TRUCK", 16)
-    for z in (-1.5, 1.5):
-        pk.sym(1.0, 1.42, 1.28, 1.36, z - .5, z + .5, "black", .015, bevel=.03)
-
+def coin():
     c = model("COIN")  # like a 5-yen coin
     c.cyl("z", 0, 0, 0, .42, .06, T("COIN", "z", -.42, .42, -.42, .42, cap=UNLIT), 18, ink=.04, side="gold")
 
@@ -480,8 +368,10 @@ def roadside():
             k.panel([(x - r, y - r, z), (x + r, y - r, z), (x + r, y + r, z), (x - r, y + r, z)], T("LEAVES", "z", x - r, x + r, y - r, y + r, (236, 228, 240)), tw)
 
 
+import types, traffic_models
 for FAR in (False, True):
-    traffic()
+    coin()
+    traffic_models.build(types.SimpleNamespace(**globals()), FAR)
     roadside()
 FAR = False
 

@@ -10,8 +10,9 @@
 typedef enum {
     M_CAR, M_CAR_LAST = M_CAR + CAR_COUNT - 1, /* M_CAR + CarId: the player's cars, each with its own paint */
     M_WHEEL,  M_WHEEL_LAST = M_WHEEL + CAR_COUNT - 1, /* M_WHEEL + CarId */
-    M_POLICE, M_SEDAN0, M_SEDAN1, M_SEDAN2, M_TRUCK0, M_TRUCK1, M_TRUCK2, M_RAMP,
-    M_PICKUP0, M_PICKUP1, M_PICKUP2, M_COIN, M_TOWER_A, M_TOWER_B, M_TOWER_C, M_TOWER_D, M_TOWER_E, M_TOWER_F,
+    M_POLICE, M_SEDAN0, M_SEDAN_LAST = M_SEDAN0 + 6, M_TRUCK0, M_TRUCK1, M_TRUCK2, M_RAMP,
+    M_PICKUP, M_POUET0, M_POUET1, M_POUET2, M_ESTATE0, M_ESTATE1, M_BOSO0, M_BOSO1, M_DEKO, M_CARGO, M_COACH, M_TANKER, M_RESCUE, M_SWEET, M_CRATE, M_ITASHA0, M_ITASHA1,
+    M_COIN, M_TOWER_A, M_TOWER_B, M_TOWER_C, M_TOWER_D, M_TOWER_E, M_TOWER_F,
     M_LAMP, M_SIGN, M_SIGN2, M_OVERPASS, M_SAKURA,
     M_GIRL, M_GIRL_HEAD, M_GIRL_ARM, M_GIRL_LIDS, /* the driver standing: see add_girl in view.c */
     M_GIRL_SEAT, M_GIRL_SEAT_HEAD,               /* the driver at the wheel of an open car, very light */

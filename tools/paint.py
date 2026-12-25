@@ -185,18 +185,45 @@ def cell(name, w, h, bg=None, a=1.0):
     return CELLS[name]
 
 
+def places(boxes, W, H):
+    """boxes: (name, w, h) in the order they are placed. Keeps every largest free rectangle, so that small
+    pictures fill the holes between big ones. Returns name -> (x, y), or the name that does not fit."""
+    free, at = [(0, 0, W, H)], {}
+    for name, w, h in boxes:
+        fits = [(min(fw - w, fh - h), max(fw - w, fh - h), y, x) for x, y, fw, fh in free if fw >= w and fh >= h]
+        if not fits:
+            return name
+        y, x = min(fits)[2:]
+        at[name] = (x, y)
+        cut = []
+        for fx, fy, fw, fh in free:
+            if x >= fx + fw or x + w <= fx or y >= fy + fh or y + h <= fy:
+                cut.append((fx, fy, fw, fh)); continue
+            if x > fx: cut.append((fx, fy, x - fx, fh))
+            if x + w < fx + fw: cut.append((x + w, fy, fx + fw - x - w, fh))
+            if y > fy: cut.append((fx, fy, fw, y - fy))
+            if y + h < fy + fh: cut.append((fx, y + h, fw, fy + fh - y - h))
+        cut = sorted(set(cut), key=lambda r: -r[2] * r[3])
+        free = []
+        for r in cut:
+            if not any(q[0] <= r[0] and q[1] <= r[1] and q[0] + q[2] >= r[0] + r[2] and q[1] + q[3] >= r[1] + r[3] for q in free):
+                free.append(r)
+    return at
+
+
 def pack(page="atlas", W=SIZE, H=SIZE):
-    """each picture goes to the lowest free place (then the leftmost); sky[x] = first free row of a column"""
-    out, sky = np.zeros((H, W, 4), np.float32), np.zeros(W, int)
-    for name, c in sorted(PAGES[page].items(), key=lambda q: (-q[1].h, -q[1].w, q[0])):
-        w, h = c.w + PAD * 2, c.h + PAD * 2
-        top = np.lib.stride_tricks.sliding_window_view(sky, w).max(1)
-        x = int(top.argmin()); y = int(top[x])
-        assert y + h <= H, page + " is full at " + name
-        sky[x:x + w] = y + h
-        out[y:y + h, x:x + w] = np.pad(c.done(), ((PAD, PAD), (PAD, PAD), (0, 0)), "edge")
+    boxes = [(n, c.w + PAD * 2, c.h + PAD * 2) for n, c in PAGES[page].items()]
+    for order in (lambda q: (-max(q[1:]), -min(q[1:]), q[0]), lambda q: (-q[1] * q[2], q[0]), lambda q: (-q[1] - q[2], q[0]), lambda q: (-q[2], -q[1], q[0]), lambda q: (-q[1], -q[2], q[0])):
+        at = places(sorted(boxes, key=order), W, H)
+        if isinstance(at, dict):
+            break
+    assert isinstance(at, dict), page + " is full at " + at
+    out = np.zeros((H, W, 4), np.float32)
+    for name, (x, y) in at.items():
+        c = PAGES[page][name]
+        out[y:y + c.h + PAD * 2, x:x + c.w + PAD * 2] = np.pad(c.done(), ((PAD, PAD), (PAD, PAD), (0, 0)), "edge")
         UVS[page][name] = tuple(int(round(q * 2048 / k)) for q, k in ((x + PAD + .5, W), (y + PAD + .5, H), (x + PAD + c.w - .5, W), (y + PAD + c.h - .5, H)))
-    print("PAGE", page, "used to row", sky.max(), "of", H)
+    print("PAGE %s %.1f %% full" % (page, 100 * sum(w * h for _, w, h in boxes) / (W * H)))
     return out
 
 
@@ -305,8 +332,8 @@ def facades():
 
 def signs():
     V = [("SGN_A", "ラーメン", (184, 34, 42), (255, 238, 206)), ("SGN_B", "ホテル", (28, 40, 92), (176, 222, 255)),
-         ("SGN_C", "カラオケ", (250, 236, 206), (190, 40, 84)), ("SGN_D", "居酒屋", (24, 20, 40), (255, 178, 74)),
-         ("SGN_E", "薬局", (22, 112, 92), (240, 255, 240)), ("SGN_F", "駐車場", (236, 176, 40), (32, 26, 52))]
+         ("SGN_D", "居酒屋", (24, 20, 40), (255, 178, 74)),
+         ("SGN_F", "駐車場", (236, 176, 40), (32, 26, 52))]
     for n, s, bg, fg in V:
         c = cell(n, 32, 112, bg)
         c.grad(0, 0, 32, 112, mix(bg, (255, 255, 255), .16), bg, bands=3)
@@ -330,11 +357,6 @@ def signs():
     c.rect(0, 0, 128, 5, (232, 160, 50)); c.rect(0, 59, 128, 64, (232, 160, 50))
     c.text("ミカヅキ電機", 64, 25, 20, (255, 246, 226), fit=116)
     c.text("MIKAZUKI", 64, 47, 10, (255, 188, 84), fit=90)
-    c = cell("AD_D", 128, 64, (24, 90, 84))  # tea
-    c.ell(100, 34, 24, 24, (232, 236, 200)); c.ell(100, 34, 24, 24, (24, 90, 84), .0)
-    c.text("茶", 100, 34, 28, (22, 74, 70))
-    c.text("山霧", 40, 24, 24, (240, 246, 222), fit=66)
-    c.text("やまぎり茶", 40, 49, 9, (206, 226, 160), fit=66)
     G = (12, 92, 80)
     for n, a, b, num, col in (("ROAD_A", "新宿", "Shinjuku", "4", (240, 244, 236)), ("ROAD_B", "湾岸線", "Bayshore", "B", (255, 214, 72))):
         c = cell(n, 192, 104, G)
@@ -499,63 +521,9 @@ def glass():
 
 
 def cars():
-    nose_coupe(); glass()
+    glass()
     W = (255, 255, 255)
 
-    def side(name, two_door, trim, extra=None):
-        """Darkening lines only: the car's paint shows through. Left = rear."""
-        c = cell(name, 256, 64, W)
-        L = (70, 64, 100)
-        c.rect(0, 0, 256, 7, (255, 255, 255)); c.rect(0, 27, 256, 30, (188, 186, 212)); c.rect(0, 30, 256, 31.4, L)
-        c.rect(0, 31.4, 256, 64, (214, 212, 232))
-        if trim:
-            c.rect(0, 40, 256, 45, (60, 56, 84)); c.rect(0, 40, 256, 41.4, (150, 148, 176))
-        doors = (96, 166) if two_door else (78, 118, 164)
-        for x in doors:
-            c.line(x, 0, x - 1.5, 56, 1.6, L)
-        c.rect(doors[0], 55, doors[-1], 56.6, L)
-        for x in doors[:-1]:
-            c.rect(x + 5, 14, x + 18, 19, (90, 86, 116)); c.rect(x + 5, 14, x + 18, 15.4, (246, 246, 250))
-        c.rect(222, 34, 232, 39, (255, 170, 70)); c.frame(28, 10, 40, 22, 1.2, L)
-        if extra:
-            extra(c)
-        return c
-
-    side("SIDE_SEDAN", False, True)
-    c = side("SIDE_VAN", False, False)
-
-    def cop(c):
-        c.rect(0, 26, 256, 64, (24, 24, 44)); c.rect(0, 26, 256, 28, INK); c.rect(0, 28, 256, 29.6, (70, 70, 110))
-    side("SIDE_POLICE", False, False, cop)
-
-    def plate(c, x, y, s, taxi=False):
-        c.rect(x - 15, y - 8, x + 15, y + 8, INK); c.rect(x - 14, y - 7, x + 14, y + 7, (42, 128, 92) if taxi else (246, 246, 236))
-        c.text(s, x, y + 1.6, 7.6, W if taxi else (30, 96, 74), fit=25); c.rect(x - 6, y - 5.6, x + 6, y - 3.8, W if taxi else (30, 96, 74), .8)
-
-    c = cell("REAR_POLICE", 160, 36, (26, 24, 44))
-    for x0 in (6, 116):
-        c.rect(x0, 6, x0 + 38, 30, INK); c.rect(x0 + 1.5, 7.5, x0 + 36.5, 28.5, (236, 40, 44)); c.rect(x0 + 1.5, 7.5, x0 + 36.5, 14, (255, 120, 96))
-        c.rect(x0 + 1.5, 23, x0 + 36.5, 28.5, (255, 168, 60)); c.rect(x0 + 1.5, 17.5, x0 + 36.5, 18.6, INK)
-    plate(c, 80, 18, "警-110")
-    for n, col, s, taxi in (("REAR_TAXI", (255, 60, 48), "55-07", 1), ("REAR_SEDAN", (255, 52, 52), "19-94", 0)):
-        c = cell(n, 160, 36, (150, 150, 176))
-        c.rect(0, 0, 160, 2, W); c.rect(0, 31, 160, 36, (70, 68, 100))
-        for x0, d in ((4, 1), (112, -1)):
-            c.rect(x0, 5, x0 + 44, 27, INK)
-            for k, q in enumerate((col, col, (255, 166, 60)) if d > 0 else ((255, 166, 60), col, col)):
-                x = x0 + 1.5 + k * 14
-                c.rect(x, 6.5, x + 13, 25.5, q); c.rect(x, 6.5, x + 13, 12, mix(q, W, .45))
-        plate(c, 80, 17, s, taxi)
-    c = cell("REAR_VAN", 160, 36, W)
-    for x0 in (3, 143):
-        c.rect(x0, 1, x0 + 14, 35, INK); c.rect(x0 + 1.4, 2.4, x0 + 12.6, 18, (255, 52, 48)); c.rect(x0 + 1.4, 2.4, x0 + 12.6, 7, (255, 140, 120))
-        c.rect(x0 + 1.4, 19, x0 + 12.6, 26, (255, 170, 60)); c.rect(x0 + 1.4, 27, x0 + 12.6, 33.6, (240, 240, 244))
-    c.rect(22, 0, 23.4, 36, (70, 64, 100)); c.rect(136.6, 0, 138, 36, (70, 64, 100)); plate(c, 80, 20, "40-23"); c.rect(66, 5, 94, 8, (90, 86, 116))
-    c = cell("REAR_PICKUP", 160, 36, W)
-    c.rect(26, 3, 134, 33, (214, 212, 232)); c.frame(26, 3, 134, 33, 1.4, (80, 74, 110))
-    for x0 in (2, 140):
-        c.rect(x0, 2, x0 + 18, 34, INK); c.rect(x0 + 1.4, 3.4, x0 + 16.6, 18, (255, 52, 48)); c.rect(x0 + 1.4, 3.4, x0 + 16.6, 8, (255, 140, 120)); c.rect(x0 + 1.4, 19, x0 + 16.6, 32.6, (255, 170, 60))
-    c.text("ONIKUMA 4x4", 80, 18, 15, (60, 54, 90), fit=100, bold=.014)
     c = cell("FRONT", 160, 32, (30, 28, 50))
     for x0 in (4, 120):
         c.rect(x0, 5, x0 + 36, 25, (150, 152, 176)); c.rect(x0 + 1.5, 6.5, x0 + 34.5, 23.5, (255, 246, 206)); c.rect(x0 + 1.5, 16, x0 + 34.5, 23.5, (240, 214, 150))
@@ -770,7 +738,7 @@ def paint_matcap():
 
 
 def paint_all(gen):
-    effects(); facades(); signs(); road_things(); liveries(); cars(); plants()
+    effects(); facades(); signs(); road_things(); liveries(); cars(); plants(); __import__("paint_traffic").paint()
     save(os.path.join(gen, "atlas.png"), pack())
     global CELLS
     import paint_cars
