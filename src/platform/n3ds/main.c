@@ -204,7 +204,7 @@ static void draw_items(const C3D_Mtx *pv) {
 }
 static void draw_world(C3D_RenderTarget *t, float iod) {
     C3D_Mtx proj, view = to_mtx(&rl.view), pv;
-    Mtx_PerspStereoTilt(&proj, FOV_Y, C3D_AspectRatioTop, NEAR_Z, FAR_Z, iod, 8.0f, true);
+    Mtx_PerspStereoTilt(&proj, FOV_Y, C3D_AspectRatioTop, NEAR_Z, FAR_Z, iod * rl.focus / FOCUS, rl.focus, true); /* so the far end keeps the same depth */
     Mtx_Multiply(&pv, &proj, &view);
     C3D_RenderTargetClear(t, C3D_CLEAR_ALL, (u32)rl.clear.r << 24 | (u32)rl.clear.g << 16 | (u32)rl.clear.b << 8 | 0xFF, 0);
     C3D_FrameDrawOn(t);

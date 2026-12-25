@@ -1047,6 +1047,7 @@ static void build_garage(const Game *g) {
     add_girl(GIRL_AT[0], GIRL_AT[1], 0, 3.1415927f + 0.30f, g->state_time); /* the driver, facing the camera */
 }
 static void garage_camera(void) {
+    out->focus = 3.6f; /* she stands close: the screen is moved nearer too, or the two eyes could not join her pictures */
     const float eye[3] = { 0.1f, GARAGE_CAM[1], -GARAGE_CAM[0] }, to[3] = { 0.1f, 0.62f, 0 };
     look_at(eye, to);
 }
@@ -1121,6 +1122,7 @@ static void build_garage_bottom(const Game *g) {
 void view_build(const Game *g, RenderList *rl, const char *start_label) {
     const Biome *b = bio = &TOKYO_NIGHT;
     out = rl;
+    rl->focus = FOCUS;
     memset(rl->n, 0, sizeof rl->n);
     rl->n_item = rl->n_top = rl->n_bottom = 0;
     rl->fog = b->fog; rl->clear = (Rgb){ 91, 63, 91 }; rl->fog_near = 45; rl->fog_far = 236;
