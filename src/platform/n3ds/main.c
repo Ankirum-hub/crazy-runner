@@ -543,6 +543,7 @@ int main(void) {
         cmd = fmaxf(cmd, C3D_GetCmdBufUsage());
 #endif
     }
+    if (ok && sent < 60) boot_step("running: closed early"); /* left in the first second: that start did work */
     if (ok) { garage_bank(&game); garage_done(GR_SAVE); } /* the coins of a run that is left count too */
     sound_exit();
     for (int i = 0; i < P_COUNT; i++) { shaderProgramFree(&program[i]); DVLB_Free(program_file[i]); }
