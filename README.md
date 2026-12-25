@@ -28,8 +28,8 @@ l'écran titre pour quitter.
 - **Pick-up** : aplatis-toi pour passer dessous.
 - **Convoi** : après une rampe, les toits de camions se suivent en quinconce. Change de toit par le côté ou
   saute les trous ; la troisième voie reste toujours libre au sol.
-- **Bonus** : le jet fait voler la voiture 7 s, l'aimant sur le capot attire les pièces 10 s, le turbo double la
-  vitesse et triple le score 6 s, avec une vie supplémentaire qui sert au prochain choc de face.
+- **Bonus** : le jet fait voler la voiture 7 s, l'aimant au bout d'un bras articulé sur le toit attire les
+  pièces 10 s, le turbo va 1,4 fois plus vite et triple le score 6 s, avec une vie supplémentaire qui sert au prochain choc de face.
 - **Radio** : trois stations et leurs animateurs japonais, plus la position « off ». La station choisie est gardée.
 - **Police** : un premier frottement l'attire ; un second dans les 7 secondes et tu es arrêté. Un choc de
   face termine la partie.

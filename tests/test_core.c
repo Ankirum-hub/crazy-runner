@@ -86,7 +86,7 @@ int main(void) {
     #define GIVE(kind) g.power[0] = (Power){ kind, g.t + 10, 0, 1.1f }
     scene(0, 0, 0); g.next_power = 1e9f; GIVE(PW_TURBO); e = run(0, -1, false, 60);
     float v0 = g.speed * g.speed_mul, s0 = (float)g.score, d0 = g.dist;
-    CHECK((e & EV_POWER) && g.turbo > 0 && g.life == 1 && fabsf(game_velocity(&g) - 2 * v0) < 0.1f, "turbo doubles the speed");
+    CHECK((e & EV_POWER) && g.turbo > 0 && g.life == 1 && fabsf(game_velocity(&g) - TURBO_SPEED * v0) < 0.1f, "turbo speed");
     run(0, -1, false, 60);
     CHECK(fabsf(((float)g.score - s0) / (g.dist - d0) - 3) < 0.05f, "turbo triples the score, got x%.2f", ((float)g.score - s0) / (g.dist - d0));
     g.ob[0] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 30, 0, 0 }; g.ob[1] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 43, 0, 0 };
@@ -96,8 +96,8 @@ int main(void) {
     CHECK(g.state == ST_DEAD, "only once");
 
     scene(0, 0, 0); g.next_power = 1e9f; GIVE(PW_TURBO); run(0, -1, false, 60);
-    g.ob[0] = (Obstacle){ OB_RAMP, 0, 0, g.t + 60, 0, 0 }; e = run(0, -1, false, 60);
-    CHECK((e & EV_LAUNCH) && g.life == 1, "a ramp still works at turbo speed");
+    g.ob[0] = (Obstacle){ OB_RAMP, 0, 0, g.t + 60, 0, 0 }; e = run(0, -1, false, 100);
+    CHECK((e & EV_LAUNCH) && g.life == 1 && g.turbo > 0, "a ramp still works at turbo speed");
 
     scene(0, 0, 0); g.next_power = 1e9f; GIVE(PW_MAGNET); e = run(0, -1, false, 40);
     for (int k = 0; k < 10; k++) g.coin[k] = (Coin){ true, 1, g.t + 40 + 3 * (float)k, k & 1 ? 3.6f : -3.6f, 0.6f };
