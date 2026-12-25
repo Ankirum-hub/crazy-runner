@@ -13,6 +13,9 @@ typedef struct {
     u8 livery[CAR_MAX];       /* 0 = plain paint; drawing on the bodywork, see LIVERIES */
     u32 clothes;              /* outfits owned, one bit each */
     int outfit;               /* the one Hinata wears */
+    int wrenches;             /* each one repairs the car once after a crash: see garage_add_wrench, garage_repair */
+    int letters;              /* letters of LETTERS found so far, copied to Game.letters at the start */
+    int total;                /* points of all the runs together, for the milestones */
     /* the garage screen */
     bool wardrobe;            /* her clothes instead of the cars */
     int tried;                /* the outfit she tries on there, owned or not */
@@ -29,7 +32,14 @@ static inline bool garage_owns(int car) { return garage.owned >> car & 1; }
 static inline bool garage_has_outfit(int o) { return garage.clothes >> o & 1; }
 int garage_outfit(void);      /* what to draw her in: tried on in the wardrobe, worn elsewhere */
 
-bool garage_bank(Game *g);    /* puts the coins of the run in the savings, once; true if there was something to save */
+bool garage_bank(Game *g);    /* puts what the run earned since the last call in the savings; true if there is something to save */
+#define WRENCH_PRICE 5000
+#define WRENCH_MAX 99
+bool garage_add_wrench(int n); /* false when the box is full; save afterwards */
+bool garage_repair(Game *g);  /* after a crash: uses a wrench and the run goes on; true = save */
+int garage_milestone(int k);  /* points of all runs together that give wrench number k (0 = the first) */
+int garage_next_milestone(void);
+bool garage_touch_repair(const Game *g, int x, int y);
 
 typedef enum { GA_NONE, GA_LEFT, GA_RIGHT, GA_PAINT_PREV, GA_PAINT_NEXT, GA_OK, GA_BACK, GA_DRIVE, GA_LIVERY, GA_SWAP /* cars or wardrobe */,
                GA_PAINT = 100, GA_OUTFIT = 200 } GarageAction; /* GA_PAINT + n: that paint, GA_OUTFIT + n: that outfit */
@@ -70,6 +80,10 @@ int garage_paint_step(const Game *g, int dir); /* on the title screen and in the
 #define GB_OPEN_Y 214
 #define GB_OPEN_W 160
 #define GB_OPEN_H 24
+#define GB_FIX_X 50           /* REPAIR button after a crash */
+#define GB_FIX_Y 54
+#define GB_FIX_W 220
+#define GB_FIX_H 40
 int garage_touch(int x, int y);           /* an action */
 bool garage_touch_open(const Game *g, int x, int y);
 #endif
