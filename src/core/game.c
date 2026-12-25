@@ -325,7 +325,7 @@ static void take_power(Game *g, int type) {
     g->popup = 1.4f; g->popup_type = type;
     if (type == PW_LETTER) {
         g->popup = 2.2f;
-        if (++g->letters >= WORD_LEN) { g->letters = 0; g->won++; g->popup_type = PW_WRENCH; }
+        if (++g->letters >= LETTERS_LEN) { g->letters = 0; g->won++; g->popup_type = PW_WRENCH; }
     }
     sparks(g, g->x, g->y + 1, 1.5f, 14, (Rgb){ 255, 255, 255 });
     if (type == PW_MAGNET) g->magnet = MAGNET_TIME;

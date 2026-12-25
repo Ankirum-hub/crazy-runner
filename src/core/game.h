@@ -33,8 +33,8 @@
 #define TURBO_TIME 6.0f
 #define TURBO_SPEED 1.4f       /* times the normal speed */
 #define JET_Y 8.0f            /* cruising height of the flying car */
-#define WORD "REPAIR"         /* letters found on the road, in this order; the whole word gives a wrench */
-#define WORD_LEN 6
+#define LETTERS "REPAIR"         /* letters found on the road, in this order; the whole word gives a wrench */
+#define LETTERS_LEN 6
 
 typedef enum { OB_NONE, OB_SEDAN, OB_TRUCK, OB_RAMP, OB_PICKUP } ObType;
 /* What a vehicle looks like and how it behaves, within its type. K_PLAIN: the ordinary one of the type. */
@@ -49,7 +49,7 @@ typedef struct {
     float from_s, from_x;     /* K_CRATE: where it falls from; K_BOSO: from_x = middle of its path */
 } Obstacle;
 typedef enum { PW_NONE, PW_JET, PW_MAGNET, PW_TURBO, PW_SAVED /* only a message: the extra life was used */,
-               PW_LETTER /* the next letter of WORD */, PW_WRENCH, PW_REPAIRED /* messages */, PW_COUNT } PowerType;
+               PW_LETTER /* the next letter of LETTERS */, PW_WRENCH, PW_REPAIRED /* messages */, PW_COUNT } PowerType;
 typedef struct { u8 type; float s, x, y; } Power;
 typedef struct { bool on; u8 value; float s, x, y; } Coin;
 typedef struct { float x, y, z, vx, vy, vz, life; Rgb c; } Spark; /* player-relative */
@@ -94,7 +94,7 @@ typedef struct Game {
     float next_power, popup;  /* time of the next bonus; seconds left of the message */
     int last_power, popup_type;
     float next_letter;
-    int letters;              /* how many letters of WORD are found; stays from one run to the next */
+    int letters;              /* how many letters of LETTERS are found; stays from one run to the next */
     int won;                  /* wrenches won with the word in this run */
     int repairs;              /* wrenches used in this run */
     int milestones;           /* wrenches won with the points of all runs, counted when the run ends */

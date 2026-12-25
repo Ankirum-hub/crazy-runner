@@ -105,7 +105,7 @@ int main(void) {
 
     /* the letters of the word, one after the other, over two runs */
     scene(0, 0, 0); g.next_power = 1e9f;
-    for (int k = 0; k < WORD_LEN; k++) {
+    for (int k = 0; k < LETTERS_LEN; k++) {
         CHECK(g.letters == k && g.won == 0, "letter %d: %d, %d wrenches", k, g.letters, g.won);
         if (k == 3) { game_start(&g, 9, false); g.next_row = 1e9f; g.next_power = 1e9f; CHECK(g.letters == 3, "the letters stay for the next run"); }
         GIVE(PW_LETTER); run(0, -1, false, 60);

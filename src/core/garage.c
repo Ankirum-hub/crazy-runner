@@ -40,7 +40,7 @@ static bool read_file(const char *path) {
         } else if (sscanf(line, "wear %31s", key) == 1) { if ((a = outfit_of(key)) >= 0) garage.outfit = a; }
         else if (sscanf(line, "outfit %31s", key) == 1) { if ((a = outfit_of(key)) >= 0) garage.clothes |= 1u << a; }
         else if (sscanf(line, "wrenches %d", &a) == 1) garage.wrenches = a < 0 ? 0 : a > WRENCH_MAX ? WRENCH_MAX : a;
-        else if (sscanf(line, "letters %d", &a) == 1) garage.letters = a < 0 || a >= WORD_LEN ? 0 : a;
+        else if (sscanf(line, "letters %d", &a) == 1) garage.letters = a < 0 || a >= LETTERS_LEN ? 0 : a;
         else if (sscanf(line, "total %d", &a) == 1) garage.total = a < 0 ? 0 : a > TOTAL_MAX ? TOTAL_MAX : a;
         else if (!strncmp(line, "end", 3)) complete = true;
     }

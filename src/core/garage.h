@@ -14,7 +14,7 @@ typedef struct {
     u32 clothes;              /* outfits owned, one bit each */
     int outfit;               /* the one Hinata wears */
     int wrenches;             /* each one repairs the car once after a crash: see garage_add_wrench, garage_repair */
-    int letters;              /* letters of WORD found so far, copied to Game.letters at the start */
+    int letters;              /* letters of LETTERS found so far, copied to Game.letters at the start */
     int total;                /* points of all the runs together, for the milestones */
     /* the garage screen */
     bool wardrobe;            /* her clothes instead of the cars */

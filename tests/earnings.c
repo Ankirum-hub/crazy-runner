@@ -15,7 +15,7 @@ int main(void) {
             Input in;
             bot_drive(&g, &in);
             game_step(&g, &in);
-            for (int k = 0; k < 5; k++) if (i == 60 * AT[k]) { sum[k] += g.coins; points[k] += g.score; word[k] += g.letters + g.won * WORD_LEN; runs[k]++; }
+            for (int k = 0; k < 5; k++) if (i == 60 * AT[k]) { sum[k] += g.coins; points[k] += g.score; word[k] += g.letters + g.won * LETTERS_LEN; runs[k]++; }
         }
     }
     for (int k = 0; k < 5; k++) printf("after %3d s: %4.0f coins, %6.0f points, %.1f letters (%d runs)\n", AT[k], sum[k] / (runs[k] ? runs[k] : 1), points[k] / (runs[k] ? runs[k] : 1), word[k] / (runs[k] ? runs[k] : 1), runs[k]);
