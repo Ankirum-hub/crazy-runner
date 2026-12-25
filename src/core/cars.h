@@ -1,0 +1,27 @@
+/* The cars a player can own, and the paints. To add a car: one id at the end of CarId, one row in cars.c,
+ * one row in CAR_LOOK (view.c) for its model. Order in the garage = order here. */
+#ifndef CR_CARS_H
+#define CR_CARS_H
+#include "types.h"
+
+typedef enum { CAR_HORIZON31, CAR_MINIMO, CAR_R12, CAR_P520, CAR_BITE, CAR_MATATA, CAR_HORIZON32, CAR_COUNT } CarId;
+#define CAR_MAX 32 /* one bit each in Garage.owned */
+
+typedef struct {
+    const char *key;          /* name in the save file: never change it */
+    const char *brand, *model; /* capitals only; "~" is drawn as E with an acute accent */
+    u8 turn, jump, coins;     /* 1..5; 3 is the Horizon 31, the reference */
+    int price;                /* coins, 0 = owned from the start */
+    u8 paint;                 /* factory paint */
+} Car;
+extern const Car CARS[CAR_COUNT];
+
+/* what the qualities do; exactly 1 at 3 */
+float car_turn(int car);      /* times the sideways speed */
+float car_jump(int car);      /* times the take-off speed of a jump (ramps throw every car alike) */
+float car_coins(int car);     /* times the value of a coin */
+
+#define PAINT_COUNT 11
+typedef struct { const char *name; Rgb c; } Paint;
+extern const Paint PAINTS[PAINT_COUNT]; /* saved by number: add new ones at the end */
+#endif

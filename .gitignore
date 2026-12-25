@@ -1,5 +1,5 @@
 build/
-build_selftest/
+build_selftest*/
 *.3dsx
 *.smdh
 *.elf

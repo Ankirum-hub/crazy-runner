@@ -13,6 +13,8 @@
 
 .out outpos position
 .out outclr color
+.out outtc0 texcoord0
+.out outtc1 texcoord1
 .alias inpos v0
 .alias innrm v1             ; w = line weight
 
@@ -30,5 +32,7 @@
 	dp4 r4.w, fogrow, r0
 	max r4.w, k.xxxx, r4.wwww
 	mov outclr, r4
+	mov outtc0, k.xxxx            ; the pictures stay bound but are not used: always the same spot
+	mov outtc1, k.xxxx
 	end
 .end

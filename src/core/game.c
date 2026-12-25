@@ -32,10 +32,10 @@ static void coin_line(Game *g, float s, int n, float step, int lane, float y, in
 }
 /* The path of a well-timed jump over something centred on s. */
 static void coin_arc(Game *g, float s, int lane, float rel) {
-    float half = JUMP_V / GRAVITY;
+    float v = JUMP_V * car_jump(g->car), half = v / GRAVITY;
     for (int k = -2; k <= 2; k++) {
         float t = (float)k * half * 0.42f;
-        add_coin(g, s + t * rel, lane_x(lane), 0.6f + JUMP_V * JUMP_V / (2 * GRAVITY) - 0.5f * GRAVITY * t * t, 1);
+        add_coin(g, s + t * rel, lane_x(lane), 0.6f + v * v / (2 * GRAVITY) - 0.5f * GRAVITY * t * t, 1);
     }
 }
 
@@ -140,9 +140,10 @@ static void spawn_row(Game *g) {
 }
 /* ---- life cycle ----------------------------------------------------------------- */
 void game_start(Game *g, u32 seed, bool demo) {
-    int best = g->best;
+    int best = g->best, car = g->car;
     memset(g, 0, sizeof *g);
     g->best = best;
+    g->car = car;
     g->rng = seed ? seed : 1;
     g->state = demo ? ST_TITLE : ST_PLAY;
     g->demo = demo;
@@ -319,8 +320,8 @@ static void step_play(Game *g, const Input *in) {
 
     /* steering: free, with a push towards the outside of bends */
     const Seg *sg = road_seg(&g->road, (int)(g->dist / SEG_LEN));
-    float grip = g->grounded ? 1.0f : g->jet > 0 ? 0.8f : 0.55f, target = in->steer * 10.5f;
-    g->vx += (target - g->vx) * clampf(11.0f * grip * dt, 0, 1);
+    float grip = g->grounded ? 1.0f : g->jet > 0 ? 0.8f : 0.55f, turn = car_turn(g->car), target = in->steer * 10.5f * turn;
+    g->vx += (target - g->vx) * clampf(11.0f * turn * grip * dt, 0, 1);
     g->heading += sg->curve * v * dt;
     float push = g->grounded ? -sg->curve * base * base * 0.16f : 0; /* the turbo does not make bends harder */
     g->x += (g->vx + push) * dt;
@@ -343,7 +344,7 @@ static void step_play(Game *g, const Input *in) {
     /* jump and gravity */
     g->jump_buffer = in->jump ? 0.12f : g->jump_buffer - dt;
     if (g->jump_buffer > 0 && g->grounded && !g->under) {
-        g->vy = JUMP_V; g->grounded = g->on_ramp = false; g->jump_buffer = 0; g->duck_time = 0;
+        g->vy = JUMP_V * car_jump(g->car); g->grounded = g->on_ramp = false; g->jump_buffer = 0; g->duck_time = 0;
         g->events |= EV_JUMP;
     }
     if (g->jet > 0) {
@@ -386,7 +387,10 @@ static void step_play(Game *g, const Input *in) {
         if (dz < -12) c->on = false;
         else if (fabsf(dz) < 2.3f && fabsf(c->x - g->x) < 1.35f && fabsf(c->y - mid) < 1.15f) {
             c->on = false;
-            g->coins += c->value;
+            g->picked += c->value;
+            g->coin_part += (float)c->value * car_coins(g->car) + 0.0001f;
+            g->coins += (int)g->coin_part;
+            g->coin_part -= (float)(int)g->coin_part;
             if (g->turbo > 0) g->bonus += 20.0f * c->value;
             g->events |= EV_COIN;
             sparks(g, c->x, c->y, 1.5f, 2, (Rgb){ 255, 230, 90 });
@@ -412,12 +416,13 @@ static void step_play(Game *g, const Input *in) {
 
     if (g->police > 0) g->police -= dt;
     if (g->turbo > 0) g->bonus += 2 * v * dt; /* score x3 */
-    g->score = (int)(g->dist + g->bonus) + g->coins * 10;
+    g->score = (int)(g->dist + g->bonus) + g->picked * 10;
 }
 
 void game_step(Game *g, const Input *in) {
     Input bot;
-    g->events = 0;
+    g->events = g->ui_events;
+    g->ui_events = 0;
     g->state_time += STEP;
     switch (g->state) {
     case ST_TITLE:
@@ -431,6 +436,8 @@ void game_step(Game *g, const Input *in) {
         if (in->start) { g->state = ST_PAUSE; return; }
         step_play(g, in);
         break;
+    case ST_GARAGE:
+        return; /* see garage.c */
     case ST_PAUSE:
         if (in->start || in->jump) g->state = ST_PLAY;
         return;

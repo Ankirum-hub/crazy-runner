@@ -6,7 +6,7 @@ $w64 = if ($env:W64DEVKIT) { $env:W64DEVKIT } else { "$env:USERPROFILE\CrazyRunn
 $env:PATH = "$w64\bin;$env:PATH"
 New-Item -ItemType Directory -Force build | Out-Null
 function Test-Exit($name) { if ($LASTEXITCODE -ne 0) { throw "$name failed ($LASTEXITCODE)" } }
-$core = "src/core/game.c", "src/core/road.c", "src/core/bot.c"
+$core = "src/core/game.c", "src/core/road.c", "src/core/bot.c", "src/core/cars.c", "src/core/garage.c"
 if ($What -eq "models") {
     $bl = if ($env:BLENDER) { $env:BLENDER } else { "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" }
     & $bl --background --factory-startup --python-exit-code 1 --python tools/build_models.py; Test-Exit "models"
@@ -29,6 +29,8 @@ if ($What -in "test", "all") {
         }
     }
     "shader outputs OK"
+    # C3D_TexBind reads the texture before using it: NULL stops the real console, the emulator does not mind
+    if (Select-String -Path src\platform\n3ds\*.c -Pattern "^[^*]*C3D_TexBind\(.*NULL") { throw "C3D_TexBind must never get NULL" }
     gcc -std=c11 -O2 -Wall -Wextra tests/test_core.c $core -o build/test_core.exe -lm; Test-Exit "test build"
     & "$PSScriptRoot\build\test_core.exe"; Test-Exit "tests"
     gcc -std=gnu11 -O2 -Wall -c src/core/decoders.c -o build/decoders.o; Test-Exit "decoder build"
