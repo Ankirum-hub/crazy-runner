@@ -24,6 +24,7 @@ static const struct { u8 src; Rgb paint; } INST[M_FAR] = {
     [M_TANKER] = { SRC_TANKER, { 40, 84, 176 } },    [M_RESCUE] = { SRC_RESCUE, { 0, 0, 0 } },
     [M_ITASHA0] = { SRC_ITASHA_1, { 240, 240, 244 } }, [M_ITASHA1] = { SRC_ITASHA_2, { 240, 240, 244 } },
     [M_SWEET] = { SRC_SWEET, { 0, 0, 0 } },          [M_CRATE] = { SRC_CRATE, { 0, 0, 0 } },
+    [M_LAND0] = { SRC_LAND, { 206, 178, 126 } },     [M_LAND1] = { SRC_LAND, { 62, 104, 84 } },   [M_LAND2] = { SRC_LAND, { 176, 52, 46 } },
     [M_COIN] = { SRC_COIN, { 0, 0, 0 } },            [M_TOWER_A] = { SRC_TOWER_A, { 0, 0, 0 } },
     [M_TOWER_B] = { SRC_TOWER_B, { 0, 0, 0 } },      [M_TOWER_C] = { SRC_TOWER_C, { 0, 0, 0 } },
     [M_TOWER_D] = { SRC_TOWER_D, { 0, 0, 0 } },      [M_TOWER_E] = { SRC_TOWER_E, { 0, 0, 0 } },
@@ -96,7 +97,7 @@ static int source(int id) { /* SRC_ id of a mesh, near version */
 }
 static const u8 FAR_SRC[SRC_COUNT] = { /* 0 = none */
     [SRC_ROYAL] = SRC_ROYAL_FAR, [SRC_ROYAL_TAXI] = SRC_ROYAL_TAXI_FAR, [SRC_ARROW] = SRC_ARROW_FAR, [SRC_SENTINEL] = SRC_SENTINEL_FAR, [SRC_TRUCK_A] = SRC_TRUCK_A_FAR,
-    [SRC_TRUCK_B] = SRC_TRUCK_B_FAR, [SRC_TRUCK_C] = SRC_TRUCK_C_FAR, [SRC_RAMP] = SRC_RAMP_FAR, [SRC_PICKUP] = SRC_PICKUP_FAR,
+    [SRC_TRUCK_B] = SRC_TRUCK_B_FAR, [SRC_TRUCK_C] = SRC_TRUCK_C_FAR, [SRC_RAMP] = SRC_RAMP_FAR, [SRC_PICKUP] = SRC_PICKUP_FAR, [SRC_LAND] = SRC_LAND_FAR,
     [SRC_POUET] = SRC_POUET_FAR, [SRC_ESTATE] = SRC_ESTATE_FAR, [SRC_BOSO] = SRC_BOSO_FAR, [SRC_DEKO] = SRC_DEKO_FAR, [SRC_CARGO] = SRC_CARGO_FAR,
     [SRC_ITASHA_1] = SRC_ITASHA_1_FAR, [SRC_ITASHA_2] = SRC_ITASHA_2_FAR,
     [SRC_COACH] = SRC_COACH_FAR, [SRC_TANKER] = SRC_TANKER_FAR, [SRC_RESCUE] = SRC_RESCUE_FAR, [SRC_SWEET] = SRC_SWEET_FAR,
@@ -567,7 +568,7 @@ static void build_road(const Game *g, const Biome *b) {
 
 /* small things drawn by hand on top of the models */
 static float cam_eye[3];
-static const Rgb POWER_RGB[5] = { { 0, 0, 0 }, { 40, 170, 250 }, { 240, 50, 90 }, { 255, 140, 20 }, { 90, 220, 120 } };
+static const Rgb POWER_RGB[PW_COUNT] = { { 0, 0, 0 }, { 40, 170, 250 }, { 240, 50, 90 }, { 255, 140, 20 }, { 90, 220, 120 }, { 255, 212, 48 }, { 90, 220, 120 }, { 90, 220, 120 } };
 static void local(const Mat34 *m, float x, float y, float z, float *p) {
     for (int k = 0; k < 3; k++) p[k] = m->m[k][0] * x + m->m[k][1] * y + m->m[k][2] * z + m->m[k][3];
 }
@@ -641,6 +642,20 @@ static void draw_power(const Game *g, const Power *p) {
             for (int i = 0; i < 8; i++) uv[i] = TIP[i] * (i & 1 ? 1 : (float)f);
             flat_quad(c, d, uv, INK);
         }
+    }
+    if (p->type == PW_LETTER) { /* the letter in the strokes of the HUD font */
+        const u8 *f = FONT[LETTERS[g->letters] - 32];
+        const float k = 0.185f;
+        for (int a = 0; a < 5; a++)
+            for (int r = 0; r < 7; r++) {
+                if (!(f[a] >> r & 1)) continue;
+                int e = r;
+                while (e < 7 && (f[a] >> e & 1)) e++;
+                float x0 = ((float)a - 2.5f) * k, y1 = (3.5f - (float)r) * k, y0 = (3.5f - (float)e) * k;
+                float q[8] = { x0, y0, x0 + k, y0, x0 + k, y1, x0, y1 };
+                flat_quad(c, d, q, INK);
+                r = e;
+            }
     }
     if (p->type == PW_JET) {
         flat_quad(c, d, WING, WHITE); flat_quad(c, d + 0.02f, BODY, WHITE); flat_quad(c, d + 0.02f, NOSE, INK);
@@ -771,7 +786,7 @@ static const Look LOOK[4 + K_COUNT] = {
     [4 + K_POUET] = { M_POUET0, 3, 0.46f, 0.64f }, [4 + K_ESTATE] = { M_ESTATE0, 2, 0.62f, 0.62f }, [4 + K_BOSO] = { M_BOSO0, 2, 0.55f, 0.60f },
     [4 + K_CRATE] = { M_CRATE, 1, 0, 0 }, [4 + K_DEKO] = { M_DEKO, 1, 0.98f, 0.66f }, [4 + K_CARGO] = { M_CARGO, 1, 0.98f, 0.66f },
     [4 + K_COACH] = { M_COACH, 1, 0.96f, 1.18f }, [4 + K_TANKER] = { M_TANKER, 1, 0.98f, 0.66f }, [4 + K_SWEET] = { M_SWEET, 1, 0.55f, 0.66f },
-    [4 + K_RESCUE] = { M_RESCUE, 1, 0.93f, 0.38f },
+    [4 + K_RESCUE] = { M_RESCUE, 1, 0.93f, 0.38f }, [4 + K_LAND] = { M_LAND0, 3, 0.97f, 1.47f },
 };
 static void build_actors(const Game *g, const Biome *b) {
     static const Rgb SHADE = { 12, 10, 28 }, TAIL = { 255, 44, 40 }, HEAD = { 255, 236, 190 }, W = { 255, 255, 255 };
@@ -968,6 +983,51 @@ static void build_radio_popup(int y) { /* a new station: a few seconds on the to
     text(r->station, x + 14, y + 5, 2, LEFT, false, CYAN);
     text(r->line, x + 14, y + 23, 1, LEFT, false, WHITE);
 }
+static void wrench_icon(int x, int y, int k, Rgb c) { /* 7k x 14k: open jaw, handle, ring */
+    static const u8 ROW[14] = { 0x22, 0x63, 0x63, 0x77, 0x3E, 0x1C, 0x1C, 0x1C, 0x1C, 0x3E, 0x77, 0x63, 0x77, 0x3E };
+    for (int pass = 0; pass < 2; pass++)
+        for (int r = 0; r < 14; r++)
+            for (int a = 0; a < 7; a++) {
+                if (!(ROW[r] >> a & 1)) continue;
+                int b = a;
+                while (b < 7 && (ROW[r] >> b & 1)) b++;
+                if (pass) rect(x + a * k, y + r * k, (b - a) * k, k, c, 255);
+                else rect(x + a * k - 1, y + r * k - 1, (b - a) * k + 2, k + 2, INK, 255);
+                a = b;
+            }
+}
+/* the word to complete: one tile per letter, bright when found; `size` = 1 or 2 */
+static void word_tiles(int x, int y, int size, int found, bool flash) {
+    char s[2] = { 0, 0 };
+    int w = 5 * size + 6;
+    for (int k = 0; k < LETTERS_LEN; k++, x += w + 2) {
+        bool on = k < found && !(flash && k == found - 1);
+        rect(x, y, w, 7 * size + 6, INK, 255);
+        rect(x + 1, y + 1, w - 2, 7 * size + 4, on ? YELLOW : (Rgb){ 62, 52, 88 }, 255);
+        s[0] = LETTERS[k];
+        glyphs(s, x + 3, y + 3, size, false, on ? INK : (Rgb){ 132, 118, 168 });
+    }
+}
+/* one control: the button in a light cap, then what it does; returns where the next one starts */
+static int key_help(int x, int y, const char *key, const char *what, int gap) {
+    int w = text_w(key, 1) + 8;
+    rect(x, y, w, 13, INK, 255); rect(x + 1, y + 1, w - 2, 10, WHITE, 255);
+    glyphs(key, x + 4, y + 3, 1, false, INK);
+    text(what, x + w + 4, y + 3, 1, LEFT, false, WHITE);
+    return x + w + 4 + text_w(what, 1) + gap;
+}
+#define HELP_TIME 5.0f /* seconds at the start of every run */
+static void build_help(const Game *g, const char *label) {
+    if (g->state != ST_PLAY || g->time > HELP_TIME) return;
+    bool pc = label[0] == 'E'; /* ENTER: the Windows version */
+    int x = pc ? 92 : 14, y = TOP_H - 18, gap = pc ? 7 : 12; /* on Windows the dashboard covers the corner */
+    rect(0, y - 4, TOP_W, 22, INK, 190);
+    x = key_help(x, y, pc ? "ARROWS" : "STICK", "STEER", gap);
+    x = key_help(x, y, pc ? "SPACE" : "A", "JUMP", gap);
+    x = key_help(x, y, pc ? "DOWN" : "B", "FLATTEN", gap);
+    if (!pc) x = key_help(x, y, "L R", "RADIO", gap);
+    key_help(x, y, label, "PAUSE", gap);
+}
 static void build_paints(int y) { /* one square per paint, the chosen one framed and named */
     char s[32];
     int x = TOP_W / 2 - (PAINT_COUNT * 16 - 4) / 2;
@@ -1022,14 +1082,16 @@ static void build_top(const Game *g, const char *label) {
     build_radio_popup(radio_y);
     if (g->state == ST_PLAY) {
         if (g->popup > 0) {
-            static const char *const SAY[5] = { "", "JET!", "MAGNET!", "TURBO!", "SAVED!" };
-            text(SAY[g->popup_type], TOP_W / 2, 33, 3, CENTER, true, POWER_RGB[g->popup_type]); /* small and high: the road stays visible */
+            static const char *const SAY[PW_COUNT] = { "", "JET!", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!" };
+            if (g->popup_type == PW_LETTER) word_tiles(TOP_W / 2 - 53, 33, 2, g->letters, g->popup > 1.4f && ((int)(g->popup * 10) & 1));
+            else text(SAY[g->popup_type], TOP_W / 2, 33, 3, CENTER, true, POWER_RGB[g->popup_type]); /* small and high: the road stays visible */
         }
         if (g->police > 0) {
             if ((int)(g->state_time * 6) & 1) text("POLICE!", TOP_W / 2, 8, 2, CENTER, true, RED);
             rect(TOP_W / 2 - 51, 25, 102, 6, INK, 255);
             rect(TOP_W / 2 - 50, 26, (int)(100 * g->police / POLICE_TIME), 4, RED, 255);
         } else if (g->time < 1.6f) text("GO!", TOP_W / 2, 60, 5, CENTER, true, YELLOW);
+        build_help(g, label);
     } else if (g->state == ST_PAUSE) {
         rect(0, 74, TOP_W, 92, INK, 170);
         text("PAUSED", TOP_W / 2, 84, 5, CENTER, true, WHITE);
@@ -1046,6 +1108,17 @@ static void build_top(const Game *g, const char *label) {
         text(s, TOP_W / 2, 160, 1, CENTER, false, YELLOW);
         snprintf(s, sizeof s, "%s: DRIVE AGAIN   X: GARAGE", label);
         if (g->state_time > 1 && !blink) text(s, TOP_W / 2, 173, 1, CENTER, false, WHITE);
+        int wrenches = g->won + g->milestones;
+        rect(0, 189, TOP_W, g->can_repair ? 46 : 16, INK, 180);
+        if (wrenches) snprintf(s, sizeof s, "+%d WRENCH%s THIS RUN!", wrenches, wrenches > 1 ? "ES" : "");
+        else snprintf(s, sizeof s, "NEXT WRENCH: %d POINTS", garage_next_milestone() - garage.total);
+        text(s, TOP_W / 2, 193, 1, CENTER, false, wrenches ? POWER_RGB[PW_WRENCH] : CYAN);
+        if (g->can_repair) {
+            snprintf(s, sizeof s, label[0] == 'E' ? "R: REPAIR (%d)" : "Y: REPAIR AND GO ON  (%d)", garage.wrenches);
+            int w = text_w(s, 2), x = (TOP_W - w - 22) / 2;
+            wrench_icon(x, 207, 2, POWER_RGB[PW_WRENCH]);
+            text(s, x + 22, 214, 2, LEFT, false, WHITE);
+        }
     }
 }
 static void build_bottom(const Game *g, const char *label) {
@@ -1073,6 +1146,13 @@ static void build_bottom(const Game *g, const char *label) {
     snprintf(s, sizeof s, "%3d", (int)kmh);
     text(s, 196, 112, 7, RIGHT, true, WHITE);
     text("KM/H", 212, 145, 2, LEFT, true, CYAN);
+    word_tiles(BOT_W - 85, 108, 1, g->letters, false); /* the word, and the wrenches in stock */
+    wrench_icon(BOT_W - 85, 126, 1, POWER_RGB[PW_WRENCH]);
+    snprintf(s, sizeof s, "X%d", garage.wrenches + g->won - g->banked_won); text(s, BOT_W - 73, 130, 1, LEFT, false, WHITE);
+    if (g->state == ST_DEAD && g->can_repair && g->state_time > 0.7f) {
+        snprintf(s, sizeof s, "%s REPAIR (%d)", label[0] == 'E' ? "R" : "Y", garage.wrenches);
+        button(GB_FIX_X, GB_FIX_Y, GB_FIX_W, GB_FIX_H, s, POWER_RGB[PW_WRENCH], INK);
+    }
     rect(10, 172, 300, 2, RULE, 255);
     text("SCORE", 14, 184, 1, LEFT, false, CYAN);
     snprintf(s, sizeof s, "%d", g->score); text(s, 14, 198, 2, LEFT, false, WHITE);

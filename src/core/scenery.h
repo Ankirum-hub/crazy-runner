@@ -103,7 +103,7 @@ static void build_ground(int i, int place, int k, u32 zone) {
         if (place == PL_HOKKAIDO && zone != 1) backdrop(i, 4, e + hand * 70, gy, gy + 11, UV(HOKKAIDO_TREES));
         if (place == PL_SEA) backdrop(i, 4, e + hand * 30, gy, gy + 14, UV(SEA_TREES));
         if (place == PL_ITO) backdrop(i, 4, e + hand * 32, gy, gy + 17, UV(ITO_TREES));
-        if (place == PL_KYOTO) backdrop(i, 4, e + hand * (zone == 2 ? 14 : 36), gy, gy + 13, UV(KYOTO_TREES));
+        if (place == PL_KYOTO) backdrop(i, 4, e + hand * 36, gy, gy + 13, UV(KYOTO_TREES));
     }
     if (place == PL_FUJI && !lake && zone != 1 && i < 22) backdrop(i, 2, e + hand * 1.4f, -0.9f, 1.5f, UV(FUJI_SUSUKI));
 }
@@ -181,8 +181,8 @@ static void build_roadside(int i, int id, float s, int place, int k, u32 zone, u
         } else if (n % 20 == 10) stand(zone & 1 ? SC(IT_HOTEL) : SC(IT_RYOKAN), s, 18, gy);
         else if (n % 20 == 1) stand(SC(IT_HOTEL2), s, 19, gy);
         else if (n % 20 == 15) {
-            stand(SC(IT_BATH), s, 9, gy);
-            if (s > 2 && s < 130) steam(i, edge + 9, gy + 1);
+            stand(SC(IT_BATH), s, 9, gy + 1.7f);
+            if (s > 2 && s < 130) steam(i, edge + 9, gy + 2.6f);
         } else if (n % 20 == 5) stand(SC(SE_HOUSES), s, 11, gy);
         else if (n % 4 == 3) stand(SC(IT_PALMS), s, 4.6f, gy);
         break;

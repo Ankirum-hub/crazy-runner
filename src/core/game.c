@@ -11,7 +11,7 @@ const Shape *obstacle_shape(const Obstacle *o) {
     static const Shape KIND[K_COUNT] = {
         [K_POUET] = { 1.65f, 0.75f, 1.30f }, [K_ESTATE] = { 1.95f, 0.80f, 1.65f }, [K_BOSO] = { 2.2f, 0.80f, 1.40f }, [K_CRATE] = { 0.45f, 0.45f, 0.85f },
         [K_DEKO] = { 6.0f, 1.2f, TRUCK_H }, [K_CARGO] = { 6.0f, 1.2f, TRUCK_H }, [K_COACH] = { 7.5f, 1.2f, TRUCK_H }, [K_TANKER] = { 6.0f, 1.2f, TRUCK_H },
-        [K_SWEET] = { 1.8f, 0.78f, 2.0f }, [K_RESCUE] = { 3.2f, 1.0f, 1.60f } };
+        [K_SWEET] = { 1.8f, 0.78f, 2.0f }, [K_RESCUE] = { 3.2f, 1.0f, 1.60f }, [K_LAND] = { 2.35f, 1.2f, 2.5f } };
     return o->kind ? &KIND[o->kind] : &PLAIN[o->type];
 }
 /* the ramp reaches its full height one metre past the middle of the truck */
@@ -34,7 +34,7 @@ static Obstacle *add_kind(Game *g, int type, int kind, float s, float x) {
 static void add_ob(Game *g, int type, float s, int lane) {
     static const u8 CARS_[10] = { K_POUET, K_POUET, K_ESTATE, K_ESTATE }, TRUCKS[10] = { K_DEKO, K_DEKO, K_CARGO, K_TANKER };
     int r = rng_int(&g->rng, 10);
-    add_kind(g, type, type == OB_SEDAN ? CARS_[r] : type == OB_TRUCK ? TRUCKS[r] : K_PLAIN, s, lane_x(lane));
+    add_kind(g, type, type == OB_SEDAN ? CARS_[r] : type == OB_TRUCK ? TRUCKS[r] : type == OB_PICKUP && r < 6 ? K_LAND : K_PLAIN, s, lane_x(lane));
 }
 static void add_coin(Game *g, float s, float x, float y, int value) {
     for (int i = 0; i < MAX_COIN; i++)
@@ -180,17 +180,18 @@ static void spawn_row(Game *g) {
             lane = next;
         }
         len = step * (float)(n - 1) + 12;
-    } else if (p < 0.56f) { /* pickup tunnel */
+    } else if (p < 0.60f) { /* pass under one or two high vehicles */
         add_ob(g, OB_PICKUP, s, open);
         coin_line(g, s - 6, 5, 3.0f, open, 0.35f, 1);
         if (rng_float(&g->rng) < 0.5f + 0.4f * hard) add_ob(g, OB_TRUCK, s + 6, b);
+        if (rng_float(&g->rng) < 0.5f) add_ob(g, OB_PICKUP, s + 2, a);
         len = 6;
-    } else if (p < 0.76f) { /* wall: two trucks and a way through */
+    } else if (p < 0.79f) { /* wall: two trucks and a way through */
         add_ob(g, OB_TRUCK, s + 6, a);
         if (rng_float(&g->rng) < 0.6f + 0.4f * hard) add_ob(g, OB_TRUCK, s + 6 + 5 * rng_float(&g->rng), b);
         float q = rng_float(&g->rng);
         if (q < 0.30f * hard + 0.15f) { add_ob(g, OB_SEDAN, s + 6, open); coin_arc(g, s + 6, open, rel); }
-        else if (q < 0.60f * hard + 0.25f) { add_ob(g, OB_PICKUP, s + 6, open); coin_line(g, s, 4, 3.0f, open, 0.35f, 1); }
+        else if (q < 0.55f * hard + 0.40f) { add_ob(g, OB_PICKUP, s + 6, open); coin_line(g, s, 4, 3.0f, open, 0.35f, 1); }
         else coin_line(g, s, 5, 3.2f, open, 0.6f, 1);
         len = 16;
     } else { /* risky, pays double */
@@ -199,7 +200,7 @@ static void spawn_row(Game *g) {
     }
     g->last_open = open;
     g->next_row = s + len + rel * (1.42f - 0.42f * hard);
-    if (g->time >= g->next_letter && !g->demo) { /* one letter at a time; a missed one comes back later */
+    if (g->time >= g->next_letter && !g->demo && !g->won) { /* one letter at a time, a missed one comes back later; one word per run */
         bool out = false;
         for (int i = 0; i < MAX_POWER; i++) out |= g->power[i].type == PW_LETTER;
         for (int i = 0; i < MAX_POWER && !out; i++)
@@ -364,7 +365,7 @@ static void collide(Game *g, float moved) {
                 g->x += (o->x - g->x) * 0.25f; /* funnel between the wheels */
                 continue;
             }
-            if (g->y >= PICKUP_H - 0.4f) { support = fmaxf(support, PICKUP_H); continue; }
+            if (g->y >= shape->top - 0.4f) { support = fmaxf(support, shape->top); continue; }
         } else {
             float top = o->type == OB_RAMP ? ramp_height(shape, -dz + 1.2f) : shape->top;
             float slack = o->type == OB_RAMP ? fmaxf(0.75f, moved * 0.41f + 0.2f) : 0.40f; /* the turbo climbs fast */

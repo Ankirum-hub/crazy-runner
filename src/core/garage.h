@@ -33,7 +33,7 @@ static inline bool garage_has_outfit(int o) { return garage.clothes >> o & 1; }
 int garage_outfit(void);      /* what to draw her in: tried on in the wardrobe, worn elsewhere */
 
 bool garage_bank(Game *g);    /* puts what the run earned since the last call in the savings; true if there is something to save */
-#define WRENCH_PRICE 5000
+#define WRENCH_PRICE 3000 /* chosen by Sacha */
 #define WRENCH_MAX 99
 bool garage_add_wrench(int n); /* false when the box is full; save afterwards */
 bool garage_repair(Game *g);  /* after a crash: uses a wrench and the run goes on; true = save */

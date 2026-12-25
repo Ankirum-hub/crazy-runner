@@ -481,6 +481,13 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
             for (int i = 0; i < atoi(__argv[6]); i++) { bot_drive(&game, &in); game_step(&game, &in); }
         }
         if (getenv("CR_PLACE")) sscanf(getenv("CR_PLACE"), "%d %d", &route_place, &route_time); /* tests: "place hour" */
+        if (getenv("CR_REPAIR")) { /* tests: "wrenches letters", then a crash if the letters are negative */
+            int w = 0, l = 0;
+            sscanf(getenv("CR_REPAIR"), "%d %d", &w, &l);
+            garage.wrenches = w; game.letters = abs(l);
+            if (l < 0) { game.state = ST_DEAD; game.end = END_CRASH; game.state_time = 1.1f; garage_bank(&game); }
+            else { for (int i = 0; i < MAX_POWER; i++) game.power[i].type = PW_NONE; game.power[0] = (Power){ PW_LETTER, game.t + 14, 0, 1.1f }; game.popup = 1.2f; game.popup_type = PW_LETTER; }
+        }
         const char *cars = getenv("CR_GARAGE"); /* tests: "coins car steps" shows the garage */
         int coins, car, wait;
         if (cars && sscanf(cars, "%d %d %d", &coins, &car, &wait) == 3) {
@@ -501,7 +508,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
         }
         while (PeekMessageA(&m, NULL, 0, 0, PM_REMOVE)) DispatchMessageA(&m);
         load_livery();
-        view_build(&game, &rl, "ENTER");
+        view_build(&game, &rl, getenv("CR_LABEL") ? getenv("CR_LABEL") : "ENTER"); /* tests: START shows the texts of the console */
         draw(); glFinish();
         write_bmp(__argv[4]);
         int tris = 0;

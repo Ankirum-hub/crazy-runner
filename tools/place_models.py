@@ -265,7 +265,8 @@ def ito(new):
     house(m, 1.9, 1.9, 13.4, 1.8, "RYOKAN", "RYOKAN", "ROOF", x=4.6, z=.5, along="z", over=.7)
     house(m, 1.9, 1.4, 2.6, 1.1, "RYOKAN", "RYOKAN", "ROOF", x=-2, z=-5.6, along="z", over=.5)
     m.panel([(-3.3, .9, -7.1), (-.7, .9, -7.1), (-.7, 2.7, -7.1), (-3.3, 2.7, -7.1)], T("YU", "z", -3.3, -.7, .9, 2.7, cap=_n.UNLIT), (0, 0, -1))
-    m = new("IT_BATH")  # open-air bath behind its fence
+    m = new("IT_BATH")  # open-air bath behind its fence, on a stone terrace to show above the rail
+    m.box(-4.7, 9.0, -1.7, 0, -3.2, 3.2, "concrete", .06)
     m.box(-4.4, 4.4, 0, 2.1, -3, -2.8, lambda n, c: T("FENCE", "z", -4.4, 4.4, 0, 2.1) if abs(n.z) > .5 else "trunk", .05)
     for s in (-1, 1):
         m.box(s * 4.3 - .1, s * 4.3 + .1, 0, 2.1, -2.8, 3, lambda n, c: T("FENCE", "x", -3, 3, 0, 2.1, SHADE) if abs(n.x) > .5 else "trunk", .05)
