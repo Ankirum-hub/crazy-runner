@@ -25,9 +25,18 @@ if ($What -in "3ds", "release", "all") {
     & "$dkp\msys2\usr\bin\bash.exe" -lc "export DEVKITPRO=/opt/devkitpro DEVKITARM=/opt/devkitpro/devkitARM; cd '$dir' && make"; Test-Exit "3DS build"
     Copy-Item src\platform\n3ds\CrazyRunner.3dsx build\ -Force
     "OK build\CrazyRunner.3dsx"
+    # installable version: same program, with an icon and a banner on the HOME menu
+    $tools = "$env:USERPROFILE\CrazyRunnerTools"
+    $makerom = if ($env:MAKEROM) { $env:MAKEROM } else { "$tools\makerom\makerom.exe" }
+    $bannertool = if ($env:BANNERTOOL) { $env:BANNERTOOL } else { "$tools\bannertool\bannertool-1.2.3-windows\bannertool.exe" }
+    $n = "src\platform\n3ds"
+    & $bannertool makebanner -i $n\cia\banner.png -a $n\cia\banner.wav -o build\banner.bnr | Out-Null; Test-Exit "banner"
+    & $bannertool makesmdh -s "Crazy Runner" -l "Endless highway runner" -p "Sacha" -i $n\icon.png -f visible,allow3d,recordusage -o build\icon.icn | Out-Null; Test-Exit "icon"
+    & $makerom -f cia -o build\CrazyRunner.cia -elf $n\CrazyRunner.elf -rsf $n\cia\app.rsf -icon build\icon.icn -banner build\banner.bnr -target t -exefslogo; Test-Exit "cia"
+    "OK build\CrazyRunner.cia"
 }
 if ($What -eq "release") {
     New-Item -ItemType Directory -Force 3ds | Out-Null
-    Copy-Item build\CrazyRunner.3dsx 3ds\ -Force # the file behind docs\qr-3ds.png once pushed
-    "OK 3ds\CrazyRunner.3dsx"
+    Copy-Item build\CrazyRunner.3dsx, build\CrazyRunner.cia 3ds\ -Force # the files behind docs\qr-*.png once pushed
+    "OK 3ds\CrazyRunner.3dsx and .cia"
 }
