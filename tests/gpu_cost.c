@@ -94,13 +94,13 @@ int main(int argc, char **argv) {
             Cost before = { 0 }, after = { 0 };
             for (int l = 0; l < L_COUNT; l++) before.miss += by_layer[l].miss, before.pix += by_layer[l].pix;
             for (int m = 0; m < M_COUNT; m++) before.miss += by_mesh[m].miss + by_ink[m].miss, before.pix += by_mesh[m].pix + by_ink[m].pix;
-            for (int l = 0; l <= L_BEAM; l++) layer_cost(l);
             for (int i = 0; i < rl.n_item; i++) {
                 const Item *it = &rl.item[i]; const Mesh *m = view_mesh(it->mesh);
                 mesh_cost(it, mv[it->mesh], m->i, m->ni, false, &by_mesh[it->mesh]);
                 if (it->outline > 0 && m->no) mesh_cost(it, mv[it->mesh], m->i + m->ni, m->no, true, &by_ink[it->mesh]);
             }
-            layer_cost(L_SMOKE); layer_cost(L_GLOW);
+            static const int ORDER[] = { L_WORLD, L_ROAD, L_SKY, L_SHADOW, L_BEAM, L_SMOKE, L_GLOW }; /* as in draw_world() on the console */
+            for (int l = 0; l < L_COUNT; l++) layer_cost(ORDER[l]);
             for (int l = 0; l < L_COUNT; l++) after.miss += by_layer[l].miss, after.pix += by_layer[l].pix;
             for (int m = 0; m < M_COUNT; m++) after.miss += by_mesh[m].miss + by_ink[m].miss, after.pix += by_mesh[m].pix + by_ink[m].pix;
             worst_v = fmax(worst_v, after.miss - before.miss); worst_p = fmax(worst_p, after.pix - before.pix);
