@@ -16,6 +16,11 @@
 #include "sky_t3x.h"
 #include "road_t3x.h"
 #include "matcap_t3x.h"
+#include "livery_kurumi_t3x.h"
+#include "livery_hinata_t3x.h"
+#include "livery_shiori_t3x.h"
+#include "livery_lune_t3x.h"
+#include "livery_momoka_t3x.h"
 #include "sound.h"
 
 #define TRANSFER (GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(0) | GX_TRANSFER_RAW_COPY(0) | \
@@ -28,7 +33,7 @@ typedef enum { P_MODEL, P_LOOSE, P_INK, P_COUNT } Program;
 static shaderProgram_s program[P_COUNT];
 static DVLB_s *program_file[P_COUNT];
 static int u_mvp, u_fogrow, u_light, u_nx, u_ny, u_inkp;
-static C3D_Tex tex[TEX_COUNT];
+static C3D_Tex tex[TEX_COUNT + 1]; /* one more: a new livery loads while the GPU may still read the old one */
 static struct { Vtx *v; u16 *i; int ni, no; } gpu_mesh[M_COUNT];
 static RenderList rl;
 static Game game;
@@ -50,6 +55,19 @@ static bool load_picture(int id, const void *data, size_t size, bool repeat, boo
     if (tex[id].maxLevel) { C3D_TexSetFilterMipmap(&tex[id], GPU_LINEAR); C3D_TexSetLodBias(&tex[id], -0.6f); }
     C3D_TexSetWrap(&tex[id], repeat ? GPU_REPEAT : GPU_CLAMP_TO_EDGE, repeat_v ? GPU_REPEAT : GPU_CLAMP_TO_EDGE);
     return true;
+}
+
+/* Only the chosen livery is in video memory. Call outside a frame; if it cannot load, the car keeps its plain paint. */
+static int livery_at = TEX_LIVERY, livery_in;
+static void load_livery(void) {
+    const struct { const void *data; size_t size; } P[LIVERY_COUNT] = { { NULL, 0 }, { livery_kurumi_t3x, livery_kurumi_t3x_size },
+        { livery_hinata_t3x, livery_hinata_t3x_size }, { livery_shiori_t3x, livery_shiori_t3x_size }, { livery_lune_t3x, livery_lune_t3x_size },
+        { livery_momoka_t3x, livery_momoka_t3x_size } };
+    if (view_livery == livery_in || !view_livery) return;
+    int next = livery_at == TEX_LIVERY ? TEX_COUNT : TEX_LIVERY;
+    if (tex[next].data) { C3D_TexDelete(&tex[next]); memset(&tex[next], 0, sizeof tex[next]); }
+    if (load_picture(next, P[view_livery].data, P[view_livery].size, false, false)) { livery_at = next; livery_in = view_livery; }
+    else { memset(&tex[next], 0, sizeof tex[next]); view_livery = 0; }
 }
 
 /* amount of fog = fogrow . position, with the row of the matrix that gives the distance ahead */
@@ -164,7 +182,10 @@ static void draw_items(const C3D_Mtx *pv) {
         uniform(u_ny, it->ny[0] * V, it->ny[1] * V, it->ny[2] * V, 0);
         uniform(u_light, it->light[0] - 1, it->light[1] - 1, it->light[2] - 1, 0);
         if (bound != it->mesh) use_buffer(gpu_mesh[bound = it->mesh].v);
+        bool art = bound == M_ART;
+        if (art) C3D_TexBind(0, &tex[livery_at]);
         C3D_DrawElements(GPU_TRIANGLES, gpu_mesh[bound].ni, C3D_UNSIGNED_SHORT, gpu_mesh[bound].i);
+        if (art) C3D_TexBind(0, &tex[TEX_ATLAS]);
     }
     set_mode(D_INK);
     for (int i = 0; i < rl.n_item; i++) {
@@ -325,6 +346,10 @@ int main(void) {
     int saved = load_best(), flip = 0; /* before upload(): the file holds the paint too */
     boot_step("screens");
     bool ok = same && upload();
+#ifdef CR_SELFTEST
+    view_livery = 1;
+#endif
+    if (ok) load_livery();
     boot_step(ok ? "models and textures" : same ? "FAILED: models and textures" : "FAILED: shaders");
     /* Both pictures stay bound for good. Never call C3D_TexBind(1, NULL) to save a read: it looks inside the texture first,
      * which stops the real console at once; the emulator only logs it. */
@@ -371,6 +396,7 @@ int main(void) {
 #ifdef CR_SELFTEST
         static int frames;
         if (frames == 0) game_start(&game, 5, false);
+        if (frames % 60 == 30) { view_livery = view_livery % (LIVERY_COUNT - 1) + 1; load_livery(); }
         bot_drive(&game, &in);
         if (++frames > 900 && game.state == ST_PLAY) {
             mkdir("sdmc:/3ds", 0777);
@@ -381,8 +407,8 @@ int main(void) {
             dump(SAVE_DIR "/bottom.raw", GFX_BOTTOM, GFX_LEFT, 320);
             FILE *f = fopen(SAVE_DIR "/stats.txt", "w");
             if (f) {
-                fprintf(f, "fps %.1f cpu %.2f ms gpu %.2f ms t %.1f items %d world %d glow %d cmd %.2f detail %.2f linear free %lu\n", fps, C3D_GetProcessingTime(),
-                        C3D_GetDrawingTime(), game.time, rl.n_item, rl.n[L_WORLD], rl.n[L_GLOW], cmd, view_detail, (unsigned long)linearSpaceFree());
+                fprintf(f, "fps %.1f cpu %.2f ms gpu %.2f ms t %.1f items %d world %d glow %d cmd %.2f detail %.2f linear free %lu vram free %lu livery %d\n", fps, C3D_GetProcessingTime(),
+                        C3D_GetDrawingTime(), game.time, rl.n_item, rl.n[L_WORLD], rl.n[L_GLOW], cmd, view_detail, (unsigned long)linearSpaceFree(), (unsigned long)vramSpaceFree(), view_livery);
                 sound_report(f, SAVE_DIR "/sound.raw");
                 fclose(f);
             }
