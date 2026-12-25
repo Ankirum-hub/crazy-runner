@@ -28,7 +28,7 @@ l'écran titre pour quitter.
 - **Voiture** : saute par-dessus. Retomber sur son toit fait rebondir (+50). L'ARROW violette ou rose des bosozoku zigzague entre deux voies.
 - **Camion à rampe** : roule dessus pour décoller et passer de toit en toit. Les pièces y valent double.
 - **Dépanneuse TANAKA RESCUE** : un petit tremplin, juste assez haut pour atteindre le toit du camion suivant.
-- **Pick-up** : aplatis-toi pour passer dessous.
+- **Pick-up et 4x4 TOTOCAT** : aplatis-toi pour passer dessous.
 - **Citerne ANKI** : son toit rond glisse et te pousse sur le côté. **Car NATSUMI TOUR** : le plus long toit.
 - **NATSUMI CARGO** : le camion de déménagement perd ses cartons. En toucher un ralentit et attire la police, sans finir la partie.
 - **Camionnette de patates douces** : on l'entend avant de la voir ; elle sème des pièces, mais elle est trop haute pour être sautée.
@@ -36,7 +36,10 @@ l'écran titre pour quitter.
   saute les trous ; la troisième voie reste toujours libre au sol.
 - **Radio** : six stations (city pop, eurobeat, jungle, jazz, classique, J-pop) et leurs animateurs japonais, une station « MY MUSIC » pour tes propres morceaux, et la position « off ». La station choisie est gardée.
 - **Bonus** : le jet fait voler la voiture 7 s, l'aimant au bout d'un bras articulé sur le toit attire les
-  pièces 10 s, le turbo va 1,4 fois plus vite et triple le score 6 s, avec une vie supplémentaire qui sert au prochain choc de face.
+  pièces 10 s, le turbo va 1,4 fois plus vite et triple le score 6 s, avec une vie supplémentaire tant qu'il dure.
+- **Clé à molette** : après un accident, elle répare la voiture et la course continue (Y ou l'écran tactile, R sous Windows). Les clés s'accumulent.
+  On en gagne une avec les six lettres R E P A I R trouvées sur la route (une fois par course au plus, les lettres restent d'une course à l'autre),
+  et une à 10 000, 30 000, 60 000, 100 000 points cumulés, puis tous les 50 000. Au garage : 3 000 pièces.
 - **Police** : un premier frottement l'attire ; un second dans les 7 secondes et tu es arrêté. Un choc de
   face termine la partie.
 

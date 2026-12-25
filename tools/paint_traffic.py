@@ -96,6 +96,17 @@ def rears():
     def lamps(m):
         a, b = m(2, 20); c.rect(a, 3, b, 42, (8, 8, 14)); lens(c, a, 3, b, 15, AMBER); lens(c, a, 15, b, 24, (250, 246, 240)); lens(c, a, 24, b, 42, RED, 2)
     both(c, 192, lamps)
+    # the big TOTOCAT 4x4: upright rear with two doors, lamps in the corners
+    c = cell("REAR_LAND", 128, 40, W)
+    c.rect(0, 33, 128, 40, (206, 204, 222)); c.rect(63.2, 0, 64.8, 40, LINE)
+    c.frame(17, 1.5, 111, 38.5, 1.2, LINE)
+    for y in (7, 28):
+        c.rect(14.5, y, 19.5, y + 4.5, (90, 88, 112)); c.rect(108.5, y, 113.5, y + 4.5, (90, 88, 112))
+    c.text("TOTOCAT", 38, 33, 6.6, (40, 38, 58), fit=38, bold=.03)
+
+    def lamps(m):
+        a, b = m(2, 12); c.rect(a, 5, b, 37, (8, 8, 14)); lens(c, a, 5, b, 14, AMBER); lens(c, a, 14, b, 28, RED, 2); lens(c, a, 28, b, 37, (250, 246, 240))
+    both(c, 128, lamps)
     c = cell("PLATE_ORANGE", 48, 20, (240, 140, 36))
     c.frame(0, 0, 48, 20, 1.2, INK); c.text("88-MPH", 24, 11, 9, (30, 34, 84), fit=40, bold=.012)
 
@@ -124,11 +135,19 @@ def fronts():
     for k in range(6):
         c.rect(38, 4 + k * 3.5, 90, 5.1 + k * 3.5, (74, 74, 98))
     c.text("ANKI", 64, 13, 5.4, (206, 210, 226), sx=1.4)
-    c = cell("FRONT_TOTOCAT", 128, 26, (20, 20, 28))
+    c = cells_front = cell("FRONT_TOTOCAT", 128, 26, (20, 20, 28))
     head(c, 4, 4, 34, 22, -1); head(c, 94, 4, 124, 22, 1)
     c.frame(36, 3, 92, 23, 1.2, (84, 86, 104))
     for k in range(4):
         c.rect(38, 6 + k * 4.2, 90, 7.2 + k * 4.2, (70, 70, 92))
+    c = cell("FRONT_LAND", 112, 30, (34, 34, 46))  # round headlights, wide grille with the name
+    for x in (15, 97):
+        c.ell(x, 15, 12.5, 12.5, (150, 152, 176)); c.ell(x, 15, 11, 11, (255, 246, 210)); c.ell(x, 17.5, 9, 7.5, (246, 224, 164)); c.ell(x - 3, 11, 3.6, 2.6, W)
+    c.frame(30, 4, 82, 26, 1.4, (150, 152, 176))
+    for k in range(4):
+        c.rect(32, 7.5 + k * 4.6, 80, 8.9 + k * 4.6, (84, 86, 104))
+    c.rect(37, 10.5, 75, 19.5, (34, 34, 46)); c.text("TOTOCAT", 56, 15, 7.4, (232, 234, 246), fit=36, bold=.03)
+    c = cells_front
     for x in (50, 78):  # yellow lamps behind the bull bar
         c.ell(x, 14, 7.5, 7.5, INK); c.ell(x, 14, 6.4, 6.4, (255, 206, 50)); c.ell(x - 1.6, 12, 2.4, 1.8, (255, 246, 190))
 

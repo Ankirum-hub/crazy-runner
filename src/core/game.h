@@ -40,7 +40,7 @@ typedef enum { OB_NONE, OB_SEDAN, OB_TRUCK, OB_RAMP, OB_PICKUP } ObType;
 /* What a vehicle looks like and how it behaves, within its type. K_PLAIN: the ordinary one of the type. */
 typedef enum { K_PLAIN, K_POUET, K_ESTATE, K_BOSO /* weaves */, K_CRATE /* fallen from a truck */, /* OB_SEDAN: jump over */
                K_DEKO, K_CARGO, K_COACH /* long */, K_TANKER /* slippery roof */, K_SWEET /* low, drops coins */, /* OB_TRUCK */
-               K_RESCUE /* small ramp */, K_COUNT } Kind;
+               K_RESCUE /* small ramp */, /* OB_RAMP */ K_LAND /* tall 4x4 */, /* OB_PICKUP: pass under */ K_COUNT } Kind;
 typedef struct { float hl, hw, top; } Shape; /* half length, half width, height of the roof */
 typedef struct {
     u8 type, color, bumped;
