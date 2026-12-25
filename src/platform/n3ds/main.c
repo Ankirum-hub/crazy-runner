@@ -498,9 +498,10 @@ int main(void) {
         int steps = (int)(now - frame);
         frame = now;
         steps = steps < 1 ? 1 : steps > 4 ? 4 : steps;
+        if (game.state != ST_PLAY && game.state != ST_PAUSE && game.state != ST_DEAD) garage_daily(&game);
         for (int i = 0; i < steps; i++) { game_step(&game, &in); sound_step(&game); in.jump = in.start = false; }
         if (game.best != saved) save_best(saved = game.best);
-        if (game.state == ST_DEAD && garage_bank(&game)) garage_done(GR_SAVE);
+        if (game.state == ST_DEAD) { if (garage_bank(&game)) garage_done(GR_SAVE); garage_daily(&game); }
 
         flip ^= 1;
         rl.dyn = dyn[flip];

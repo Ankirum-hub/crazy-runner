@@ -37,8 +37,8 @@ l'écran titre pour quitter.
 - **Bonus** : le jet fait voler la voiture 7 s, l'aimant au bout d'un bras articulé sur le toit attire les
   pièces 10 s, le turbo va 1,4 fois plus vite et triple le score 6 s, avec une vie supplémentaire tant qu'il dure.
 - **Clé à molette** : après un accident, elle répare la voiture et la course continue (Y ou l'écran tactile, R sous Windows). Les clés s'accumulent.
-  On en gagne une avec les six lettres R E P A I R trouvées sur la route (une fois par course au plus, les lettres restent d'une course à l'autre),
-  et une à 10 000, 30 000, 60 000, 100 000 points cumulés, puis tous les 50 000. Au garage : 3 000 pièces.
+  On en gagne une avec les six lettres R E P A I R trouvées sur la route (une fois par jour, à la date de la console ; les lettres restent d'une course à l'autre),
+  et une tous les 100 000 points cumulés. Au garage : 3 000 pièces.
 - **Police** : un premier frottement l'attire ; un second dans les 7 secondes et tu es arrêté. Un choc de
   face termine la partie.
 

@@ -200,7 +200,7 @@ static void spawn_row(Game *g) {
     }
     g->last_open = open;
     g->next_row = s + len + rel * (1.42f - 0.42f * hard);
-    if (g->time >= g->next_letter && !g->demo && !g->won) { /* one letter at a time, a missed one comes back later; one word per run */
+    if (g->time >= g->next_letter && !g->demo && !g->won && !g->word_done) { /* one letter at a time, a missed one comes back later; one word per day */
         bool out = false;
         for (int i = 0; i < MAX_POWER; i++) out |= g->power[i].type == PW_LETTER;
         for (int i = 0; i < MAX_POWER && !out; i++)
@@ -222,10 +222,12 @@ static void spawn_row(Game *g) {
 /* ---- life cycle ----------------------------------------------------------------- */
 void game_start(Game *g, u32 seed, bool demo) {
     int best = g->best, car = g->car, letters = g->letters;
+    bool word_done = g->word_done;
     memset(g, 0, sizeof *g);
     g->best = best;
     g->car = car;
     g->letters = letters;
+    g->word_done = word_done;
     g->rng = seed ? seed : 1;
     g->route = seed;
     g->state = demo ? ST_TITLE : ST_PLAY;

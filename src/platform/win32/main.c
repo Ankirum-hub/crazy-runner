@@ -544,13 +544,14 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
         read_input(&in);
         in.jump |= jump; in.start |= start;
         if (!focused && game.state == ST_PLAY) in.start = true;
+        if (game.state != ST_PLAY && game.state != ST_PAUSE && game.state != ST_DEAD) garage_daily(&game);
         while (acc >= STEP) {
             game_step(&game, &in);
             in.jump = in.start = false;
             acc -= STEP;
         }
         if (game.best != saved) save_best(saved = game.best);
-        if (game.state == ST_DEAD && garage_bank(&game)) garage_done(GR_SAVE);
+        if (game.state == ST_DEAD) { if (garage_bank(&game)) garage_done(GR_SAVE); garage_daily(&game); }
         view_build(&game, &rl, "ENTER");
         draw();
         SwapBuffers(dc);

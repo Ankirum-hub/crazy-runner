@@ -8,6 +8,10 @@ track|sunlit_turnpike.ogg|SUNLIT TURNPIKE|FREEVIBEVAULT
 track|seaside_signal.ogg|SEASIDE TURN SIGNAL|FREEVIBEVAULT
 track|avenue_sundown.ogg|AVENUE SUNDOWN|FREEVIBEVAULT
 track|twilight_overpass.ogg|TWILIGHT OVERPASS|FREEVIBEVAULT
+track|delorean.ogg|DELOREAN TAKES FLIGHT|JOHN BARTMANN
+track|polygon-skies.ogg|POLYGON SKIES|JOHN BARTMANN
+track|strike-heart.ogg|STRIKE AT THE HEART|JOHN BARTMANN
+track|rainbow-boogie.ogg|RAINBOW BOOGIE|JOHN BARTMANN
 station|TURBO EURO|130.0|EUROBEAT
 host|euro_h1.ogg|RYO HERE! FOOT TO THE FLOOR!|RYO
 host|euro_h2.ogg|BRAKES? FORGET THEM!|RYO
@@ -18,6 +22,10 @@ track|fever_stadium.ogg|FEVER STADIUM|MINTODOG
 track|fever_climax.ogg|FEVER STADIUM CLIMAX|MINTODOG
 track|technomania.ogg|TECHNOMANIA101|FUPI
 track|italo_nights.ogg|ITALO NIGHTS|COSMAC
+track|super-santa.ogg|SUPER SANTA CLAUS|MINTODOG
+track|eurodance-short.ogg|SHORT EURODANCE|SPRING SPRING
+track|didnt-believe.ogg|I DIDN'T BELIEVE YOU|SNABISCH
+track|ascend.ogg|ASCEND|TRICKS & TRAPS
 station|MIDNIGHT JUNGLE|94.7|JUNGLE
 host|jungle_h1.ogg|KEN HERE. ONLY THE SLEEPLESS MAY FOLLOW.|KEN
 host|jungle_h2.ogg|2 AM. JUST THE ENGINE AND THE BASS.|KEN
@@ -28,6 +36,10 @@ track|final_hour.ogg|FINAL HOUR|ISAIAH658
 track|null_function.ogg|NULL FUNCTION|CONGUSBONGUS
 track|hyper_ultra.ogg|HYPER ULTRA-RACING|CYNICMUSIC
 track|minute_dnb.ogg|1 MINUTE DNB|OF FAR DIFFERENT NATURE
+track|glory-days.ogg|GLORY DAYS|TRICKS & TRAPS
+track|shortcuts.ogg|SHORTCUTS|ZANE LITTLE MUSIC
+track|i-plus-plus.ogg|I++|GICHCO
+track|at-5-pm.ogg|AT 5'PM|GICHCO
 station|BLUE LOUNGE|101.5|JAZZ
 host|jazz_h1.ogg|SHO HERE. COFFEE, JAZZ AND THE ROAD.|SHO
 host|jazz_h2.ogg|A DOUBLE BASS SUITS THE RAIN. IT IS DRY.|SHO
@@ -38,6 +50,10 @@ track|off-to-osaka.ogg|OFF TO OSAKA|KEVIN MACLEOD
 track|george-street-shuffle.ogg|GEORGE STREET SHUFFLE|KEVIN MACLEOD
 track|spy-glass.ogg|SPY GLASS|KEVIN MACLEOD
 track|apero-hour.ogg|APERO HOUR|KEVIN MACLEOD
+track|night-jazz.ogg|NIGHT JAZZ|KETSA
+track|swagger.ogg|SWAGGER|SYNCOPIKA
+track|deuces.ogg|DEUCES|KEVIN MACLEOD
+track|shades-of-spring.ogg|SHADES OF SPRING|KEVIN MACLEOD
 station|GRAND CLASSIC|92.3|CLASSICAL
 host|classic_h1.ogg|REIKO HERE. HAVE AN ELEGANT EVENING.|REIKO
 host|classic_h2.ogg|GOOD POSTURE, EVEN ON A TRUCK ROOF.|REIKO
@@ -48,6 +64,10 @@ track|mountain-king.ogg|GRIEG: MOUNTAIN KING|MUSOPEN
 track|nocturne.ogg|CHOPIN: NOCTURNE OP.9 NO.2|MUSOPEN
 track|figaro.ogg|MOZART: MARRIAGE OF FIGARO|MUSOPEN
 track|goldberg-1.ogg|BACH: GOLDBERG VAR. 1|KIMIKO ISHIZAKA
+track|morning.ogg|GRIEG: MORNING MOOD|MUSOPEN
+track|mozart-40.ogg|MOZART: SYMPHONY NO.40|MUSOPEN
+track|minute-waltz.ogg|CHOPIN: MINUTE WALTZ|MUSOPEN
+track|brahms-3.ogg|BRAHMS: SYMPHONY NO.3|MUSOPEN
 station|KIRA KIRA FM|77.7|J-POP
 host|jpop_h1.ogg|HARU HERE! LET'S SING TOGETHER!|HARU
 host|jpop_h2.ogg|100 COINS MIGHT BRING YOU LUCK!|HARU
@@ -58,3 +78,7 @@ track|tokyo-memory.ogg|TOKYO MEMORY|SUPERRICHMIMI
 track|kogao.ogg|KOGAO|SUPERRICHMIMI
 track|oishii-otoko.ogg|OISHII OTOKO|SUPERRICHMIMI
 track|taisetsu.ogg|ANATA WA TAISETSU NA HITO|SUPERRICHMIMI
+track|the-tuna.ogg|THE TUNA|AMIGA DELUXE
+track|nananeigh.ogg|NANANEIGH|AMIGA DELUXE
+track|determination.ogg|DETERMINATION|HYDROGENE
+track|play-now.ogg|PLAY NOW|CLEYTON KAUFFMAN
