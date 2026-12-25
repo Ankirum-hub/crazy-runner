@@ -21,8 +21,8 @@ livery_koharu|KOHARU!
 livery_shiori|SHIORI!
 livery_lune|LUNE!
 livery_momoka|MOMOKA!
-livery_karusonic|KARUSONIC!
-livery_maruboro|MARUBORO!
+livery_karusamui|KARUSAMUI!
+livery_ramenboro|RAMENBORO!
 sure_1|SHALL WE REALLY BUY IT?
 bought_1|YAY! A NEW CAR!
 bought_2|IT'S OURS! LET'S TAKE GOOD CARE OF IT!
@@ -48,6 +48,11 @@ turbo_1|FULL TURBO!
 saved_1|THAT WAS CLOSE!
 police_1|HERE COME THE POLICE!
 police_2|THEY'LL CATCH US!
+letter_last_1|ONE LETTER LEFT!
+wrench_1|WE GOT A WRENCH!
+wrench_2|A WRENCH! NOW WE CAN FIX THE CAR!
+repaired_1|REPAIRED! LET'S KEEP GOING!
+repaired_2|ALL FIXED! LET'S GO!
 crash_1|OW, OW, OW...
 crash_2|WE CRASHED...
 busted_1|I'M SO SORRY, OFFICER!
