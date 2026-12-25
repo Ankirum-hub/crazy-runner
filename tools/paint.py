@@ -5,6 +5,7 @@ road.png (512x512, tiles lengthways) and matcap.png (256x64: matte, gloss, metal
 Nothing here is copied from a real brand: every company, shop and sign is invented."""
 import bpy, math, os, random
 import numpy as np
+import driver
 
 SS = 3  # supersampling
 INK = (14, 12, 30)
@@ -185,18 +186,21 @@ def cell(name, w, h, bg=None, a=1.0):
 
 def pack():
     out = np.zeros((SIZE, SIZE, 4), np.float32)
-    x = y = row = 0
+    y, shelves = 0, []  # shelf: top, used width
     for name, c in sorted(CELLS.items(), key=lambda q: (-q[1].h, -q[1].w, q[0])):
         w, h = c.w + PAD * 2, c.h + PAD * 2
-        if x + w > SIZE:
-            x, y, row = 0, y + row, 0
-        row = max(row, h)
-        assert y + h <= SIZE, "atlas is full at " + name
-        out[y:y + h, x:x + w] = np.pad(c.done(), ((PAD, PAD), (PAD, PAD), (0, 0)), "edge")
+        shelf = next((s for s in shelves if s[1] + w <= SIZE), None)  # first shelf with room: the tallest cells come first
+        if not shelf:
+            assert y + h <= SIZE, "atlas is full at " + name
+            shelf = [y, 0]
+            shelves.append(shelf)
+            y += h
+        top, x = shelf
+        out[top:top + h, x:x + w] = np.pad(c.done(), ((PAD, PAD), (PAD, PAD), (0, 0)), "edge")
         k = 2048 / SIZE
-        UV[name] = tuple(int(round(q * k)) for q in (x + PAD + .5, y + PAD + .5, x + PAD + c.w - .5, y + PAD + c.h - .5))
-        x += w
-    print("ATLAS used to row", y + row, "of", SIZE)
+        UV[name] = tuple(int(round(q * k)) for q in (x + PAD + .5, top + PAD + .5, x + PAD + c.w - .5, top + PAD + c.h - .5))
+        shelf[1] += w
+    print("ATLAS used to row", y, "of", SIZE)
     return out
 
 
@@ -799,7 +803,7 @@ def paint_matcap():
 
 
 def paint_all(gen):
-    effects(); facades(); signs(); road_things(); liveries(); cars(); plants()
+    effects(); facades(); signs(); road_things(); liveries(); cars(); plants(); driver.paint_face(cell)
     save(os.path.join(gen, "atlas.png"), pack())
     save(os.path.join(gen, "sky.png"), paint_sky())
     save(os.path.join(gen, "road.png"), paint_road())

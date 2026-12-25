@@ -17,7 +17,7 @@ GEN = os.path.join(ROOT, "src", "gen")
 PREVIEW = os.path.join(ROOT, "docs", "preview")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 sys.dont_write_bytecode = True
-import paint
+import paint, driver
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 
 PAINT = "PAINT"  # recoloured at load time by the game
@@ -49,6 +49,8 @@ class T:
 
 def resolve(m, p):
     """material, position -> rgba, shading, uv"""
+    if hasattr(m, "at"):  # a colour that depends on the place: hair of the driver
+        return m.at(p) + (resolve("white", p)[2],)
     if isinstance(m, T):
         col = (200, 200, 200, 252) if m.col == PAINT else tuple(m.col) + (255,)
         return col, m.cap, m.uv(p)
@@ -474,6 +476,7 @@ for FAR in (False, True):
     traffic()
     roadside()
 FAR = False
+driver.build(model, T, C)
 
 # --- Scenery (Tokyo elevated expressway) -------------------------------------------------
 SIDE, FRONT_, BACK_ = (255, 250, 255), (206, 200, 232), (120, 116, 160)

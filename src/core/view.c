@@ -594,14 +594,14 @@ static void add_girl(float s, float x, float y, float yaw, float t) {
     it->outline *= GIRL_INK;
     Mat34 m = it->m;
     float wave = w < 2.4f ? sinf(w / 2.4f * 3.1415927f) * sinf(w * 9) * 0.16f : 0;
-    add_limb(M_GIRL_HEAD, &m, s, 0, 0.93f, 0, turn, 0, tilt);
-    if (fmodf(t, 3.7f) > 3.58f) add_limb(M_GIRL_LIDS, &m, s, 0, 0.93f, 0, turn, 0, tilt);
-    add_limb(M_GIRL_ARM, &m, s, 0.128f, 0.868f, 0, 0, 0, wave + 0.02f * breath);
+    add_limb(M_GIRL_HEAD, &m, s, 0, 1.36f, 0, turn, 0, tilt);
+    if (fmodf(t, 3.7f) > 3.58f) add_limb(M_GIRL_LIDS, &m, s, 0, 1.36f, 0, turn, 0, tilt);
+    add_limb(M_GIRL_ARM, &m, s, 0.154f, 1.257f, 0, 0, 0, wave + 0.02f * breath);
 }
 /* at the wheel: seat = place of the cushion on the car; steer turns her head, wind moves her hair */
 static void add_driver(const Mat34 *car, const float *seat, float steer, float t) {
     add_limb(M_GIRL_SEAT, car, 0, seat[0], seat[1], seat[2], 0, 0, 0);
-    add_limb(M_GIRL_SEAT_HEAD, car, 0, seat[0], seat[1] + 0.37f, seat[2], steer * 0.8f + 0.03f * sinf(t * 7), 0.03f * sinf(t * 9.3f), -steer * 0.25f);
+    add_limb(M_GIRL_SEAT_HEAD, car, 0, seat[0], seat[1] + 0.56f, seat[2], steer * 0.8f + 0.03f * sinf(t * 7), 0.03f * sinf(t * 9.3f), -steer * 0.25f);
 }
 static void build_actors(const Game *g, const Biome *b) {
     static const Rgb SHADE = { 12, 10, 28 }, TAIL = { 255, 44, 40 }, HEAD = { 255, 236, 190 }, W = { 255, 255, 255 };
@@ -925,8 +925,9 @@ void view_model(RenderList *rl, int mesh, float angle, float height) {
         for (int c = 0; c < 3; c++) rl->view.m[k][c] = row[k][c];
         rl->view.m[k][3] = -(row[k][0] * eye[0] + row[k][1] * eye[1] + row[k][2] * eye[2]);
     }
-    if (mesh == M_GIRL) { /* whole, with her head and arm; the paint number is not used */
-        rl->view.m[1][3] -= 0.56f;
+    if (mesh == M_GIRL) { /* whole, with her head and arm; */
+        rl->view.m[1][3] -= view_paint ? 1.42f : 0.80f; /* the paint number: 1 = close to her face */
+        if (view_paint) rl->view.m[2][3] -= 1.15f;
         add_girl(0, 0, 0, 0, 0.9f);
         for (int k = 0; k < rl->n_item; k++) rl->item[k].light[0] = rl->item[k].light[1] = rl->item[k].light[2] = 1;
         return;
