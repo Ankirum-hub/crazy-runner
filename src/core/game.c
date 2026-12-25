@@ -199,7 +199,16 @@ static void spawn_row(Game *g) {
     }
     g->last_open = open;
     g->next_row = s + len + rel * (1.42f - 0.42f * hard);
-    if (g->time >= g->next_power) { /* a bonus in the space before the next row */
+    if (g->time >= g->next_letter && !g->demo) { /* one letter at a time; a missed one comes back later */
+        bool out = false;
+        for (int i = 0; i < MAX_POWER; i++) out |= g->power[i].type == PW_LETTER;
+        for (int i = 0; i < MAX_POWER && !out; i++)
+            if (!g->power[i].type) {
+                g->power[i] = (Power){ PW_LETTER, g->next_row - rel * 0.55f, lane_x(rng_int(&g->rng, 3)), 1.1f };
+                break;
+            }
+        g->next_letter = g->time + 18 + 10 * rng_float(&g->rng);
+    } else if (g->time >= g->next_power) { /* a bonus in the space before the next row */
         for (int i = 0; i < MAX_POWER; i++)
             if (!g->power[i].type) {
                 g->last_power = (g->last_power + rng_int(&g->rng, 2)) % 3 + 1; /* never the same twice in a row */
@@ -211,16 +220,18 @@ static void spawn_row(Game *g) {
 }
 /* ---- life cycle ----------------------------------------------------------------- */
 void game_start(Game *g, u32 seed, bool demo) {
-    int best = g->best, car = g->car;
+    int best = g->best, car = g->car, letters = g->letters;
     memset(g, 0, sizeof *g);
     g->best = best;
     g->car = car;
+    g->letters = letters;
     g->rng = seed ? seed : 1;
     g->state = demo ? ST_TITLE : ST_PLAY;
     g->demo = demo;
     g->speed = SPEED_START;
     g->speed_mul = g->boost = 1;
     g->next_power = 6;
+    g->next_letter = 9;
     g->grounded = true;
     g->next_row = 70;
     g->last_open = 1;
@@ -254,6 +265,23 @@ static void finish(Game *g, EndReason why) {
         sparks(g, g->x, g->y + 0.6f, 2, 20, (Rgb){ 255, 212, 48 });
     }
     if (!g->demo && g->score > g->best) { g->best = g->score; g->new_best = true; }
+}
+
+void game_repair(Game *g) {
+    if (g->state != ST_DEAD || g->end != END_CRASH) return;
+    g->state = ST_PLAY;
+    g->state_time = 0;
+    g->end = END_NONE;
+    g->can_repair = g->new_best = false;
+    g->repairs++;
+    g->y = g->vy = g->vx = g->support = g->spin = g->yaw = g->roll = g->pitch = g->flat = g->flat_v = g->slip = 0;
+    g->grounded = true;
+    g->on_ramp = g->under = g->glide = false;
+    g->duck_time = g->jump_buffer = g->police = 0;
+    g->speed_mul = 0.6f;                 /* picks up speed again */
+    g->safe = g->invuln = 3.0f;          /* what stands in the way is knocked aside */
+    g->popup = 1.4f; g->popup_type = PW_REPAIRED;
+    g->ui_events |= EV_POWER;
 }
 
 static void scrape(Game *g, float side) {
@@ -295,6 +323,10 @@ static void head_on(Game *g, Obstacle *o) {
 static void take_power(Game *g, int type) {
     g->events |= EV_POWER;
     g->popup = 1.4f; g->popup_type = type;
+    if (type == PW_LETTER) {
+        g->popup = 2.2f;
+        if (++g->letters >= WORD_LEN) { g->letters = 0; g->won++; g->popup_type = PW_WRENCH; }
+    }
     sparks(g, g->x, g->y + 1, 1.5f, 14, (Rgb){ 255, 255, 255 });
     if (type == PW_MAGNET) g->magnet = MAGNET_TIME;
     if (type == PW_TURBO) { g->turbo = TURBO_TIME; g->life = 1; }
@@ -451,7 +483,7 @@ static void step_play(Game *g, const Input *in) {
         if (g->glide) { g->glide = false; g->safe = 1.0f; }
     }
     if (g->magnet > 0 && (g->magnet -= dt) <= 0) { g->magnet = 0; g->events |= EV_POWER_END; }
-    if (g->turbo > 0 && (g->turbo -= dt) <= 0) { g->turbo = 0; g->events |= EV_POWER_END; }
+    if (g->turbo > 0 && (g->turbo -= dt) <= 0) { g->turbo = 0; g->life = 0; g->events |= EV_POWER_END; }
     if (g->popup > 0) g->popup -= dt;
 
     /* coins */
@@ -523,7 +555,7 @@ void game_step(Game *g, const Input *in) {
         if (in->start || in->jump) g->state = ST_PLAY;
         return;
     case ST_DEAD:
-        if (g->state_time > 1.0f && (in->start || in->jump)) { game_start(g, rng_next(&g->rng), false); return; }
+        if (g->state_time > 1.0f && (in->start || (in->jump && !g->can_repair))) { /* a late jump must not throw the run away */ game_start(g, rng_next(&g->rng), false); return; }
         g->speed_mul = approach(g->speed_mul, 0, STEP * (g->end == END_CRASH ? 1.6f : 0.9f));
         g->boost = approach(g->boost, 1, STEP * 2);
         g->dist += game_velocity(g) * STEP;

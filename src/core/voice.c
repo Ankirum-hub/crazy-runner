@@ -146,7 +146,7 @@ void voice_step(const Game *g) {
         bool saved = (e & EV_SMASH) && g->popup_type == PW_SAVED && g->popup > 1.375f;
         if (saved) { next[0] = 0; voice_say("saved"); quiet = QUIET; }
         else if (quiet <= 0 && !speaking() && !next[0]) {
-            const char *id = e & EV_POWER ? (g->popup_type == PW_JET ? "jet" : g->popup_type == PW_MAGNET ? "magnet" : "turbo") : e & EV_SCRAPE ? "police" : NULL;
+            const char *id = e & EV_POWER ? (g->popup_type == PW_JET ? "jet" : g->popup_type == PW_MAGNET ? "magnet" : g->popup_type == PW_TURBO ? "turbo" : NULL) : e & EV_SCRAPE ? "police" : NULL;
             if (id) { soon(id, 0.35f, false); quiet = QUIET; }
         }
     } else if (state == ST_DEAD && g->new_best && !best_said && !next[0]) {

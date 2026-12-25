@@ -4,6 +4,7 @@
 
 Garage garage = { .owned = 1, .clothes = 1 };
 #define COINS_MAX 9999999
+#define TOTAL_MAX 2000000000
 
 /* ---- save file: one word and its values per line; unknown lines are skipped. It is written under another name
  * first, so that a flat battery cannot lose the cars. ---- */
@@ -38,6 +39,9 @@ static bool read_file(const char *path) {
             if (c >= 0 && c < LIVERY_COUNT) garage.livery[i] = (u8)c;
         } else if (sscanf(line, "wear %31s", key) == 1) { if ((a = outfit_of(key)) >= 0) garage.outfit = a; }
         else if (sscanf(line, "outfit %31s", key) == 1) { if ((a = outfit_of(key)) >= 0) garage.clothes |= 1u << a; }
+        else if (sscanf(line, "wrenches %d", &a) == 1) garage.wrenches = a < 0 ? 0 : a > WRENCH_MAX ? WRENCH_MAX : a;
+        else if (sscanf(line, "letters %d", &a) == 1) garage.letters = a < 0 || a >= WORD_LEN ? 0 : a;
+        else if (sscanf(line, "total %d", &a) == 1) garage.total = a < 0 ? 0 : a > TOTAL_MAX ? TOTAL_MAX : a;
         else if (!strncmp(line, "end", 3)) complete = true;
     }
     fclose(f);
@@ -66,6 +70,7 @@ bool garage_save(const char *dir) {
     for (int i = 0; i < CAR_COUNT; i++) fprintf(f, "car %s %d %d %d\n", CARS[i].key, garage_owns(i), garage.paint[i], garage.livery[i]);
     fprintf(f, "wear %s\n", OUTFITS[garage.outfit].key); /* versions without a wardrobe skip these lines */
     for (int i = 0; i < OUTFIT_COUNT; i++) if (garage_has_outfit(i)) fprintf(f, "outfit %s\n", OUTFITS[i].key);
+    fprintf(f, "wrenches %d\nletters %d\ntotal %d\n", garage.wrenches, garage.letters, garage.total);
     fprintf(f, "end\n");
     bool ok = !ferror(f);
     ok = !fclose(f) && ok;
@@ -75,12 +80,46 @@ bool garage_save(const char *dir) {
 }
 
 /* ---- rules ---- */
+bool garage_add_wrench(int n) {
+    if (garage.wrenches + n > WRENCH_MAX) return false;
+    garage.wrenches += n;
+    return true;
+}
+int garage_milestone(int k) {
+    static const int FIRST[4] = { 10000, 30000, 60000, 100000 }; /* quick at first, then one every 50 000 points */
+    return k < 4 ? FIRST[k] : k < 40000 ? 100000 + (k - 3) * 50000 : TOTAL_MAX;
+}
+int garage_next_milestone(void) {
+    int k = 0;
+    while (k < 40000 && garage_milestone(k) <= garage.total) k++;
+    return garage_milestone(k);
+}
 bool garage_bank(Game *g) {
-    if (g->demo || g->banked) return false;
-    g->banked = true;
-    garage.coins += g->coins;
-    if (garage.coins > COINS_MAX) garage.coins = COINS_MAX;
-    return g->coins > 0;
+    if (g->demo) return false;
+    int coins = g->coins - g->banked, points = g->score - g->banked_score, won = g->won - g->banked_won;
+    bool more = coins > 0 || points > 0 || won > 0 || garage.letters != g->letters;
+    if (more) {
+        g->banked = g->coins; g->banked_score = g->score; g->banked_won = g->won;
+        garage.coins += coins;
+        if (garage.coins > COINS_MAX) garage.coins = COINS_MAX;
+        garage.letters = g->letters;
+        garage_add_wrench(won);
+        while (points > 0) { /* a long run can pass several milestones */
+            int next = garage_next_milestone(), step = next - garage.total;
+            if (step <= 0 || step > points) { garage.total = garage.total > TOTAL_MAX - points ? TOTAL_MAX : garage.total + points; break; }
+            garage.total = next;
+            points -= step;
+            if (garage_add_wrench(1)) g->milestones++;
+        }
+    }
+    g->can_repair = g->state == ST_DEAD && g->end == END_CRASH && garage.wrenches > 0;
+    return more;
+}
+bool garage_repair(Game *g) {
+    if (!g->can_repair || g->state != ST_DEAD || g->state_time < 0.7f || garage.wrenches <= 0) return false;
+    garage.wrenches--;
+    game_repair(g);
+    return true;
 }
 static void note(const Game *g, GarageNote n, float seconds) { garage.note = n; garage.note_until = g->state_time + seconds; }
 GarageNote garage_note(const Game *g) { return g->state_time < garage.note_until ? garage.note : NOTE_NONE; }
@@ -193,4 +232,5 @@ int garage_touch(int x, int y) {
     if (in(x, y, GB_BACK_X, GB_BUTTON_Y, GB_BACK_W, GB_BUTTON_H)) return GA_BACK;
     return GA_NONE;
 }
+bool garage_touch_repair(const Game *g, int x, int y) { return g->state == ST_DEAD && g->can_repair && in(x, y, GB_FIX_X, GB_FIX_Y, GB_FIX_W, GB_FIX_H); }
 bool garage_touch_open(const Game *g, int x, int y) { return may_open(g) && in(x, y, GB_OPEN_X, GB_OPEN_Y, GB_OPEN_W, GB_OPEN_H); }

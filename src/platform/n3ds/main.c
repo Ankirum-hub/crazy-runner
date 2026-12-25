@@ -276,6 +276,10 @@ static void garage_done(int todo) {
 static bool garage_input(u32 kd) {
     touchPosition t = { 0 };
     if (kd & KEY_TOUCH) hidTouchRead(&t);
+    if (game.state == ST_DEAD && ((kd & KEY_Y) || ((kd & KEY_TOUCH) && garage_touch_repair(&game, t.px, t.py)))) {
+        if (garage_repair(&game)) garage_done(GR_SAVE);
+        return true;
+    }
     if (game.state != ST_GARAGE) {
         if (!(kd & KEY_X) && !((kd & KEY_TOUCH) && garage_touch_open(&game, t.px, t.py))) return false;
         if (!garage_open(&game)) return false;
@@ -390,7 +394,7 @@ int main(void) {
     bool stats = false;
     float fps = 60, gpu = 0;
     game_init(&game, (u32)svcGetSystemTick(), saved);
-    game.car = garage.car;
+    game.car = garage.car; game.letters = garage.letters;
     sound_init(SAVE_DIR);
     boot_step(ok ? "sound" : "FAILED: memory");
     int sent = 0;
@@ -416,7 +420,7 @@ int main(void) {
         in.steer = in.steer < -1 ? -1 : in.steer > 1 ? 1 : in.steer;
         in.jump = (kd & (KEY_A | KEY_DUP)) != 0;
         in.duck = (kh & (KEY_B | KEY_DDOWN)) != 0 || c.dy < -110;
-        in.start = (kd & (KEY_START | KEY_TOUCH)) != 0;
+        in.start = (kd & (game.state == ST_DEAD && game.can_repair ? KEY_START : KEY_START | KEY_TOUCH)) != 0; /* a touch beside REPAIR does nothing */
 
 #ifdef CR_SELFTEST
         static int frames;
