@@ -21,8 +21,8 @@ livery_koharu|KOHARU!
 livery_shiori|SHIORI!
 livery_lune|LUNE!
 livery_momoka|MOMOKA!
-livery_karusonic|KARUSONIC!
-livery_maruboro|MARUBORO!
+livery_karusamui|KARUSAMUI!
+livery_ramenboro|RAMENBORO!
 sure_1|SHALL WE REALLY BUY IT?
 bought_1|YAY! A NEW CAR!
 bought_2|IT'S OURS! LET'S TAKE GOOD CARE OF IT!

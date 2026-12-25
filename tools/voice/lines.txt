@@ -33,8 +33,8 @@ livery_koharu|happy|コハルちゃん！|KOHARU!
 livery_shiori|happy|シオリちゃん！|SHIORI!
 livery_lune|happy|リュンヌちゃん！|LUNE!
 livery_momoka|happy|ももかちゃん！|MOMOKA!
-livery_karusonic|happy|カルソニック！|KARUSONIC!
-livery_maruboro|happy|マルボロ！|MARUBORO!
+livery_karusamui|happy|カルサムイ！|KARUSAMUI!
+livery_ramenboro|happy|ラーメンボロ！|RAMENBORO!
 
 # buying
 sure_1|calm|本当に買っちゃう？|SHALL WE REALLY BUY IT?
