@@ -174,8 +174,10 @@ def save(path, px):
 
 # ---- atlas -----------------------------------------------------------------------------------
 SIZE, PAD = 1024, 4
-CELLS = {}  # name -> picture
-UV = {}     # name -> (u0, v0, u1, v1) in 1/2048 of the atlas, v down
+PAGES = {"atlas": {}, "cars": {}}  # texture -> name -> picture; "cars" holds the player's cars (paint_cars.py)
+UVS = {"atlas": {}, "cars": {}}    # texture -> name -> (u0, v0, u1, v1) in 1/2048 of its width and height, v down
+CELLS = PAGES["atlas"]             # the texture being painted
+UV = UVS["atlas"]
 
 
 def cell(name, w, h, bg=None, a=1.0):
@@ -183,20 +185,18 @@ def cell(name, w, h, bg=None, a=1.0):
     return CELLS[name]
 
 
-def pack():
-    out = np.zeros((SIZE, SIZE, 4), np.float32)
-    x = y = row = 0
-    for name, c in sorted(CELLS.items(), key=lambda q: (-q[1].h, -q[1].w, q[0])):
+def pack(page="atlas", W=SIZE, H=SIZE):
+    """each picture goes to the lowest free place (then the leftmost); sky[x] = first free row of a column"""
+    out, sky = np.zeros((H, W, 4), np.float32), np.zeros(W, int)
+    for name, c in sorted(PAGES[page].items(), key=lambda q: (-q[1].h, -q[1].w, q[0])):
         w, h = c.w + PAD * 2, c.h + PAD * 2
-        if x + w > SIZE:
-            x, y, row = 0, y + row, 0
-        row = max(row, h)
-        assert y + h <= SIZE, "atlas is full at " + name
+        top = np.lib.stride_tricks.sliding_window_view(sky, w).max(1)
+        x = int(top.argmin()); y = int(top[x])
+        assert y + h <= H, page + " is full at " + name
+        sky[x:x + w] = y + h
         out[y:y + h, x:x + w] = np.pad(c.done(), ((PAD, PAD), (PAD, PAD), (0, 0)), "edge")
-        k = 2048 / SIZE
-        UV[name] = tuple(int(round(q * k)) for q in (x + PAD + .5, y + PAD + .5, x + PAD + c.w - .5, y + PAD + c.h - .5))
-        x += w
-    print("ATLAS used to row", y + row, "of", SIZE)
+        UVS[page][name] = tuple(int(round(q * 2048 / k)) for q, k in ((x + PAD + .5, W), (y + PAD + .5, H), (x + PAD + c.w - .5, W), (y + PAD + c.h - .5, H)))
+    print("PAGE", page, "used to row", sky.max(), "of", H)
     return out
 
 
@@ -457,7 +457,49 @@ def liveries():
     c.rect(80, 4, 112, 20, (36, 112, 82)); c.text("品川 88-31", 96, 12, 8, (240, 246, 236), fit=28)
 
 
+def nose_coupe():
+    W = (255, 255, 255)
+    c = cell("NOSE_COUPE", 192, 32, (22, 22, 38))  # slim rectangular lamps, narrow grille
+    for x0 in (3, 135):
+        c.rect(x0, 3, x0 + 54, 29, (130, 134, 160)); c.rect(x0 + 1.6, 4.6, x0 + 52.4, 27.4, (226, 236, 246))
+        for q in range(9):
+            c.rect(x0 + 4 + q * 5.6, 4.6, x0 + 4.7 + q * 5.6, 27.4, (164, 176, 204))
+        c.ell(x0 + 27, 16, 9, 9, (120, 130, 160)); c.ell(x0 + 27, 16, 7.4, 7.4, (255, 248, 214))
+    for q in range(4):
+        c.rect(60, 6 + q * 6, 132, 8 + q * 6, (74, 74, 106))
+    c.text("ANKI", 96, 16, 8, (220, 50, 54), sx=1.3)
+    c = cell("CHIN_COUPE", 192, 48, (40, 40, 50))
+    c.rect(0, 0, 192, 3, (96, 96, 112)); c.rect(0, 36, 192, 48, (28, 28, 38)); c.rect(0, 36, 192, 37.4, INK)
+    for x0 in (8, 152):
+        c.rect(x0, 6, x0 + 32, 15, INK); c.rect(x0 + 1.2, 7.2, x0 + 30.8, 13.8, (255, 140, 44))
+        c.rect(x0, 20, x0 + 32, 32, (12, 12, 20))
+    c.rect(52, 8, 140, 32, (12, 12, 20)); c.rect(52, 19, 140, 21.4, (40, 40, 50)); c.rect(76, 10, 116, 30, INK); c.rect(77, 11, 115, 29, (246, 246, 236))
+    c.text("31-86", 96, 21, 9.6, (30, 96, 74), fit=32); c.text("HORIZON AERO", 30, 42.4, 5.4, (226, 228, 240), fit=46)
+
+
+def glass():
+    W = (255, 255, 255)
+    for n, a, b in (("GLASS_REAR", (22, 28, 60), (64, 86, 138)), ("GLASS_SIDE", (20, 26, 56), (56, 78, 130))):
+        c = cell(n, 128, 48)
+        c.grad(0, 0, 128, 48, b, a, bands=4)
+        for x, w in ((26, 13), (46, 5), (96, 8)):  # anime reflections
+            c.poly([(x, 48), (x + w, 48), (x + w + 22, 0), (x + 22, 0)], (134, 170, 214), .75)
+        if n == "GLASS_REAR":
+            for x in (40, 88):  # headrests
+                c.ell(x, 40, 9, 11, (16, 16, 38)); c.rect(x - 14, 44, x + 14, 48, (16, 16, 38))
+            for k in range(5):
+                c.rect(4, 8 + k * 8, 124, 8.7 + k * 8, (150, 120, 120), .35)
+        c.frame(0, 0, 128, 48, 1.6, INK)
+    c = cell("BONNET", 96, 128, W)
+    L = (120, 114, 150)
+    c.rect(0, 0, 96, 1.5, L); c.line(12, 128, 18, 0, 1.4, L); c.line(84, 128, 78, 0, 1.4, L)
+    c.poly([(30, 128), (36, 20), (60, 20), (66, 128)], (226, 224, 240))
+    c = cell("ROOF", 64, 64, W)
+    c.frame(3, 3, 61, 61, 1.2, (150, 146, 176)); c.poly([(8, 60), (22, 60), (50, 4), (36, 4)], W)
+
+
 def cars():
+    nose_coupe(); glass()
     W = (255, 255, 255)
 
     def side(name, two_door, trim, extra=None):
@@ -479,15 +521,6 @@ def cars():
             extra(c)
         return c
 
-    c = cell("SIDE_COUPE", 256, 64, W)  # left = rear, top = belt line
-    L, K = (84, 80, 116), (20, 20, 34)
-    c.rect(0, 0, 256, 5, (255, 255, 255)); c.rect(0, 25, 256, 27, (196, 194, 220))
-    c.rect(0, 27, 256, 28.2, L)
-    c.line(96, 0, 94, 36, 1.6, L); c.line(171, 0, 172, 36, 1.6, L)
-    c.rect(0, 36, 256, 64, (26, 26, 34)); c.rect(0, 35, 256, 38.6, (10, 10, 18)); c.rect(0, 38.6, 256, 39.8, (96, 96, 112))  # always black, whatever the paint
-    c.line(94, 40, 94, 55, 1.4, (8, 8, 14)); c.line(172, 40, 172, 55, 1.4, (8, 8, 14)); c.rect(94, 55, 172, 56.2, (8, 8, 14))
-    c.rect(100, 11, 114, 17, K); c.rect(100, 11, 114, 12.6, (240, 240, 250))
-    c.frame(24, 8, 36, 20, 1.2, L)
     side("SIDE_SEDAN", False, True)
     c = side("SIDE_VAN", False, False)
 
@@ -495,48 +528,10 @@ def cars():
         c.rect(0, 26, 256, 64, (24, 24, 44)); c.rect(0, 26, 256, 28, INK); c.rect(0, 28, 256, 29.6, (70, 70, 110))
     side("SIDE_POLICE", False, False, cop)
 
-    def lamp(c, x, y, r):
-        c.ell(x, y, r + 1.8, r + 1.8, (120, 122, 146)); c.ell(x, y, r + .6, r + .6, INK); c.ell(x, y, r, r, (196, 20, 34))
-        c.ell(x, y, r * .74, r * .74, (255, 62, 48)); c.ell(x, y, r * .4, r * .4, (255, 190, 130)); c.ell(x - r * .3, y - r * .4, r * .22, r * .16, W)
-
     def plate(c, x, y, s, taxi=False):
         c.rect(x - 15, y - 8, x + 15, y + 8, INK); c.rect(x - 14, y - 7, x + 14, y + 7, (42, 128, 92) if taxi else (246, 246, 236))
         c.text(s, x, y + 1.6, 7.6, W if taxi else (30, 96, 74), fit=25); c.rect(x - 6, y - 5.6, x + 6, y - 3.8, W if taxi else (30, 96, 74), .8)
 
-    c = cell("REAR_COUPE", 192, 48, (22, 22, 38))
-    c.rect(0, 0, 192, 2, (96, 96, 130)); c.rect(0, 35, 192, 48, (28, 28, 38)); c.rect(0, 35, 192, 36, INK)
-    for k in range(6):  # louvres on each side of the plate
-        c.rect(56, 7 + k * 4.4, 136, 8.4 + k * 4.4, (62, 62, 92))
-    c.rect(52, 0, 53.4, 35, INK); c.rect(138.6, 0, 140, 35, INK)
-    for x in (15, 38, 154, 177):
-        lamp(c, x, 17.5, 12)
-    for x0, d in ((3, 1), (143, -1)):  # indicator, reversing lamp, reflector
-        parts = [((255, 160, 50), 20), ((190, 190, 206), 11), ((210, 30, 40), 14)]
-        x = x0
-        for col, w in parts if d > 0 else parts[::-1]:
-            c.rect(x, 38, x + w, 45, INK); c.rect(x + .8, 38.8, x + w - .8, 44.2, col); c.rect(x + .8, 38.8, x + w - .8, 40.6, mix(col, W, .4)); x += w + .4
-    c.rect(70, 5, 78, 27, INK); c.rect(114, 5, 122, 27, INK)
-    c.rect(78, 6, 114, 26, INK); c.rect(79, 7, 113, 25, (246, 246, 236)); c.text("31-86", 96, 17.5, 9, (30, 96, 74), fit=30); c.rect(88, 9, 104, 11, (30, 96, 74), .8)
-    c.text("HORIZON", 96, 41.6, 6.4, (214, 218, 234), sx=1.5, fit=62)
-    c = cell("SPOILER", 192, 16, W)
-    c.rect(0, 12, 192, 16, (150, 146, 178)); c.rect(0, 11, 192, 12, (110, 106, 140))
-    c = cell("BADGE", 48, 16, (220, 224, 240), 0); c.text("GT", 14, 8, 11, (226, 230, 244), bold=.02); c.text("31", 35, 8, 11, (240, 52, 56), bold=.02)
-    c = cell("NOSE_COUPE", 192, 32, (22, 22, 38))  # slim rectangular lamps, narrow grille
-    for x0 in (3, 135):
-        c.rect(x0, 3, x0 + 54, 29, (130, 134, 160)); c.rect(x0 + 1.6, 4.6, x0 + 52.4, 27.4, (226, 236, 246))
-        for q in range(9):
-            c.rect(x0 + 4 + q * 5.6, 4.6, x0 + 4.7 + q * 5.6, 27.4, (164, 176, 204))
-        c.ell(x0 + 27, 16, 9, 9, (120, 130, 160)); c.ell(x0 + 27, 16, 7.4, 7.4, (255, 248, 214))
-    for q in range(4):
-        c.rect(60, 6 + q * 6, 132, 8 + q * 6, (74, 74, 106))
-    c.text("ANKI", 96, 16, 8, (220, 50, 54), sx=1.3)
-    c = cell("CHIN_COUPE", 192, 48, (40, 40, 50))
-    c.rect(0, 0, 192, 3, (96, 96, 112)); c.rect(0, 36, 192, 48, (28, 28, 38)); c.rect(0, 36, 192, 37.4, INK)
-    for x0 in (8, 152):
-        c.rect(x0, 6, x0 + 32, 15, INK); c.rect(x0 + 1.2, 7.2, x0 + 30.8, 13.8, (255, 140, 44))
-        c.rect(x0, 20, x0 + 32, 32, (12, 12, 20))
-    c.rect(52, 8, 140, 32, (12, 12, 20)); c.rect(52, 19, 140, 21.4, (40, 40, 50)); c.rect(76, 10, 116, 30, INK); c.rect(77, 11, 115, 29, (246, 246, 236))
-    c.text("31-86", 96, 21, 9.6, (30, 96, 74), fit=32); c.text("HORIZON AERO", 30, 42.4, 5.4, (226, 228, 240), fit=46)
     c = cell("REAR_POLICE", 160, 36, (26, 24, 44))
     for x0 in (6, 116):
         c.rect(x0, 6, x0 + 38, 30, INK); c.rect(x0 + 1.5, 7.5, x0 + 36.5, 28.5, (236, 40, 44)); c.rect(x0 + 1.5, 7.5, x0 + 36.5, 14, (255, 120, 96))
@@ -566,41 +561,13 @@ def cars():
         c.rect(x0, 5, x0 + 36, 25, (150, 152, 176)); c.rect(x0 + 1.5, 6.5, x0 + 34.5, 23.5, (255, 246, 206)); c.rect(x0 + 1.5, 16, x0 + 34.5, 23.5, (240, 214, 150))
     for k in range(5):
         c.rect(44, 6 + k * 4.4, 116, 7.6 + k * 4.4, (110, 110, 142))
-    for n, a, b in (("GLASS_REAR", (22, 28, 60), (64, 86, 138)), ("GLASS_SIDE", (20, 26, 56), (56, 78, 130))):
-        c = cell(n, 128, 48)
-        c.grad(0, 0, 128, 48, b, a, bands=4)
-        for x, w in ((26, 13), (46, 5), (96, 8)):  # anime reflections
-            c.poly([(x, 48), (x + w, 48), (x + w + 22, 0), (x + 22, 0)], (134, 170, 214), .75)
-        if n == "GLASS_REAR":
-            for x in (40, 88):  # headrests
-                c.ell(x, 40, 9, 11, (16, 16, 38)); c.rect(x - 14, 44, x + 14, 48, (16, 16, 38))
-            for k in range(5):
-                c.rect(4, 8 + k * 8, 124, 8.7 + k * 8, (150, 120, 120), .35)
-        c.frame(0, 0, 128, 48, 1.6, INK)
-    c = cell("BONNET", 96, 128, W)
-    L = (120, 114, 150)
-    c.rect(0, 0, 96, 1.5, L); c.line(12, 128, 18, 0, 1.4, L); c.line(84, 128, 78, 0, 1.4, L)
-    c.poly([(30, 128), (36, 20), (60, 20), (66, 128)], (226, 224, 240))
-    c = cell("ROOF", 64, 64, W)
-    c.frame(3, 3, 61, 61, 1.2, (150, 146, 176)); c.poly([(8, 60), (22, 60), (50, 4), (36, 4)], W)
-    for n, rim, spokes in (("WHEEL_SPORT", (232, 236, 246), 6), ("WHEEL_STEEL", (150, 154, 176), 8), ("WHEEL_TRUCK", (176, 178, 196), 10)):
+    for n, rim, spokes in (("WHEEL_STEEL", (150, 154, 176), 8), ("WHEEL_TRUCK", (176, 178, 196), 10)):
         c = cell(n, 64, 64, (30, 28, 46))
         c.ell(32, 32, 23, 23, INK); c.ell(32, 32, 21.6, 21.6, rim); c.ell(32, 32, 18.5, 18.5, (52, 50, 78))
         for k in range(spokes):
             a = 2 * math.pi * k / spokes
-            if spokes == 6 and k == 0:  # crossed-wire mesh
-                for q in range(16):
-                    b = 2 * math.pi * q / 16
-                    for d in (-.62, .62):
-                        c.line(32 + 5 * math.cos(b), 32 + 5 * math.sin(b), 32 + 19 * math.cos(b + d), 32 + 19 * math.sin(b + d), 1.35, rim)
-            if spokes == 6:
-                continue
-            if False:
-                c.line(32, 32, 32 + 20 * math.cos(a), 32 + 20 * math.sin(a), 8, rim, 1, 5); c.line(32, 32, 32 + 20 * math.cos(a + .1), 32 + 20 * math.sin(a + .1), 2, (150, 152, 180), 1)
-            else:
-                c.ell(32 + 13.5 * math.cos(a), 32 + 13.5 * math.sin(a), 3, 3, rim)
-        if spokes != 6:
-            c.ell(32, 32, 10.5, 10.5, rim)
+            c.ell(32 + 13.5 * math.cos(a), 32 + 13.5 * math.sin(a), 3, 3, rim)
+        c.ell(32, 32, 10.5, 10.5, rim)
         c.ell(32, 32, 5.5, 5.5, (90, 90, 120)); c.ell(32, 32, 3.6, 3.6, W)
     c = cell("TAXI", 48, 20, (255, 236, 170)); c.frame(0, 0, 48, 20, 1.5, INK); c.text("TAXI", 24, 10, 11, (150, 40, 40), fit=40, bold=.014)
     c = cell("COIN", 64, 64, (250, 190, 40))
@@ -805,6 +772,12 @@ def paint_matcap():
 def paint_all(gen):
     effects(); facades(); signs(); road_things(); liveries(); cars(); plants()
     save(os.path.join(gen, "atlas.png"), pack())
+    global CELLS
+    import paint_cars
+    CELLS = PAGES["cars"]
+    paint_cars.draw()
+    CELLS = PAGES["atlas"]
+    save(os.path.join(gen, "cars.png"), pack("cars"))
     save(os.path.join(gen, "sky.png"), paint_sky())
     save(os.path.join(gen, "road.png"), paint_road())
     save(os.path.join(gen, "matcap.png"), paint_matcap())
