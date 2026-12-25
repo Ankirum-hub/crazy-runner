@@ -3,8 +3,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#define STB_VORBIS_HEADER_ONLY
-#include "../third_party/stb_vorbis.c"
+#include <dirent.h>
+#include "song.h"
 
 #define TAU 6.2831853f
 #define MAX_STATION 8
@@ -16,7 +16,7 @@
 static float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
 
 /* ---- stations --------------------------------------------------------------------- */
-typedef struct { char file[32], title[44], artist[28]; } Clip;
+typedef struct { char file[32], title[60], artist[28]; } Clip;
 typedef struct { char name[24], freq[8]; Clip song[MAX_CLIP], host[MAX_CLIP]; int songs, hosts; } Station;
 static Station *stations;
 static int n_station;
@@ -53,15 +53,81 @@ static void load_stations(void) {
     fclose(f);
 }
 
+/* ---- "my music": the player's own files, in a folder and its sub-folders ---------------- */
+#define MAX_MINE 1000
+static char **mine;            /* paths below my_dir */
+static int n_mine, mine_at, my_station = -1; /* mine_at: next one of the shuffled list */
+static char my_dir[64];
+static Clip my_clip[2];        /* two, so that the one on screen is never the one being written */
+static u32 radio_rng = 1;
+
+static void scan(const char *sub, int depth) {
+    char path[600];
+    snprintf(path, sizeof path, "%s%s%s", my_dir, *sub ? "/" : "", sub);
+    DIR *d = opendir(path);
+    if (!d) return;
+    for (struct dirent *e; n_mine < MAX_MINE && (e = readdir(d));) {
+        if (e->d_name[0] == '.' || strlen(sub) + strlen(e->d_name) > 300) continue; /* also skips the "._" files of a Mac */
+        snprintf(path, sizeof path, "%s%s%s", sub, *sub ? "/" : "", e->d_name);
+        if (song_supported(e->d_name)) {
+            if ((mine[n_mine] = malloc(strlen(path) + 1))) strcpy(mine[n_mine++], path);
+        } else if (depth < 3 && !strchr(e->d_name, '.')) scan(path, depth + 1);
+        else if (depth < 3) { /* a folder may have a dot in its name */
+            char full[700];
+            snprintf(full, sizeof full, "%s/%s", my_dir, path);
+            DIR *t = opendir(full);
+            if (t) { closedir(t); scan(path, depth + 1); }
+        }
+    }
+    closedir(d);
+}
+static void shuffle_mine(void) {
+    const char *last = n_mine ? mine[n_mine - 1] : NULL;
+    for (int i = n_mine - 1; i > 0; i--) {
+        int k = rng_int(&radio_rng, i + 1);
+        char *t = mine[i]; mine[i] = mine[k]; mine[k] = t;
+    }
+    if (n_mine > 1 && mine[0] == last) { char *t = mine[0]; mine[0] = mine[n_mine - 1]; mine[n_mine - 1] = t; }
+    mine_at = 0;
+}
+/* "03 - Beyonce - Halo.mp3" becomes "BEYONCE - HALO": the game's font only has capitals. */
+static void file_title(char *out, size_t size, const char *path, int number) {
+    static const char LATIN[65] = "AAAAAAACEEEEIIIIDNOOOOOXOUUUUYTSAAAAAAACEEEEIIIIDNOOOOO/OUUUUYTY";
+    const char *s = strrchr(path, '/'), *end = strrchr(path, '.');
+    s = s ? s + 1 : path;
+    const char *t = s;
+    while (*t >= '0' && *t <= '9') t++;
+    const char *sep = t + strspn(t, " "); /* a track number: "07 Song", "12. Song", "3 - Song", but not "99 Luftballons" */
+    if (t > s && t - s < 4 && (*sep == '.' || *sep == '-' || *sep == '_' || (*s == '0' && sep > t))) {
+        while (*t == ' ' || *t == '.' || *t == '-' || *t == '_') t++;
+        if (t < end) s = t;
+    }
+    size_t n = 0;
+    int letters = 0, lost = 0;
+    for (; s < end && n + 1 < size; s++) {
+        u8 c = (u8)*s;
+        if (c == 0xC3 && ((u8)s[1] & 0xC0) == 0x80) c = (u8)LATIN[(u8)*++s & 63];
+        else if (c == 0xCC || c == 0xCD) { s++; continue; } /* accent written on its own */
+        else if (c >= 0x80) { if (c >= 0xC0) lost++; continue; }
+        if (c >= 'a' && c <= 'z') c = (u8)(c - 32);
+        if (c == '_') c = ' ';
+        if (c < 32 || c > 90) c = c == '[' || c == '{' ? '(' : c == ']' || c == '}' ? ')' : ' ';
+        letters += c > ' ';
+        out[n++] = (char)c;
+    }
+    while (n && out[n - 1] == ' ') n--;
+    out[n] = 0;
+    if (letters < 2 || lost > letters) snprintf(out, size, "SONG %d", number); /* Japanese titles, for instance */
+}
+
 /* ---- radio: one thread writes the ring, another reads it --------------------------- */
 static s16 (*ring)[2];
 static volatile u32 ring_w, ring_r, ring_skip; /* sample counters; everything before ring_skip is dropped */
 static volatile int wanted = -1;               /* station asked for by the game thread */
 static int playing = -2;                       /* station the radio thread is on */
-static stb_vorbis *song;
+static Song *song;
 static bool host_next;
 static int last_song = -1, last_host = -1, failures;
-static u32 radio_rng = 1;
 /* what is on air, for the screen: the clip whose first sample is at now_at */
 static const Clip *volatile now_clip;
 static volatile bool now_host;
@@ -71,6 +137,24 @@ static int pick(int n, int last) {
     int k = rng_int(&radio_rng, n);
     return n > 1 && k == last ? (k + 1) % n : k;
 }
+static void on_air(const Clip *c, bool host) {
+    failures = song ? 0 : failures + 1;
+    if (!song) return;
+    now_clip = c; now_host = host; now_at = ring_w;
+    barrier();
+    now_id++;
+}
+static void next_mine(void) {
+    static int slot;
+    char path[700];
+    if (!n_mine) return;
+    if (mine_at >= n_mine) shuffle_mine();
+    const char *file = mine[mine_at++];
+    snprintf(path, sizeof path, "%s/%s", my_dir, file);
+    song = song_open(path, true);
+    if (song) file_title(my_clip[slot ^= 1].title, sizeof my_clip[0].title, file, mine_at);
+    on_air(&my_clip[slot], false);
+}
 static void next_clip(const Station *s) {
     bool host = (host_next && s->hosts) || !s->songs;
     int *last = host ? &last_host : &last_song;
@@ -79,19 +163,14 @@ static void next_clip(const Station *s) {
     const Clip *c = host ? &s->host[k] : &s->song[k];
     char path[112];
     snprintf(path, sizeof path, "%s/%s", dir, c->file);
-    song = stb_vorbis_open_filename(path, NULL, NULL);
-    if (song && stb_vorbis_get_info(song).sample_rate != AUDIO_RATE) { stb_vorbis_close(song); song = NULL; }
+    song = song_open(path, false);
     host_next = !host;
-    failures = song ? 0 : failures + 1;
-    if (!song) return;
-    now_clip = c; now_host = host; now_at = ring_w;
-    barrier();
-    now_id++;
+    on_air(c, host);
 }
 bool audio_decode(void) {
     int st = wanted;
     if (st != playing) {
-        if (song) stb_vorbis_close(song);
+        song_close(song);
         song = NULL;
         playing = st;
         host_next = true; /* a station greets whoever tunes in */
@@ -101,12 +180,15 @@ bool audio_decode(void) {
         ring_skip = ring_w;
         barrier();
     }
-    if (st < 0 || failures > 8) return false;
-    if (!song) { next_clip(&stations[st]); return song != NULL; }
+    if (st < 0 || failures >= (st == my_station ? n_mine : 8)) return false;
+    if (!song) {
+        if (st == my_station) next_mine(); else next_clip(&stations[st]);
+        return song != NULL;
+    }
     if (RING - (ring_w - ring_r) < BLOCK) return false;
     u32 at = ring_w & (RING - 1), room = RING - at;
-    int n = stb_vorbis_get_samples_short_interleaved(song, 2, ring[at], (int)(room < BLOCK ? room : BLOCK) * 2);
-    if (n <= 0) { stb_vorbis_close(song); song = NULL; return true; }
+    int n = song_read(song, ring + at, (int)(room < BLOCK ? room : BLOCK));
+    if (n <= 0) { song_close(song); song = NULL; return true; }
     barrier();
     ring_w += (u32)n;
     return true;
@@ -331,16 +413,19 @@ void audio_hud(RadioHud *h, float dt) {
         shown = now_id; clip = now_clip; host = now_host;
     }
     if (st < 0) { snprintf(h->station, sizeof h->station, "RADIO OFF"); h->popup = popup; return; }
-    snprintf(h->station, sizeof h->station, "%s %s", stations[st].name, stations[st].freq);
+    snprintf(h->station, sizeof h->station, "%s%s%s", stations[st].name, stations[st].freq[0] ? " " : "", stations[st].freq);
     const Clip *c = clip;
-    if (!c) snprintf(h->line, sizeof h->line, "TUNING...");
+    if (st == my_station) {
+        if (!n_mine) snprintf(h->line, sizeof h->line, "COPY MP3 FILES TO /3DS/CRAZYRUNNER/MUSIC");
+        else snprintf(h->line, sizeof h->line, "%s", c ? c->title : failures >= n_mine ? "NO SONG COULD BE READ" : "TUNING...");
+    } else if (!c) snprintf(h->line, sizeof h->line, "TUNING...");
     else if (host) snprintf(h->line, sizeof h->line, "%s: %s", c->artist, c->title);
     else snprintf(h->line, sizeof h->line, "%s - %s", c->title, c->artist);
     h->popup = popup;
 }
 
 /* ---- life cycle ---------------------------------------------------------------------- */
-bool audio_init(const char *radio_dir, int station, u32 seed) {
+bool audio_init(const char *radio_dir, const char *music_dir, int station, u32 seed) {
     radio_rng = seed ? seed : 1;
     snprintf(dir, sizeof dir, "%s", radio_dir);
     stations = calloc(MAX_STATION, sizeof *stations);
@@ -353,14 +438,23 @@ bool audio_init(const char *radio_dir, int station, u32 seed) {
     }
     make_waves();
     load_stations();
+    if (music_dir && n_station < MAX_STATION && (mine = calloc(MAX_MINE, sizeof *mine))) {
+        snprintf(my_dir, sizeof my_dir, "%s", music_dir);
+        scan("", 0);
+        shuffle_mine();
+        my_station = n_station++;
+        snprintf(stations[my_station].name, sizeof stations[0].name, "MY MUSIC");
+    }
     wanted = station >= n_station ? 0 : station;
     if (!n_station) wanted = -1;
     popup = 3.5f;
     return true;
 }
 void audio_exit(void) {
-    if (song) stb_vorbis_close(song);
+    song_close(song);
     song = NULL;
+    for (int i = 0; i < n_mine; i++) free(mine[i]);
+    free(mine);
     for (int i = 0; i < S_COUNT; i++) free(fx[i]);
     free(ring); free(stations);
 }

@@ -65,12 +65,15 @@ void sound_init(const char *save_dir) {
     int station = 0;
     mkdir("sdmc:/3ds", 0777);
     mkdir(save_dir, 0777);
+    char music[64];
+    snprintf(music, sizeof music, "%s/music", save_dir); /* made here so that the player finds it */
+    mkdir(music, 0777);
     snprintf(save, sizeof save, "%s/radio.txt", save_dir);
     FILE *f = fopen(save, "r");
     if (f) { if (fscanf(f, "%d", &station) != 1) station = 0; fclose(f); }
     romfs = R_SUCCEEDED(romfsInit());
     dsp = R_SUCCEEDED(ndspInit()); /* fails when the console has no sdmc:/3ds/dspfirm.cdc */
-    if (!dsp || !audio_init("romfs:/radio", station, (u32)svcGetSystemTick())) return;
+    if (!dsp || !audio_init("romfs:/radio", music, station, (u32)svcGetSystemTick())) return;
     samples = linearAlloc(FRAMES * 4 * BUFFERS);
     if (!samples) return;
     memset(samples, 0, FRAMES * 4 * BUFFERS);

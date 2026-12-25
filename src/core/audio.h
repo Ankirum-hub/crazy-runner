@@ -11,7 +11,8 @@
 #define AUDIO_RATE 32000
 typedef struct { char station[40], line[72]; float popup; } RadioHud; /* popup: seconds left to show it big */
 
-bool audio_init(const char *radio_dir, int station, u32 seed); /* false: not enough memory */
+/* music_dir: the player's own songs, played by a last station "MY MUSIC"; may be NULL */
+bool audio_init(const char *radio_dir, const char *music_dir, int station, u32 seed); /* false: not enough memory */
 void audio_exit(void);                  /* once both threads have stopped */
 void audio_step(const Game *g);
 void audio_tune(int step);              /* -1 or +1; "off" sits between the last station and the first */

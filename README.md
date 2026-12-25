@@ -28,9 +28,9 @@ l'écran titre pour quitter.
 - **Pick-up** : aplatis-toi pour passer dessous.
 - **Convoi** : après une rampe, les toits de camions se suivent en quinconce. Change de toit par le côté ou
   saute les trous ; la troisième voie reste toujours libre au sol.
+- **Radio** : trois stations et leurs animateurs japonais, une station « MY MUSIC » pour tes propres morceaux, et la position « off ». La station choisie est gardée.
 - **Bonus** : le jet fait voler la voiture 7 s, l'aimant au bout d'un bras articulé sur le toit attire les
   pièces 10 s, le turbo va 1,4 fois plus vite et triple le score 6 s, avec une vie supplémentaire qui sert au prochain choc de face.
-- **Radio** : trois stations et leurs animateurs japonais, plus la position « off ». La station choisie est gardée.
 - **Police** : un premier frottement l'attire ; un second dans les 7 secondes et tu es arrêté. Un choc de
   face termine la partie.
 
@@ -68,6 +68,10 @@ Pour ajouter un morceau : copier le fichier (wav, flac, ogg ou mp3) dans un doss
 ligne sous sa station dans `tools/radio/stations.txt`, puis lancer `.\build.ps1 radio`. Les phrases des animateurs
 sont dans `tools/radio/hosts.txt` ; les refaire demande [VOICEVOX CORE](https://github.com/VOICEVOX/voicevox_core)
 (variable `VOICEVOX`). Les bruitages sont calculés par le jeu, sans fichier. Sources et licences : [CREDITS.md](CREDITS.md).
+
+**Ta propre musique sur la console** : copier des fichiers mp3, ogg ou flac dans `/3ds/CrazyRunner/music` sur la carte SD
+(les sous-dossiers marchent aussi), puis relancer le jeu. La station « MY MUSIC » les joue dans le désordre et règle leur
+volume. Ces fichiers restent sur la carte : ils ne vont ni dans le dépôt ni dans le jeu publié. Les m4a ne sont pas lus.
 
 Sur la console, le son demande le fichier `/3ds/dspfirm.cdc`. S'il manque, le jeu affiche « NO SOUND » : ouvrir le menu
 Rosalina (L + bas + SELECT), puis « Miscellaneous options », puis « Dump DSP firmware ».
