@@ -68,7 +68,7 @@ static inline int view_page(const Mesh *m) { return m->page == 0 ? TEX_ATLAS : m
 typedef struct { s16 x, y, w, h; u8 r, g, b, a; } Rect;
 
 #define MAX_ITEM 320
-#define MAX_RECT 2600
+#define MAX_RECT 3400
 #define MAX_DYN 16100
 #define NEAR_Z 0.6f
 #define FAR_Z 1200.0f
@@ -86,6 +86,7 @@ typedef struct {
     float fog_near, fog_far;
     int place;                /* PlaceId in sight: chooses TEX_SKY + place and TEX_PLACE + place */
     float focus;              /* FOCUS while driving, nearer when the camera stands close to something */
+    int hidden;               /* rows at the foot of the picture that need not be drawn, the panel covers them */
     Vtx *dyn;                 /* MAX_DYN vertices, supplied by the platform; triangles, no culling */
     int n[L_COUNT];           /* vertices used in each layer, from LAYER_AT[layer] */
     Item item[MAX_ITEM];
@@ -101,6 +102,9 @@ extern RadioHud view_radio;   /* filled by the platform; nothing is shown while 
 
 /* start_label: what to press, e.g. "START" on 3DS, "ENTER" on Windows */
 void view_build(const Game *g, RenderList *rl, const char *start_label);
+/* the 3D picture under the bottom panel, 320 x 240: the chosen car and Hinata while the title screen shows, otherwise nothing
+ * (n_item 0). rl needs its own dyn. The platform draws it for one eye. */
+void view_build_low(const Game *g, RenderList *rl);
 /* one model alone, for checking its shape; angle in degrees, 0 = from behind */
 void view_model(RenderList *rl, int mesh, float angle, float height);
 #endif

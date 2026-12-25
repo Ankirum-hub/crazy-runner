@@ -1050,9 +1050,8 @@ static void build_top(const Game *g, const char *label) {
         text("RUNNER", TOP_W / 2 + 14, 82, 7, CENTER, true, PINK);
         snprintf(s, sizeof s, "PRESS %s TO START", label);
         if (!blink) text(s, TOP_W / 2, 186, 2, CENTER, false, WHITE);
-        build_paints(208);
-        if (!blink || g->state_time > 6) text("X: GARAGE", 10, 8, 1, LEFT, false, YELLOW);
         snprintf(s, sizeof s, "COINS %d", garage.coins); text(s, TOP_W - 10, 18, 1, RIGHT, false, YELLOW);
+        if (garage.wrenches > 0) { snprintf(s, sizeof s, "WRENCHES %d", garage.wrenches); text(s, TOP_W - 10, 28, 1, RIGHT, false, WHITE); }
         if (g->best > 0) { snprintf(s, sizeof s, "BEST %d", g->best); text(s, TOP_W - 10, 8, 1, RIGHT, false, CYAN); }
         return;
     }
@@ -1121,10 +1120,45 @@ static void build_top(const Game *g, const char *label) {
         }
     }
 }
+/* over the picture of view_build_low: change the car, its colour and its livery, or go to the garage */
+#define HOME_FOOT (GB_HOME_PAINT_Y - 6) /* from this row down the panel hides the picture */
+static void build_home(const char *label) {
+    static const Rgb OFF = { 82, 66, 120 }, FOOT = { 36, 28, 58 };
+    static const char *const WHAT[4] = { "LIVERY", "GARAGE", "HINATA", "DRIVE" };
+    const char *const KEY[4] = { "Y", "X", "", label };
+    const Car *c = &CARS[garage.car];
+    char s[64];
+    rect(0, 0, BOT_W, 26, INK, 170);
+    snprintf(s, sizeof s, "%s %s", c->brand, c->model);
+    text(s, BOT_W / 2, 8, 2, CENTER, true, YELLOW);
+    for (int k = 0; k < 2; k++) {
+        int x = k ? BOT_W - GB_ARROW_W + 6 : 0;
+        rect(x, GB_HOME_ARROW_Y, GB_ARROW_W - 6, GB_ARROW_H, INK, 130);
+        text(k ? ">" : "<", x + (GB_ARROW_W - 6) / 2, GB_HOME_ARROW_Y + 18, 3, CENTER, false, CYAN);
+    }
+    rect(0, HOME_FOOT, BOT_W, BOT_H - HOME_FOOT, FOOT, 255);
+    bool team = livery_is_team(garage.livery[garage.car]);
+    if (team) glyphs("TEAM COLOURS", (BOT_W - text_w("TEAM COLOURS", 2)) / 2, GB_HOME_PAINT_Y + 3, 2, false, CYAN);
+    for (int k = 0; k < PAINT_COUNT && !team; k++) {
+        int x = GB_PAINT_X + k * GB_PAINT_STEP;
+        if (k == garage.paint[garage.car]) rect(x - 2, GB_HOME_PAINT_Y - 2, GB_PAINT_SIZE + 4, GB_PAINT_SIZE + 4, WHITE, 255);
+        rect(x, GB_HOME_PAINT_Y, GB_PAINT_SIZE, GB_PAINT_SIZE, INK, 255);
+        rect(x + 1, GB_HOME_PAINT_Y + 1, GB_PAINT_SIZE - 2, GB_PAINT_SIZE - 2, PAINTS[k].c, 255);
+    }
+    for (int k = 0; k < 4; k++) {
+        int x = k * 80 + 1;
+        Rgb col = k == 3 ? YELLOW : k == 0 && garage.livery[garage.car] ? PINK : k ? CYAN : OFF, ink = k || garage.livery[garage.car] ? INK : WHITE;
+        rect(x, GB_HOME_Y, GB_HOME_W, GB_HOME_H, INK, 255); rect(x + 2, GB_HOME_Y + 2, GB_HOME_W - 4, GB_HOME_H - 4, col, 255);
+        glyphs(KEY[k], x + 5, GB_HOME_Y + 4, 1, false, ink);
+        glyphs(WHAT[k], x + (GB_HOME_W - text_w(WHAT[k], 2)) / 2, GB_HOME_Y + 13, 2, false, ink);
+    }
+    if (view_debug[0]) text(view_debug, 10, 28, 1, LEFT, false, YELLOW);
+}
 static void build_bottom(const Game *g, const char *label) {
     static const Rgb PANEL = { 36, 28, 58 }, HEAD = { 58, 42, 92 }, OFF = { 62, 52, 88 }, RULE = { 82, 66, 120 }, BLUE = { 40, 90, 240 };
     char s[48];
     panel = out->bottom; panel_n = &out->n_bottom;
+    if (g->state == ST_TITLE) { build_home(label); return; }
     rect(0, 0, BOT_W, BOT_H, PANEL, 255);
     rect(0, 0, BOT_W, 26, HEAD, 255);
     rect(0, 26, BOT_W, 2, PINK, 255);
@@ -1165,7 +1199,7 @@ static void build_bottom(const Game *g, const char *label) {
         bool odd = (int)(g->state_time * 6) & 1;
         rect(odd ? 0 : 160, 224, 160, 16, odd ? RED : BLUE, 255);
     }
-    if (g->state == ST_TITLE || (g->state == ST_DEAD && g->state_time > 1)) button(GB_OPEN_X, GB_OPEN_Y, GB_OPEN_W, GB_OPEN_H, "X GARAGE", YELLOW, INK);
+    if (g->state == ST_DEAD && g->state_time > 1) button(GB_OPEN_X, GB_OPEN_Y, GB_OPEN_W, GB_OPEN_H, "X GARAGE", YELLOW, INK);
 }
 
 /* ---- garage ----------------------------------------------------------------------------------- */
@@ -1181,12 +1215,13 @@ static void open_stage(void) {
     while (is_park(k * 6) || is_park(k * 6 + 22)) k++;
     stage.dist = (float)k * LAMP_GAP - 5; /* a street lamp 5 m ahead */
 }
-static void build_garage(const Game *g) {
+/* t: since this car is shown; clock: for Hinata */
+static void build_garage(float t, float clock) {
     static const float GIRL_AT[2] = { -2.6f, 1.40f }; /* closer than the car, so that her face can be read */
     static const Rgb SHADE = { 12, 10, 28 }, TAIL = { 255, 44, 40 }, RING = { 90, 190, 255 };
     int id = garage.shown;
     const CarLook *k = &CAR_LOOK[id];
-    float t = g->state_time - garage.shown_at, hop = expf(-5 * t);
+    float hop = expf(-5 * t);
     float yaw = 3.1415927f - 0.65f + 0.45f * t, squash = 0.22f * hop * cosf(15 * t); /* arrives with a bounce, seen from the front */
     Pose p = { yaw, 0, 0, 1 + 0.5f * squash, 1 - squash, 1 + 0.3f * squash };
     layer = L_BEAM;
@@ -1207,7 +1242,7 @@ static void build_garage(const Game *g) {
         glow(e, 0.30f, TAIL, (int)(150 * cosf(yaw)));
     }
     shadow(GIRL_AT[0], GIRL_AT[1], 0.012f, 0.12f, 0.10f, SHADE);
-    add_girl(GIRL_AT[0], GIRL_AT[1], 0, 3.1415927f + 0.30f, g->state_time); /* the driver, facing the camera */
+    add_girl(GIRL_AT[0], GIRL_AT[1], 0, 3.1415927f + 0.30f, clock); /* the driver, facing the camera */
 }
 /* The wardrobe: Hinata alone under the lamp. She faces the camera, then turns round once to show the back. */
 static void build_wardrobe(const Game *g) {
@@ -1218,6 +1253,53 @@ static void build_wardrobe(const Game *g) {
     lay(-1.1f, 1.1f, -1.1f, 1.1f, 0.012f, UV(POOL), RING, 100, 2); /* flat on the road: the 3DS draws it over her shoes otherwise */
     shadow(0, 0, 0.008f, 0.05f, 0.02f, SHADE);
     add_girl(0, 0, 0, 3.1415927f + 0.22f + 6.2831853f * k, g->state_time);
+}
+/* The workshop behind the car on the title screen. Few, large surfaces: the console draws it on top of the road of the
+ * demo, which costs almost all it can do (see tests/gpu_cost.c, CR_TITLE). */
+static void slab(float x0, float y0, float x1, float y1, float z, Rgb foot, Rgb top) {
+    const float a[3] = { x0, y0, z }, b[3] = { x1, y0, z }, c[3] = { x1, y1, z }, d[3] = { x0, y1, z };
+    quad2(a, b, c, d, foot, top);
+}
+static void poster(float x0, float y0, float x1, float y1, float z, Uv t, Rgb k) {
+    const float a[3] = { x0, y0, z }, b[3] = { x1, y0, z }, c[3] = { x1, y1, z }, d[3] = { x0, y1, z };
+    pic(a, b, c, d, t, k, k, 255);
+}
+static void build_workshop(void) {
+    static const Rgb FLOOR0 = { 104, 98, 128 }, FLOOR1 = { 60, 54, 88 }, WALL0 = { 92, 82, 128 }, WALL1 = { 56, 48, 94 }, BASE0 = { 40, 58, 92 }, BASE1 = { 52, 76, 112 },
+                     DARK = { 24, 20, 44 }, TUBE = { 226, 244, 255 }, CEIL = { 26, 22, 50 }, RED0 = { 150, 30, 48 }, RED1 = { 214, 52, 66 }, STEEL = { 170, 172, 196 },
+                     W = { 235, 232, 245 }, MARK = { 226, 178, 52 }, BLUE = { 150, 200, 255 };
+    const float X = 5.0f, Z = 3.4f, H = 3.7f, N = -5.8f; /* half width, back wall, ceiling, near end */
+    layer = L_WORLD;
+    const float f[4][3] = { { -X, 0, N }, { X, 0, N }, { X, 0, Z }, { -X, 0, Z } }, c[4][3] = { { -X, H, N }, { X, H, N }, { X, H, Z }, { -X, H, Z } };
+    quad2(f[0], f[1], f[2], f[3], FLOOR0, FLOOR1);
+    quad2(c[0], c[1], c[2], c[3], CEIL, CEIL);
+    slab(-X, 0, X, 1.0f, Z, BASE0, BASE1);
+    slab(-X, 1.0f, X, 1.08f, Z, W, W);
+    slab(-X, 1.08f, X, H, Z, WALL0, WALL1);
+    for (int k = -1; k < 2; k += 2) { /* side walls */
+        const float x = X * (float)k, a[3] = { x, 0, N }, b[3] = { x, 0, Z }, d[3] = { x, 1.0f, N }, e[3] = { x, 1.0f, Z }, g[3] = { x, H, N }, h[3] = { x, H, Z };
+        quad2(a, b, e, d, BASE0, BASE0); quad2(d, e, h, g, WALL1, WALL1);
+    }
+    poster(-2.9f, 0.02f, 1.3f, 2.75f, Z - 0.05f, UV(BOXROOF), (Rgb){ 176, 172, 214 }); /* the roller door behind the car */
+    slab(-3.1f, 2.75f, 1.5f, 3.0f, Z - 0.06f, DARK, DARK);
+    poster(1.9f, 1.55f, 3.9f, 2.55f, Z - 0.04f, UV(AD_B), W);
+    poster(-4.75f, 1.5f, -3.35f, 2.2f, Z - 0.04f, UV(AD_A), W);
+    /* tool cabinet with its drawers, boxes, spare wheels */
+    slab(2.0f, 0.08f, 3.3f, 1.25f, Z - 0.5f, RED0, RED1);
+    for (int k = 0; k < 4; k++) slab(2.12f, 0.30f + 0.25f * (float)k, 3.18f, 0.35f + 0.25f * (float)k, Z - 0.52f, STEEL, STEEL);
+    slab(1.95f, 1.25f, 3.35f, 1.31f, Z - 0.52f, DARK, STEEL);
+    poster(3.6f, 0, 4.4f, 0.8f, Z - 0.6f, UV(CRATE), W); poster(3.75f, 0.8f, 4.45f, 1.5f, Z - 0.6f, UV(CRATE), W);
+    /* yellow lines round the place of the car */
+    for (int k = 0; k < 2; k++) {
+        const float x = k ? 1.0f : -3.0f, a[3] = { x, 0.012f, -3.4f }, b[3] = { x + 0.10f, 0.012f, -3.4f }, d[3] = { x + 0.10f, 0.012f, 2.6f }, e[3] = { x, 0.012f, 2.6f };
+        quad(a, b, d, e, MARK);
+    }
+    for (int k = 0; k < 2; k++) { /* neon tubes */
+        const float x = k ? 1.0f : -3.2f, a[3] = { x, H - 0.1f, 0.4f }, b[3] = { x + 1.9f, H - 0.1f, 0.4f }, d[3] = { x + 1.9f, H - 0.1f, 0.7f }, e[3] = { x, H - 0.1f, 0.7f };
+        quad(a, b, d, e, TUBE);
+        const float g[3] = { x + 0.95f, H - 0.15f, 0.5f };
+        layer = L_GLOW; sprite(g, 1.6f, 0.5f, 0, UV(GLOW), BLUE, 120); layer = L_WORLD;
+    }
 }
 static void garage_camera(void) {
     if (garage.wardrobe) {
@@ -1234,11 +1316,11 @@ static void build_garage_top(const Game *g, const char *label) {
     char s[64];
     const Car *c = &CARS[garage.shown];
     const Outfit *w = garage.wardrobe ? &OUTFITS[garage.tried] : NULL;
-    bool mine = w ? garage_has_outfit(garage.tried) : garage_owns(garage.shown);
-    int price = w ? w->price : c->price;
+    bool tools = garage.tools, mine = tools ? false : w ? garage_has_outfit(garage.tried) : garage_owns(garage.shown);
+    int price = tools ? WRENCH_PRICE : w ? w->price : c->price;
     panel = out->top; panel_n = &out->n_top;
     rect(0, 0, TOP_W, 43, INK, 170);
-    if (w) snprintf(s, sizeof s, "%s", w->name);
+    if (w || tools) snprintf(s, sizeof s, "%s", tools ? "REPAIR WRENCH" : w->name);
     else snprintf(s, sizeof s, "%s %s", c->brand, c->model);
     bool wide = text_w(s, 3) > 290; /* a long name would run into the coins */
     text(s, 8, wide ? 12 : 9, wide ? 2 : 3, LEFT, true, YELLOW);
@@ -1250,7 +1332,7 @@ static void build_garage_top(const Game *g, const char *label) {
     text(s, TOP_W - 8, 26, 2, RIGHT, true, YELLOW);
     coin_icon(TOP_W - 8 - text_w(s, 2) - 17, 26);
     rect(0, TOP_H - 14, TOP_W, 14, INK, 170);
-    snprintf(s, sizeof s, w ? "< > OUTFIT   A WEAR   X CARS   %s DRIVE" : "< > CAR   UP DOWN COLOUR   Y LIVERY   X HINATA   %s DRIVE", label);
+    snprintf(s, sizeof s, tools ? "A BUY   X CARS   B BACK   %s DRIVE" : w ? "< > OUTFIT   A WEAR   X TOOLS   %s DRIVE" : "< > CAR   UP DOWN COLOUR   Y LIVERY   X HINATA   %s DRIVE", label);
     text(s, TOP_W / 2, TOP_H - 10, 1, CENTER, false, WHITE);
     build_radio_popup(50);
     GarageNote n = garage_note(g);
@@ -1267,8 +1349,52 @@ static void garage_title(const char *what, const char *other, int at, int of) { 
     rect(0, 26, BOT_W, 2, PINK, 255);
     text(what, 10, 6, 2, LEFT, true, WHITE);
     button(GB_SWAP_X, 2, GB_SWAP_W, GB_SWAP_H - 4, other, CYAN, INK);
+    if (!of) return;
     snprintf(s, sizeof s, "%d/%d", at, of);
     text(s, BOT_W - 10, 6, 2, RIGHT, false, CYAN);
+}
+static void wrench(int x, int y, int k) { /* 16 x 16 squares of k pixels */
+    static const char *const P[16] = {
+        ".........####...", "........####....", "........###.....", "........###...#.", "........####.##.", "........######..", ".......######...", "......#####.....",
+        ".....#####......", "...######.......", "..######........", ".##.####........", ".#...###........", ".....###........", "....####........", "...####........." };
+    static const Rgb STEEL = { 196, 202, 224 }, LIGHT = { 240, 244, 255 };
+    for (int pass = 0; pass < 2; pass++)
+        for (int r = 0; r < 16; r++)
+            for (int a = 0, b; a < 16; a = b + 1) {
+                while (a < 16 && P[r][a] != '#') a++;
+                for (b = a; b < 16 && P[r][b] == '#'; b++) { }
+                if (a >= 16) break;
+                if (!pass) { rect(x + a * k - 3, y + r * k - 3, (b - a) * k + 6, k + 6, INK, 255); continue; }
+                rect(x + a * k, y + r * k, (b - a) * k, k, STEEL, 255);
+                rect(x + a * k, y + r * k, k, k, LIGHT, 255);
+            }
+}
+static void build_tools_bottom(const Game *g) {
+    static const Rgb PANEL = { 36, 28, 58 }, OFF = { 62, 52, 88 };
+    char s[64];
+    bool sure = garage_note(g) == NOTE_SURE, full = garage.wrenches >= WRENCH_MAX, dim = full || garage.coins < WRENCH_PRICE;
+    panel = out->bottom; panel_n = &out->n_bottom;
+    rect(0, 0, BOT_W, BOT_H, PANEL, 255);
+    garage_title("TOOLS", "X CARS", 0, 0);
+    wrench(14, 38, 5);
+    text("YOU HAVE", 116, 42, 2, LEFT, false, WHITE);
+    snprintf(s, sizeof s, "%d", garage.wrenches); text(s, 226, 36, 4, LEFT, true, YELLOW);
+    glyphs("AFTER A CRASH, A WRENCH REPAIRS", 116, 82, 1, false, CYAN); /* small texts without shadow: MAX_RECT */
+    glyphs("YOUR CAR AND THE RUN GOES ON.", 116, 95, 1, false, CYAN);
+    for (int k = 0; k < LETTERS_LEN; k++) { /* what the road has given so far */
+        const char one[2] = { LETTERS[k], 0 };
+        bool have = g->word_done || k < garage.letters;
+        rect(44 + k * 40, 130, 32, 28, INK, 255); rect(46 + k * 40, 132, 28, 24, have ? YELLOW : OFF, 255);
+        glyphs(one, 53 + k * 40, 134, 3, false, have ? INK : PANEL);
+    }
+    const char *const FIND = g->word_done ? "TODAY'S WORD IS DONE, MORE LETTERS TOMORROW" : "ONE FREE A DAY: FIND THE LETTERS ON THE ROAD";
+    glyphs(FIND, (BOT_W - text_w(FIND, 1)) / 2, 165, 1, false, WHITE);
+    snprintf(s, sizeof s, "OR SCORE %d IN ALL YOUR RUNS (%d)", garage_next_milestone(), garage.total);
+    glyphs(s, (BOT_W - text_w(s, 1)) / 2, 180, 1, false, WHITE);
+    if (view_debug[0]) text(view_debug, 50, 28, 1, LEFT, false, YELLOW);
+    button(GB_BACK_X, GB_BUTTON_Y, GB_BACK_W, GB_BUTTON_H, "B BACK", OFF, WHITE);
+    snprintf(s, sizeof s, full ? "BOX IS FULL" : sure ? "A YES, BUY IT" : "A BUY %d", WRENCH_PRICE);
+    button(GB_OK_X, GB_BUTTON_Y, GB_OK_W, GB_BUTTON_H, s, dim ? OFF : sure ? PINK : YELLOW, dim ? WHITE : INK);
 }
 static void build_wardrobe_bottom(const Game *g) {
     static const Rgb PANEL = { 36, 28, 58 }, HEAD = { 58, 42, 92 }, OFF = { 62, 52, 88 };
@@ -1277,7 +1403,7 @@ static void build_wardrobe_bottom(const Game *g) {
     bool mine = garage_has_outfit(o), sure = garage_note(g) == NOTE_SURE, rich = garage.coins >= OUTFITS[o].price;
     panel = out->bottom; panel_n = &out->n_bottom;
     rect(0, 0, BOT_W, BOT_H, PANEL, 255);
-    garage_title("HINATA", "X CARS", o + 1, OUTFIT_COUNT);
+    garage_title("HINATA", "X TOOLS", o + 1, OUTFIT_COUNT);
     for (int i = 0; i < OUTFIT_COUNT; i++) {
         int x = GB_WEAR_X + i % 2 * GB_WEAR_STEP_X, y = GB_WEAR_Y + i / 2 * GB_WEAR_STEP_Y;
         bool have = garage_has_outfit(i);
@@ -1378,9 +1504,9 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
         garage_camera();
         build_sky(&stage);
         build_road(&stage, b);
-        if (garage.wardrobe) build_wardrobe(g); else build_garage(g);
+        if (garage.wardrobe) build_wardrobe(g); else build_garage(g->state_time - garage.shown_at, g->state_time);
         build_garage_top(g, start_label);
-        if (garage.wardrobe) build_wardrobe_bottom(g); else build_garage_bottom(g);
+        if (garage.wardrobe) build_wardrobe_bottom(g); else if (garage.tools) build_tools_bottom(g); else build_garage_bottom(g);
         return;
     }
     drive_dist = g->dist;
@@ -1394,6 +1520,32 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
     build_weather(g);
     build_top(g, start_label);
     build_bottom(g, start_label);
+}
+
+void view_build_low(const Game *g, RenderList *rl) {
+    static float clock, since, last;
+    static int car = -1;
+    float d = g->state_time - last; /* the clock of the game starts again with every demo, this one does not */
+    last = g->state_time;
+    memset(rl->n, 0, sizeof rl->n);
+    rl->n_item = rl->n_top = rl->n_bottom = 0;
+    if (g->state != ST_TITLE) { car = -1; return; }
+    if (d > 0 && d < 0.5f) clock += d;
+    if (car != garage.car) { car = garage.car; since = clock; }
+    static const Biome INDOORS = { .amb = { 0.98f, 0.98f, 1.06f } }; /* even light of the neon tubes */
+    bio = &INDOORS;
+    out = rl;
+    rl->focus = FOCUS;
+    rl->fog = TOKYO_NIGHT.fog; rl->clear = (Rgb){ 24, 20, 44 }; rl->fog_near = 45; rl->fog_far = 236;
+    open_stage(); /* a flat road, for the places of the car and of Hinata */
+    drive_dist = 0;
+    rl->hidden = BOT_H - HOME_FOOT;
+    build_nodes(&stage);
+    static const float EYE[3] = { 0.15f, 1.55f, -6.4f }, TO[3] = { 0.15f, 0.35f, 0 };
+    look_at(EYE, TO);
+    build_workshop();
+    garage.shown = garage.car;
+    build_garage(clock - since, clock);
 }
 
 void view_model(RenderList *rl, int mesh, float angle, float height) {
