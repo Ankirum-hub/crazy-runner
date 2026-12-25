@@ -955,6 +955,7 @@ static void build_top(const Game *g, const char *label) {
         snprintf(s, sizeof s, "PRESS %s TO START", label);
         if (!blink) text(s, TOP_W / 2, 186, 2, CENTER, false, WHITE);
         snprintf(s, sizeof s, "COINS %d", garage.coins); text(s, TOP_W - 10, 18, 1, RIGHT, false, YELLOW);
+        if (garage.wrenches > 0) { snprintf(s, sizeof s, "WRENCHES %d", garage.wrenches); text(s, TOP_W - 10, 28, 1, RIGHT, false, WHITE); }
         if (g->best > 0) { snprintf(s, sizeof s, "BEST %d", g->best); text(s, TOP_W - 10, 8, 1, RIGHT, false, CYAN); }
         return;
     }
@@ -1194,11 +1195,11 @@ static void build_garage_top(const Game *g, const char *label) {
     char s[64];
     const Car *c = &CARS[garage.shown];
     const Outfit *w = garage.wardrobe ? &OUTFITS[garage.tried] : NULL;
-    bool mine = w ? garage_has_outfit(garage.tried) : garage_owns(garage.shown);
-    int price = w ? w->price : c->price;
+    bool tools = garage.tools, mine = tools ? false : w ? garage_has_outfit(garage.tried) : garage_owns(garage.shown);
+    int price = tools ? WRENCH_PRICE : w ? w->price : c->price;
     panel = out->top; panel_n = &out->n_top;
     rect(0, 0, TOP_W, 43, INK, 170);
-    if (w) snprintf(s, sizeof s, "%s", w->name);
+    if (w || tools) snprintf(s, sizeof s, "%s", tools ? "REPAIR WRENCH" : w->name);
     else snprintf(s, sizeof s, "%s %s", c->brand, c->model);
     bool wide = text_w(s, 3) > 290; /* a long name would run into the coins */
     text(s, 8, wide ? 12 : 9, wide ? 2 : 3, LEFT, true, YELLOW);
@@ -1210,7 +1211,7 @@ static void build_garage_top(const Game *g, const char *label) {
     text(s, TOP_W - 8, 26, 2, RIGHT, true, YELLOW);
     coin_icon(TOP_W - 8 - text_w(s, 2) - 17, 26);
     rect(0, TOP_H - 14, TOP_W, 14, INK, 170);
-    snprintf(s, sizeof s, w ? "< > OUTFIT   A WEAR   X CARS   %s DRIVE" : "< > CAR   UP DOWN COLOUR   Y LIVERY   X HINATA   %s DRIVE", label);
+    snprintf(s, sizeof s, tools ? "A BUY   X CARS   B BACK   %s DRIVE" : w ? "< > OUTFIT   A WEAR   X TOOLS   %s DRIVE" : "< > CAR   UP DOWN COLOUR   Y LIVERY   X HINATA   %s DRIVE", label);
     text(s, TOP_W / 2, TOP_H - 10, 1, CENTER, false, WHITE);
     GarageNote n = garage_note(g);
     if (n == NOTE_NONE) return;
@@ -1226,8 +1227,52 @@ static void garage_title(const char *what, const char *other, int at, int of) { 
     rect(0, 26, BOT_W, 2, PINK, 255);
     text(what, 10, 6, 2, LEFT, true, WHITE);
     button(GB_SWAP_X, 2, GB_SWAP_W, GB_SWAP_H - 4, other, CYAN, INK);
+    if (!of) return;
     snprintf(s, sizeof s, "%d/%d", at, of);
     text(s, BOT_W - 10, 6, 2, RIGHT, false, CYAN);
+}
+static void wrench(int x, int y, int k) { /* 16 x 16 squares of k pixels */
+    static const char *const P[16] = {
+        ".........####...", "........####....", "........###.....", "........###...#.", "........####.##.", "........######..", ".......######...", "......#####.....",
+        ".....#####......", "...######.......", "..######........", ".##.####........", ".#...###........", ".....###........", "....####........", "...####........." };
+    static const Rgb STEEL = { 196, 202, 224 }, LIGHT = { 240, 244, 255 };
+    for (int pass = 0; pass < 2; pass++)
+        for (int r = 0; r < 16; r++)
+            for (int a = 0, b; a < 16; a = b + 1) {
+                while (a < 16 && P[r][a] != '#') a++;
+                for (b = a; b < 16 && P[r][b] == '#'; b++) { }
+                if (a >= 16) break;
+                if (!pass) { rect(x + a * k - 3, y + r * k - 3, (b - a) * k + 6, k + 6, INK, 255); continue; }
+                rect(x + a * k, y + r * k, (b - a) * k, k, STEEL, 255);
+                rect(x + a * k, y + r * k, k, k, LIGHT, 255);
+            }
+}
+static void build_tools_bottom(const Game *g) {
+    static const Rgb PANEL = { 36, 28, 58 }, OFF = { 62, 52, 88 };
+    char s[64];
+    bool sure = garage_note(g) == NOTE_SURE, full = garage.wrenches >= WRENCH_MAX, dim = full || garage.coins < WRENCH_PRICE;
+    panel = out->bottom; panel_n = &out->n_bottom;
+    rect(0, 0, BOT_W, BOT_H, PANEL, 255);
+    garage_title("TOOLS", "X CARS", 0, 0);
+    wrench(14, 38, 5);
+    text("YOU HAVE", 116, 42, 2, LEFT, false, WHITE);
+    snprintf(s, sizeof s, "%d", garage.wrenches); text(s, 226, 36, 4, LEFT, true, YELLOW);
+    text("AFTER A CRASH, A WRENCH REPAIRS", 116, 76, 1, LEFT, false, CYAN);
+    text("YOUR CAR AND THE RUN GOES ON.", 116, 88, 1, LEFT, false, CYAN);
+    text("TWO WAYS TO WIN ONE:", 116, 106, 1, LEFT, false, WHITE);
+    for (int k = 0; k < LETTERS_LEN; k++) { /* what the road has given so far */
+        const char one[2] = { LETTERS[k], 0 };
+        bool have = k < garage.letters;
+        rect(44 + k * 40, 130, 32, 28, INK, 255); rect(46 + k * 40, 132, 28, 24, have ? YELLOW : OFF, 255);
+        glyphs(one, 53 + k * 40, 134, 3, false, have ? INK : PANEL);
+    }
+    text("FIND THE LETTERS ON THE ROAD", BOT_W / 2, 163, 1, CENTER, false, WHITE);
+    snprintf(s, sizeof s, "OR REACH %d POINTS IN ALL, YOU HAVE %d", garage_next_milestone(), garage.total);
+    text(s, BOT_W / 2, 180, 1, CENTER, false, WHITE);
+    if (view_debug[0]) text(view_debug, 50, 28, 1, LEFT, false, YELLOW);
+    button(GB_BACK_X, GB_BUTTON_Y, GB_BACK_W, GB_BUTTON_H, "B BACK", OFF, WHITE);
+    snprintf(s, sizeof s, full ? "BOX IS FULL" : sure ? "A YES, BUY IT" : "A BUY %d", WRENCH_PRICE);
+    button(GB_OK_X, GB_BUTTON_Y, GB_OK_W, GB_BUTTON_H, s, dim ? OFF : sure ? PINK : YELLOW, dim ? WHITE : INK);
 }
 static void build_wardrobe_bottom(const Game *g) {
     static const Rgb PANEL = { 36, 28, 58 }, HEAD = { 58, 42, 92 }, OFF = { 62, 52, 88 };
@@ -1236,7 +1281,7 @@ static void build_wardrobe_bottom(const Game *g) {
     bool mine = garage_has_outfit(o), sure = garage_note(g) == NOTE_SURE, rich = garage.coins >= OUTFITS[o].price;
     panel = out->bottom; panel_n = &out->n_bottom;
     rect(0, 0, BOT_W, BOT_H, PANEL, 255);
-    garage_title("HINATA", "X CARS", o + 1, OUTFIT_COUNT);
+    garage_title("HINATA", "X TOOLS", o + 1, OUTFIT_COUNT);
     for (int i = 0; i < OUTFIT_COUNT; i++) {
         int x = GB_WEAR_X + i % 2 * GB_WEAR_STEP_X, y = GB_WEAR_Y + i / 2 * GB_WEAR_STEP_Y;
         bool have = garage_has_outfit(i);
@@ -1310,7 +1355,7 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
         build_road(&stage, b);
         if (garage.wardrobe) build_wardrobe(g); else build_garage(g->state_time - garage.shown_at, g->state_time);
         build_garage_top(g, start_label);
-        if (garage.wardrobe) build_wardrobe_bottom(g); else build_garage_bottom(g);
+        if (garage.wardrobe) build_wardrobe_bottom(g); else if (garage.tools) build_tools_bottom(g); else build_garage_bottom(g);
         return;
     }
     drive_dist = g->dist;

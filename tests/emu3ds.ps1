@@ -1,4 +1,4 @@
-# Runs the 3DS self-test build in Azahar and turns the dumped screens into build\3ds_*.png. -Test 1: the bot drives, 2: the garage, 3: the wardrobe, 4: the title
+# Runs the 3DS self-test build in Azahar and turns the dumped screens into build\3ds_*.png. -Test 1: the bot drives, 2: the garage, 3: the wardrobe, 4: the title, 5: the wrenches
 param([int]$Test = 1)
 $root = Split-Path $PSScriptRoot -Parent
 $az = if ($env:AZAHAR) { $env:AZAHAR } else { "$env:USERPROFILE\CrazyRunnerTools\azahar\azahar-windows-msvc-2127.1.1" }

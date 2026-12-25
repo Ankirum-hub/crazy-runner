@@ -282,6 +282,13 @@ static void play(int id, float rate, float vol) {
     queue_w++;
 }
 
+/* loud moments (her voice over a crash) are rounded off instead of cut */
+static float soft(float v) {
+    float a = fabsf(v) - 24000;
+    if (a <= 0) return v;
+    a = 24000 + a / (1 + a / 8700);
+    return v < 0 ? -a : a;
+}
 #define MIX_MAX 1024
 void audio_mix(s16 *stereo, int frames) {
     static s16 hinata[MIX_MAX];
@@ -362,8 +369,8 @@ void audio_mix(s16 *stereo, int frames) {
             v->pos += v->rate;
             if (v->pos >= (float)v->len) v->s = NULL;
         }
-        stereo[i * 2] = (s16)clampf(l + m, -32767, 32767);
-        stereo[i * 2 + 1] = (s16)clampf(rr + m, -32767, 32767);
+        stereo[i * 2] = (s16)soft(l + m);
+        stereo[i * 2 + 1] = (s16)soft(rr + m);
     }
     barrier();
     ring_r = rd;

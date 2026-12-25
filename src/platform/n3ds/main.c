@@ -291,6 +291,10 @@ static bool garage_input(u32 kd) {
         garage_done(garage_act(&game, a));
         return a != GA_NONE || (kd & KEY_TOUCH);
     }
+    if (game.state == ST_DEAD && ((kd & KEY_Y) || ((kd & KEY_TOUCH) && garage_touch_repair(&game, t.px, t.py)))) {
+        if (garage_repair(&game)) garage_done(GR_SAVE);
+        return true;
+    }
     if (game.state != ST_GARAGE) {
         if (!(kd & KEY_X) && !((kd & KEY_TOUCH) && garage_touch_open(&game, t.px, t.py))) return false;
         if (!garage_open(&game)) return false;
@@ -407,7 +411,7 @@ int main(void) {
     bool stats = false;
     float fps = 60, gpu = 0;
     game_init(&game, (u32)svcGetSystemTick(), saved);
-    game.car = garage.car;
+    game.car = garage.car; game.letters = garage.letters;
     sound_init(SAVE_DIR);
     boot_step(ok ? "sound" : "FAILED: memory");
     int sent = 0;
@@ -433,12 +437,15 @@ int main(void) {
         in.steer = in.steer < -1 ? -1 : in.steer > 1 ? 1 : in.steer;
         in.jump = (kd & (KEY_A | KEY_DUP)) != 0;
         in.duck = (kh & (KEY_B | KEY_DDOWN)) != 0 || c.dy < -110;
-        in.start = (kd & (KEY_START | KEY_TOUCH)) != 0;
+        in.start = (kd & (game.state == ST_DEAD && game.can_repair ? KEY_START : KEY_START | KEY_TOUCH)) != 0; /* a touch beside REPAIR does nothing */
 
 #ifdef CR_SELFTEST
         static int frames;
 #if CR_SELFTEST == 3 /* the wardrobe */
         if (frames == 0) { garage.coins = 1234; garage_open(&game); garage_act(&game, GA_SWAP); garage_act(&game, GA_RIGHT); garage_act(&game, GA_OK); }
+        if (++frames > 200) {
+#elif CR_SELFTEST == 5 /* the wrenches */
+        if (frames == 0) { garage.coins = 6543; garage.letters = 3; garage.total = 48210; garage_open(&game); garage_act(&game, GA_SWAP); garage_act(&game, GA_SWAP); for (int i = 0; i < 3; i++) garage_act(&game, GA_OK); }
         if (++frames > 200) {
 #elif CR_SELFTEST == 4 /* the title screen, with a car and its livery on the bottom screen */
         if (frames == 0) { garage.owned |= 1u << CAR_HORIZON33; garage_act(&game, GA_LEFT); garage_act(&game, GA_LIVERY); }

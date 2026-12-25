@@ -84,6 +84,10 @@ static bool garage_input(void) {
         garage_done(garage_act(&game, a));
         return a != GA_NONE;
     }
+    if (game.state == ST_DEAD && hit['R']) {
+        if (garage_repair(&game)) garage_done(GR_SAVE);
+        return true;
+    }
     if (game.state != ST_GARAGE) {
         if (!hit['G'] || !garage_open(&game)) return false;
         garage_done(GR_SAVE);
@@ -532,7 +536,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     int saved = load_best();
     for (int i = 0; i < CAR_COUNT; i++) view_mesh_vertices(M_CAR + i, mesh_v[M_CAR + i]);
     game_init(&game, GetTickCount(), saved);
-    game.car = garage.car;
+    game.car = garage.car; game.letters = garage.letters;
     LARGE_INTEGER freq, last, now;
     QueryPerformanceFrequency(&freq); QueryPerformanceCounter(&last);
     double acc = 0;
