@@ -25,7 +25,9 @@ const Paint PAINTS[PAINT_COUNT] = { /* invented names */
     { "CANARY YELLOW", { 246, 200, 30 } }, { "GUN GREY", { 84, 86, 94 } }, { "SUNRISE YELLOW", { 250, 184, 24 } },
 };
 
-const Livery LIVERIES[LIVERY_COUNT] = { /* invented characters, drawn by tools/liveries */
-    { "", "NO LIVERY", "" }, { "kurumi", "KURUMI", "TWIN TURBO" }, { "koharu", "KOHARU", "SIDE DRIFT" },
-    { "shiori", "SHIORI", "COLD START" }, { "lune", "LUNE", "NIGHT WITCH" }, { "momoka", "MOMOKA", "FULL SERVICE" },
+const Livery LIVERIES[LIVERY_COUNT] = { /* invented characters and brands, drawn by tools/liveries */
+    { "", "NO LIVERY", "", { 0 } }, { "kurumi", "KURUMI", "TWIN TURBO", { 0 } }, { "koharu", "KOHARU", "SIDE DRIFT", { 0 } },
+    { "shiori", "SHIORI", "COLD START", { 0 } }, { "lune", "LUNE", "NIGHT WITCH", { 0 } }, { "momoka", "MOMOKA", "FULL SERVICE", { 0 } },
+    { "karusonic", "KARUSONIC", "COOL AIR", { 12, 92, 196 } }, { "maruboro", "MARUBORO", "RAMEN", { 216, 32, 44 } },
 };
+bool livery_is_team(int livery) { Rgb c = LIVERIES[livery].team; return c.r || c.g || c.b; }
