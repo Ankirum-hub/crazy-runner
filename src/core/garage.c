@@ -130,8 +130,32 @@ static int wardrobe_act(Game *g, int action) {
         return 0;
     }
 }
+/* The title screen shows the chosen car on the bottom screen: what belongs to the player changes there at once. */
+static int title_act(Game *g, int action) {
+    int c = garage.car, n = c, dir = action == GA_LEFT ? CAR_COUNT - 1 : 1;
+    switch (action) {
+    case GA_NONE: return 0;
+    case GA_LEFT: case GA_RIGHT:
+        do n = (n + dir) % CAR_COUNT; while (!garage_owns(n));
+        if (n == c) { garage_open(g); garage_act(g, action); return GR_SAVE; } /* only one car: the garage shows the others */
+        garage.car = garage.shown = g->car = n;
+        g->ui_events |= EV_FLAT;
+        return GR_SAVE;
+    case GA_LIVERY: garage.livery[c] = (u8)((garage.livery[c] + 1) % LIVERY_COUNT); g->ui_events |= EV_FLAT; return GR_SAVE;
+    case GA_OPEN: garage_open(g); return GR_SAVE;
+    case GA_SWAP: garage_open(g); garage_act(g, GA_SWAP); return GR_SAVE;
+    case GA_DRIVE: game_start(g, rng_next(&g->rng), false); return 0;
+    case GA_PAINT_PREV: garage.paint[c] = (u8)((garage.paint[c] + PAINT_COUNT - 1) % PAINT_COUNT); return GR_REPAINT | GR_SAVE;
+    case GA_PAINT_NEXT: garage.paint[c] = (u8)((garage.paint[c] + 1) % PAINT_COUNT); return GR_REPAINT | GR_SAVE;
+    default:
+        if (action < GA_PAINT || action >= GA_PAINT + PAINT_COUNT) return 0;
+        garage.paint[c] = (u8)(action - GA_PAINT);
+        return GR_REPAINT | GR_SAVE;
+    }
+}
 int garage_act(Game *g, int action) {
     int c = garage.shown;
+    if (g->state == ST_TITLE) return title_act(g, action);
     if (g->state != ST_GARAGE) return 0;
     if (action != GA_NONE && action != GA_OK && garage.note == NOTE_SURE) garage.note = NOTE_NONE; /* no accidental purchase */
     if (garage.wardrobe && action != GA_DRIVE) return wardrobe_act(g, action);
@@ -171,7 +195,7 @@ int garage_act(Game *g, int action) {
     }
 }
 int garage_paint_step(const Game *g, int dir) {
-    if (g->state != ST_TITLE && g->state != ST_PAUSE) return 0;
+    if (g->state != ST_PAUSE) return 0;
     u8 *p = &garage.paint[garage.car];
     *p = (u8)((*p + (dir > 0 ? 1 : PAINT_COUNT - 1)) % PAINT_COUNT);
     return GR_REPAINT | GR_SAVE;
@@ -193,4 +217,12 @@ int garage_touch(int x, int y) {
     if (in(x, y, GB_BACK_X, GB_BUTTON_Y, GB_BACK_W, GB_BUTTON_H)) return GA_BACK;
     return GA_NONE;
 }
-bool garage_touch_open(const Game *g, int x, int y) { return may_open(g) && in(x, y, GB_OPEN_X, GB_OPEN_Y, GB_OPEN_W, GB_OPEN_H); }
+int garage_touch_title(int x, int y) {
+    static const int HOME[4] = { GA_LIVERY, GA_OPEN, GA_SWAP, GA_DRIVE };
+    if (in(x, y, 0, GB_HOME_ARROW_Y, GB_ARROW_W, GB_ARROW_H)) return GA_LEFT;
+    if (in(x, y, 320 - GB_ARROW_W, GB_HOME_ARROW_Y, GB_ARROW_W, GB_ARROW_H)) return GA_RIGHT;
+    if (in(x, y, GB_PAINT_X, GB_HOME_PAINT_Y - 4, GB_PAINT_STEP * PAINT_COUNT, GB_PAINT_SIZE + 8)) return GA_PAINT + (x - GB_PAINT_X) / GB_PAINT_STEP;
+    if (in(x, y, 0, GB_HOME_Y, 320, 240 - GB_HOME_Y)) return HOME[x / 80];
+    return GA_NONE;
+}
+bool garage_touch_open(const Game *g, int x, int y) { return g->state == ST_DEAD && may_open(g) && in(x, y, GB_OPEN_X, GB_OPEN_Y, GB_OPEN_W, GB_OPEN_H); }

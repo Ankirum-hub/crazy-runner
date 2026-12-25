@@ -17,7 +17,8 @@ de vingt véhicules, des pièces et la police.
 | S'aplatir | Bas, S ou Ctrl | B ou Bas | B ou Bas |
 | Démarrer, pause | Entrée | Start | START ou écran tactile |
 | Changer de radio | | | L et R |
-| Couleur de la voiture (écran titre et pause) | Gauche et Droite | | Gauche et Droite |
+| Écran titre : voiture, couleur, livrée | Gauche/Droite, Haut/Bas, Y | | les mêmes, ou écran tactile |
+| Couleur de la voiture (pause) | Gauche et Droite | | Gauche et Droite |
 | Garage (écran titre et fin de partie) | G | | X ou écran tactile |
 
 Windows : F11 pour le plein écran. 3DS : SELECT affiche les images par seconde et la charge ; L+R sur
@@ -40,6 +41,9 @@ l'écran titre pour quitter.
   face termine la partie.
 
 ## Garage
+
+Dès le lancement, l'écran du bas montre la voiture choisie et Hinata dans leur atelier (`view_build_low`) : on y change de voiture
+parmi celles déjà achetées, de couleur et de livrée. Avec une seule voiture, les flèches ouvrent le garage sur les suivantes.
 
 ![Garage](docs/preview/garage.png)
 

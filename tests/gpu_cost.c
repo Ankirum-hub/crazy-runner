@@ -1,6 +1,7 @@
 /* What one eye of one picture costs the 3DS graphics chip: vertices, triangles, pixels. No emulator reproduces
  * the console's real speed, so this counts the work instead. Usage: build\gpu_cost.exe [details]
- * In the environment: CR_LIVERY=1 the car wears a livery, CR_CAR and CR_OUTFIT choose the car and Hinata's clothes. */
+ * In the environment: CR_LIVERY=1 the car wears a livery, CR_CAR and CR_OUTFIT choose the car and Hinata's clothes,
+ * CR_TITLE=1 counts the title screen instead of a run, CR_TITLE=2 its bottom screen, which is drawn once in two pictures. */
 #include "../src/core/view.h"
 #include <math.h>
 #include <stdio.h>
@@ -10,6 +11,8 @@ static RenderList rl;
 static Vtx dyn[MAX_DYN], *mv[M_COUNT];
 static Game g;
 static float zb[240][400];
+static int wide = 400;
+static bool title_low;
 typedef struct { double vert, miss, tri, pix, shown, draw; } Cost;
 static Cost by_layer[L_COUNT], by_mesh[M_COUNT], by_ink[M_COUNT];
 
@@ -26,12 +29,12 @@ static void raster(float p[3][3], bool cull, bool write, Cost *c) {
         if (ia != ib) { float t = (NEAR_Z - a[2]) / (b[2] - a[2]); for (int k = 0; k < 3; k++) q[n][k] = a[k] + (b[k] - a[k]) * t; n++; }
     }
     float f = 120 / tanf(FOV_Y / 2), s[4][3];
-    for (int i = 0; i < n; i++) { s[i][0] = 200 + q[i][0] / q[i][2] * f; s[i][1] = 120 - q[i][1] / q[i][2] * f; s[i][2] = 1 / q[i][2]; }
+    for (int i = 0; i < n; i++) { s[i][0] = (float)wide / 2 + q[i][0] / q[i][2] * f; s[i][1] = 120 - q[i][1] / q[i][2] * f; s[i][2] = 1 / q[i][2]; }
     for (int i = 1; i + 1 < n; i++) {
         float *A = s[0], *B = s[i], *C = s[i + 1], area = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]);
         if (area == 0 || (cull && area > 0)) continue;
-        int x0 = (int)fmaxf(0, floorf(fminf(A[0], fminf(B[0], C[0])))), x1 = (int)fminf(399, ceilf(fmaxf(A[0], fmaxf(B[0], C[0]))));
-        int y0 = (int)fmaxf(0, floorf(fminf(A[1], fminf(B[1], C[1])))), y1 = (int)fminf(239, ceilf(fmaxf(A[1], fmaxf(B[1], C[1]))));
+        int x0 = (int)fmaxf(0, floorf(fminf(A[0], fminf(B[0], C[0])))), x1 = (int)fminf((float)wide - 1, ceilf(fmaxf(A[0], fmaxf(B[0], C[0]))));
+        int y0 = (int)fmaxf(0, floorf(fminf(A[1], fminf(B[1], C[1])))), y1 = (int)fminf(239 - (float)(title_low ? rl.hidden : 0), ceilf(fmaxf(A[1], fmaxf(B[1], C[1]))));
         for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
             float X = (float)x + .5f, Y = (float)y + .5f;
             float w0 = ((B[0] - X) * (C[1] - Y) - (B[1] - Y) * (C[0] - X)) / area, w1 = ((C[0] - X) * (A[1] - Y) - (C[1] - Y) * (A[0] - X)) / area, w2 = 1 - w0 - w1;
@@ -83,6 +86,8 @@ static void line(const char *n, const Cost *c, double k) {
 int main(int argc, char **argv) {
     (void)argv;
     if (getenv("CR_LIVERY")) garage.livery[0] = view_livery_loaded = atoi(getenv("CR_LIVERY"));
+    int title = getenv("CR_TITLE") ? atoi(getenv("CR_TITLE")) : 0;
+    if (title == 2) { wide = 320; title_low = true; }
     int frames = 0; double worst_v = 0, worst_p = 0;
     for (int i = 0; i < M_COUNT; i++) mv[i] = malloc(sizeof(Vtx) * (size_t)view_mesh(i)->nv), view_mesh_vertices(i, mv[i]);
     rl.dyn = dyn;
@@ -90,11 +95,14 @@ int main(int argc, char **argv) {
         game_init(&g, seed, 0);
         if (getenv("CR_CAR")) g.car = atoi(getenv("CR_CAR")) % CAR_COUNT;
         if (getenv("CR_OUTFIT")) garage.outfit = atoi(getenv("CR_OUTFIT")) % OUTFIT_COUNT;
-        game_start(&g, seed, false);
-        for (int t = 0; t < 7200 && g.state == ST_PLAY; t++) {
-            Input in; bot_drive(&g, &in); game_step(&g, &in);
+        garage.car = g.car;
+        game_start(&g, seed, title > 0);
+        for (int t = 0; t < 7200 && g.state == (title ? ST_TITLE : ST_PLAY); t++) {
+            Input in = { 0 }; if (!title) bot_drive(&g, &in);
+            game_step(&g, &in);
+            if (title == 2) view_build_low(&g, &rl);
             if (t % 150) continue;
-            view_build(&g, &rl, "START");
+            if (title != 2) view_build(&g, &rl, "START");
             memset(zb, 0, sizeof zb);
             Cost before = { 0 }, after = { 0 };
             for (int l = 0; l < L_COUNT; l++) before.miss += by_layer[l].miss, before.pix += by_layer[l].pix;

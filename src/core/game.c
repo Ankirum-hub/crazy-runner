@@ -508,10 +508,11 @@ void game_step(Game *g, const Input *in) {
     switch (g->state) {
     case ST_TITLE:
         if (in->start || in->jump) { game_start(g, rng_next(&g->rng), false); return; }
+        u32 ui = g->events;
         bot_drive(g, &bot);
         step_play(g, &bot);
         if (g->state == ST_DEAD) game_start(g, rng_next(&g->rng), true);
-        g->events = 0; /* silent */
+        g->events = ui; /* the demo is silent, the menu is not */
         break;
     case ST_PLAY:
         if (in->start) { g->state = ST_PAUSE; return; }

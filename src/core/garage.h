@@ -31,13 +31,13 @@ int garage_outfit(void);      /* what to draw her in: tried on in the wardrobe, 
 
 bool garage_bank(Game *g);    /* puts the coins of the run in the savings, once; true if there was something to save */
 
-typedef enum { GA_NONE, GA_LEFT, GA_RIGHT, GA_PAINT_PREV, GA_PAINT_NEXT, GA_OK, GA_BACK, GA_DRIVE, GA_LIVERY, GA_SWAP /* cars or wardrobe */,
+typedef enum { GA_NONE, GA_LEFT, GA_RIGHT, GA_PAINT_PREV, GA_PAINT_NEXT, GA_OK, GA_BACK, GA_DRIVE, GA_LIVERY, GA_SWAP /* cars or wardrobe */, GA_OPEN /* title: the garage */,
                GA_PAINT = 100, GA_OUTFIT = 200 } GarageAction; /* GA_PAINT + n: that paint, GA_OUTFIT + n: that outfit */
 enum { GR_REPAINT = 1, GR_SAVE = 2 }; /* what the platform has to do: copy the shown car's vertices again, save */
 bool garage_open(Game *g);    /* from the title or after a run */
-int garage_act(Game *g, int action);
+int garage_act(Game *g, int action);  /* in the garage and on the title screen, where only cars already bought are offered */
 GarageNote garage_note(const Game *g); /* what to tell the player now */
-int garage_paint_step(const Game *g, int dir); /* on the title screen and in the pause */
+int garage_paint_step(const Game *g, int dir); /* in the pause */
 
 /* the bottom screen of the garage, for drawing and for touching */
 #define GB_ARROW_W 44
@@ -66,10 +66,16 @@ int garage_paint_step(const Game *g, int dir); /* on the title screen and in the
 #define GB_BACK_W 84
 #define GB_BUTTON_Y 200
 #define GB_BUTTON_H 32
-#define GB_OPEN_X 80          /* GARAGE button on the title and after a run */
+#define GB_HOME_Y 206         /* title screen: four buttons in a row, under the paints */
+#define GB_HOME_W 78
+#define GB_HOME_H 32
+#define GB_HOME_PAINT_Y 178
+#define GB_HOME_ARROW_Y 62
+#define GB_OPEN_X 80          /* GARAGE button after a run */
 #define GB_OPEN_Y 214
 #define GB_OPEN_W 160
 #define GB_OPEN_H 24
 int garage_touch(int x, int y);           /* an action */
+int garage_touch_title(int x, int y);     /* the same on the title screen */
 bool garage_touch_open(const Game *g, int x, int y);
 #endif

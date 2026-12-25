@@ -1,6 +1,7 @@
 /* Nintendo 3DS layer: citro3d, stereoscopic top screen, dashboard on the bottom screen.
  * Controls: circle pad or d-pad, A jump, B or down flatten, START or touch pause.
- * L and R change the radio station. Left and right choose the paint on the title screen and in the pause.
+ * L and R change the radio station. Left and right choose the paint in the pause.
+ * On the title screen the bottom screen shows the car: left and right change it, up and down its paint, Y its livery.
  * X opens the garage from the title screen or after a run; see garage_input.
  * SELECT shows frame rate and CPU/GPU load; on the title screen L+R quits. */
 #include <3ds.h>
@@ -37,7 +38,8 @@ static DVLB_s *program_file[P_COUNT];
 static int u_mvp, u_fogrow, u_light, u_nx, u_ny, u_inkp;
 static C3D_Tex tex[TEX_COUNT + 1]; /* one more: a new livery loads while the GPU may still read the old one */
 static struct { Vtx *v; u16 *i; int ni, no, tex; } gpu_mesh[M_COUNT];
-static RenderList rl;
+static RenderList rl, home; /* the top screen; the car on the bottom screen while the title shows */
+static const RenderList *scene; /* the one being drawn */
 static Game game;
 
 static void use_buffer(const Vtx *v) {
@@ -76,8 +78,8 @@ static void load_livery(void) {
 
 /* amount of fog = fogrow . position, with the row of the matrix that gives the distance ahead */
 static void set_fog(const C3D_Mtx *m) {
-    float k = 1.0f / (rl.fog_far - rl.fog_near);
-    if (m) uniform(u_fogrow, m->r[3].x * k, m->r[3].y * k, m->r[3].z * k, (m->r[3].w - rl.fog_near) * k);
+    float k = 1.0f / (scene->fog_far - scene->fog_near);
+    if (m) uniform(u_fogrow, m->r[3].x * k, m->r[3].y * k, m->r[3].z * k, (m->r[3].w - scene->fog_near) * k);
     else uniform(u_fogrow, 0, 0, 0, 0);
 }
 /* What the graphics chip does for a pixel; only what is needed, because each picture read costs time.
@@ -116,7 +118,7 @@ static void set_mode(Draw d) {
     if (solid) {
         e = C3D_GetTexEnv(n++);
         C3D_TexEnvInit(e);
-        C3D_TexEnvColor(e, (u32)rl.fog.b << 16 | (u32)rl.fog.g << 8 | rl.fog.r | 0xFF000000u);
+        C3D_TexEnvColor(e, (u32)scene->fog.b << 16 | (u32)scene->fog.g << 8 | scene->fog.r | 0xFF000000u);
         C3D_TexEnvSrc(e, C3D_RGB, GPU_CONSTANT, GPU_PREVIOUS, GPU_PRIMARY_COLOR);
         C3D_TexEnvOpRgb(e, GPU_TEVOP_RGB_SRC_COLOR, GPU_TEVOP_RGB_SRC_COLOR, GPU_TEVOP_RGB_SRC_ALPHA);
         C3D_TexEnvFunc(e, C3D_RGB, GPU_INTERPOLATE);
@@ -157,13 +159,13 @@ static bool upload(void) {
 }
 
 static void draw_layer(int l, const C3D_Mtx *pv) {
-    if (!rl.n[l]) return;
+    if (!scene->n[l]) return;
     bool solid = l <= L_WORLD;
     set_mode(solid ? D_SOLID : l == L_BEAM || l == L_GLOW ? D_LIGHT : D_CLEAR);
     set_fog(l == L_ROAD || l == L_WORLD ? pv : NULL);
     C3D_DepthTest(true, GPU_GEQUAL, solid ? GPU_WRITE_ALL : GPU_WRITE_COLOR);
     C3D_TexBind(0, &tex[l == L_SKY ? TEX_SKY : l == L_ROAD ? TEX_ROAD : TEX_ATLAS]);
-    C3D_DrawArrays(GPU_TRIANGLES, LAYER_AT[l], rl.n[l]);
+    C3D_DrawArrays(GPU_TRIANGLES, LAYER_AT[l], scene->n[l]);
 }
 static C3D_Mtx item_mvp[MAX_ITEM];
 static void set_matrix(const C3D_Mtx *m) {
@@ -177,8 +179,8 @@ static void draw_items(const C3D_Mtx *pv) {
     C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
     C3D_CullFace(GPU_CULL_BACK_CCW);
     set_mode(D_BODY);
-    for (int i = 0; i < rl.n_item; i++) {
-        const Item *it = &rl.item[i];
+    for (int i = 0; i < scene->n_item; i++) {
+        const Item *it = &scene->item[i];
         C3D_Mtx m = to_mtx(&it->m);
         Mtx_Multiply(&item_mvp[i], pv, &m);
         set_matrix(&item_mvp[i]);
@@ -191,8 +193,8 @@ static void draw_items(const C3D_Mtx *pv) {
         C3D_DrawElements(GPU_TRIANGLES, gpu_mesh[bound].ni, C3D_UNSIGNED_SHORT, gpu_mesh[bound].i);
     }
     set_mode(D_INK);
-    for (int i = 0; i < rl.n_item; i++) {
-        const Item *it = &rl.item[i];
+    for (int i = 0; i < scene->n_item; i++) {
+        const Item *it = &scene->item[i];
         if (it->outline <= 0 || !gpu_mesh[it->mesh].no) continue; /* never ask the GPU to draw nothing */
         set_matrix(&item_mvp[i]);
         uniform(u_inkp, it->outline / (127 * 62), 0, 0, 0);
@@ -202,18 +204,21 @@ static void draw_items(const C3D_Mtx *pv) {
     C3D_CullFace(GPU_CULL_NONE);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, u_mvp, pv);
 }
-static void draw_world(C3D_RenderTarget *t, float iod) {
-    C3D_Mtx proj, view = to_mtx(&rl.view), pv;
-    Mtx_PerspStereoTilt(&proj, FOV_Y, C3D_AspectRatioTop, NEAR_Z, FAR_Z, iod * rl.focus / FOCUS, rl.focus, true); /* so the far end keeps the same depth */
+static void draw_world(const RenderList *what, C3D_RenderTarget *t, float aspect, float iod) {
+    scene = what;
+    C3D_Mtx proj, view = to_mtx(&scene->view), pv;
+    Mtx_PerspStereoTilt(&proj, FOV_Y, aspect, NEAR_Z, FAR_Z, iod * scene->focus / FOCUS, scene->focus, true); /* so the far end keeps the same depth */
     Mtx_Multiply(&pv, &proj, &view);
-    C3D_RenderTargetClear(t, C3D_CLEAR_ALL, (u32)rl.clear.r << 24 | (u32)rl.clear.g << 16 | (u32)rl.clear.b << 8 | 0xFF, 0);
+    C3D_RenderTargetClear(t, C3D_CLEAR_ALL, (u32)scene->clear.r << 24 | (u32)scene->clear.g << 16 | (u32)scene->clear.b << 8 | 0xFF, 0);
     C3D_FrameDrawOn(t);
+    /* both screens are mounted on their side: the rows from the foot up are the x of the chip. FrameDrawOn ends a scissor. */
+    if (scene->hidden) C3D_SetScissor(GPU_SCISSOR_NORMAL, (u32)scene->hidden, 0, t->frameBuf.width, t->frameBuf.height);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, u_mvp, &pv);
     C3D_CullFace(GPU_CULL_NONE);
-    use_buffer(rl.dyn);
+    use_buffer(scene->dyn);
     /* solid things from front to back, so that hidden pixels are not written; see-through things after them */
     draw_items(&pv);
-    use_buffer(rl.dyn);
+    use_buffer(scene->dyn);
     draw_layer(L_WORLD, &pv);
     draw_layer(L_ROAD, &pv);
     draw_layer(L_SKY, &pv);
@@ -221,6 +226,7 @@ static void draw_world(C3D_RenderTarget *t, float iod) {
     draw_layer(L_BEAM, &pv);
     draw_layer(L_SMOKE, &pv);
     draw_layer(L_GLOW, &pv);
+    if (scene->hidden) C3D_SetScissor(GPU_SCISSOR_DISABLE, 0, 0, 0, 0);
 }
 
 /* rectangles become triangles once per frame, then both eyes reuse them */
@@ -276,6 +282,12 @@ static void garage_done(int todo) {
 static bool garage_input(u32 kd) {
     touchPosition t = { 0 };
     if (kd & KEY_TOUCH) hidTouchRead(&t);
+    if (game.state == ST_TITLE) { /* START and A are for the game */
+        int a = kd & KEY_LEFT ? GA_LEFT : kd & KEY_RIGHT ? GA_RIGHT : kd & KEY_UP ? GA_PAINT_PREV : kd & KEY_DOWN ? GA_PAINT_NEXT :
+                kd & KEY_Y ? GA_LIVERY : kd & KEY_X ? GA_OPEN : kd & KEY_TOUCH ? garage_touch_title(t.px, t.py) : GA_NONE;
+        garage_done(garage_act(&game, a));
+        return a != GA_NONE || (kd & KEY_TOUCH);
+    }
     if (game.state != ST_GARAGE) {
         if (!(kd & KEY_X) && !((kd & KEY_TOUCH) && garage_touch_open(&game, t.px, t.py))) return false;
         if (!garage_open(&game)) return false;
@@ -387,6 +399,8 @@ int main(void) {
         bottom[i] = linearAlloc(sizeof(Vtx) * MAX_RECT * 6);
         ok = ok && dyn[i] && top[i] && bottom[i];
     }
+    home.dyn = linearAlloc(sizeof(Vtx) * MAX_DYN);
+    ok = ok && home.dyn;
     bool stats = false;
     float fps = 60, gpu = 0;
     game_init(&game, (u32)svcGetSystemTick(), saved);
@@ -423,6 +437,11 @@ int main(void) {
 #if CR_SELFTEST == 3 /* the wardrobe */
         if (frames == 0) { garage.coins = 1234; garage_open(&game); garage_act(&game, GA_SWAP); garage_act(&game, GA_RIGHT); garage_act(&game, GA_OK); }
         if (++frames > 200) {
+#elif CR_SELFTEST == 4 /* the title screen, with a car and its livery on the bottom screen */
+        if (frames == 0) { garage.owned |= 1u << CAR_HORIZON33; garage_act(&game, GA_LEFT); garage_act(&game, GA_LIVERY); }
+        bot_drive(&game, &in);
+        in.start = in.jump = false;
+        if (++frames > 300) {
 #elif CR_SELFTEST == 2 /* the garage instead of the road */
         if (frames == 0) { garage.coins = 1234; garage_open(&game); garage_act(&game, GA_RIGHT); garage_act(&game, GA_RIGHT); garage_act(&game, GA_LIVERY); garage_act(&game, GA_OK); }
         if (frames == 250) garage_act(&game, GA_RIGHT); /* so that Hinata is saying a name when the picture is taken */
@@ -473,6 +492,7 @@ int main(void) {
         sound_hud(&view_radio, (float)steps * STEP);
         load_livery();
         view_build(&game, &rl, "START");
+        if (flip) view_build_low(&game, &home); /* one buffer is enough: it is drawn in every second picture only */
         int nt = rect_vertices(rl.top, rl.n_top, top[flip]), nb = rect_vertices(rl.bottom, rl.n_bottom, bottom[flip]);
 
         float slider = osGet3DSliderState(), iod = slider * 0.55f;
@@ -480,15 +500,18 @@ int main(void) {
         slider = 1; iod = 0.55f;
 #endif
         C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
-        draw_world(eye[0], -iod);
+        draw_world(&rl, eye[0], C3D_AspectRatioTop, -iod);
         draw_panel(top[flip], nt, TOP_W, TOP_H);
         if (slider > 0) {
-            draw_world(eye[1], iod);
+            draw_world(&rl, eye[1], C3D_AspectRatioTop, iod);
             draw_panel(top[flip], nt, TOP_W, TOP_H);
         }
         if (flip) { /* the dashboard is redrawn 30 times a second, the screen keeps the last one */
-            C3D_RenderTargetClear(low, C3D_CLEAR_ALL, 0x241C3AFF, 0);
-            C3D_FrameDrawOn(low);
+            if (home.n_item) draw_world(&home, low, C3D_AspectRatioBot, 0);
+            else {
+                C3D_RenderTargetClear(low, C3D_CLEAR_ALL, 0x241C3AFF, 0);
+                C3D_FrameDrawOn(low);
+            }
             draw_panel(bottom[flip], nb, BOT_W, BOT_H);
         }
         C3D_FrameEnd(0);
