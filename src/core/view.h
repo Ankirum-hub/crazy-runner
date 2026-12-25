@@ -91,7 +91,6 @@ typedef struct {
 extern const int LAYER_AT[L_COUNT + 1];
 extern const s16 VIEW_WHITE[2]; /* a plain white spot of the atlas */
 extern char view_debug[64]; /* shown on the bottom screen when not empty */
-extern int view_outfit;       /* tests: row of GIRL_LOOK; the wardrobe will choose it */
 extern RadioHud view_radio;   /* filled by the platform; nothing is shown while station is empty */
 
 /* start_label: what to press, e.g. "START" on 3DS, "ENTER" on Windows */

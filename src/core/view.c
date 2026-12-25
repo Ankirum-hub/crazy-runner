@@ -680,7 +680,7 @@ static void draw_gear(const Game *g, const Mat34 *m) {
 #define GIRL_INK 0.45f /* her outline is finer than that of the cars: she is small and her face must stay clear */
 /* her clothes: body and raised arm when she stands, body at the wheel; an empty row = the school uniform */
 typedef struct { u8 body, arm, seat, hat; } GirlLook; /* hat: worn on the head, 0 = none */
-static const GirlLook GIRL_LOOK[8] = {
+static const GirlLook GIRL_LOOK[OUTFIT_COUNT] = { /* in the order of OutfitId */
     { M_GIRL, M_GIRL_ARM, M_GIRL_SEAT, 0 }, { M_GIRL_OFFICE, M_GIRL_OFFICE_ARM, M_GIRL_OFFICE_SEAT, 0 },
     { M_GIRL_RACER, M_GIRL_RACER_ARM, M_GIRL_RACER_SEAT, 0 },
     { M_GIRL_MAID, M_GIRL_MAID_ARM, M_GIRL_MAID_SEAT, M_GIRL_MAID_HAT }, { M_GIRL_HAKAMA, M_GIRL_HAKAMA_ARM, M_GIRL_HAKAMA_SEAT, M_GIRL_HAKAMA_HAT },
@@ -688,8 +688,7 @@ static const GirlLook GIRL_LOOK[8] = {
     { M_GIRL_DESIGNER, M_GIRL_DESIGNER_ARM, M_GIRL_DESIGNER_SEAT, M_GIRL_DESIGNER_HAT },
     { M_GIRL_PRINCESS, M_GIRL_PRINCESS_ARM, M_GIRL_PRINCESS_SEAT, M_GIRL_PRINCESS_HAT },
 };
-int view_outfit;
-static const GirlLook *girl_look(void) { return &GIRL_LOOK[view_outfit > 0 && view_outfit < 8 && GIRL_LOOK[view_outfit].body ? view_outfit : 0]; }
+static const GirlLook *girl_look(void) { return &GIRL_LOOK[garage_outfit()]; }
 /* a part of her hung at (x, y, z) of its parent, turned by yaw, pitch and roll */
 static void add_limb(int mesh, const Mat34 *m, float s, float x, float y, float z, float yaw, float pitch, float roll) {
     Mat34 h = hinge(m, x, y, z, yaw, pitch), r = h;
@@ -1098,7 +1097,7 @@ static void build_wardrobe(const Game *g) {
 }
 static void garage_camera(void) {
     if (garage.wardrobe) {
-        const float eye[3] = { 0, 1.0f, -2.6f }, to[3] = { 0, 0.78f, 0 };
+        const float eye[3] = { 0, 1.15f, -2.6f }, to[3] = { 0, 0.93f, 0 }; /* a crown stays below the title */
         out->focus = 2.8f;
         look_at(eye, to);
         return;
