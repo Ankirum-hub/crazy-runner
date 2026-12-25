@@ -68,6 +68,7 @@ typedef struct { s16 x, y, w, h; u8 r, g, b, a; } Rect;
 #define NEAR_Z 0.6f
 #define FAR_Z 1200.0f
 #define FOV_Y 0.96f       /* radians */
+#define FOCUS 8.0f        /* metres to what lies in the plane of the screen in 3D */
 #define TOP_W 400
 #define TOP_H 240
 #define BOT_W 320
@@ -78,6 +79,7 @@ typedef struct {
     Rgb fog;
     Rgb clear;                /* colour of the empty screen: the foot of the sky picture */
     float fog_near, fog_far;
+    float focus;              /* FOCUS while driving, nearer when the camera stands close to something */
     Vtx *dyn;                 /* MAX_DYN vertices, supplied by the platform; triangles, no culling */
     int n[L_COUNT];           /* vertices used in each layer, from LAYER_AT[layer] */
     Item item[MAX_ITEM];
