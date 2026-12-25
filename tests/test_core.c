@@ -15,7 +15,7 @@ static void scene(int type, float x, float ahead) {
     game_start(&g, 7, false);
     g.next_row = 1e9f;
     g.time = 60;
-    if (type) g.ob[0] = (Obstacle){ (u8)type, 0, 0, ahead, x };
+    if (type) g.ob[0] = (Obstacle){ (u8)type, 0, 0, ahead, x, 0 };
 }
 static u32 run(float steer, int jump_at, bool duck, int steps) {
     u32 ev = 0;
@@ -53,8 +53,8 @@ int main(void) {
     /* ramp then a truck placed like spawn_row does: land on its roof */
     scene(OB_RAMP, 0, 40);
     float rel = 0; { Input z = { 0 }; game_step(&g, &z); rel = g.speed - TRAFFIC_SPEED; }
-    g.ob[1] = (Obstacle){ OB_TRUCK, 0, 0, 41 + rel * 0.55f + 6, 0 };
-    g.ob[2] = (Obstacle){ OB_TRUCK, 0, 0, 41 + rel * 0.55f + 18.6f, 0 };
+    g.ob[1] = (Obstacle){ OB_TRUCK, 0, 0, 41 + rel * 0.55f + 6, 0, 0 };
+    g.ob[2] = (Obstacle){ OB_TRUCK, 0, 0, 41 + rel * 0.55f + 18.6f, 0, 0 };
     bool roof = false;
     for (int i = 0; i < 200 && g.state == ST_PLAY; i++) { run(0, -1, false, 1); roof |= g.grounded && fabsf(g.y - TRUCK_H) < 0.01f; }
     CHECK(roof, "must land on the truck roof");
@@ -62,7 +62,7 @@ int main(void) {
     /* from one roof to the truck beside it, driving sideways or jumping */
     for (int j = 0; j < 2; j++) {
         scene(OB_TRUCK, 0, 0);
-        g.ob[1] = (Obstacle){ OB_TRUCK, 0, 0, 12, 3.6f }; g.ob[2] = (Obstacle){ OB_TRUCK, 0, 0, 24.6f, 3.6f };
+        g.ob[1] = (Obstacle){ OB_TRUCK, 0, 0, 12, 3.6f, 0 }; g.ob[2] = (Obstacle){ OB_TRUCK, 0, 0, 24.6f, 3.6f, 0 };
         g.y = g.support = TRUCK_H;
         float low = 9;
         for (int i = 0; i < 40; i++) { run(g.x < 3.4f ? 1 : 0, j && i == 2 ? 0 : -1, false, 1); low = fminf(low, g.y); }
@@ -81,6 +81,38 @@ int main(void) {
     CHECK(g.police > 0, "scraped again");
     g.ob[0].type = 0; run(0, -1, false, 60 * 8);
     CHECK(g.police <= 0, "police gives up");
+
+    /* bonuses */
+    #define GIVE(kind) g.power[0] = (Power){ kind, g.t + 10, 0, 1.1f }
+    scene(0, 0, 0); g.next_power = 1e9f; GIVE(PW_TURBO); e = run(0, -1, false, 60);
+    float v0 = g.speed * g.speed_mul, s0 = (float)g.score, d0 = g.dist;
+    CHECK((e & EV_POWER) && g.turbo > 0 && g.life == 1 && fabsf(game_velocity(&g) - 2 * v0) < 0.1f, "turbo doubles the speed");
+    run(0, -1, false, 60);
+    CHECK(fabsf(((float)g.score - s0) / (g.dist - d0) - 3) < 0.05f, "turbo triples the score, got x%.2f", ((float)g.score - s0) / (g.dist - d0));
+    g.ob[0] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 30, 0, 0 }; g.ob[1] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 43, 0, 0 };
+    e = run(0, -1, false, 120);
+    CHECK(g.state == ST_PLAY && (e & EV_SMASH) && !g.life && g.turbo <= 0, "extra life survives a crash");
+    run(0, -1, false, 60); g.ob[2] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 40, g.x, 0 }; run(0, -1, false, 100);
+    CHECK(g.state == ST_DEAD, "only once");
+
+    scene(0, 0, 0); g.next_power = 1e9f; GIVE(PW_TURBO); run(0, -1, false, 60);
+    g.ob[0] = (Obstacle){ OB_RAMP, 0, 0, g.t + 60, 0, 0 }; e = run(0, -1, false, 60);
+    CHECK((e & EV_LAUNCH) && g.life == 1, "a ramp still works at turbo speed");
+
+    scene(0, 0, 0); g.next_power = 1e9f; GIVE(PW_MAGNET); e = run(0, -1, false, 40);
+    for (int k = 0; k < 10; k++) g.coin[k] = (Coin){ true, 1, g.t + 40 + 3 * (float)k, k & 1 ? 3.6f : -3.6f, 0.6f };
+    g.coins = 0; run(0, -1, false, 180);
+    CHECK((e & EV_POWER) && g.coins == 10, "magnet brings every coin, got %d", g.coins);
+
+    int landed = 0;
+    for (int k = 0; k < 40; k++) { /* flies over a road full of trucks and always lands alive */
+        scene(0, 0, 0); g.next_power = 1e9f; GIVE(PW_JET);
+        for (int n = 0; n < 40; n++) g.ob[n] = (Obstacle){ (u8)(1 + (n + k) % 4), 0, 0, 34 + (float)k + 16.0f * (float)n, (float)((n + k) % 3 - 1) * 3.6f, 0 };
+        float high = 0;
+        for (int i = 0; i < 60 * 12 && !(high > 7 && g.grounded); i++) { run(0, -1, false, 1); high = fmaxf(high, g.y); if (g.state != ST_PLAY) break; }
+        landed += g.state == ST_PLAY && high > 7 && g.grounded;
+    }
+    CHECK(landed == 40, "safe landings after the jet: %d/40", landed);
 
     /* bot over many seeds */
     double total = 0; float best = 0; int crash = 0, bust = 0, long_runs = 0;
