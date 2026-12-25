@@ -43,6 +43,18 @@ static const struct { u8 src; Rgb paint; } INST[M_FAR] = {
     [M_GIRL_HAKAMA_ARM] = { SRC_GIRL_HAKAMA_ARM, { 0, 0, 0 } },
     [M_GIRL_HAKAMA_SEAT] = { SRC_GIRL_HAKAMA_SEAT, { 0, 0, 0 } },
     [M_GIRL_HAKAMA_HAT] = { SRC_GIRL_HAKAMA_HAT, { 0, 0, 0 } },
+    [M_GIRL_IDOL] = { SRC_GIRL_IDOL, { 0, 0, 0 } },
+    [M_GIRL_IDOL_ARM] = { SRC_GIRL_IDOL_ARM, { 0, 0, 0 } },
+    [M_GIRL_IDOL_SEAT] = { SRC_GIRL_IDOL_SEAT, { 0, 0, 0 } },
+    [M_GIRL_IDOL_HAT] = { SRC_GIRL_IDOL_HAT, { 0, 0, 0 } },
+    [M_GIRL_DESIGNER] = { SRC_GIRL_DESIGNER, { 0, 0, 0 } },
+    [M_GIRL_DESIGNER_ARM] = { SRC_GIRL_DESIGNER_ARM, { 0, 0, 0 } },
+    [M_GIRL_DESIGNER_SEAT] = { SRC_GIRL_DESIGNER_SEAT, { 0, 0, 0 } },
+    [M_GIRL_DESIGNER_HAT] = { SRC_GIRL_DESIGNER_HAT, { 0, 0, 0 } },
+    [M_GIRL_PRINCESS] = { SRC_GIRL_PRINCESS, { 0, 0, 0 } },
+    [M_GIRL_PRINCESS_ARM] = { SRC_GIRL_PRINCESS_ARM, { 0, 0, 0 } },
+    [M_GIRL_PRINCESS_SEAT] = { SRC_GIRL_PRINCESS_SEAT, { 0, 0, 0 } },
+    [M_GIRL_PRINCESS_HAT] = { SRC_GIRL_PRINCESS_HAT, { 0, 0, 0 } },
 };
 /* The model of each car of cars.h. Lengths in metres. */
 typedef struct {
@@ -672,6 +684,9 @@ static const GirlLook GIRL_LOOK[8] = {
     { M_GIRL, M_GIRL_ARM, M_GIRL_SEAT, 0 }, { M_GIRL_OFFICE, M_GIRL_OFFICE_ARM, M_GIRL_OFFICE_SEAT, 0 },
     { M_GIRL_RACER, M_GIRL_RACER_ARM, M_GIRL_RACER_SEAT, 0 },
     { M_GIRL_MAID, M_GIRL_MAID_ARM, M_GIRL_MAID_SEAT, M_GIRL_MAID_HAT }, { M_GIRL_HAKAMA, M_GIRL_HAKAMA_ARM, M_GIRL_HAKAMA_SEAT, M_GIRL_HAKAMA_HAT },
+    { M_GIRL_IDOL, M_GIRL_IDOL_ARM, M_GIRL_IDOL_SEAT, M_GIRL_IDOL_HAT },
+    { M_GIRL_DESIGNER, M_GIRL_DESIGNER_ARM, M_GIRL_DESIGNER_SEAT, M_GIRL_DESIGNER_HAT },
+    { M_GIRL_PRINCESS, M_GIRL_PRINCESS_ARM, M_GIRL_PRINCESS_SEAT, M_GIRL_PRINCESS_HAT },
 };
 int view_outfit;
 static const GirlLook *girl_look(void) { return &GIRL_LOOK[view_outfit > 0 && view_outfit < 8 && GIRL_LOOK[view_outfit].body ? view_outfit : 0]; }

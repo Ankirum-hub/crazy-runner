@@ -6,12 +6,15 @@ GIRL_<NAME>_HAT, if any, is worn on the head: same origin and size as the heads,
 import math
 
 COLOURS = dict(
-    vest=((170, 168, 166), 0), vest_dark=((92, 92, 104), 0), blouse=((246, 246, 250), 0), scarf=((44, 164, 172), 0), scarf_dark=((26, 118, 130), 0),
+    vest=((50, 48, 60), 0), vest_dark=((118, 116, 134), 0), blouse=((246, 246, 250), 0), scarf=((44, 164, 172), 0), scarf_dark=((26, 118, 130), 0),
     pump=((40, 36, 48), 1), strap=((52, 104, 190), 0), badge=((250, 250, 252), 0), badge_blue=((70, 130, 214), 0),
     violet=((104, 62, 176), 0), violet_dark=((62, 36, 112), 0), teal=((38, 190, 184), 0), white2=((242, 242, 248), 0), jeans=((92, 122, 172), 0),
     jeans_light=((132, 160, 204), 0), glove=((34, 32, 42), 0), sole=((236, 236, 240), 0), pink=((240, 84, 150), 0), steel=((190, 198, 214), 1),
     maid=((44, 42, 58), 0), apron=((250, 250, 252), 0), lace=((222, 222, 238), 0), wine=((150, 28, 50), 0),
-    kimono=((255, 200, 206), 0), kimono_edge=((226, 116, 150), 0), petal=((236, 92, 134), 0), hakama=((122, 34, 66), 0), hakama_dark=((86, 20, 46), 0), cream=((250, 242, 222), 0), boot=((92, 52, 34), 1))
+    kimono=((255, 200, 206), 0), kimono_check=((208, 74, 112), 0), petal=((236, 92, 134), 0), hakama=((122, 34, 66), 0), hakama_dark=((86, 20, 46), 0), cream=((250, 242, 222), 0), boot=((92, 52, 34), 1),
+    sky=((120, 206, 246), 0), candy=((255, 128, 176), 0), gold=((255, 208, 72), 0), hose=((236, 222, 224), 0),
+    ivory=((244, 234, 214), 0), ivory_dark=((206, 190, 164), 0), ink=((34, 32, 40), 0), silk=((26, 140, 128), 0), red=((196, 30, 44), 1),
+    royal=((34, 68, 190), 0), royal_light=((66, 116, 238), 0), royal_dark=((18, 32, 104), 0), gem=((110, 206, 255), 1), ruby=((232, 38, 84), 1))
 
 
 def build(model, C, h):
@@ -27,14 +30,16 @@ def build(model, C, h):
     def left_arm(m, mat, r, cuff, palm="skin"):
         n0 = len(m.v)
         m.tube(LEFT, r, mat, 10, .024)
-        m.tube([(-.2115, .862, .040), (-.217, .832, .050)], r[-1] + .003, cuff, 10, .014)
+        if cuff:
+            m.tube([(-.2115, .862, .040), (-.217, .832, .050)], r[-1] + .003, cuff, 10, .014)
         h.hand(m, *h.LEFT_HAND, palm)
         lift(m, n0, .75)
 
     def right_arm(name, mat, r, cuff, palm="skin"):
         a = model(name)
         a.tube(RIGHT, r, mat, 10, .024)
-        a.tube([(.1375, -.008, .123), (.143, .022, .132)], r[-1] + .003, cuff, 10, .014)
+        if cuff:
+            a.tube([(.1375, -.008, .123), (.143, .022, .132)], r[-1] + .003, cuff, 10, .014)
         h.hand(a, *h.RIGHT_HAND, palm)
         lift(a, 0, .75)
         return a
@@ -42,14 +47,36 @@ def build(model, C, h):
     def neck(m, n, dy=0):
         rings(m, [(1.27 + dy, .044, .042, -.004), (1.33 + dy, .040, .040, -.002), (1.40 + dy, .042, .042, .006)], "skin", n, 0)
 
+    def checks(two, rows, n, wide=1):
+        """materials of a tube of n sides: two colours in squares, `wide` faces each; the ends come last"""
+        return [two[(s + k // wide) % 2] for s in range(rows) for k in range(n)] + [two[0], two[0]]
+
+    def finer(P):
+        """the same line with a point more in the middle of each stretch"""
+        mid = lambda p, q: tuple((u + v) / 2 for u, v in zip(p, q)) if type(p) is tuple else (p + q) / 2
+        return [v for p, q in zip(P, P[1:]) for v in (p, mid(p, q))] + [P[-1]]
+
+    def gild(m, k=.35):
+        """gold catches the light from everywhere: no brown shadows"""
+        for i, q in enumerate(m.v):
+            if q[7:10] == C["gold"][0]:
+                n0 = [q[3 + j] / 127 * k + (0, .80, .52)[j] * (1 - k) for j in range(3)]
+                d = math.sqrt(sum(v * v for v in n0)) or 1
+                m.v[i] = q[:3] + tuple(round(v / d * 127) for v in n0) + q[6:]
+
     def seated(name, top, sleeve, lap):
         """the light body at the wheel; returns the model for a few more details"""
         q = model(name)
-        rings(q, [(y - .80, a, b, c) for y, a, b, c in (BODY[k] for k in (0, 2, 4, 5, 7))], top, 8, .026, 60)
+        rings(q, [(y - .80, a, b, c) for y, a, b, c in (BODY[k] for k in (0, 2, 4, 5, 7))], checks(top, 4, 8) if type(top) is tuple else top, 8, .026, 60)
         neck(q, 5, -.80)
         for s in (-1, 1):
             q.tube([(s * .072, .085, -.02), (s * .085, .100, .40)], [.092, .070], lap, 5, .022)
-            q.tube([(s * .125, .448, 0), (s * .185, .275, .13), (s * .140, .300, .34)], [.042, .042, .036], sleeve, 5, .022)
+            P, r = [(s * .125, .448, 0), (s * .185, .275, .13), (s * .140, .300, .34)], [.042, .042, .036]
+            if type(sleeve) is tuple:
+                P, r = finer(P), finer(r)
+                q.tube(P, r, checks(sleeve, 4, 6), 6, .022)
+            else:
+                q.tube(P, r, sleeve, 5, .022)
             q.box(*sorted((s * .112, s * .160)), .275, .335, .335, .390, "skin", .014)
         q.tube([(.150 * math.cos(k * math.pi / 4), .290 + .140 * math.sin(k * math.pi / 4), .375 - .06 * math.sin(k * math.pi / 4)) for k in range(9)], .012, "black", 3, 0)
         return q
@@ -205,9 +232,10 @@ def build(model, C, h):
 
     # --- hakama: pale pink kimono with petals, plum hakama tied high, laced boots, as for a graduation ---------------
     b = model("GIRL_HAKAMA")
-    KIMONO = [(.96, .124, .096, 0), (1.03, .121, .093, .002), (1.12, .133, .103, .006), (1.19, .139, .105, .006), (1.25, .138, .088, 0), (1.285, .102, .068, -.006), (1.31, .066, .052, -.010)]
+    KIMONO = [(.96, .124, .096, 0), (1.03, .121, .093, .002), (1.10, .131, .101, .005), (1.17, .139, .105, .006), (1.235, .140, .094, .001), (1.285, .102, .068, -.006), (1.31, .066, .052, -.010)]
+    TWO = ("kimono", "kimono_check")
     HAKAMA = [(.170, .222, .180, 0), (.40, .204, .164, 0), (.66, .176, .142, 0), (.88, .146, .112, 0), (1.03, .127, .099, .002)]
-    rings(b, KIMONO, "kimono", 16, .024, 60)
+    rings(b, KIMONO, checks(TWO, 6, 12), 12, .024, 60)
     rings(b, HAKAMA, "hakama", 28, .026, 20, .09)
     rings(b, [(.985, .134, .106, .002), (1.045, .131, .104, .002)], "hakama_dark", 16, .016, 60)                      # belt, and its knot
     n0 = len(b.v)
@@ -219,11 +247,11 @@ def build(model, C, h):
     for s, d, y in ((1, .013, 0), (-1, .018, 0)):
         L = [(-s * .046, 1.302), (-s * .036, 1.278), (-s * .022, 1.255), (-s * .006, 1.232), (s * .008, 1.205), (s * .020, 1.165), (s * .030, 1.11), (s * .038, 1.045)]
         for (x0, y0), (x1, y1) in zip(L, L[1:]):
-            for mat, o, w in (("cream", .000, .012), ("kimono_edge", .012, .022)):
+            for mat, o, w in (("cream", .000, .012), ("hakama", .012, .022)):
                 b.panel(on(KIMONO, [(x0 - s * o, y0), (x0 - s * (o + w), y0), (x1 - s * (o + w), y1), (x1 - s * o, y1)], d), mat, F)
         if s == 1:
             b.panel(on(KIMONO, [(-.040, 1.300), (.040, 1.300), (.006, 1.238), (-.006, 1.238)], .010), "skin", F)
-    b.tube([(-.058, 1.296, .046), (-.066, 1.318, -.010), (-.040, 1.332, -.062), (.040, 1.332, -.062), (.066, 1.318, -.010), (.058, 1.296, .046)], .014, "kimono_edge", 5, .012)
+    b.tube([(-.058, 1.296, .046), (-.066, 1.318, -.010), (-.040, 1.332, -.062), (.040, 1.332, -.062), (.066, 1.318, -.010), (.058, 1.296, .046)], .014, "hakama", 5, .012)
 
     def petals(m, P, to):
         """five-petal flowers lying on the cloth; P: centre, radius"""
@@ -234,20 +262,22 @@ def build(model, C, h):
                 q = [(0, 0), (r * .62 * math.cos(a - .5), r * .62 * math.sin(a - .5)), (r * math.cos(a), r * math.sin(a)), (r * .62 * math.cos(a + .5), r * .62 * math.sin(a + .5))]
                 m.panel([(x + c * u, y + e, z + c * v) for c, e in q], "petal", to)
 
-    def wide_sleeve(m, P, n0):
-        """hanging sleeve: P = outline (x, y, z) from the shoulder along the top, then back along the hem"""
-        slab(m, P, .050, "kimono", .022)
+    def drape(m, L):
+        """hanging sleeve from its loops of four points (front, front, back, back), in checks"""
+        mid = lambda p, q: tuple((u + v) / 2 for u, v in zip(p, q))
+        R = [L[0]] + [x for p, q in zip(L, L[1:]) for x in ([mid(u, v) for u, v in zip(p, q)], q)]
+        pts = [x for a0, a1, a2, a3 in R for x in (a0, a1, mid(a1, a2), a2, a3, mid(a3, a0))]
+        k = len(R) - 1
+        m.part(pts, [(s * 6 + q, s * 6 + (q + 1) % 6, s * 6 + 6 + (q + 1) % 6, s * 6 + 6 + q) for s in range(k) for q in range(6)] + [tuple(range(6)), tuple(range(k * 6, k * 6 + 6))], checks(TWO, k, 6), .024, 0, 50)
     n0 = len(b.v)
-    b.tube(LEFT[:4], [.030, .052, .052, .048], "kimono", 8, .022)
+    b.tube(finer(LEFT[:4])[1:], finer([.030, .052, .052, .048])[1:], checks(TWO, 5, 8, 2), 8, .022)
     pts = []
     for (x, y, z), w, a in (((-.176, 1.12, -.004), .048, .058), ((-.196, 1.00, 0), .046, .098), ((-.222, .860, .030), .044, .150)):
-        pts += [(x - w * .62, y, z + .052), (x + w * .62, y, z + .052), (x + w * .62, y - a * .55, z - a), (x - w * .62, y - a * .55, z - a)]
-    b.part(pts, [(k * 4 + q, k * 4 + (q + 1) % 4, k * 4 + 4 + (q + 1) % 4, k * 4 + 4 + q) for k in range(2) for q in range(4)] + [(0, 1, 2, 3), (8, 9, 10, 11)], "kimono", .024, 0, 50)
+        pts.append([(x - w * .62, y, z + .052), (x + w * .62, y, z + .052), (x + w * .62, y - a * .55, z - a), (x - w * .62, y - a * .55, z - a)])
+    drape(b, pts)
     b.tube([(-.2155, .870, .046), (-.217, .832, .050)], .030, "cream", 8, .012)
     h.hand(b, *h.LEFT_HAND)
     lift(b, n0, .75)
-    petals(b, [((-.2475, .955, -.030), .026), ((-.2520, .850, -.060), .022), ((-.226, 1.075, .006), .018)], (-1, 0, 0))
-    petals(b, [((.078, 1.150, front(KIMONO, .078, 1.150) + .012), .026), ((-.084, 1.105, front(KIMONO, .084, 1.105) + .010), .015)], F)
     petals(b, [((-.120, .330, front(HAKAMA, .120, .330) + .012), .042), ((-.075, .250, front(HAKAMA, .075, .250) + .012), .030), ((-.140, .235, front(HAKAMA, .140, .235) + .012), .018)], F)
     for s, fz in ((-1, .020), (1, -.012)):     # laced boots
         x = s * .070
@@ -255,11 +285,11 @@ def build(model, C, h):
         f = [(-.050, .032, 0, .070), (.0, .036, 0, .078), (.055, .040, 0, .060), (.115, .039, 0, .044), (.152, .024, 0, .032)]
         b.part([(x + q * w, y, z + fz) for z, w, y0, y1 in f for q, y in ((-1, y0), (1, y0), (.72, y1), (-.72, y1))], h.SHOE_FACES, "boot", .020, 0, 40)
     a = model("GIRL_HAKAMA_ARM")
-    a.tube(RIGHT, [.030, .052, .052, .046, .036, .034], "kimono", 8, .022)
+    a.tube(finer(RIGHT[:5])[1:] + RIGHT[5:], finer([.030, .052, .052, .046, .036])[1:] + [.034], checks(TWO, 8, 8, 2), 8, .022)
     pts = []
     for (x, y, z), d in (((.030, -.095, .016), .06), ((.086, -.185, .046), .17), ((.142, -.020, .124), .20)):   # the sleeve hangs from the raised forearm
-        pts += [(x - .010, y + .030, z + .034), (x + .040, y + .026, z + .020), (x + .036, y - d, z - .020), (x - .006, y - d, z + .006)]
-    a.part(pts, [(k * 4 + q, k * 4 + (q + 1) % 4, k * 4 + 4 + (q + 1) % 4, k * 4 + 4 + q) for k in range(2) for q in range(4)] + [(0, 1, 2, 3), (8, 9, 10, 11)], "kimono", .024, 0, 50)
+        pts.append([(x - .010, y + .030, z + .034), (x + .040, y + .026, z + .020), (x + .036, y - d, z - .020), (x - .006, y - d, z + .006)])
+    drape(a, pts)
     a.tube([(.1385, -.002, .125), (.143, .022, .132)], .030, "cream", 8, .012)
     h.hand(a, *h.RIGHT_HAND)
     lift(a, 0, .75)
@@ -269,5 +299,183 @@ def build(model, C, h):
         slab(c, [(s * .006, .315, -.222), (s * .050, .310, -.226), (s * .105, .110, -.236), (s * .060, .085, -.240)], .012, "hakama_dark", .018)
     c.box(-.026, .026, .285, .355, -.262, -.212, "hakama_dark", .018)
     lift(c, 0, .7); h.shrink(c)
-    q = seated("GIRL_HAKAMA_SEAT", "kimono", "kimono", "hakama")
+    q = seated("GIRL_HAKAMA_SEAT", TWO, TWO, "hakama")
     rings(q, [(.045, .170, .128, 0), (.150, .142, .110, 0), (.225, .130, .102, .002)], "hakama", 8, .020, 60)
+
+    def star(m, x, y, z, r, mat, to, inner=.30, n=4):
+        """flat star with n points, facing along z"""
+        for j in range(n):
+            a = math.pi / 2 + 2 * math.pi * j / n
+            w = math.pi / n
+            m.panel([(x, y, z), (x + r * inner * math.cos(a - w), y + r * inner * math.sin(a - w), z), (x + r * math.cos(a), y + r * math.sin(a), z), (x + r * inner * math.cos(a + w), y + r * inner * math.sin(a + w), z)], mat, to)
+
+    def ball(m, x, y, z, r, mat, ink=.010):
+        rings(m, [(y - r * .8, r * .55, r * .55, z), (y, r, r, z), (y + r * .8, r * .55, r * .55, z)], mat, 6, ink, 80, 0, x)
+
+    # --- idol: white stage jacket with gold braid, skirt in three tiers to the knee, white boots, headset ----------
+    b = model("GIRL_IDOL")
+    TOP = [(.90, .136, .102, 0), (.96, .127, .096, 0), (1.03, .120, .092, .002), (1.12, .134, .104, .006), (1.19, .140, .106, .006), (1.25, .138, .088, 0), (1.285, .102, .068, -.006), (1.31, .062, .050, -.010)]
+    rings(b, TOP, "white2", 16, .026, 60)
+    neck(b, 10)
+    TIERS = [("sky", (.500, .232, .208), (.70, .176, .146)), ("white2", (.610, .222, .196), (.80, .162, .132)), ("candy", (.720, .206, .178), (.91, .134, .100))]
+    for mat, (y0, a, c), (y1, d, e) in TIERS:
+        rings(b, [(y0, a, c, 0), (y1, d, e, 0)], mat, 24, .022, 20, .13)
+    rings(b, [(.895, .143, .109, 0), (.935, .139, .106, 0)], "gold", 16, .014, 60)
+    for (y0, w0), (y1, w1) in zip([(1.255, .046), (1.19, .046), (1.12, .042), (1.03, .036)], [(1.19, .046), (1.12, .042), (1.03, .036), (.94, .036)]):   # coloured front panel
+        for u, v in ((-1, 0), (0, 1)):
+            b.panel(on(TOP, [(w0 * u, y0), (w0 * v, y0), (w1 * v, y1), (w1 * u, y1)], .009), "sky", F)
+    for y, w in ((1.165, .058), (1.105, .054), (1.045, .048), (.985, .046)):                 # braid and buttons
+        slab(b, on(TOP, [(-w, y + .007), (0, y + .007), (w, y + .007), (w, y - .007), (0, y - .007), (-w, y - .007)], .015), .006, "gold", .006)
+    n0 = len(b.v)
+    for s in (-1, 1):
+        slab(b, [(s * .006, 1.294, .078), (s * .056, 1.322, .070), (s * .064, 1.250, .084), (s * .006, 1.268, .084)], .018, "candy", .016)
+        slab(b, [(s * .004, 1.272, .084), (s * .022, 1.270, .084), (s * .046, 1.186, .116), (s * .016, 1.180, .118)], .008, "candy", .012)
+        slab(b, [(s * .100, 1.292, .040), (s * .166, 1.268, .036), (s * .166, 1.262, -.040), (s * .100, 1.290, -.046)], .012, "gold", .012)     # shoulder boards
+    lift(b, n0, .5)
+    star(b, 0, 1.282, .092, .024, "gold", F, .42, 5)
+    for s in (-1, 1):                 # bow at the back of the waist
+        slab(b, [(s * .008, .925, -.112), (s * .120, .985, -.124), (s * .135, .885, -.130), (s * .008, .900, -.114)], .020, "candy", .016)
+        slab(b, [(s * .004, .910, -.116), (s * .050, .905, -.128), (s * .100, .610, -.216), (s * .045, .600, -.222)], .010, "candy", .014)
+    for s, fz in ((-1, .020), (1, -.012)):
+        x = s * .068
+        leg = lambda R: [(y, a, a, c + fz) for y, a, c in R]
+        rings(b, leg([(.36, .046, .004), (.45, .048, .008), (.60, .060, .004)]), "hose", 10, .020, 70, 0, x)
+        rings(b, leg([(.050, .036, -.010), (.12, .036, -.010), (.22, .046, -.012), (.32, .055, -.010), (.395, .054, .002)]), "white2", 10, .022, 70, 0, x)
+        rings(b, leg([(.375, .057, .002), (.405, .058, .002)]), "candy", 10, .012, 70, 0, x)
+        f = [(-.050, .032, .012, .072), (.0, .035, .012, .078), (.055, .040, .012, .058), (.112, .039, .012, .046), (.152, .024, .012, .034)]
+        x = s * .071
+        b.part([(x + q * w, y, z + fz) for z, w, y0, y1 in f for q, y in ((-1, y0), (1, y0), (.74, y1), (-.74, y1))], h.SHOE_FACES, "white2", .020, 0, 40)
+        b.part([(x + q * (w + .003), y, z + fz) for z, w, y0, y1 in f for q, y in ((-1, 0), (1, 0), (1, .016), (-1, .016))], h.SHOE_FACES, "candy", .012, 0, 40)
+    SLEEVE = [.030, .052, .050, .042, .038, .040]
+    left_arm(b, "white2", SLEEVE, "gold", "white2")
+    right_arm("GIRL_IDOL_ARM", "white2", SLEEVE, "gold", "white2")
+    gild(b)
+    q = seated("GIRL_IDOL_SEAT", "white2", "white2", "candy")
+    rings(q, [(.040, .185, .140, 0), (.120, .142, .110, 0)], "candy", 8, .020, 60)
+    c = model("GIRL_IDOL_HAT")        # ribbon with a star on one side of the head, and the microphone of the headset
+    for s in (-1, 1):
+        slab(c, [(.150, .345 + s * .010, .040), (.158 + s * .012, .345 + s * .075, .070), (.182 + s * .006, .345 + s * .085, .010), (.186, .345 + s * .070, -.050), (.176, .345 + s * .008, -.020)], .030, "candy", .020)
+    ball(c, .186, .345, .008, .030, "gold", .014)
+    for s in (-1, 1):
+        slab(c, [(s * .012, .400, -.180), (s * .110, .455, -.180), (s * .165, .400, -.165), (s * .150, .325, -.190), (s * .012, .365, -.205)], .030, "candy", .020)
+    c.box(-.022, .022, .350, .415, -.222, -.178, "gold", .016)
+    c.tube([(-.158, .170, .030), (-.150, .105, .095), (-.092, .070, .150)], .007, "ink", 4, .006)
+    ball(c, -.084, .068, .154, .015, "ink", .008)
+    lift(c, 0, .6); h.shrink(c)
+
+    # --- designer clothes: long ivory coat over a black turtleneck dress, silk scarf, beret, red bag -----------------
+    b = model("GIRL_DESIGNER")
+    DRESS = [(.88, .138, .102, 0), (.93, .132, .098, 0), (1.03, .114, .086, .002), (1.12, .128, .098, .006), (1.19, .133, .100, .006), (1.25, .130, .084, 0), (1.285, .096, .064, -.006), (1.310, .056, .050, -.008)]
+    COAT = [(.342, .226, .192, 0), (.60, .204, .170, 0), (.80, .182, .148, 0), (1.03, .144, .110, .002), (1.15, .151, .117, .006), (1.25, .146, .100, 0), (1.29, .106, .076, -.006)]
+    rings(b, DRESS, "ink", 10, .022, 60)
+    rings(b, [(.450, .150, .128, .004), (.60, .158, .134, .002), (.76, .160, .130, 0), (.89, .137, .101, 0)], "ink", 12, .022, 60)
+    rings(b, [(1.290, .054, .050, -.006), (1.345, .049, .048, -.002), (1.350, .042, .042, 0)], "ink", 12, .016, 60)     # turtleneck
+    rings(b, [(.930, .139, .105, 0), (.960, .134, .102, 0)], "gold", 12, .010, 60)                                     # chain belt
+    yt = lambda y: (1.29 - y) / (1.29 - .342)
+    A = dict(zip([r[0] for r in COAT], (.62, .60, .58, .50, .46, .44, .50)))
+    # the coat is a sheet open at the front: curtain() counts its levels from the top (0) to the hem (1)
+    h.curtain(b, 12, [(yt(y) if y > .4 else 1, rx, rz, cz, A[y]) for y, rx, rz, cz in COAT[::-1]], [.342], "ivory", .022, .026, 1.29)
+    for s in (-1, 1):                 # lapels, buttons, pockets
+        x = lambda y, k: s * k
+        slab(b, on(COAT, [(s * .040, 1.292), (s * .094, 1.262), (s * .118, 1.180), (s * .084, 1.150), (s * .064, 1.040), (s * .058, 1.160)], .012), .012, "ivory_dark", .016)
+        for y in (1.000, .900):
+            b.cyl("z", s * .092, y, front(COAT, .092, y) + .006, .013, .006, "gold", 8, .010)
+        slab(b, on(COAT, [(s * .110, .800), (s * .160, .815), (s * .160, .790), (s * .110, .775)], .008), .008, "ivory_dark", .010)
+    slab(b, [(-.110, .985, -.112), (.110, .985, -.112), (.112, .945, -.116), (-.112, .945, -.116)], .014, "ivory_dark", .012)   # half belt at the back
+    for s in (-1, 1):
+        b.cyl("z", s * .085, .965, -.128, .012, .005, "gold", 8, .008)
+    n0 = len(b.v)
+    b.tube([(-.060, 1.300, .034), (-.066, 1.320, -.022), (0, 1.318, -.066), (.066, 1.320, -.022), (.060, 1.300, .034), (.022, 1.272, .078), (-.022, 1.272, .078), (-.060, 1.300, .034)], .021, "silk", 5, .014)
+    slab(b, [(.004, 1.276, .098), (.040, 1.268, .094), (.056, 1.120, .124), (.006, 1.090, .130)], .012, "silk", .014)
+    slab(b, [(-.004, 1.270, .100), (-.030, 1.262, .098), (-.044, 1.170, .124), (-.008, 1.150, .128)], .012, "silk", .014)
+    b.panel([(.008, 1.128, .1315), (.055, 1.146, .1235), (.056, 1.132, .1265), (.008, 1.112, .1325)], "gold", F)
+    lift(b, n0, .55)
+    for s, fz in ((-1, .020), (1, -.012)):     # ankle boots with a red sole
+        x = s * .068
+        rings(b, [(y, a, a, c + fz) for y, a, c in ((.10, .033, -.010), (.20, .041, -.012), (.30, .052, -.010), (.38, .047, .002), (.47, .049, .008))], "tights", 8, .022, 70, 0, x)
+        rings(b, [(.055, .034, .036, -.010 + fz), (.150, .040, .042, -.010 + fz)], "pump", 10, .018, 70, 0, x)
+        f = [(-.046, .029, .030, .076), (.0, .033, .022, .076), (.050, .038, .010, .052), (.110, .036, .006, .040), (.156, .016, .006, .024)]
+        x = s * .071
+        b.part([(x + q * w, y, z + fz) for z, w, y0, y1 in f for q, y in ((-1, y0), (1, y0), (.74, y1), (-.74, y1))], h.SHOE_FACES, "pump", .020, 0, 40)
+        b.part([(x + q * w, y, z + fz) for z, w, y0, y1 in f for q, y in ((-1, y0 - .008), (1, y0 - .008), (1, y0), (-1, y0))], h.SHOE_FACES, "red", .010, 0, 40)
+        b.box(x - .016, x + .016, 0, .034, -.042 + fz, -.014 + fz, "pump", .012)
+    SLEEVE = [.034, .052, .054, .049, .045, .046]
+    left_arm(b, "ivory", SLEEVE, "ivory_dark")
+    b.box(-.250, -.190, .455, .585, -.035, .155, "red", .022, top=(.010, 0, .016), bevel=.012)                        # bag
+    b.box(-.254, -.246, .520, .545, .045, .075, "gold", .008)
+    b.tube([(-.220, .580, -.010), (-.219, .670, .030), (-.218, .700, .060), (-.219, .670, .090), (-.220, .580, .130)], .007, "gold", 4, .008)
+    right_arm("GIRL_DESIGNER_ARM", "ivory", SLEEVE, "ivory_dark")
+    gild(b)
+    q = seated("GIRL_DESIGNER_SEAT", "ivory", "ivory", "ink")
+    rings(q, [(.515, .078, .070, -.010), (.575, .070, .064, -.006)], "silk", 6, .014, 60)
+    c = model("GIRL_DESIGNER_HAT")    # beret, tilted
+    n0 = len(c.v)
+    rings(c, [(.340, .150, .160, -.030), (.365, .205, .212, -.034), (.415, .222, .226, -.036), (.462, .180, .184, -.034), (.486, .080, .082, -.030)], "ink", 14, .026, 80)
+    c.v[n0:] = [(v[0] + (v[1] - .34) * .22, v[1] - v[0] * .22) + v[2:] for v in c.v[n0:]]
+    c.tube([(.030, .478, -.030), (.036, .515, -.034)], .010, "ink", 5, .012)
+    star(c, -.112, .400, .176, .030, "gold", F, .42, 5)
+    gild(c)
+    h.shrink(c)
+
+    # --- the gown of the princess of CrazyJumper: royal blue, golden stars, pearls, hem and belt, puffed sleeves --------
+    b = model("GIRL_PRINCESS")
+    BODICE = [(.93, .130, .098, 0), (.98, .123, .094, 0), (1.03, .123, .095, .002), (1.12, .138, .108, .006), (1.19, .144, .110, .006), (1.232, .143, .100, .002)]
+    GOWN = [(.075, .400, .372, 0), (.22, .366, .338, 0), (.42, .306, .278, 0), (.66, .226, .198, 0), (.95, .128, .097, 0)]
+    N = 24
+    folds = [("royal", "royal_dark", "royal_light")[(k + 1) % 3] for s in range(len(GOWN) - 1) for k in range(N)] + ["royal", "royal"]     # broad folds, as in the pixel picture
+    rings(b, BODY[4:], "skin", 14, .018, 60)
+    rings(b, BODICE, "royal", 16, .026, 60)
+    neck(b, 10)
+    rings(b, GOWN, folds, N, .028, 60, .05)
+    sheet_at = lambda y, a, d: sheet(GOWN, y, a, d)
+    hem = [sheet_at(.080 + .040 * max(0, 1 - abs(math.sin(a / 2)) * 5), a, .010) for a in (2 * math.pi * k / 24 for k in range(24))]
+    b.tube(hem + hem[:1], .030, "gold", 5, .018)
+    for k in range(12):               # pearls above the hem
+        x, y, z = sheet_at(.165, 2 * math.pi * k / 12, .012)
+        ball(b, x, y, z, .019, "gold", .010)
+    rings(b, [(.930, .139, .107, 0), (.968, .133, .102, 0)], "gold", 16, .014, 60)                                     # belt, its stone
+    ball(b, 0, .949, .114, .026, "gem", .014)
+    for s in (-1, 1):
+        x, y, z = sheet_at(.905, s * .95, .012)
+        ball(b, x, y, z, .018, "gold", .010)
+
+    def on_gown(y, a, r):
+        """a four-pointed star lying on the skirt"""
+        d = .016
+        o, k = sheet_at(y, a, d + .006), .28
+        up, dn, l, r2 = sheet_at(y + r, a, d), sheet_at(y - r, a, d), sheet_at(y, a - r / .34, d), sheet_at(y, a + r / .34, d)
+        q = [sheet_at(y + r * k * v, a + u * r * k / .34, d + .003) for u, v in ((1, 1), (1, -1), (-1, -1), (-1, 1))]
+        for tip, i, j in ((up, 3, 0), (r2, 0, 1), (dn, 1, 2), (l, 2, 3)):
+            b.panel([o, q[i], tip, q[j]], "gold", (math.sin(a), .3, math.cos(a)))
+    for y, a, r in ((.64, -.62, .046), (.67, .48, .046), (.40, -.24, .046), (.45, .86, .046), (.33, .14, .042), (.36, -1.05, .044), (.60, 1.75, .046), (.38, 2.35, .046), (.62, 2.95, .046), (.40, 3.65, .046), (.58, 4.25, .046)):
+        on_gown(y, a, r)
+    rings(b, [(1.204, .147, .110, .005), (1.238, .146, .102, .002)], "royal_light", 16, .012, 60)                      # light band along the neckline
+    BARE = [.026, .038, .035, .031, .026, .023]
+    left_arm(b, "skin", BARE, None)
+    rings(b, [(1.165, .044, .050, -.004), (1.200, .068, .070, -.002), (1.250, .066, .066, 0), (1.282, .036, .038, 0)], "royal", 10, .022, 80, 0, -.148)
+    a = right_arm("GIRL_PRINCESS_ARM", "skin", BARE, None)
+    rings(a, [(-.092, .044, .050, .010), (-.056, .068, .070, .004), (-.006, .066, .066, 0), (.026, .036, .038, 0)], "royal", 10, .022, 80, 0, -.004)
+    gild(b)
+    q = seated("GIRL_PRINCESS_SEAT", "royal", "skin", "royal")
+    rings(q, [(.030, .200, .150, 0), (.150, .134, .104, 0)], "royal", 8, .022, 60)
+    rings(q, [(.130, .145, .112, 0), (.170, .138, .106, 0)], "gold", 8, .012, 60)
+    for s in (-1, 1):
+        rings(q, [(.370, .046, .052, 0), (.415, .068, .070, 0), (.470, .052, .054, 0)], "royal", 6, .018, 80, 0, s * .138)
+    c = model("GIRL_PRINCESS_HAT")    # crown with a ruby
+    M, base = 10, .418
+    pts = []
+    for d in (0, .016):
+        for k in range(M):
+            a = 2 * math.pi * k / M
+            pts += [((.104 - d) * math.sin(a), base, -.012 + (.112 - d) * math.cos(a))]
+        for k in range(M):
+            a = 2 * math.pi * k / M
+            up = .175 if k == 0 else .125 if k % 2 == 0 else .058
+            pts += [((.128 - d) * math.sin(a), base + up, -.012 + (.136 - d) * math.cos(a))]
+    f = [(k, (k + 1) % M, M + (k + 1) % M, M + k) for k in range(M)]
+    f += [tuple(2 * M + v for v in q2) for q2 in f]
+    f += [(M + k, M + (k + 1) % M, 3 * M + (k + 1) % M, 3 * M + k) for k in range(M)] + [(k, (k + 1) % M, 2 * M + (k + 1) % M, 2 * M + k) for k in range(M)]
+    c.part(pts, f, "gold", .022, 0, 40)
+    ball(c, 0, base + .066, .112, .027, "ruby", .014)
+    gild(c, .6)
+    h.shrink(c)
