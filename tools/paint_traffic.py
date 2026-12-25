@@ -279,7 +279,7 @@ def coach_and_tank():
         c.rect(x, 9, x + 22, 25, (70, 78, 122) if k in (2, 6) else (250, 206, 132)); c.rect(x, 9, x + 22, 12, (120, 92, 90) if k in (2, 6) else (214, 150, 92))
         for q in (6, 15):  # heads against the lamps
             c.ell(x + q, 22, 2.6, 3.2, (54, 40, 66)); c.rect(x + q - 4, 23.6, x + q + 4, 25, (54, 40, 66))
-    c.text("NATSUMI TOUR", 78, 51, 11, (255, 246, 226), fit=112, bold=.018); c.text("夏見観光", 186, 52, 9, (255, 246, 226), fit=44, bold=.01)
+    c.text("NATSUMI TOUR", 112, 52, 11, (255, 246, 226), fit=92, bold=.018)
     c.line(196, 28, 196, 64, 1.2, LINE); c.line(214, 28, 214, 64, 1.2, LINE)
     c = cell("REAR_COACH", 96, 96)
     c.grad(0, 0, 96, 96, (246, 240, 230), (222, 214, 218), bands=3)
@@ -338,5 +338,17 @@ def workers():
     plate(c, 32, 50, "18-60", bg=(250, 214, 60), fg=INK, w=11, h=5)
 
 
+def itasha():
+    """until the liveries of the itasha cars are drawn"""
+    for k, a, b in (("1", (255, 176, 206), (120, 214, 240)), ("2", (190, 160, 250), (255, 214, 110))):
+        c = cell("ITASHA_SIDE_" + k, 192, 48, W)
+        c.poly([(0, 48), (0, 26), (120, 14), (192, 22), (192, 48)], a); c.poly([(0, 30), (0, 26), (120, 14), (192, 22), (192, 25), (120, 18)], b)
+        for x in (72, 118):
+            c.line(x, 0, x, 44, 1, LINE)
+        c = cell("ITASHA_BONNET_" + k, 64, 64, W)
+        c.poly([(0, 64), (0, 40), (64, 14), (64, 64)], a); c.poly([(0, 46), (0, 40), (64, 14), (64, 20)], b)
+
+
 def paint_specials():
+    itasha()
     small_cars(); show_trucks(); coach_and_tank(); workers()

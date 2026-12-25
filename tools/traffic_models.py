@@ -13,7 +13,7 @@ def build(B, far):
     def colour(mat):
         return mat if mat == PAINT else C[mat][0]
 
-    def body(m, st, cell, mat, low, bonnet=None):
+    def body(m, st, cell, mat, low, bonnet=None, top="BONNET"):
         """saloon body from stations (z, half width, sill y, shoulder y, deck y); two tones split at 0.56 m"""
         z0, z1 = st[0][0], st[-1][0]
         up, lo = (T(cell, "x", z0, z1, .18, .94, colour(k), GLOSS) for k in (mat, low))
@@ -22,7 +22,7 @@ def build(B, far):
             if abs(n.x) > .55:
                 return up if c.y > .5 else lo
             if bonnet and n.y > .8 and bonnet[0] < c.z < bonnet[1]:
-                return T("BONNET", "y", -.8, .8, bonnet[0], bonnet[1], colour(mat), GLOSS)
+                return T(top, "y", -.8, .8, bonnet[0], bonnet[1], colour(mat), GLOSS)
             return "black" if n.y < -.5 else mat if c.y > .5 else low
         m.loft([(z, [(w - .07, yb), (w - .005, yb + .09), (w + .012, .56), (w - .03, ys), (w - .11, yd)]) for z, w, yb, ys, yd in st], pick, .035, .022)
 
@@ -70,10 +70,11 @@ def build(B, far):
             m.box(-hw - .012, hw + .012, y1 - .075, y1 - .02, a - .012 if s < 0 else a, b if s < 0 else b + .012, strip, 0)
 
     # --- TOTOCAT ROYAL: long, formal, thick rear pillar, chrome ---------------------------------------
-    def royal(name, taxi=False):
+    def royal(name, taxi=False, itasha=""):
         m = B.model(name)
         body(m, [(-2.04, .75, .34, .80, .865), (-1.94, .80, .25, .855, .915), (-1.2, .81, .22, .865, .92), (.84, .81, .22, .835, .89),
-                 (1.86, .795, .24, .765, .82), (2.03, .76, .30, .72, .765)], "SIDE_ROYAL", PAINT, PAINT if taxi else "silver_low", (.84, 1.9))
+                 (1.86, .795, .24, .765, .82), (2.03, .76, .30, .72, .765)], "ITASHA_SIDE_" + itasha if itasha else "SIDE_ROYAL", "white" if itasha else PAINT, "white" if itasha else PAINT if taxi else "silver_low", (.84, 1.9),
+             "ITASHA_BONNET_" + itasha if itasha else "BONNET")
         m.cabin(-1.54, .88, -.92, .14, .715, .59, .885, 1.29, PAINT, [(.53, .92), (.17, .50)], rear=(.05, .95, .09, .90))
         bumper(m, -2.12, .785, .24, .47, .20, "silver_low", "rubber")
         bumper(m, 2.11, .785, .23, .45, .20, "silver_low", "rubber")
@@ -104,8 +105,8 @@ def build(B, far):
             m.sym(.50, .56, .86, 1.36, -2.12, -1.92, mat, .015)
             tag = T("BOSO_TAG", "z", -.84, .84, 1.30, 1.46, cap=UNLIT)
             m.box(-.86, .86, 1.30, 1.46, -2.42, -1.84, lambda n, c: tag if n.z < -.7 else mat, .03, top=(0, 0, .30))
-            for x in (-.62, -.48, .48, .62):
-                m.tube([(x, .24, -2.12), (x, .34, -2.40), (x * 1.08, 1.62 + abs(x) * .4, -2.78)], .042, "chrome", 4, .012)
+            for x in (-.64, -.52, .52, .64):
+                m.tube([(x, .24, -2.12), (x, .32, -2.36), (x, 1.44 + abs(x) * .4, -2.66)], .032, "chrome", 5, .010)
         else:
             m.box(-.72, .72, .885, .935, -2.10, -1.90, mat, .02, top=(.03, .0, .06))              # boot spoiler
         face(m, "REAR_ARROW", .735, .455, .785, -2.076)
@@ -188,6 +189,8 @@ def build(B, far):
 
     royal("ROYAL")
     royal("ROYAL_TAXI", True)
+    royal("ITASHA_1", itasha="1")
+    royal("ITASHA_2", itasha="2")
     arrow("ARROW", PAINT, "gun_low", "SIDE_ARROW")
     arrow("PATROL", "white", "navy_low", "SIDE_PATROL", True)
     sentinel("SENTINEL")

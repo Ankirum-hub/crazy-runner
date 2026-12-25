@@ -7,7 +7,7 @@
 #define PLAN_DT 0.05f
 #define PLAN_STEPS 46
 
-typedef struct { float s, x, hl, hw; int type; } Near;
+typedef struct { float s, x, hl, hw, top; int type; const Obstacle *o; } Near;
 
 static float plan_cost(const Game *g, const Near *near, int n, float rel, float target, float delay) {
     float turn = car_turn(g->car), start = (float)(int)lroundf(g->x / LANE_W) * LANE_W, x = g->x, vx = g->vx, cost = 0, air = 0;
@@ -20,9 +20,9 @@ static float plan_cost(const Game *g, const Near *near, int n, float rel, float 
         bool carried = false, solid = false, busy = false;
         for (int i = 0; i < n; i++) {
             const Near *o = &near[i];
-            float dz = o->s - z, dx = fabsf(o->x - x);
+            float dz = o->s - z, dx = fabsf(obstacle_x(o->o, g->time + t) - x);
             if (dx > o->hw + PLAYER_HW + 0.12f || fabsf(dz) > o->hl + PLAYER_HL + 0.8f) continue;
-            if (o->type == OB_TRUCK) { if (roof) carried = true; else solid = true; }
+            if (o->type == OB_TRUCK) { if (!roof) solid = true; else if (o->top > TRUCK_H - 0.1f) carried = true; }
             else if (o->type == OB_RAMP) {
                 if (!roof && dx < 0.9f && dz > o->hl - 2) return cost - 2; /* take off */
                 solid |= !roof;
@@ -49,7 +49,8 @@ void bot_drive(const Game *g, Input *in) {
         const Obstacle *o = &g->ob[i];
         float dz = o->s - g->t;
         if (!o->type || o->fly > 0 || g->jet > 0.7f || dz < -12 || dz > rel * 2.6f + 12) continue;
-        near[n++] = (Near){ dz, o->x, obstacle_half_len(o->type), o->type == OB_SEDAN ? 0.8f : 1.2f, o->type };
+        const Shape *k = obstacle_shape(o);
+        near[n++] = (Near){ dz, o->x, k->hl, k->hw, k->top, o->type, o };
     }
     float best = 1e9f, aim = 0;
     for (int l = -1; l <= 1; l++)
@@ -74,7 +75,7 @@ void bot_drive(const Game *g, Input *in) {
         const Near *o = &near[i];
         if (fabsf(o->x - g->x) > 1.9f) continue;
         float rear = o->s - o->hl - PLAYER_HL, front = o->s + o->hl;
-        if (o->type == OB_SEDAN && rear > -1 && rear < rel * 0.14f + 0.6f && g->y < 1) in->jump = true;
+        if (o->type == OB_SEDAN && rear > -1 && rear < rel * (0.14f + (o->top - SEDAN_H) * 0.1f) + 0.6f && g->y < 1) in->jump = true;
         if (o->type == OB_PICKUP && rear < rel * 0.30f && front > -3 && g->y < 1.5f) in->duck = true;
         if (o->type == OB_TRUCK && g->y >= TRUCK_H - 0.1f && front > 0 && rear < 1.5f) support_end = fmaxf(support_end, front);
     }

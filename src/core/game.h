@@ -35,7 +35,17 @@
 #define JET_Y 8.0f            /* cruising height of the flying car */
 
 typedef enum { OB_NONE, OB_SEDAN, OB_TRUCK, OB_RAMP, OB_PICKUP } ObType;
-typedef struct { u8 type, color, bumped; float s, x, fly; } Obstacle; /* fly: seconds since it was knocked away, 0 = driving */
+/* What a vehicle looks like and how it behaves, within its type. K_PLAIN: the ordinary one of the type. */
+typedef enum { K_PLAIN, K_POUET, K_ESTATE, K_BOSO /* weaves */, K_CRATE /* fallen from a truck */, /* OB_SEDAN: jump over */
+               K_DEKO, K_CARGO, K_COACH /* long */, K_TANKER /* slippery roof */, K_SWEET /* low, drops coins */, /* OB_TRUCK */
+               K_RESCUE /* small ramp */, K_COUNT } Kind;
+typedef struct { float hl, hw, top; } Shape; /* half length, half width, height of the roof */
+typedef struct {
+    u8 type, color, bumped;
+    float s, x, fly;          /* fly: seconds since it was knocked away, 0 = driving */
+    u8 kind;
+    float from_s, from_x;     /* K_CRATE: where it falls from; K_BOSO: from_x = middle of its path */
+} Obstacle;
 typedef enum { PW_NONE, PW_JET, PW_MAGNET, PW_TURBO, PW_SAVED } PowerType; /* PW_SAVED: only a message, the extra life was used */
 typedef struct { u8 type; float s, x, y; } Power;
 typedef struct { bool on; u8 value; float s, x, y; } Coin;
@@ -66,6 +76,7 @@ typedef struct Game {
     /* player */
     float x, vx, y, vy, support;
     bool grounded, on_ramp, under;
+    float slip;               /* on a round roof: how far from its middle */
     float flat, flat_v;       /* 0 = normal, 1 = pancake; springy */
     float duck_time, jump_buffer, invuln;
     float yaw, roll, pitch, spin;
@@ -87,7 +98,7 @@ typedef struct Game {
     Spark spark[MAX_SPARK];
     int spark_next;
     float next_row;
-    int last_open;
+    int last_open, last_special;
     /* result */
     int car;                  /* CarId; stays from one run to the next */
     int coins, picked, score, best; /* coins: what the run earns; picked: before the car's coin quality, for the score */
@@ -104,7 +115,9 @@ void game_init(Game *g, u32 seed, int best);
 void game_start(Game *g, u32 seed, bool demo);
 void game_step(Game *g, const Input *in);
 static inline float game_velocity(const Game *g) { return g->speed * g->speed_mul * g->boost; }
-float obstacle_half_len(int type);
-float ramp_height(float local); /* local z from the truck's centre */
+const Shape *obstacle_shape(const Obstacle *o);
+float obstacle_x(const Obstacle *o, float time); /* where it is, or will be */
+float crate_fall(const Game *g, const Obstacle *o); /* 0 = still in the truck, 1 = on the road */
+float ramp_height(const Shape *k, float local); /* local z from the truck's centre */
 void bot_drive(const Game *g, Input *in);
 #endif

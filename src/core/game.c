@@ -6,19 +6,35 @@ static float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : 
 static float approach(float v, float to, float d) { return v < to ? fminf(v + d, to) : fmaxf(v - d, to); }
 static float lane_x(int l) { return (float)(l - 1) * LANE_W; }
 
-float obstacle_half_len(int type) {
-    return type == OB_SEDAN ? 2.0f : type == OB_PICKUP ? 2.45f : 6.0f;
+const Shape *obstacle_shape(const Obstacle *o) {
+    static const Shape PLAIN[5] = { [OB_SEDAN] = { 2.0f, 0.80f, SEDAN_H }, [OB_TRUCK] = { 6.0f, 1.2f, TRUCK_H }, [OB_RAMP] = { 6.0f, 1.2f, RAMP_H }, [OB_PICKUP] = { 2.45f, 1.2f, PICKUP_H } };
+    static const Shape KIND[K_COUNT] = {
+        [K_POUET] = { 1.65f, 0.75f, 1.30f }, [K_ESTATE] = { 1.95f, 0.80f, 1.65f }, [K_BOSO] = { 2.2f, 0.80f, 1.40f }, [K_CRATE] = { 0.45f, 0.45f, 0.85f },
+        [K_DEKO] = { 6.0f, 1.2f, TRUCK_H }, [K_CARGO] = { 6.0f, 1.2f, TRUCK_H }, [K_COACH] = { 7.5f, 1.2f, TRUCK_H }, [K_TANKER] = { 6.0f, 1.2f, TRUCK_H },
+        [K_SWEET] = { 1.8f, 0.78f, 2.0f }, [K_RESCUE] = { 3.2f, 1.0f, 1.60f } };
+    return o->kind ? &KIND[o->kind] : &PLAIN[o->type];
 }
-static float obstacle_half_w(int type) { return type == OB_SEDAN ? 0.80f : 1.2f; }
-float ramp_height(float local) { return 0.14f + (RAMP_H - 0.14f) * clampf((local + 6.0f) / 7.0f, 0, 1); }
+/* the ramp reaches its full height one metre past the middle of the truck */
+float ramp_height(const Shape *k, float local) { return 0.14f + (k->top - 0.14f) * clampf((local + k->hl) / (k->hl + 1), 0, 1); }
+float obstacle_x(const Obstacle *o, float time) {
+    return o->kind == K_BOSO && o->fly <= 0 ? o->from_x + 0.5f * LANE_W * sinf(time * 1.9f + (float)o->color) : o->x;
+}
 
 /* ---- spawning ------------------------------------------------------------------ */
-static void add_ob(Game *g, int type, float s, int lane) {
+static Obstacle *add_kind(Game *g, int type, int kind, float s, float x) {
+    static Obstacle none;
     for (int i = 0; i < MAX_OB; i++)
         if (!g->ob[i].type) {
-            g->ob[i] = (Obstacle){ (u8)type, (u8)rng_int(&g->rng, 252), 0, s, lane_x(lane), 0 };
-            return;
+            g->ob[i] = (Obstacle){ (u8)type, (u8)rng_int(&g->rng, 252), 0, s, x, 0, (u8)kind, 0, 0 };
+            return &g->ob[i];
         }
+    return &none;
+}
+/* any vehicle of the type that takes the place of the plain one: never longer, never harder to pass */
+static void add_ob(Game *g, int type, float s, int lane) {
+    static const u8 CARS_[10] = { K_POUET, K_POUET, K_ESTATE, K_ESTATE }, TRUCKS[10] = { K_DEKO, K_DEKO, K_CARGO, K_TANKER };
+    int r = rng_int(&g->rng, 10);
+    add_kind(g, type, type == OB_SEDAN ? CARS_[r] : type == OB_TRUCK ? TRUCKS[r] : K_PLAIN, s, lane_x(lane));
 }
 static void add_coin(Game *g, float s, float x, float y, int value) {
     for (int i = 0; i < MAX_COIN; i++)
@@ -55,12 +71,14 @@ static float spawn_convoy(Game *g, float s, float rel, float hard, int open) {
     float rear = fmaxf(s + 7 + rel * 0.55f, s + 13); /* reached 0.55 s after take-off */
     for (int k = 0; k < runs; k++) {
         rear = fmaxf(rear, end[lane] + 1);
+        float front = rear;
         for (int n = 0; n < per; n++) {
-            float c = rear + 6 + 12.6f * (float)n;
-            add_ob(g, OB_TRUCK, c, lane);
+            bool coach = rng_int(&g->rng, 6) == 0;
+            float hl = coach ? 7.5f : 6.0f, c = front + (n ? 0.6f : 0) + hl;
+            if (coach) add_kind(g, OB_TRUCK, K_COACH, c, lane_x(lane)); else add_ob(g, OB_TRUCK, c, lane);
             coin_line(g, c - 2, 2, 4.0f, lane, TRUCK_H + 0.6f, 2);
+            front = c + hl;
         }
-        float front = rear + 12.6f * (float)per - 0.6f;
         end[lane] = front;
         /* something to do on the ground lane as well */
         float mid = (rear + front) * 0.5f;
@@ -80,6 +98,58 @@ static float spawn_convoy(Game *g, float s, float rel, float hard, int open) {
     return fmaxf(fmaxf(end[1], end[side]), busy + 6) + rel * 0.9f - s; /* room to land after the last roof */
 }
 
+/* A crate waits in the truck (nothing is drawn) and lands well before the player gets there. */
+float crate_fall(const Game *g, const Obstacle *o) {
+    float rel = fmaxf(game_velocity(g) - TRAFFIC_SPEED, 12);
+    return clampf((1.9f - (o->s - g->t) / rel) / 0.6f, 0, 1);
+}
+
+/* Rows built around one unusual vehicle. Same promise as spawn_row; returns the length. */
+static float spawn_special(Game *g, float s, float rel, float hard, int open) {
+    int a = (open + 1) % 3, b = (open + 2) % 3;
+    g->last_special = (g->last_special + rng_int(&g->rng, 3)) % 4 + 1; /* never the same twice in a row */
+    switch (g->last_special) {
+    case 1: { /* a biker's ARROW swings between two lanes: jump it, or take the third lane */
+        int left = rng_int(&g->rng, 2), n = 1 + (rng_float(&g->rng) < 0.6f * hard);
+        for (int k = 0; k < n; k++) {
+            Obstacle *o = add_kind(g, OB_SEDAN, K_BOSO, s + rel * 1.1f * (float)k, 0);
+            o->from_x = (lane_x(left) + lane_x(left + 1)) * 0.5f;
+        }
+        coin_line(g, s - 6, 5, 3.0f, left ? 0 : 2, 0.6f, 1);
+        return 4 + rel * 1.1f * (float)(n - 1);
+    }
+    case 2: { /* tow truck: a springboard onto the roof of the truck ahead */
+        float rear = s + 3.2f + 1.0f + rel * 0.38f;
+        add_kind(g, OB_RAMP, K_RESCUE, s + 3.2f, lane_x(a));
+        coin_line(g, s - 8, 3, 3.0f, a, 0.6f, 1);
+        for (int k = 0; k < 2; k++) {
+            add_ob(g, OB_TRUCK, rear + 6 + 12.6f * (float)k, a);
+            coin_line(g, rear + 4 + 12.6f * (float)k, 2, 4.0f, a, TRUCK_H + 0.6f, 2);
+        }
+        if (rng_float(&g->rng) < 0.5f * hard) add_ob(g, OB_SEDAN, rear + 12, open);
+        return rear + 24.6f + rel * 0.9f - s; /* room to land after the last roof */
+    }
+    case 3: /* sweet potato van: the coins it loses lead round it */
+        add_kind(g, OB_TRUCK, K_SWEET, s + 2, lane_x(a));
+        for (int k = 0; k < 9; k++) {
+            float t = clampf((float)(k - 2) / 5, 0, 1);
+            add_coin(g, s - 26 + 3.2f * (float)k, lane_x(a) + (lane_x(open) - lane_x(a)) * t, 0.6f, 1 + (k & 1));
+        }
+        if (rng_float(&g->rng) < 0.5f) add_ob(g, OB_TRUCK, s + 6, b);
+        return 12;
+    default: { /* removal truck losing its load, one crate at a time */
+        int n = 2 + rng_int(&g->rng, 2) + (hard > 0.6f);
+        float step = rel * 0.8f, rear = s + step * (float)n + 2;
+        for (int k = 0; k < n; k++) {
+            Obstacle *o = add_kind(g, OB_SEDAN, K_CRATE, s + step * (float)k, lane_x(rng_int(&g->rng, 3)));
+            o->from_s = rear; o->from_x = lane_x(a);
+        }
+        add_kind(g, OB_TRUCK, K_CARGO, rear + 6, lane_x(a));
+        return rear + 12 - s;
+    }
+    }
+}
+
 /* Every row leaves at least one lane without a truck, so it can always be cleared. */
 static void spawn_row(Game *g) {
     float rel = rel_speed(g), s = g->next_row;
@@ -88,7 +158,8 @@ static void spawn_row(Game *g) {
     float p = rng_float(&g->rng);
 
     if (g->time < 4 && !g->demo) p = p * 0.24f; /* gentle first rows */
-    if (p < 0.13f) { /* one car to jump, sometimes a truck beside it */
+    if ((g->time > 6 || g->demo) && rng_float(&g->rng) < 0.24f) len = spawn_special(g, s, rel, hard, open);
+    else if (p < 0.13f) { /* one car to jump, sometimes a truck beside it */
         add_ob(g, OB_SEDAN, s, open);
         coin_arc(g, s, open, rel);
         if (rng_float(&g->rng) < 0.3f + 0.4f * hard) add_ob(g, OB_SEDAN, s, a);
@@ -241,14 +312,15 @@ static void take_power(Game *g, int type) {
 
 /* ---- collisions ------------------------------------------------------------------ */
 static void collide(Game *g, float moved) {
-    float support = 0;
+    float support = 0, lip = RAMP_H, slip = 0;
     bool on_ramp = false, under = false;
     for (int i = 0; i < MAX_OB && g->state != ST_DEAD; i++) {
         Obstacle *o = &g->ob[i];
         if (!o->type || o->fly > 0) continue;
-        float dz = o->s - g->t, reach = obstacle_half_len(o->type) + PLAYER_HL;
+        const Shape *shape = obstacle_shape(o);
+        float dz = o->s - g->t, reach = shape->hl + PLAYER_HL;
         if (fabsf(dz) >= reach) continue;
-        float dx = g->x - o->x, wide = obstacle_half_w(o->type) + PLAYER_HW;
+        float dx = g->x - o->x, wide = shape->hw + PLAYER_HW;
         if (fabsf(dx) >= wide) continue;
         bool entered = fabsf(dz + moved) >= reach; /* was still ahead one step ago */
         float height = g->flat > 0.6f ? PLAYER_FLAT_H : PLAYER_H;
@@ -261,7 +333,7 @@ static void collide(Game *g, float moved) {
             }
             if (g->y >= PICKUP_H - 0.4f) { support = fmaxf(support, PICKUP_H); continue; }
         } else {
-            float top = o->type == OB_SEDAN ? SEDAN_H : o->type == OB_TRUCK ? TRUCK_H : ramp_height(-dz + 1.2f);
+            float top = o->type == OB_RAMP ? ramp_height(shape, -dz + 1.2f) : shape->top;
             float slack = o->type == OB_RAMP ? fmaxf(0.75f, moved * 0.41f + 0.2f) : 0.40f; /* the turbo climbs fast */
             if (g->y >= top - slack) {
                 if (o->type == OB_SEDAN) {
@@ -272,12 +344,18 @@ static void collide(Game *g, float moved) {
                     }
                 } else {
                     support = fmaxf(support, top);
-                    if (o->type == OB_RAMP) on_ramp = true;
+                    if (o->type == OB_RAMP) { on_ramp = true; lip = shape->top; }
+                    if (o->kind == K_TANKER && g->y < top + 0.1f) slip = dx;
                 }
                 continue;
             }
         }
         if (g->safe > 0) { smash(g, o); continue; }
+        if (o->kind == K_CRATE) { /* only cardboard: it costs speed and brings the police, not the car */
+            smash(g, o);
+            scrape(g, dx < 0 ? 1.0f : -1.0f);
+            continue;
+        }
         if (g->invuln > 0 && !entered) { /* still leaning on the same vehicle */
             g->x = o->x + (dx < 0 ? -wide : wide);
             continue;
@@ -292,6 +370,7 @@ static void collide(Game *g, float moved) {
     }
     g->support = support;
     g->under = under;
+    g->slip = slip;
     if (g->on_ramp && !on_ramp && g->grounded) { /* off the top: launch */
         g->vy = RAMP_LAUNCH_V;
         g->grounded = false;
@@ -299,8 +378,8 @@ static void collide(Game *g, float moved) {
     }
     g->on_ramp = on_ramp && g->grounded;
     /* the launch happens at the lip, not at the end of the flat deck */
-    if (g->on_ramp && support >= RAMP_H - 0.001f) {
-        g->y = RAMP_H;
+    if (g->on_ramp && support >= lip - 0.001f) {
+        g->y = lip;
         g->vy = RAMP_LAUNCH_V;
         g->grounded = g->on_ramp = false;
         g->events |= EV_LAUNCH;
@@ -320,9 +399,10 @@ static void step_play(Game *g, const Input *in) {
 
     /* steering: free, with a push towards the outside of bends */
     const Seg *sg = road_seg(&g->road, (int)(g->dist / SEG_LEN));
-    float grip = g->grounded ? 1.0f : g->jet > 0 ? 0.8f : 0.55f, turn = car_turn(g->car), target = in->steer * 10.5f * turn;
+    float grip = g->grounded ? (g->slip != 0 ? 0.5f : 1.0f) : g->jet > 0 ? 0.8f : 0.55f, turn = car_turn(g->car), target = in->steer * 10.5f * turn;
     g->vx += (target - g->vx) * clampf(11.0f * turn * grip * dt, 0, 1);
     g->heading += sg->curve * v * dt;
+    if (g->grounded && g->slip != 0) g->vx += g->slip * 16.0f * dt; /* round and slippery: it carries the car to the side */
     float push = g->grounded ? -sg->curve * base * base * 0.16f : 0; /* the turbo does not make bends harder */
     g->x += (g->vx + push) * dt;
     if (fabsf(g->x) > ROAD_HALF) {
@@ -409,6 +489,7 @@ static void step_play(Game *g, const Input *in) {
     }
     for (int i = 0; i < MAX_OB; i++) {
         Obstacle *o = &g->ob[i];
+        o->x = obstacle_x(o, g->time);
         if (o->fly > 0) { o->fly += dt; o->s += moved * 0.8f + 12 * dt; } /* thrown ahead */
         if (o->type && (o->s - g->t < -22 || o->fly > 1.4f)) o->type = OB_NONE;
     }

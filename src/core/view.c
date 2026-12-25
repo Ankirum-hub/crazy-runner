@@ -15,6 +15,14 @@ static const struct { u8 src; Rgb paint; } INST[M_FAR] = {
     [M_TRUCK0] = { SRC_TRUCK_A, { 44, 90, 190 } },
     [M_TRUCK1] = { SRC_TRUCK_B, { 40, 136, 146 } },  [M_TRUCK2] = { SRC_TRUCK_C, { 118, 66, 142 } },
     [M_RAMP] = { SRC_RAMP, { 255, 255, 255 } },      [M_PICKUP] = { SRC_PICKUP, { 40, 40, 52 } },
+    [M_POUET0] = { SRC_POUET, { 244, 168, 190 } },   [M_POUET1] = { SRC_POUET, { 150, 214, 190 } },
+    [M_POUET2] = { SRC_POUET, { 150, 192, 232 } },   [M_ESTATE0] = { SRC_ESTATE, { 116, 132, 96 } },
+    [M_ESTATE1] = { SRC_ESTATE, { 176, 128, 78 } },  [M_BOSO0] = { SRC_BOSO, { 122, 52, 168 } },
+    [M_BOSO1] = { SRC_BOSO, { 230, 84, 140 } },      [M_DEKO] = { SRC_DEKO, { 96, 30, 130 } },
+    [M_CARGO] = { SRC_CARGO, { 232, 126, 44 } },     [M_COACH] = { SRC_COACH, { 0, 0, 0 } },
+    [M_TANKER] = { SRC_TANKER, { 40, 84, 176 } },    [M_RESCUE] = { SRC_RESCUE, { 0, 0, 0 } },
+    [M_ITASHA0] = { SRC_ITASHA_1, { 240, 240, 244 } }, [M_ITASHA1] = { SRC_ITASHA_2, { 240, 240, 244 } },
+    [M_SWEET] = { SRC_SWEET, { 0, 0, 0 } },          [M_CRATE] = { SRC_CRATE, { 0, 0, 0 } },
     [M_COIN] = { SRC_COIN, { 0, 0, 0 } },            [M_TOWER_A] = { SRC_TOWER_A, { 0, 0, 0 } },
     [M_TOWER_B] = { SRC_TOWER_B, { 0, 0, 0 } },      [M_TOWER_C] = { SRC_TOWER_C, { 0, 0, 0 } },
     [M_TOWER_D] = { SRC_TOWER_D, { 0, 0, 0 } },      [M_TOWER_E] = { SRC_TOWER_E, { 0, 0, 0 } },
@@ -56,6 +64,9 @@ static int source(int id) { /* SRC_ id of a mesh, near version */
 static const u8 FAR_SRC[SRC_COUNT] = { /* 0 = none */
     [SRC_ROYAL] = SRC_ROYAL_FAR, [SRC_ROYAL_TAXI] = SRC_ROYAL_TAXI_FAR, [SRC_ARROW] = SRC_ARROW_FAR, [SRC_SENTINEL] = SRC_SENTINEL_FAR, [SRC_TRUCK_A] = SRC_TRUCK_A_FAR,
     [SRC_TRUCK_B] = SRC_TRUCK_B_FAR, [SRC_TRUCK_C] = SRC_TRUCK_C_FAR, [SRC_RAMP] = SRC_RAMP_FAR, [SRC_PICKUP] = SRC_PICKUP_FAR,
+    [SRC_POUET] = SRC_POUET_FAR, [SRC_ESTATE] = SRC_ESTATE_FAR, [SRC_BOSO] = SRC_BOSO_FAR, [SRC_DEKO] = SRC_DEKO_FAR, [SRC_CARGO] = SRC_CARGO_FAR,
+    [SRC_ITASHA_1] = SRC_ITASHA_1_FAR, [SRC_ITASHA_2] = SRC_ITASHA_2_FAR,
+    [SRC_COACH] = SRC_COACH_FAR, [SRC_TANKER] = SRC_TANKER_FAR, [SRC_RESCUE] = SRC_RESCUE_FAR, [SRC_SWEET] = SRC_SWEET_FAR,
     [SRC_COIN] = SRC_COIN_FAR, [SRC_LAMP] = SRC_LAMP_FAR, [SRC_SAKURA] = SRC_SAKURA_FAR,
 };
 float view_detail = 1;
@@ -455,7 +466,8 @@ static void build_road(const Game *g, const Biome *b) {
         Pose p = PLAIN;
         p.yaw = 3.1415927f;
         float x = k & 1 ? 9.7f : 13.7f, e[3];
-        int mesh = k == 3 ? M_TRUCK1 : M_SEDAN0 + k % (M_SEDAN_LAST - M_SEDAN0 + 1);
+        static const u8 OTHER_WAY[6] = { M_SEDAN0, M_POUET1, M_SEDAN0 + 2, M_DEKO, M_SEDAN0 + 4, M_ESTATE0 };
+        int mesh = OTHER_WAY[k];
         float hl = k == 3 ? 6.1f : 2.1f;
         add(mesh, s, x, 0, p);
         shadow(s, x, 0.03f, k == 3 ? 1.3f : 0.9f, hl, (Rgb){ 12, 10, 28 });
@@ -618,6 +630,16 @@ static void draw_gear(const Game *g, const Mat34 *m) {
     if (g->boost > 1.05f)
         for (int s = -1; s <= 1; s += 2) flame(m, (float)s * 0.52f, 0.28f, look->rear + 0.07f, 0.24f, 2.6f * flick * (g->boost - 1) / (TURBO_SPEED - 1), (Rgb){ 255, 110, 20 }, YELLOW);
 }
+/* OB_ type, then 4 + K_ kind: first mesh, number of versions, tail lamps (distance from the middle, height; 0 = none) */
+typedef struct { u8 mesh, n; float lx, ly; } Look;
+static const Look LOOK[4 + K_COUNT] = {
+    [OB_SEDAN] = { M_SEDAN0, M_SEDAN_LAST - M_SEDAN0 + 1, 0.55f, 0.60f }, [OB_TRUCK] = { M_TRUCK0, 3, 0.98f, 0.66f },
+    [OB_RAMP] = { M_RAMP, 1, 1.12f, 0.41f }, [OB_PICKUP] = { M_PICKUP, 1, 1.03f, 1.42f },
+    [4 + K_POUET] = { M_POUET0, 3, 0.46f, 0.64f }, [4 + K_ESTATE] = { M_ESTATE0, 2, 0.62f, 0.62f }, [4 + K_BOSO] = { M_BOSO0, 2, 0.55f, 0.60f },
+    [4 + K_CRATE] = { M_CRATE, 1, 0, 0 }, [4 + K_DEKO] = { M_DEKO, 1, 0.98f, 0.66f }, [4 + K_CARGO] = { M_CARGO, 1, 0.98f, 0.66f },
+    [4 + K_COACH] = { M_COACH, 1, 0.96f, 1.18f }, [4 + K_TANKER] = { M_TANKER, 1, 0.98f, 0.66f }, [4 + K_SWEET] = { M_SWEET, 1, 0.55f, 0.66f },
+    [4 + K_RESCUE] = { M_RESCUE, 1, 0.93f, 0.38f },
+};
 static void build_actors(const Game *g, const Biome *b) {
     static const Rgb SHADE = { 12, 10, 28 }, TAIL = { 255, 44, 40 }, HEAD = { 255, 236, 190 }, W = { 255, 255, 255 };
     (void)b;
@@ -625,7 +647,9 @@ static void build_actors(const Game *g, const Biome *b) {
         const Obstacle *o = &g->ob[i];
         float s = o->s - g->t;
         if (!o->type || s > 226 || s < -16) continue;
-        float hl = obstacle_half_len(o->type);
+        const Shape *shape = obstacle_shape(o);
+        const Look *look = &LOOK[o->kind ? o->kind + 4 : o->type];
+        float hl = shape->hl;
         Pose p = PLAIN;
         p.sy = 1 + 0.015f * sinf(g->state_time * 17 + (float)i * 2);
         float up = 0, x = o->x;
@@ -634,18 +658,33 @@ static void build_actors(const Game *g, const Biome *b) {
             up = 13 * f - 11 * f * f; x += dir * 9 * f;
             p.yaw = dir * f * 5; p.roll = dir * f * 7; p.pitch = f * 3;
         }
-        int mesh = o->type == OB_SEDAN ? M_SEDAN0 + o->color % (M_SEDAN_LAST - M_SEDAN0 + 1) : o->type == OB_TRUCK ? M_TRUCK0 + o->color % 3 : o->type == OB_RAMP ? M_RAMP : M_PICKUP;
+        if (o->kind == K_BOSO && o->fly <= 0) p.yaw = 0.22f * cosf(g->time * 1.9f + (float)o->color);
+        if (o->kind == K_CRATE && o->fly <= 0) { /* tumbles out of the truck */
+            float f = crate_fall(g, o);
+            if (f <= 0) continue;
+            s += (o->from_s - o->s) * (1 - f); x += (o->from_x - x) * (1 - f);
+            up = 1.0f * (1 - f) + fabsf(sinf(f * 7.854f)) * 1.3f * (1 - f);
+            p.pitch = (1 - f) * 6; p.yaw = 0.3f + (1 - f) * 4;
+        }
+        int mesh = look->mesh + o->color % look->n;
+        if (mesh == M_SEDAN0 && o->color >= 210) mesh = M_ITASHA0 + (o->color / 7 & 1); /* one saloon in 42 */
         add(mesh, s, x, up, p);
         if (o->fly > 0) continue;
-        if (s < 150) shadow(s, o->x, 0.035f, o->type == OB_SEDAN ? 0.95f : 1.35f, hl + 0.15f, SHADE);
-        if (s - hl < 1) continue;
+        if (s < 150) shadow(s, x, 0.035f, shape->hw + 0.15f, hl + 0.15f, SHADE);
+        if (s - hl < 1 || !look->lx) continue;
         /* tail lamps: the way to read the traffic at night */
-        float lx = o->type == OB_SEDAN ? 0.55f : o->type == OB_PICKUP ? 1.03f : o->type == OB_TRUCK ? 0.98f : 1.12f;
-        float ly = o->type == OB_SEDAN ? 0.60f : o->type == OB_PICKUP ? 1.42f : o->type == OB_TRUCK ? 0.66f : 0.41f;
+        float lx = look->lx, ly = look->ly;
         float r = (o->type == OB_SEDAN ? 0.50f : 0.62f) + s * 0.006f, e[3];
         int alpha = s < 160 ? 150 : (int)(150 * (226 - s) / 66);
         Node n = sample(s - hl - 0.12f);
         for (int d = -1; d <= 1; d += 2) { at(&n, o->x + (float)d * lx, ly, e); glow(e, r, TAIL, alpha); }
+        if (s < 90 && (o->kind == K_DEKO || o->kind == K_SWEET)) { /* neon, lanterns */
+            bool deko = o->kind == K_DEKO;
+            for (int d = -1; d <= 1; d += 2) {
+                at(&n, o->x + (float)d * (deko ? 1.15f : 0.80f), deko ? 2.9f : 1.5f, e);
+                glow(e, deko ? 0.9f : 0.6f, deko ? d < 0 ? (Rgb){ 255, 80, 180 } : (Rgb){ 80, 220, 255 } : (Rgb){ 255, 110, 50 }, 130);
+            }
+        }
         if (s < 70) { layer = L_BEAM; lay(s - hl - 3.6f, s - hl + 0.4f, o->x - 1.3f, o->x + 1.3f, 0.04f, UV(POOL), TAIL, 46, 1); }
     }
     for (int i = 0; i < MAX_COIN; i++) {
