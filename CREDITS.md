@@ -50,7 +50,7 @@ Host REIKO: VOICEVOX:冥鳴ひまり (https://voicevox.hiroshiba.jp)
 - "GRIEG: MOUNTAIN KING" by MUSOPEN ([PUBLIC DOMAIN](https://creativecommons.org/publicdomain/mark/1.0/)), https://archive.org/details/MusopenCollectionAsFlac
 - "CHOPIN: NOCTURNE OP.9 NO.2" by MUSOPEN ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)), https://archive.org/details/musopen-chopin
 - "MOZART: MARRIAGE OF FIGARO" by MUSOPEN ([PUBLIC DOMAIN](https://creativecommons.org/publicdomain/mark/1.0/)), https://archive.org/details/MusopenCollectionAsFlac
-- "BACH: GOLDBERG VARIATION 1" by KIMIKO ISHIZAKA ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)), https://archive.org/details/The_Open_Goldberg_Variations-11823
+- "BACH: GOLDBERG VAR. 1" by KIMIKO ISHIZAKA ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)), https://archive.org/details/The_Open_Goldberg_Variations-11823
 
 ## KIRA KIRA FM 77.7
 

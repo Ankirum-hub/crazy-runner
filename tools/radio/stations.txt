@@ -34,7 +34,7 @@ apero-hour.mp3 | APERO HOUR | KEVIN MACLEOD | CC BY 4.0 | https://incompetech.co
 mountain-king.mp3 | GRIEG: MOUNTAIN KING | MUSOPEN | PUBLIC DOMAIN | https://archive.org/details/MusopenCollectionAsFlac
 nocturne.mp3 | CHOPIN: NOCTURNE OP.9 NO.2 | MUSOPEN | CC0 1.0 | https://archive.org/details/musopen-chopin
 figaro.mp3 | MOZART: MARRIAGE OF FIGARO | MUSOPEN | PUBLIC DOMAIN | https://archive.org/details/MusopenCollectionAsFlac
-goldberg-1.mp3 | BACH: GOLDBERG VARIATION 1 | KIMIKO ISHIZAKA | CC0 1.0 | https://archive.org/details/The_Open_Goldberg_Variations-11823
+goldberg-1.mp3 | BACH: GOLDBERG VAR. 1 | KIMIKO ISHIZAKA | CC0 1.0 | https://archive.org/details/The_Open_Goldberg_Variations-11823
 
 [ KIRA KIRA FM | 77.7 | J-POP | HARU | jpop | VOICEVOX:春日部つむぎ | 64 | 0 ]
 tokyo-memory.mp3 | TOKYO MEMORY | SUPERRICHMIMI | CC0 1.0 | https://freemusicarchive.org/music/superrichmimi/single/-22/
