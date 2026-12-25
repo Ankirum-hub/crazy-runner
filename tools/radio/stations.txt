@@ -3,41 +3,65 @@
 #
 # [ name | frequency | style | host | prefix of the host's lines in hosts.txt | voice credit | kbit/s | evening of the volume, 0 to 1 ]
 # New stations go at the end: the game remembers the last station by its number.
-# file | title | artist | licence | page it comes from
+# file | title | artist | licence | page it comes from | longest length in seconds, if not the usual one
 # Titles and artists are drawn by the game: capital letters, digits and simple punctuation only.
 
-[ HORIZON FM | 88.1 | CITY POP | MIKA | city | VOICEVOX:四国めたん | 80 | 0 ]
+[ HORIZON FM | 88.1 | CITY POP | MIKA | city | VOICEVOX:四国めたん | 56 | 0 ]
 sunlit_turnpike.mp3   | SUNLIT TURNPIKE    | FREEVIBEVAULT | CC BY 4.0 | https://freevibevault.com/track/hfxa2ephxvs5n83g2epgga6i
 seaside_signal.mp3    | SEASIDE TURN SIGNAL | FREEVIBEVAULT | CC BY 4.0 | https://freevibevault.com/track/c4fn7bffl4w5j3hmhew6io33
 avenue_sundown.mp3    | AVENUE SUNDOWN     | FREEVIBEVAULT | CC BY 4.0 | https://freevibevault.com/track/z0m62jyw8gkrgneqty1z0kdt
 twilight_overpass.mp3 | TWILIGHT OVERPASS  | FREEVIBEVAULT | CC BY 4.0 | https://freevibevault.com/track/t1jxi5q0ggnrublvsjncpfag
+delorean.mp3 | DELOREAN TAKES FLIGHT | JOHN BARTMANN | CC BY 4.0 | https://freemusicarchive.org/music/John_Bartmann/retro-boogie/delorean-takes-flight/
+polygon-skies.mp3 | POLYGON SKIES | JOHN BARTMANN | CC BY 4.0 | https://freemusicarchive.org/music/John_Bartmann/retro-boogie/polygon-skies/
+strike-heart.mp3 | STRIKE AT THE HEART | JOHN BARTMANN | CC BY 4.0 | https://freemusicarchive.org/music/John_Bartmann/retro-boogie/strike-at-the-heart/
+rainbow-boogie.mp3 | RAINBOW BOOGIE | JOHN BARTMANN | CC BY 4.0 | https://freemusicarchive.org/music/John_Bartmann/retro-boogie/rainbow-boogie-space-funk/
 
-[ TURBO EURO | 130.0 | EUROBEAT | RYO | euro | VOICEVOX:青山龍星 | 80 | 0 ]
+[ TURBO EURO | 130.0 | EUROBEAT | RYO | euro | VOICEVOX:青山龍星 | 56 | 0 ]
 fever_stadium.ogg     | FEVER STADIUM      | MINTODOG | CC0 1.0 | https://opengameart.org/content/fever-stadium
 fever_climax.ogg      | FEVER STADIUM CLIMAX | MINTODOG | CC0 1.0 | https://opengameart.org/content/fever-stadium
 technomania.flac      | TECHNOMANIA101     | FUPI | CC0 1.0 | https://opengameart.org/content/technomania101-2000s-europop-electronic-dance-music
 italo_nights.mp3      | ITALO NIGHTS       | COSMAC | CC BY 3.0 | https://opengameart.org/content/italo-nights
+super-santa.ogg | SUPER SANTA CLAUS | MINTODOG | CC0 1.0 | https://opengameart.org/content/super-santa-claus
+eurodance-short.ogg | SHORT EURODANCE | SPRING SPRING | CC BY 4.0 | https://opengameart.org/content/short-eurodance
+didnt-believe.wav | I DIDN'T BELIEVE YOU | SNABISCH | CC BY 4.0 | https://opengameart.org/content/i-didnt-believe-you
+ascend.wav | ASCEND | TRICKS & TRAPS | CC0 1.0 | https://opengameart.org/content/free-rhythm-game-music-pack-1
 
-[ MIDNIGHT JUNGLE | 94.7 | JUNGLE | KEN | jungle | VOICEVOX:玄野武宏 | 80 | 0 ]
+[ MIDNIGHT JUNGLE | 94.7 | JUNGLE | KEN | jungle | VOICEVOX:玄野武宏 | 56 | 0 ]
 final_hour.ogg        | FINAL HOUR         | ISAIAH658 | CC0 1.0 | https://opengameart.org/content/final-hour
 null_function.ogg     | NULL FUNCTION      | CONGUSBONGUS | CC BY 4.0 | https://opengameart.org/content/null-function
 hyper_ultra.wav       | HYPER ULTRA-RACING | CYNICMUSIC | CC0 1.0 | https://opengameart.org/content/hyper-ultra-racing
 minute_dnb.wav        | 1 MINUTE DNB       | OF FAR DIFFERENT NATURE | CC BY 4.0 | https://opengameart.org/content/1-minute-dnb
+glory-days.wav | GLORY DAYS | TRICKS & TRAPS | CC0 1.0 | https://opengameart.org/content/free-rhythm-game-music-pack-1
+shortcuts.ogg | SHORTCUTS | ZANE LITTLE MUSIC | CC0 1.0 | https://opengameart.org/content/shortcuts
+i-plus-plus.mp3 | I++ | GICHCO | CC0 1.0 | https://opengameart.org/content/bright-glitch-dnb-theme-piano
+at-5-pm.mp3 | AT 5'PM | GICHCO | CC0 1.0 | https://opengameart.org/content/strange-dnb-piano-theme
 
-[ BLUE LOUNGE | 101.5 | JAZZ | SHO | jazz | VOICEVOX:青山龍星 | 64 | 0 ]
+[ BLUE LOUNGE | 101.5 | JAZZ | SHO | jazz | VOICEVOX:青山龍星 | 56 | 0 ]
 off-to-osaka.mp3 | OFF TO OSAKA | KEVIN MACLEOD | CC BY 4.0 | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100128
 george-street-shuffle.mp3 | GEORGE STREET SHUFFLE | KEVIN MACLEOD | CC BY 4.0 | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300035
 spy-glass.mp3 | SPY GLASS | KEVIN MACLEOD | CC BY 4.0 | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500058
 apero-hour.mp3 | APERO HOUR | KEVIN MACLEOD | CC BY 4.0 | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700070
+night-jazz.mp3 | NIGHT JAZZ | KETSA | CC BY 4.0 | https://freemusicarchive.org/music/Ketsa/cc-by-free-to-use-for-anything/night-jazz
+swagger.mp3 | SWAGGER | SYNCOPIKA | CC BY 3.0 | https://opengameart.org/content/swagger
+deuces.mp3 | DEUCES | KEVIN MACLEOD | CC BY 4.0 | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700075
+shades-of-spring.mp3 | SHADES OF SPRING | KEVIN MACLEOD | CC BY 4.0 | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100080
 
-[ GRAND CLASSIC | 92.3 | CLASSICAL | REIKO | classic | VOICEVOX:冥鳴ひまり | 64 | 0.6 ]
-mountain-king.mp3 | GRIEG: MOUNTAIN KING | MUSOPEN | PUBLIC DOMAIN | https://archive.org/details/MusopenCollectionAsFlac
+[ GRAND CLASSIC | 92.3 | CLASSICAL | REIKO | classic | VOICEVOX:冥鳴ひまり | 56 | 0.6 ]
+mountain-king.mp3 | GRIEG: MOUNTAIN KING | MUSOPEN | PUBLIC DOMAIN | https://archive.org/details/MusopenCollectionAsFlac | 160
 nocturne.mp3 | CHOPIN: NOCTURNE OP.9 NO.2 | MUSOPEN | CC0 1.0 | https://archive.org/details/musopen-chopin
 figaro.mp3 | MOZART: MARRIAGE OF FIGARO | MUSOPEN | PUBLIC DOMAIN | https://archive.org/details/MusopenCollectionAsFlac
 goldberg-1.mp3 | BACH: GOLDBERG VAR. 1 | KIMIKO ISHIZAKA | CC0 1.0 | https://archive.org/details/The_Open_Goldberg_Variations-11823
+morning.mp3 | GRIEG: MORNING MOOD | MUSOPEN | PUBLIC DOMAIN | https://archive.org/details/MusopenCollectionAsFlac
+mozart-40.mp3 | MOZART: SYMPHONY NO.40 | MUSOPEN | PUBLIC DOMAIN | https://archive.org/details/MusopenCollectionAsFlac
+minute-waltz.mp3 | CHOPIN: MINUTE WALTZ | MUSOPEN | CC0 1.0 | https://archive.org/details/musopen-chopin
+brahms-3.mp3 | BRAHMS: SYMPHONY NO.3 | MUSOPEN | PUBLIC DOMAIN | https://archive.org/details/MusopenCollectionAsFlac
 
-[ KIRA KIRA FM | 77.7 | J-POP | HARU | jpop | VOICEVOX:春日部つむぎ | 64 | 0 ]
+[ KIRA KIRA FM | 77.7 | J-POP | HARU | jpop | VOICEVOX:春日部つむぎ | 56 | 0 ]
 tokyo-memory.mp3 | TOKYO MEMORY | SUPERRICHMIMI | CC0 1.0 | https://freemusicarchive.org/music/superrichmimi/single/-22/
 kogao.mp3 | KOGAO | SUPERRICHMIMI | CC0 1.0 | https://freemusicarchive.org/music/superrichmimi/single/-24/
 oishii-otoko.mp3 | OISHII OTOKO | SUPERRICHMIMI | CC0 1.0 | https://freemusicarchive.org/music/superrichmimi/single/-23/
 taisetsu.mp3 | ANATA WA TAISETSU NA HITO | SUPERRICHMIMI | CC0 1.0 | https://freemusicarchive.org/music/superrichmimi/single/-18/
+the-tuna.wav | THE TUNA | AMIGA DELUXE | CC BY 4.0 | https://opengameart.org/content/the-tuna
+nananeigh.wav | NANANEIGH | AMIGA DELUXE | CC BY 4.0 | https://opengameart.org/content/nananeigh
+determination.wav | DETERMINATION | HYDROGENE | CC0 1.0 | https://opengameart.org/content/determination-anime-style-music
+play-now.mp3 | PLAY NOW | CLEYTON KAUFFMAN | CC0 1.0 | https://opengameart.org/content/anime-esque-intro-outro-theme

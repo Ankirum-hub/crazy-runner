@@ -15,6 +15,8 @@ typedef struct {
     int outfit;               /* the one Hinata wears */
     int wrenches;             /* each one repairs the car once after a crash: see garage_add_wrench, garage_repair */
     int letters;              /* letters of LETTERS found so far, copied to Game.letters at the start */
+    int word_day;             /* day the word was last completed, 20251231 = 31 December 2025; 0 = never */
+    int run_day;              /* day the current run started, not saved */
     int total;                /* points of all the runs together, for the milestones */
     /* the garage screen */
     bool wardrobe;            /* her clothes instead of the cars */
@@ -34,6 +36,8 @@ static inline bool garage_has_outfit(int o) { return garage.clothes >> o & 1; }
 int garage_outfit(void);      /* what to draw her in: tried on in the wardrobe, worn elsewhere */
 
 bool garage_bank(Game *g);    /* puts what the run earned since the last call in the savings; true if there is something to save */
+void garage_daily(Game *g);   /* to call while no run is going on: are there letters today? */
+extern int garage_test_day;   /* tests: the day to believe in, 0 = the clock */
 #define WRENCH_PRICE 3000 /* chosen by Sacha */
 #define WRENCH_MAX 99
 bool garage_add_wrench(int n); /* false when the box is full; save afterwards */

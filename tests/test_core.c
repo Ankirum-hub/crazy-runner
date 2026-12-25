@@ -224,6 +224,19 @@ int main(void) {
     garage.wrenches = 0; garage.total = garage_milestone(0) - 1; game_start(&g, 3, false); g.score = garage_milestone(1); garage_bank(&g);
     CHECK(garage.wrenches == 2 && g.milestones == 2 && garage.total == garage_milestone(0) - 1 + garage_milestone(1), "two milestones in one run: %d", garage.wrenches);
     garage.wrenches = WRENCH_MAX; CHECK(!garage_add_wrench(1) && garage.wrenches == WRENCH_MAX, "the box is full");
+    /* the word once a day */
+    garage.word_day = 0; garage.wrenches = 0; garage_test_day = 20251231; g.word_done = false;
+    garage_daily(&g); CHECK(!g.word_done, "letters today");
+    game_start(&g, 9, false); g.won = 1; garage_test_day = 20260101; /* past midnight */ garage_bank(&g);
+    CHECK(garage.wrenches == 1 && garage.word_day == 20251231, "counts for the day the run started");
+    garage_daily(&g); CHECK(!g.word_done, "new letters the next day");
+    game_start(&g, 9, false); g.won = 1; garage_bank(&g); garage_daily(&g); CHECK(g.word_done && garage.word_day == 20260101, "once a day");
+    game_start(&g, 9, false); CHECK(g.word_done && !g.won, "the next run of the same day knows");
+    { int letters = 0; for (int i = 0; i < 60 * 60 && g.state == ST_PLAY; i++) { Input in; bot_drive(&g, &in); game_step(&g, &in); for (int k = 0; k < MAX_POWER; k++) letters += g.power[k].type == PW_LETTER; }
+      CHECK(!letters, "no letters until tomorrow"); }
+    garage_save("build"); garage.word_day = 0; garage_load("build", 0); garage_daily(&g); CHECK(g.word_done, "still known after the console was switched off");
+    garage_test_day = 20260102; garage_daily(&g); CHECK(!g.word_done, "back at midnight");
+    garage_test_day = 0; garage_daily(&g); CHECK(garage.run_day > 20250000 && garage.run_day < 21000000, "the clock: %d", garage.run_day);
     garage.wrenches = 7; garage.letters = 4; garage.total = 123456; garage_save("build"); memset(&garage, 0, sizeof garage); garage_load("build", 0);
     CHECK(garage.wrenches == 7 && garage.letters == 4 && garage.total == 123456, "wrenches, letters and points are saved");
     garage.coins = 620;

@@ -96,6 +96,7 @@ typedef struct Game {
     float next_letter;
     int letters;              /* how many letters of LETTERS are found; stays from one run to the next */
     int won;                  /* wrenches won with the word in this run */
+    bool word_done;           /* the word was already completed today: no letters. See garage_daily */
     int repairs;              /* wrenches used in this run */
     int milestones;           /* wrenches won with the points of all runs, counted when the run ends */
     bool can_repair;          /* crashed with a wrench in stock: set by garage_bank */

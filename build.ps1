@@ -5,6 +5,19 @@ Set-Location $PSScriptRoot
 $w64 = if ($env:W64DEVKIT) { $env:W64DEVKIT } else { "$env:USERPROFILE\CrazyRunnerTools\w64devkit" }
 $env:PATH = "$w64\bin;$env:PATH"
 New-Item -ItemType Directory -Force build | Out-Null
+function Start-Test($exe, $arguments) { # runs beside the others; Wait-Tests prints and checks them
+    $log = "$PSScriptRoot\build\$exe.log"
+    $s = @{ FilePath = "$PSScriptRoot\build\$exe.exe"; WorkingDirectory = "$PSScriptRoot"; NoNewWindow = $true; PassThru = $true; RedirectStandardOutput = $log }
+    if ($arguments) { $s.ArgumentList = $arguments }
+    $p = Start-Process @s
+    $null = $p.Handle # keeps the exit code readable
+    @{ name = $exe; process = $p; log = $log }
+}
+function Wait-Tests($tests) {
+    $failed = @()
+    foreach ($t in $tests) { $t.process.WaitForExit(); Get-Content $t.log; if ($t.process.ExitCode -ne 0) { $failed += "$($t.name) ($($t.process.ExitCode))" } }
+    if ($failed) { throw "failed: $($failed -join ', ')" }
+}
 function Test-Exit($name) { if ($LASTEXITCODE -ne 0) { throw "$name failed ($LASTEXITCODE)" } }
 $core = "src/core/game.c", "src/core/road.c", "src/core/bot.c", "src/core/cars.c", "src/core/garage.c", "src/core/outfits.c"
 if ($What -eq "models") {
@@ -34,20 +47,22 @@ if ($What -in "test", "all") {
         }
     }
     "shader outputs OK"
+    $tests = @()
     # C3D_TexBind reads the texture before using it: NULL stops the real console, the emulator does not mind
     if (Select-String -Path src\platform\n3ds\*.c -Pattern "^[^*]*C3D_TexBind\(.*NULL") { throw "C3D_TexBind must never get NULL" }
     gcc -std=c11 -O2 -Wall -Wextra tests/test_core.c $core -o build/test_core.exe -lm; Test-Exit "test build"
-    & "$PSScriptRoot\build\test_core.exe"; Test-Exit "tests"
+    $tests += Start-Test "test_core" @()
     gcc -std=gnu11 -O2 -Wall -c src/core/decoders.c -o build/decoders.o; Test-Exit "decoder build"
     $dec = "src/core/song.c", "src/core/voice.c", "build/decoders.o"
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_audio.c src/core/audio.c $dec $core -o build/test_audio.exe -lm; Test-Exit "audio test build"
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_songs.c build/decoders.o -o build/test_songs.exe -lm; Test-Exit "song test build"
-    & "$PSScriptRoot\build\test_audio.exe" assets/romfs/radio build/audio_test.wav; Test-Exit "audio tests"
-    & "$PSScriptRoot\build\test_songs.exe" assets/romfs/radio; Test-Exit "song tests"
+    $tests += Start-Test "test_audio" @("assets/romfs/radio", "build/audio_test.wav")
+    $tests += Start-Test "test_songs" @("assets/romfs/radio")
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_voice.c src/core/audio.c $dec $core -o build/test_voice.exe -lm; Test-Exit "voice test build"
-    & "$PSScriptRoot\build\test_voice.exe" assets/romfs/radio assets/romfs/voice build/voice_test.wav; Test-Exit "voice tests"
+    $tests += Start-Test "test_voice" @("assets/romfs/radio", "assets/romfs/voice", "build/voice_test.wav")
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_music.c $dec $core -o build/test_music.exe -lm; Test-Exit "my music test build"
-    & "$PSScriptRoot\build\test_music.exe" tests/music assets/romfs/radio; Test-Exit "my music tests"
+    $tests += Start-Test "test_music" @("tests/music", "assets/romfs/radio")
+    Wait-Tests $tests
 }
 if ($What -in "win", "all") {
     gcc -std=gnu11 -O2 -Wall -Wextra -mwindows src/platform/win32/main.c src/core/view.c src/gen/meshes.c $core -o build/CrazyRunner.exe -static -lopengl32 -lgdi32 -luser32 -lgdiplus -lshlwapi -lm; Test-Exit "Windows build"
