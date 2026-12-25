@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paint
 from paint import Cell, INK, mix, save
 
-PLACES = ["TOKYO", "COUNTRY", "FUJI", "TOWN", "HOKKAIDO", "OSAKA", "SEA"]  # same order as PlaceId in src/core/places.h
+PLACES = ["TOKYO", "COUNTRY", "FUJI", "TOWN", "HOKKAIDO", "OSAKA", "SEA", "ITO", "KYOTO"]  # same order as PlaceId in src/core/places.h
 TIMES = ["NIGHT", "DAWN", "DUSK", "STORM"]
 P = 512
 W = (255, 255, 255)
@@ -490,7 +490,189 @@ def sea():
     c.rect(0, 0, 3, 128, (226, 232, 242)); c.rect(26, 0, 32, 128, (138, 146, 176))
 
 
-PAINT = dict(COUNTRY=country, FUJI=fuji, TOWN=town, HOKKAIDO=hokkaido, OSAKA=osaka, SEA=sea)
+def ito():
+    R = random.Random(91)
+    rail(); kawara("ROOF", (62, 92, 112))
+    treeline((24, 54, 58), (44, 92, 78), (112, 158, 104), 45, kind="round", density=18)
+    roadsign("伊東", "Ito", "9 km", "135")
+    water("WAVES", (42, 82, 140), (206, 222, 240), 92, n=90)
+    c = cell("PALM", 96, 128, (50, 100, 80), 0)  # tall palm of the seafront
+    c.line(48, 128, 51, 40, 7.4, INK, 1, 5.6); c.line(48, 128, 51, 40, 5, (142, 116, 108), 1, 3.6)
+    for k in range(15):
+        c.rect(46 + k * .2, 124 - k * 6, 52 + k * .1, 125.2 - k * 6, (98, 78, 88))
+    c.poly([(42, 40), (60, 40), (57, 56), (46, 56)], (150, 118, 88))  # old leaves hanging
+    for col, grow in ((INK, 1.6), ((34, 78, 72), 0), ((70, 124, 84), -.6), ((138, 178, 104), -1.3)):
+        r = random.Random(7)
+        for k in range(15):
+            a = math.pi * (k / 14 * 1.36 - .18)
+            l, x, y = r.uniform(30, 41), 51, 38
+            for q in range(7):
+                a2 = a - (1 if math.cos(a) > 0 else -1) * q * .17
+                x1, y1 = x + l / 7 * math.cos(a2), y - l / 7 * math.sin(a2)
+                c.line(x, y, x1, y1, max(.6, 4.6 - q * .5 + grow), col, 1, max(.5, 4.1 - q * .5 + grow))
+                x, y = x1, y1
+    c = cell("HOTEL", 128, 160, (232, 228, 226))  # white seaside hotel of the bubble years
+    for r in range(8):
+        y = 4 + r * 19.5
+        for k in range(6):
+            on = R.random() < .58
+            x = 3 + k * 21
+            c.rect(x, y, x + 17, y + 12, WARM if on else DARK)
+            if on: c.rect(x, y, x + 5, y + 12, (240, 178, 130))
+            c.rect(x + 8, y, x + 9, y + 12, (96, 90, 116))
+        c.rect(0, y + 11, 128, y + 17, (246, 244, 244)); c.rect(0, y + 16, 128, y + 18, (168, 164, 188))
+    for k in range(7):
+        c.rect(k * 21, 0, k * 21 + 1.6, 160, (184, 180, 200))
+    c = cell("RYOKAN", 128, 96, (190, 160, 140))  # old wooden inn, a landmark of the river front
+    for r in range(3):
+        y = 3 + r * 31
+        c.rect(0, y + 23, 128, y + 27, (84, 52, 54))
+        for k in range(4):
+            windows(c, 4 + k * 31.5, y + 3, 29 + k * 31.5, y + 21, WARM if R.random() < .8 else None, 5)
+            c.rect(4 + k * 31.5, y + 11, 29 + k * 31.5, y + 12, (100, 62, 56))
+        for k in range(32):
+            c.rect(k * 4, y + 17, k * 4 + .9, y + 23, (120, 70, 60))
+    c = cell("NEON", 128, 36, (24, 30, 80)); c.frame(0, 0, 128, 36, 1.8, (120, 232, 255)); c.text("ホテル 潮騒園", 64, 18, 16, (255, 246, 214), fit=112, bold=.014)
+    c = cell("YU", 64, 64, (26, 44, 104)); c.text("ゆ", 32, 30, 44, (250, 246, 232), bold=.02)
+    for x in (16, 32, 48):
+        c.rect(x - .7, 46, x + .7, 64, INK)
+    c = cell("ONSEN", 36, 128, (250, 240, 220)); c.frame(0, 0, 36, 128, 2.2, (200, 50, 50)); c.vtext("伊東温泉", 18, 38, 122, 21, (190, 36, 44), .016)
+    for x in (11, 18, 25):  # the mark of hot springs
+        c.line(x, 23, x - 1.5, 17, 2, (200, 50, 50)); c.line(x - 1.5, 17, x + 1, 10, 2, (200, 50, 50))
+    c.ell(18, 26, 11, 6, (200, 50, 50)); c.ell(18, 23.4, 8.4, 4, (250, 240, 220))
+    c = cell("FENCE", 96, 32, (160, 128, 92))  # bamboo fence round a bath
+    for k in range(20):
+        c.rect(k * 5, 0, k * 5 + 1, 32, (108, 82, 70)); c.rect(k * 5 + 2, 0, k * 5 + 3, 32, (204, 174, 120))
+    for y in (6, 24):
+        c.rect(0, y, 96, y + 2.6, (92, 64, 62))
+    c = cell("FISH", 96, 48, (120, 100, 90), 0)  # fish drying in the sea wind
+    for y in (3, 25):
+        c.rect(0, y, 96, y + 2, (110, 80, 74))
+        for k in range(8):
+            x = 7 + k * 12
+            c.poly([(x, y + 2), (x + 4.6, y + 8), (x + 3, y + 15), (x + 4.4, y + 19), (x - 4.4, y + 19), (x - 3, y + 15), (x - 4.6, y + 8)], INK)
+            c.poly([(x, y + 3.4), (x + 3.4, y + 8), (x + 2, y + 15), (x - 2, y + 15), (x - 3.4, y + 8)], (222, 190, 170)); c.rect(x - .5, y + 6, x + .5, y + 16, (170, 110, 110))
+    for x in (1, 93):
+        c.rect(x, 0, x + 2.4, 48, (90, 62, 64))
+    c = cell("TERRACE", 128, 128, (122, 120, 132))  # steep little streets, walls and gardens
+    for r in range(4):
+        y = r * 32
+        c.rect(0, y, 128, y + 8, (156, 150, 156)); c.rect(0, y + 8, 128, y + 9.4, (62, 60, 84))
+        for q in range(14):
+            c.rect(q * 9.2 + (r & 1) * 4, y, q * 9.2 + 1 + (r & 1) * 4, y + 8, (108, 104, 122))
+        for k in range(9):
+            leafy(c, R.uniform(6, 122), y + R.uniform(16, 27), R.uniform(4, 7), (34, 68, 62), (62, 110, 78), (124, 162, 92), R, 12, .8)
+        for k in range(5):
+            c.ell(R.uniform(4, 124), y + R.uniform(14, 28), 1.8, 1.8, R.choice(((240, 110, 130), (250, 170, 60))))
+
+
+def maple_tree(name, dark, mid, lit, seed, w=128, h=128):
+    R = random.Random(seed)
+    c = cell(name, w, h, mid, 0)
+    def limb(x, y, a, l, t):
+        x1, y1 = x + l * math.cos(a), y - l * math.sin(a)
+        c.line(x, y, x1, y1, t + 1.8, INK, 1, t * .7 + 1.4); c.line(x, y, x1, y1, t, (96, 66, 74), 1, t * .7)
+        if l > 13:
+            for d in (-.6, .05, .6):
+                limb(x1, y1, a + d + R.uniform(-.1, .1), l * .68, t * .62)
+    limb(w * .5, h, 1.57, h * .3, 7)
+    for x, y, r in ((.5, .2, .19), (.26, .34, .19), (.74, .34, .19), (.38, .44, .15), (.64, .47, .15)):
+        leafy(c, w * x, h * y, w * r * 1.12, INK, dark, dark, R, 26, .72)
+        leafy(c, w * x, h * y, w * r, dark, mid, lit, R, 46, .72)
+
+
+def kyoto():
+    R = random.Random(95)
+    rail(); kawara("ROOF", (70, 76, 100)); kawara("ROOF2", (96, 74, 78))
+    roadsign("京都", "Kyoto", "4 km", "1")
+    maple_tree("MAPLE", (120, 26, 44), (198, 46, 50), (246, 116, 64), 3)
+    maple_tree("GINKGO", (166, 108, 34), (230, 170, 50), (255, 222, 112), 4)
+    c = cell("TREES", 256, 80, (80, 50, 60), 0)  # autumn on the hills
+    P4 = (((108, 30, 48), (176, 48, 54), (232, 108, 66)), ((38, 62, 66), (58, 96, 80), (110, 144, 100)), ((146, 88, 44), (206, 140, 56), (246, 200, 100)), ((92, 34, 54), (150, 50, 58), (206, 90, 66)))
+    for layer in range(3):
+        for k in range(17):
+            x, q = (k + R.random()) * 256 / 17, R.uniform(.6, 1) * (1 - .18 * layer)
+            d, m, l = R.choice(P4)
+            for dx in (-256, 0, 256):
+                if -34 < x + dx < 290:
+                    leafy(c, x + dx, 80 * (1 - q * .55), 80 * q * .42, mix(d, INK, .3), mix(d, m, .3 + .3 * layer), mix(m, l, .2 + .3 * layer), random.Random(k + layer * 50), 16, .9)
+    c.grad(0, 58, 256, 80, (40, 26, 48), (40, 26, 48), 0, .9)
+    def machiya(name, wall, seed, noren, word):  # townhouse: dark lattice, blinds, paper light behind
+        r = random.Random(seed)
+        c = cell(name, 128, 72, wall)
+        c.rect(0, 0, 128, 3, (54, 38, 48)); c.rect(0, 30, 128, 36, (72, 78, 104))
+        for k in range(22):
+            c.rect(k * 6, 30, k * 6 + 1.4, 36, (40, 42, 70))
+        for x0 in (6, 70):  # upper floor: slits in the plaster
+            c.rect(x0, 9, x0 + 52, 25, (62, 42, 46))
+            for k in range(13):
+                c.rect(x0 + 1.5 + k * 4, 10.5, x0 + 3.5 + k * 4, 23.5, WARM if r.random() < .8 else (120, 84, 70))
+        c.rect(0, 36, 128, 72, (74, 48, 50))
+        for x0, x1 in ((4, 46), (84, 124)):
+            c.rect(x0, 40, x1, 68, WARM); c.rect(x0, 56, x1, 68, (238, 160, 86))
+            for k in range(int((x1 - x0) / 3.4) + 1):
+                c.rect(x0 + k * 3.4, 40, x0 + k * 3.4 + 1.5, 68, (84, 50, 48))
+            c.rect(x0, 47, x1, 48.4, (84, 50, 48))
+        c.rect(50, 38, 80, 70, (255, 224, 160)); c.rect(50, 38, 80, 54, noren); c.text(word, 65, 46, 10, (250, 244, 228), fit=26, bold=.014)
+        for x in (57.5, 65, 72.5):
+            c.rect(x - .5, 48, x + .5, 54, INK)
+        c.rect(0, 69, 128, 72, (118, 114, 132))
+    machiya("MACHIYA", (208, 190, 164), 1, (40, 52, 110), "茶房"); machiya("MACHIYA2", (176, 122, 92), 2, (150, 40, 52), "京菓子")
+    c = cell("TEMPLE", 128, 48, (232, 224, 210))  # hall: white plaster between vermilion posts
+    c.rect(0, 0, 128, 7, (176, 52, 44)); c.rect(0, 40, 128, 48, (150, 142, 150))
+    for k in range(16):
+        c.rect(k * 8 + 2, 1.5, k * 8 + 5.5, 5.5, (244, 200, 96) if k & 1 else (60, 110, 96))
+    for k in range(5):
+        c.rect(k * 31 - 2, 6, k * 31 + 4, 42, (190, 58, 46)); c.rect(k * 31 - 2, 6, k * 31 - .6, 42, (236, 116, 84))
+    for x0 in (35, 66):
+        c.rect(x0, 11, x0 + 26, 41, (100, 40, 40)); c.rect(x0 + 1.5, 12.5, x0 + 24.5, 41, WARM)
+        for k in range(6):
+            c.rect(x0 + 1.5 + k * 4.6, 12.5, x0 + 2.8 + k * 4.6, 41, (120, 50, 44))
+        c.rect(x0, 25, x0 + 26, 26.4, (120, 50, 44))
+    for x0 in (6, 98):
+        for k in range(8):
+            c.rect(x0 + k * 3, 14, x0 + 1.6 + k * 3, 32, (52, 104, 84))
+    c = cell("STOREY", 96, 40, (196, 140, 110))  # one floor of the pagoda
+    c.rect(0, 0, 96, 12, (128, 70, 58))
+    for k in range(12):
+        c.rect(k * 8 + 1, 1, k * 8 + 6, 5, (206, 140, 96)); c.rect(k * 8 + 2.4, 6, k * 8 + 4.6, 11, (90, 48, 48))
+    for x in (0, 30, 60, 90):
+        c.rect(x, 10, x + 6, 40, (116, 62, 54))
+    c.rect(38, 14, 58, 36, (84, 44, 46)); c.rect(39.4, 15, 56.6, 36, (252, 190, 104)); c.rect(47.4, 15, 48.6, 36, (84, 44, 46))
+    for x0 in (10, 70):
+        for k in range(6):
+            c.rect(x0 + k * 3, 16, x0 + 1.6 + k * 3, 29, (72, 92, 84))
+    for y in (33, 37):
+        c.rect(0, y, 96, y + 1.4, (150, 60, 50))
+    c = cell("LANTERN", 32, 48, (252, 226, 170))  # paper lantern of the old quarters
+    c.rect(0, 0, 32, 5, INK); c.rect(0, 43, 32, 48, INK)
+    for k in range(6):
+        c.rect(0, 8 + k * 6, 32, 8.8 + k * 6, (214, 160, 110))
+    for x, y in ((11, 18), (21, 18), (16, 26)):
+        c.ell(x, y, 3.8, 3.8, (206, 48, 48))
+    c = cell("GRAVEL", 128, 128, (190, 186, 188))  # raked garden, islands of moss
+    for k in range(32):
+        c.rect(0, k * 4, 128, k * 4 + 1.3, (150, 146, 160)); c.rect(0, k * 4 + 1.3, 128, k * 4 + 2, (216, 212, 210))
+    for x, y, r in ((34, 40, 15), (92, 92, 19), (100, 24, 9)):
+        for q in range(4, 0, -1):
+            c.ell(x, y, r + q * 3.4, (r + q * 3.4) * .8, (150, 146, 160)); c.ell(x, y, r + q * 3.4 - 1.3, (r + q * 3.4) * .8 - 1.3, (206, 202, 202))
+        c.ell(x, y, r, r * .8, (54, 84, 66)); c.ell(x - 1.5, y - 1.5, r * .8, r * .6, (92, 124, 74)); c.ell(x + 1, y, r * .42, r * .36, INK); c.ell(x, y - 1, r * .36, r * .32, (132, 130, 150))
+    c = cell("MOSS", 128, 128, (72, 100, 72))  # under the maples: moss and fallen leaves
+    for k in range(260):
+        c.ell(R.random() * 128, R.random() * 128, R.uniform(2, 6), R.uniform(1.4, 4), R.choice(((56, 84, 66), (92, 120, 78), (112, 136, 82))), .7)
+    for k in range(240):
+        c.ell(R.random() * 128, R.random() * 128, 1.5, 1.0, R.choice(((206, 56, 50), (240, 116, 60), (250, 190, 80), (160, 36, 48))), 1, R.random() * 3)
+    c = cell("PAVING", 128, 128, (138, 132, 144))  # stone street between the houses
+    for r in range(16):
+        c.rect(0, r * 8, 128, r * 8 + 1, (92, 88, 110))
+        for k in range(9):
+            x = k * 16 + (r & 1) * 8
+            c.rect(x, r * 8, x + 1, r * 8 + 8, (92, 88, 110))
+            if R.random() < .4:
+                c.rect(x + 1, r * 8 + 1, x + 16, r * 8 + 8, R.choice(((152, 146, 154), (126, 120, 136))))
+
+
+PAINT = dict(COUNTRY=country, FUJI=fuji, TOWN=town, HOKKAIDO=hokkaido, OSAKA=osaka, SEA=sea, ITO=ito, KYOTO=kyoto)
 
 # ---- skies ----------------------------------------------------------------------------------------------
 # from top to horizon; the last colour is also the fog of the place
@@ -648,7 +830,7 @@ def sky(place, time):
     if place == "HOKKAIDO":
         snowy = dict(NIGHT=(150, 168, 214), DAWN=(226, 222, 234), DUSK=(240, 168, 150), STORM=(136, 148, 178))[time]
         far, mid = mix(far, snowy, .55), mix(mid, snowy, .4)
-    orb(c, time, dict(FUJI=690, SEA=300, OSAKA=560).get(place, 640), 182 if time == "NIGHT" else 214)
+    orb(c, time, dict(FUJI=690, SEA=300, ITO=250, OSAKA=560).get(place, 640), 182 if time == "NIGHT" else 214)
     if time == "STORM":
         clouds(c, time, [(90, 60, 380, 70, 1), (420, 40, 420, 76, 2), (780, 70, 420, 72, 3), (250, 130, 400, 54, 4), (640, 124, 420, 56, 5), (960, 140, 360, 50, 6), (480, 178, 360, 34, 7), (60, 184, 300, 32, 8)])
     elif place == "FUJI":
@@ -683,6 +865,34 @@ def sky(place, time):
             x = R.random() * 1024
             c.poly([(x, H(x) + 1), (x + R.uniform(3, 9), H(x) + R.uniform(12, 30)), (x + 1, H(x) + 9)], mix(far, HILLS[time][1], .6), .7)
         ridge(c, 242, 30, mid, 42); ridge(c, 252, 14, near, 43, trees=.9); lights(c, 246, 251, 18, R)
+    elif place == "ITO":
+        cone = mix(far, dict(NIGHT=(70, 104, 116), DAWN=(150, 180, 150), DUSK=(196, 120, 96), STORM=(74, 88, 96))[time], .6)
+        ridge(c, 250, 34, far, 51)
+        f = lambda t: 250 - 66 * min(1, (1 - abs(t)) * 1.18) ** 1.25  # Mount Omuro, a grassy cone with a flat top
+        c.poly([(610 + 150 * t, f(t)) for t in np.linspace(-1, 1, 60)], cone)
+        c.poly([(610 + 150 * t, f(t)) for t in np.linspace(.04, 1, 40)] + [(670, 250)], mix(cone, INK, .22))
+        ridge(c, 252, 16, mid, 52, trees=.5)
+        for x, w, h, col in ((200, 74, 17, mid), (90, 210, 9, far), (330, 26, 9, near)):  # islands
+            c.poly([(x + w * t, 250 - h * max(0, 1 - t * t) ** .6) for t in np.linspace(-1, 1, 40)], col)
+        lights(c, 238, 249, 90, R, 440, 820)
+    elif place == "KYOTO":
+        ridge(c, 226, 48, far, 61); ridge(c, 240, 40, mid, 62, trees=.6)
+        if time in ("NIGHT", "STORM"):  # the great character lit with fires on the hill
+            c.glow(470, 212, 46, 30, (255, 130, 60), .4, 1.6)
+            for x0, y0, x1, y1 in ((452, 206, 488, 206), (470, 193, 470, 206), (470, 206, 452, 227), (470, 206, 489, 227)):
+                n = 9
+                for q in range(n + 1):
+                    c.ell(x0 + (x1 - x0) * q / n, y0 + (y1 - y0) * q / n, 1.5, 1.6, (255, 196, 104))
+        skyline(c, time, R, ((mix(mid, near, .5), 4, 11, .3), (near, 3, 9, .4)))
+        body, roof = mix(near, (150, 80, 70), .35), mix(near, INK, .35)
+        for x, k0 in ((640, 1.0), (250, .62)):  # pagodas over the roofs
+            y, w = 252, 13 * k0
+            for q in range(5):
+                h = 11.5 * k0
+                c.rect(x - w * .62, y - h, x + w * .62, y, body); c.rect(x - w * .2, y - h * .7, x + w * .2, y, WARM)
+                c.poly([(x - w * 1.35, y - h + 1.5 * k0), (x - w * .5, y - h - 4 * k0), (x + w * .5, y - h - 4 * k0), (x + w * 1.35, y - h + 1.5 * k0)], roof)
+                y -= h + 2 * k0; w *= .9
+            c.line(x, y, x, y - 15 * k0, 1.6 * k0, roof)
     elif place == "SEA":
         for k, (x, w, h, col) in enumerate(((120, 150, 34, far), (420, 220, 46, far), (800, 180, 38, far), (980, 130, 26, far), (250, 120, 26, mid), (600, 160, 32, mid), (900, 110, 22, mid), (40, 90, 18, near), (720, 100, 17, near))):
             for dx in (-1024, 0, 1024):  # islands, one behind the other
@@ -690,7 +900,7 @@ def sky(place, time):
                 c.poly([(x + dx + w * t, 250 - h * max(0, 1 - t * t) ** .8 * (1 + .16 * math.sin(t * 7 + k) + .06 * math.sin(t * 23))) for t in np.linspace(-1, 1, 40)], col)
             lights(c, 246, 249, 10, R, max(0, x - w * .8), min(1020, x + w * .8))
         sea_marks(c, time)
-    haze(c, place, time, 226 if place != "SEA" else 238)
+    haze(c, place, time, 226 if place not in ("SEA", "ITO") else 238)
     return c.done()
 
 

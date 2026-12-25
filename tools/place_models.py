@@ -247,7 +247,88 @@ def sea(new):
     board(new("SE_SIGN"))
 
 
-PLACE = dict(COUNTRY=country, FUJI=fuji, TOWN=town, HOKKAIDO=hokkaido, OSAKA=osaka, SEA=sea)
+def ito(new):
+    m = new("IT_PALM"); cards(m, "PALM", 0, 0, 7.6, 10.2)
+    m = new("IT_PALMS")
+    for x, z, h in ((-2.4, 1, 9.4), (2.6, -1, 11.4)):
+        cards(m, "PALM", x, z, h * .75, h, .2, one=1 if z > 0 else -1)
+    m = new("IT_HOTEL")  # white hotel, its name in neon on the roof
+    m.box(-9, 9, 0, 27, -5, 5, lambda n, c: T("HOTEL", "z", -9, 9, 0, 27) if abs(n.z) > .5 else T("HOTEL", "x", -5, 5, 0, 27, SHADE) if abs(n.x) > .5 else "grey", .1)
+    m.box(-7, 7, 27.8, 31.6, -4.6, -4.2, lambda n, c: T("NEON", "z", -7, 7, 27.8, 31.6, cap=_n.UNLIT) if n.z < -.5 else "night", .08)
+    m.box(-10, 10, 0, 3.4, -7.4, 5.2, lambda n, c: "lamp" if n.z < -.5 else "cream", .08)
+    m = new("IT_HOTEL2")  # stepped down the slope
+    m.box(-7, 7, 0, 15, -4, 4, lambda n, c: T("HOTEL", "z", -7, 7, -6, 15) if abs(n.z) > .5 else T("HOTEL", "x", -6, 6, -6, 15, SHADE) if abs(n.x) > .5 else "grey", .09)
+    m.box(-2, 10, 0, 21, 1, 8, lambda n, c: T("HOTEL", "z", -2, 12, 0, 21) if abs(n.z) > .5 else T("HOTEL", "x", -2, 10, 0, 21, SHADE) if abs(n.x) > .5 else "grey", .09)
+    m.box(-8.4, -7.1, 5, 12.4, -4.6, -4.1, lambda n, c: T("ONSEN", "z", -8.6, -6.9, 5, 12.4, cap=_n.UNLIT) if n.z < -.5 else "red", .06)
+    m = new("IT_RYOKAN")  # three wooden floors and a lookout tower
+    house(m, 7.0, 4.4, 8.2, 2.4, "RYOKAN", "RYOKAN", "ROOF", over=1.0)
+    house(m, 1.9, 1.9, 13.4, 1.8, "RYOKAN", "RYOKAN", "ROOF", x=4.6, z=.5, along="z", over=.7)
+    house(m, 1.9, 1.4, 2.6, 1.1, "RYOKAN", "RYOKAN", "ROOF", x=-2, z=-5.6, along="z", over=.5)
+    m.panel([(-3.3, .9, -7.1), (-.7, .9, -7.1), (-.7, 2.7, -7.1), (-3.3, 2.7, -7.1)], T("YU", "z", -3.3, -.7, .9, 2.7, cap=_n.UNLIT), (0, 0, -1))
+    m = new("IT_BATH")  # open-air bath behind its fence
+    m.box(-4.4, 4.4, 0, 2.1, -3, -2.8, lambda n, c: T("FENCE", "z", -4.4, 4.4, 0, 2.1) if abs(n.z) > .5 else "trunk", .05)
+    for s in (-1, 1):
+        m.box(s * 4.3 - .1, s * 4.3 + .1, 0, 2.1, -2.8, 3, lambda n, c: T("FENCE", "x", -3, 3, 0, 2.1, SHADE) if abs(n.x) > .5 else "trunk", .05)
+    m.box(-4.2, 4.2, .2, .7, -2.7, 3, "blue", 0)
+    house(m, 1.8, 1.5, 2.4, 1.3, "RYOKAN", "RYOKAN", "ROOF", x=6.8, z=0, along="z", over=.5)
+    m.box(-5.5, -4.6, .6, 4.6, -3.1, -2.8, lambda n, c: T("ONSEN", "z", -5.6, -4.5, .6, 4.6, cap=_n.UNLIT) if n.z < -.5 else "red", .04)
+    m = new("IT_FISH")
+    for x, z in ((-1.9, 1.2), (1.9, -.6)):
+        m.panel([(x - 1.7, 0, z), (x + 1.7, 0, z), (x + 1.7, 1.9, z), (x - 1.7, 1.9, z)], T("FISH", "z", x - 1.7, x + 1.7, 0, 1.9, cap=_n.UNLIT), (0, 0, -1))
+    board(new("IT_SIGN"))
+
+
+def hip_roof(m, w, d, y, rise, top, mat="ROOF", ink=.07, x=0.0, z=0.0):
+    """roof with four slopes and corners that turn up; top: share of the width that stays flat at the top"""
+    up = rise * .16
+    p = [(x - w, y + up, z - d), (x + w, y + up, z - d), (x + w, y + up, z + d), (x - w, y + up, z + d), (x, y, z - d), (x + w, y, z), (x, y, z + d), (x - w, y, z),
+         (x - w * top, y + rise, z - d * top), (x + w * top, y + rise, z - d * top), (x + w * top, y + rise, z + d * top), (x - w * top, y + rise, z + d * top)]
+    f = [(0, 4, 8), (4, 9, 8), (4, 1, 9), (1, 5, 9), (5, 10, 9), (5, 2, 10), (2, 6, 10), (6, 11, 10), (6, 3, 11), (3, 7, 11), (7, 8, 11), (7, 0, 8), (8, 9, 10, 11), (0, 7, 3, 6, 2, 5, 1, 4)]
+    m.part(p, f, lambda n, c: "dark" if n.y < -.3 or n.y > .97 else T(mat, "z", x - w, x + w, y, y + rise) if abs(n.z) > abs(n.x) else T(mat, "x", z - d, z + d, y, y + rise, SHADE), ink)
+
+
+def kyoto(new):
+    for name, cell, roof in (("KY_MACHIYA", "MACHIYA", "ROOF"), ("KY_MACHIYA2", "MACHIYA2", "ROOF2")):
+        m = new(name); house(m, 6.4, 4.4, 5.6, 2.0, cell, cell, roof, over=.6)
+        for x in (-1.6, 1.6):
+            m.box(x - .3, x + .3, 1.9, 2.9, -5.1, -4.6, lambda n, c: T("LANTERN", "z", x - .3, x + .3, 1.9, 2.9, cap=_n.UNLIT) if abs(n.z) > .5 else "lamp", .03)
+    m = new("KY_PAGODA")
+    y, w = 1.0, 3.5
+    m.box(-4.4, 4.4, 0, 1, -4.4, 4.4, "concrete", .07)
+    for k in range(5):
+        h = 3.3 - k * .12
+        m.box(-w, w, y, y + h, -w, w, lambda n, c: T("STOREY", "z", -w, w, y, y + h) if abs(n.z) > .5 else T("STOREY", "x", -w, w, y, y + h, SHADE) if abs(n.x) > .5 else "dark", .07)
+        hip_roof(m, w + 2.1, w + 2.1, y + h - .3, 1.5, .52)
+        y += h + 1.0; w *= .92
+    m.tube([(0, y - .4, 0), (0, y + 5.4, 0)], [.16, .06], "orange", 5, .04)
+    for k in range(5):
+        m.cyl("y", 0, y + 1 + k * .75, 0, .42 - k * .04, .07, "orange", 6, 0)
+    m = new("KY_TEMPLE")
+    m.box(-9, 9, 0, 1.1, -6, 6, "concrete", .08)
+    m.box(-7, 7, 1.1, 5.4, -4.4, 4.4, lambda n, c: T("TEMPLE", "z", -7, 7, 1.1, 5.4) if abs(n.z) > .5 else T("TEMPLE", "x", -4.4, 4.4, 1.1, 5.4, SHADE), .08)
+    hip_roof(m, 9.6, 7.0, 5.0, 4.4, .5, ink=.1); m.box(-5.2, 5.2, 9.3, 9.9, -.5, .5, "dark", .07)
+    for s in (-1, 1):
+        m.box(s * 5.2 - .25, s * 5.2 + .25, 9.4, 10.6, -.4, .4, "orange", .04)
+    m.box(-1.8, 1.8, 0, .6, -7.4, -6, "concrete", .05)
+    m = new("KY_TORII")  # a tunnel of vermilion gates, placed along the road
+    for k in range(5):
+        z, w, h = -7 + k * 3.5, 1.7, 3.9
+        for s in (-1, 1):
+            m.box(s * w - .2, s * w + .2, 0, h, z - .2, z + .2, "flap", .05); m.box(s * w - .26, s * w + .26, 0, .5, z - .26, z + .26, "dark", 0)
+        m.box(-w * 1.5, w * 1.5, h, h + .42, z - .28, z + .28, lambda n, c: "black" if n.y > .5 else "flap", .05); m.box(-w * 1.2, w * 1.2, h * .78, h * .78 + .28, z - .14, z + .14, "flap", 0)
+    m = new("KY_MAPLE"); cards(m, "MAPLE", 0, 0, 8.4, 8.4)
+    m = new("KY_MAPLES")
+    for x, z, h in ((-3.6, 1.5, 9.4), (3.2, -1.2, 8.2)):
+        cards(m, "MAPLE", x, z, h, h, .2, one=1 if z > 0 else -1)
+    m = new("KY_GINKGO"); cards(m, "GINKGO", 0, 0, 9, 10.6)
+    m = new("KY_LANTERN")  # two stone lanterns
+    for x in (-1.6, 1.6):
+        m.box(x - .42, x + .42, 0, .3, -.42, .42, "concrete", .03); m.cyl("y", x, .9, 0, .17, .6, "concrete", 6, .03)
+        m.box(x - .34, x + .34, 1.5, 2.1, -.34, .34, lambda n, c: "lamp" if abs(n.y) < .5 else "concrete", .03); hip_roof(m, .62, .62, 2.1, .5, .2, ink=.03, x=x)
+    board(new("KY_SIGN"))
+
+
+PLACE = dict(COUNTRY=country, FUJI=fuji, TOWN=town, HOKKAIDO=hokkaido, OSAKA=osaka, SEA=sea, ITO=ito, KYOTO=kyoto)
 
 
 def build(ns, page, new):

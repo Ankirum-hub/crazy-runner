@@ -14,6 +14,8 @@ static const Land LAND[PL_COUNT] = {
     [PL_TOWN] = { { UV_TOWN_RAIL }, SC(TO_SIGN), -2.6f, { 84, 104, 92 }, { 86, 88, 116 } },
     [PL_HOKKAIDO] = { { UV_HOKKAIDO_RAIL }, SC(HO_SIGN), -1.0f, { 236, 243, 255 }, { 214, 226, 246 } },
     [PL_SEA] = { { UV_SEA_RAIL }, SC(SE_SIGN), -2.2f, { 92, 108, 88 }, { 84, 104, 92 } },
+    [PL_ITO] = { { UV_ITO_RAIL }, SC(IT_SIGN), -2.0f, { 104, 120, 90 }, { 72, 100, 88 } },
+    [PL_KYOTO] = { { UV_KYOTO_RAIL }, SC(KY_SIGN), -1.6f, { 88, 106, 78 }, { 92, 82, 88 } },
 };
 /* a picture on the ground along `reach` segments, from x0 (height y0) to x1 (height y1) */
 static int field_id; /* number of the segment being built */
@@ -72,14 +74,14 @@ static void build_ground(int i, int place, int k, u32 zone) {
     float gy = l->gy, e = hand * edge;
     bool left = hand < 0;
     static const Rgb SEA_FAR = { 84, 108, 160 }, LAKE_FAR = { 104, 120, 170 }, DECK = { 150, 156, 182 }, STONE = { 132, 128, 142 };
-    if (place == PL_SEA && (left || on_bridge(place, k))) { /* the sea */
+    if ((place == PL_ITO && left) || (place == PL_SEA && (left || on_bridge(place, k)))) { /* the sea */
         bool deck = on_bridge(place, k);
         layer = L_WORLD;
         strip(i, e, deck ? -0.1f : -0.3f, e + hand * (deck ? 1.2f : 1.6f), deck ? -0.1f : -0.5f, deck ? DECK : l->verge);
         if (!deck) strip(i, e + hand * 1.6f, -0.5f, e + hand * 4, -9, STONE);
         strip(i, hand * 46, -9, hand * 190, -9, SEA_FAR);
         layer = L_PLACE;
-        field(i, hand * (deck ? 6 : 10), -9, hand * 46, -9, UV(SEA_WAVES));
+        field(i, hand * (deck ? 6 : 10), -9, hand * 46, -9, place == PL_ITO ? UV(ITO_WAVES) : UV(SEA_WAVES));
         return;
     }
     bool lake = place == PL_FUJI && zone == 2 && !left;
@@ -88,7 +90,8 @@ static void build_ground(int i, int place, int k, u32 zone) {
     strip(i, e + hand * 27, gy, hand * 185, gy, lake ? LAKE_FAR : l->far);
     layer = L_PLACE;
     Uv g = place == PL_COUNTRY ? zone == 1 || zone == 2 ? UV(COUNTRY_RICE) : UV(COUNTRY_PADDY) : place == PL_FUJI ? lake ? UV(FUJI_LAKE) : zone == 0 ? UV(FUJI_TEA) : UV(FUJI_GRASS) :
-           place == PL_TOWN ? UV(TOWN_YARD) : place == PL_HOKKAIDO ? UV(HOKKAIDO_SNOW) : UV(SEA_GROVE);
+           place == PL_TOWN ? UV(TOWN_YARD) : place == PL_HOKKAIDO ? UV(HOKKAIDO_SNOW) :
+           place == PL_ITO ? UV(ITO_TERRACE) : place == PL_KYOTO ? zone == 0 ? UV(KYOTO_GRAVEL) : zone == 1 ? UV(KYOTO_PAVING) : UV(KYOTO_MOSS) : UV(SEA_GROVE);
     field(i, e + hand * 2.6f, gy, e + hand * 27, gy, g);
     /* edge of a forest, or the town behind */
     {
@@ -99,8 +102,19 @@ static void build_ground(int i, int place, int k, u32 zone) {
         if (place == PL_HOKKAIDO && zone == 1) backdrop(i, 4, e + hand * 13, gy, gy + 12, UV(HOKKAIDO_TREES));
         if (place == PL_HOKKAIDO && zone != 1) backdrop(i, 4, e + hand * 70, gy, gy + 11, UV(HOKKAIDO_TREES));
         if (place == PL_SEA) backdrop(i, 4, e + hand * 30, gy, gy + 14, UV(SEA_TREES));
+        if (place == PL_ITO) backdrop(i, 4, e + hand * 32, gy, gy + 17, UV(ITO_TREES));
+        if (place == PL_KYOTO) backdrop(i, 4, e + hand * (zone == 2 ? 14 : 36), gy, gy + 13, UV(KYOTO_TREES));
     }
     if (place == PL_FUJI && !lake && zone != 1 && i < 22) backdrop(i, 2, e + hand * 1.4f, -0.9f, 1.5f, UV(FUJI_SUSUKI));
+}
+static float clock_now; /* seconds, for what moves */
+static void steam(int i, float x, float y) { /* over hot water */
+    for (int k = 0; k < 3; k++) {
+        float t = fmodf(clock_now * 0.22f + (float)k / 3, 1), e[3];
+        at(&node[i], x + sinf(clock_now * 0.6f + (float)k * 2) * 0.5f, y + 3.4f * t, e);
+        layer = L_SMOKE;
+        sprite(e, 0.7f + 1.3f * t, 0.6f + 1.1f * t, (float)k, UV(PUFF), bio->fog, (int)(150 * (1 - t)));
+    }
 }
 /* models on one side; q: dice of this segment */
 static void build_roadside(int i, int id, float s, int place, int k, u32 zone, u32 q) {
@@ -157,6 +171,35 @@ static void build_roadside(int i, int id, float s, int place, int k, u32 zone, u
             else if (n % 9 == 6) stand(SC(SE_PINE), s, 1.4f, -1.2f);
         } else if (!(n % 5)) stand(q & 1 ? SC(SE_HOUSES) : SC(SE_HOUSE), s, 11 + more * 0.8f, gy);
         else if (n % 10 == 3) stand(SC(SE_PINE), s, 5, gy);
+        break;
+    case PL_ITO:
+        if (left) {
+            if (!(n % 6)) stand(SC(IT_PALM), s, 1.0f, -0.4f);
+            else if (k == 84 || k == 190) stand(SC(SE_LIGHT), s, 26, -9);
+            else if (n % 17 == 3) stand(SC(SE_BOAT), s, 24 + more * 4, -9);
+            else if (n % 20 == 11) stand(SC(IT_FISH), s, 2.6f, -0.5f);
+        } else if (n % 20 == 10) stand(zone & 1 ? SC(IT_HOTEL) : SC(IT_RYOKAN), s, 18, gy);
+        else if (n % 20 == 1) stand(SC(IT_HOTEL2), s, 19, gy);
+        else if (n % 20 == 15) {
+            stand(SC(IT_BATH), s, 9, gy);
+            if (s > 2 && s < 130) steam(i, edge + 9, gy + 1);
+        } else if (n % 20 == 5) stand(SC(SE_HOUSES), s, 11, gy);
+        else if (n % 4 == 3) stand(SC(IT_PALMS), s, 4.6f, gy);
+        break;
+    case PL_KYOTO:
+        if (zone == 1) { /* old streets */
+            if (n % 20 == 0) stand(SC(KY_PAGODA), s, 26, gy);
+            if (!(n % 3)) stand(q & 1 ? SC(KY_MACHIYA) : SC(KY_MACHIYA2), s, 9.5f, gy);
+        } else if (zone == 2) { /* maples, a path under the gates */
+            if (n % 20 == 10 || n % 20 == 13 || n % 20 == 16) stand(SC(KY_TORII), s, 6.5f, gy);
+            else if (!(n % 4)) stand(SC(KY_MAPLES), s, 8 + more * 0.4f, gy);
+        } else if (zone == 3) {
+            if (n % 20 == 10) stand(SC(KY_PAGODA), s, 17, gy);
+            else if (!(n % 5)) stand(q & 1 ? SC(KY_GINKGO) : SC(KY_MAPLE), s, 9 + more, gy);
+            else if (n % 5 == 2) stand(SC(KY_LANTERN), s, 4, gy);
+        } else if (n % 20 == 10) stand(SC(KY_TEMPLE), s, 17, gy);
+        else if (n % 10 == 5) stand(SC(KY_MAPLE), s, 8 + more, gy);
+        else if (n % 10 == 2) stand(SC(KY_LANTERN), s, 4, gy);
         break;
     }
 }

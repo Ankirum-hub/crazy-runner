@@ -1287,6 +1287,7 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
     memset(rl->n, 0, sizeof rl->n);
     rl->n_item = rl->n_top = rl->n_bottom = 0;
     choose_place(g, g->state == ST_GARAGE);
+    clock_now = g->state_time;
     const Biome *b = bio;
     rl->fog_near = now.time == TM_STORM ? 25 : 45; rl->fog_far = 236;
     if (g->state == ST_GARAGE) {

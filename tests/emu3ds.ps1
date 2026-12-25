@@ -37,4 +37,4 @@ public static class Fb {
 [Fb]::Save("$out\left.raw", 400, "$root\build\3ds_left.png")
 [Fb]::Save("$out\right.raw", 400, "$root\build\3ds_right.png")
 [Fb]::Save("$out\bottom.raw", 320, "$root\build\3ds_bottom.png")
-if ($Test -eq 4) { 0..6 | ForEach-Object { if (Test-Path "$out\place$_.raw") { [Fb]::Save("$out\place$_.raw", 400, "$root\build\3ds_place$_.png") } else { "FAILED: no picture of place $_" } } }
+if ($Test -eq 4) { 0..8 | ForEach-Object { if (Test-Path "$out\place$_.raw") { [Fb]::Save("$out\place$_.raw", 400, "$root\build\3ds_place$_.png") } else { "FAILED: no picture of place $_" } } }
