@@ -335,38 +335,8 @@ h.tube([(-.56, 1.27, .10), (-.56, 1.30, .02)], .02, "black", 4, ink=0)
 w = model("WHEEL")  # the player's wheels steer and turn: outer face towards +x
 w.cyl("x", 0, 0, 0, 0.31, 0.12, T("WHEEL_SPORT", "x", -.31, .31, -.31, .31), 18, ink=0.02, side="tyre", bevel=.02)
 
-p = model("POLICE")
-coupe(p, "white", "SIDE_POLICE", True)
-p.wheels(0.76, (-1.30, 1.32), 0.31)
-p.box(-0.52, 0.52, 1.335, 1.385, -0.52, -0.22, "dark", 0.015)
-p.sym(0.05, 0.52, 1.385, 1.52, -0.50, -0.24, "red", 0.02, top=(.03, .03, .03))
-p.box(-0.05, 0.05, 1.385, 1.50, -0.48, -0.26, "chrome", 0)
-
 def traffic():
     # --- Traffic --------------------------------------------------------------------------
-    def saloon(name, rear, mat, side):
-        t = model(name)
-        shell(t, [(-2.0, .74, .32, .76, .82), (-1.88, .80, .24, .81, .865), (-1.2, .81, .22, .82, .87), (0.85, .81, .22, .79, .84),
-                  (1.78, .79, .24, .68, .73), (1.99, .73, .30, .58, .64)], side, mat, top=(.85, 1.8))
-        t.box(-.78, .78, .22, .40, -2.08, -1.9, "grey", .025, bevel=.03)
-        t.box(-.78, .78, .22, .38, 1.86, 2.07, "grey", .025, bevel=.03)
-        for z in (-1.22, 1.22):
-            t.arch(z, .29, .325, .375, .755, .835, mat, 7)
-        t.panel([(-.72, .43, -2.012), (.72, .43, -2.012), (.72, .74, -2.012), (-.72, .74, -2.012)], T(rear, "z", -.72, .72, .43, .74, cap=UNLIT), (0, 0, -1))
-        t.panel([(-.68, .42, 2.0), (.68, .42, 2.0), (.68, .59, 2.0), (-.68, .59, 2.0)], T("FRONT", "z", .68, -.68, .42, .59, cap=UNLIT), (0, 0, 1))
-        t.wheels(.76, (-1.22, 1.22), .29)
-        return t
-
-
-    t = saloon("SEDAN", "REAR_SEDAN", PAINT, "SIDE_SEDAN")  # low commuter, jump over it
-    t.cabin(-1.52, .98, -1.0, .22, .72, .575, .85, 1.255, PAINT, [(.54, .93), (.10, .50)])
-    t = saloon("TAXI", "REAR_TAXI", PAINT, "SIDE_SEDAN")
-    t.cabin(-1.46, .96, -1.06, .24, .72, .59, .85, 1.255, PAINT, [(.54, .93), (.10, .50)])
-    t.box(-.21, .21, 1.25, 1.42, -.46, -.26, T("TAXI", "z", -.21, .21, 1.25, 1.42, cap=UNLIT), .02, top=(.03, .02, .02))
-    t = saloon("HATCH", "REAR_VAN", PAINT, "SIDE_VAN")
-    t.cabin(-1.96, 1.0, -1.72, .20, .73, .61, .84, 1.27, PAINT, [(.62, .94), (.33, .59), (.06, .30)])
-    t.box(-.55, .55, 1.24, 1.30, -1.98, -1.70, PAINT, .02, bevel=.015)
-
     TL = 6.0  # half length of both trucks
 
 
@@ -430,24 +400,6 @@ def traffic():
     ra.sym(1.02, 1.22, .30, .52, z0 + .30, z0 + .62, "red", .015)
     ra.wheels(1.02, (-1.6, -.5, 4.7), .48, .17, "WHEEL_TRUCK")
 
-    pk = model("PICKUP")  # absurdly lifted pickup: flatten and pass under (0.88 m clearance)
-    pk.box(-1.10, 1.10, .96, 1.14, -2.35, 2.35, "dark", .02)
-    pk.box(-1.20, 1.20, 1.12, 1.66, -2.45, 2.45, lambda n, c: T("REAR_PICKUP", "z", -1.2, 1.2, 1.12, 1.66, PAINT, GLOSS) if n.z < -.8 else PAINT, .04, bevel=.06)
-    for s in (-1, 1):  # lit lamps over the painted panel
-        pk.panel([(s * 1.17, 1.16, -2.462), (s * .90, 1.16, -2.462), (s * .90, 1.62, -2.462), (s * 1.17, 1.62, -2.462)], T("REAR_PICKUP", "z", -1.2, 1.2, 1.12, 1.66, cap=UNLIT), (0, 0, -1))
-    pk.panel([(-1.0, 1.70, -2.28), (1.0, 1.70, -2.28), (1.0, 1.70, -.42), (-1.0, 1.70, -.42)], "black", (0, 1, 0))
-    pk.sym(1.0, 1.20, 1.64, 1.84, -2.45, -.40, PAINT, .025, bevel=.03)
-    pk.box(-1.20, 1.20, 1.64, 1.84, -2.45, -2.30, PAINT, .025, bevel=.03)
-    pk.cabin(-.42, 1.30, -.30, .72, 1.08, .92, 1.64, 2.33, PAINT, [(.10, .86)])
-    pk.tube([(-1.0, 1.7, -.62), (-.92, 2.44, -.62), (.92, 2.44, -.62), (1.0, 1.7, -.62)], .055, "chrome", 6, .02)
-    for x in (-.6, -.2, .2, .6):
-        pk.cyl("z", x, 2.56, -.62, .12, .07, "lamp", 10, ink=.02, side="black")
-    pk.panel([(-1.1, 1.2, 2.462), (1.1, 1.2, 2.462), (1.1, 1.5, 2.462), (-1.1, 1.5, 2.462)], T("FRONT", "z", 1.1, -1.1, 1.2, 1.5, cap=UNLIT), (0, 0, 1))
-    pk.box(-1.2, 1.2, .89, 1.07, -2.52, -2.36, T("HAZARD", "z", -1.2, 1.2, .89, 1.07, cap=UNLIT), .02)
-    pk.wheels(1.24, (-1.50, 1.50), .62, .20, "WHEEL_TRUCK", 16)
-    for z in (-1.5, 1.5):
-        pk.sym(1.0, 1.42, 1.28, 1.36, z - .5, z + .5, "black", .015, bevel=.03)
-
     c = model("COIN")  # like a 5-yen coin
     c.cyl("z", 0, 0, 0, .42, .06, T("COIN", "z", -.42, .42, -.42, .42, cap=UNLIT), 18, ink=.04, side="gold")
 
@@ -470,8 +422,10 @@ def roadside():
             k.panel([(x - r, y - r, z), (x + r, y - r, z), (x + r, y + r, z), (x - r, y + r, z)], T("LEAVES", "z", x - r, x + r, y - r, y + r, (236, 228, 240)), tw)
 
 
+import types, traffic_models
 for FAR in (False, True):
     traffic()
+    traffic_models.build(types.SimpleNamespace(**globals()), FAR)
     roadside()
 FAR = False
 

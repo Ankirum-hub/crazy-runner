@@ -799,7 +799,7 @@ def paint_matcap():
 
 
 def paint_all(gen):
-    effects(); facades(); signs(); road_things(); liveries(); cars(); plants()
+    effects(); facades(); signs(); road_things(); liveries(); cars(); plants(); __import__("paint_traffic").paint()
     save(os.path.join(gen, "atlas.png"), pack())
     save(os.path.join(gen, "sky.png"), paint_sky())
     save(os.path.join(gen, "road.png"), paint_road())
