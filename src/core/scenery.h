@@ -174,7 +174,14 @@ static void build_roadside(int i, int id, float s, int place, int k, u32 zone, u
         break;
     case PL_ITO:
         if (left) {
-            if (!(n % 6)) stand(SC(IT_PALM), s, 1.0f, -0.4f);
+            if (n % 60 == 35) { /* yuzu bath of the capybaras, on a quay */
+                float e[3];
+                stand(SC(IT_CAPY), s, 7.4f, -0.1f);
+                at(&node[i], -edge - 7.4f, 2.4f, e);
+                if (s > 2 && s < 160) glow(e, 7, (Rgb){ 255, 206, 130 }, 90);
+                if (s > 2 && s < 150) { steam(i, -edge - 5, 1.6f); steam(i, -edge - 10, 1.6f); }
+            } else if (n % 60 >= 30 && n % 60 <= 36) break; /* nothing in front of it */
+            else if (!(n % 6)) stand(SC(IT_PALM), s, 1.0f, -0.4f);
             else if (k == 84 || k == 190) stand(SC(SE_LIGHT), s, 26, -9);
             else if (n % 17 == 3) stand(SC(SE_BOAT), s, 24 + more * 4, -9);
             else if (n % 20 == 11) stand(SC(IT_FISH), s, 2.6f, -0.5f);

@@ -247,6 +247,34 @@ def sea(new):
     board(new("SE_SIGN"))
 
 
+def turned(m, x, y, z, yaw, w0, w1, h, l0, l1, mat, ink=.05, y0=0.0, inset=(.16, .1)):
+    """box turned by yaw round (x, z), narrower on top; w0..w1 across, l0..l1 along"""
+    ix, il = inset
+    c, s = math.cos(yaw), math.sin(yaw)
+    p = [(a, b, d) for a, b, d in ((w0, y0, l0), (w1, y0, l0), (w1, y0, l1), (w0, y0, l1), (w0 + ix, y0 + h, l0 + il), (w1 - ix, y0 + h, l0 + il), (w1 - ix, y0 + h, l1 - il), (w0 + ix, y0 + h, l1 - il))]
+    m.part([(x + a * c + d * s, y + b, z - a * s + d * c) for a, b, d in p], _n.BOX, mat, ink, .08)
+
+
+def capybara(m, x, y, z, k, yaw, fruit=True):
+    """in the water up to the chest, much larger than life: it must be recognised at 150 km/h. yaw 0 looks at the player coming"""
+    fx, fz = -math.sin(yaw), -math.cos(yaw)
+    fur = lambda n, c: T("FUR", "z", x - 1.4 * k, x + 1.4 * k, y - .2, y + 1.9 * k, cap=_n.UNLIT) if abs(n.z) > abs(n.x) else T("FUR", "x", z - 1.6 * k, z + 1.6 * k, y - .2, y + 1.9 * k, (222, 208, 224), _n.UNLIT)
+    turned(m, x, y, z, yaw, -.75 * k, .75 * k, .95 * k, -.2 * k, 1.7 * k, fur, inset=(.22 * k, .3 * k))
+    hx, hz, hw = x + fx * .45 * k, z + fz * .45 * k, .58 * k
+    px = hw * abs(math.cos(yaw)) + .02
+    fx0 = hx + fx * .55 * k
+    def head(n, c):
+        if n.x * fx + n.z * fz > .75:
+            return T("CAPY", "z", fx0 - px, fx0 + px, y + .35 * k, y + 1.6 * k, cap=_n.UNLIT)
+        return fur(n, c)
+    turned(m, hx, y, hz, yaw, -hw, hw, 1.25 * k, -.6 * k, .75 * k, head, y0=.35 * k, inset=(.05 * k, .05 * k))
+    for s in (-1, 1):
+        ex, ez = hx + s * .42 * k * math.cos(yaw) - fx * .5 * k, hz - s * .42 * k * math.sin(yaw) - fz * .5 * k
+        m.ball(ex, y + 1.68 * k, ez, .17 * k, 1.1, "trunk", 1, .03)
+    if fruit:
+        m.ball(hx, y + 1.86 * k, hz, .36 * k, .84, lambda n, c: T("CITRON", "z", hx - .36 * k, hx + .36 * k, y + 1.55 * k, y + 2.17 * k, cap=_n.UNLIT), 2, .045)
+
+
 def ito(new):
     m = new("IT_PALM"); cards(m, "PALM", 0, 0, 7.6, 10.2)
     m = new("IT_PALMS")
@@ -273,6 +301,16 @@ def ito(new):
     m.box(-4.2, 4.2, .2, .7, -2.7, 3, "blue", 0)
     house(m, 1.8, 1.5, 2.4, 1.3, "RYOKAN", "RYOKAN", "ROOF", x=6.8, z=0, along="z", over=.5)
     m.box(-5.5, -4.6, .6, 4.6, -3.1, -2.8, lambda n, c: T("ONSEN", "z", -5.6, -4.5, .6, 4.6, cap=_n.UNLIT) if n.z < -.5 else "red", .04)
+    m = new("IT_CAPY")  # yuzu bath of the capybaras, on a quay in the sea
+    m.box(-5.6, 5.6, -9.2, 0, -4, 4.4, "concrete", .07)
+    for x0, x1, z0, z1 in ((-5, 5, -3.4, -3), (-5, 5, 3, 3.4), (-5, -4.6, -3, 3), (4.6, 5, -3, 3)):
+        m.box(x0, x1, 0, 1.0, z0, z1, "trunk", .05)
+    m.panel([(-4.6, .8, -3), (4.6, .8, -3), (4.6, .8, 3), (-4.6, .8, 3)], T("YUZU", "y", -4.6, 4.6, -3, 3, cap=_n.UNLIT), (0, 1, 0))
+    capybara(m, 2.8, .55, -.6, 1.25, -.4); capybara(m, -.6, .55, -.1, 1.45, -.25); capybara(m, -3.4, .55, -1.0, .95, -.35)
+    capybara(m, 1.1, .55, -2.0, .6, -.45, False)
+    m.box(-5.4, 5.4, 0, 3.0, 3.9, 4.1, lambda n, c: T("FENCE", "z", -5.4, 5.4, 0, 3.0) if abs(n.z) > .5 else "trunk", .05)
+    m.tube([(-5.2, 0, 3.4), (-5.2, 8.4, 3.4)], .1, "trunk", 5, .03)
+    m.box(-5.0, -3.0, 3.2, 8.4, 3.3, 3.5, lambda n, c: T("YUZUYU", "z", -5.0, -3.0, 3.2, 8.4, cap=_n.UNLIT) if n.z < -.5 else "orange", .05)
     m = new("IT_FISH")
     for x, z in ((-1.9, 1.2), (1.9, -.6)):
         m.panel([(x - 1.7, 0, z), (x + 1.7, 0, z), (x + 1.7, 1.9, z), (x - 1.7, 1.9, z)], T("FISH", "z", x - 1.7, x + 1.7, 0, 1.9, cap=_n.UNLIT), (0, 0, -1))

@@ -554,6 +554,30 @@ def ito():
             c.poly([(x, y + 3.4), (x + 3.4, y + 8), (x + 2, y + 15), (x - 2, y + 15), (x - 3.4, y + 8)], (222, 190, 170)); c.rect(x - .5, y + 6, x + .5, y + 16, (170, 110, 110))
     for x in (1, 93):
         c.rect(x, 0, x + 2.4, 48, (90, 62, 64))
+    c = cell("CAPY", 64, 64, (164, 112, 76))  # sleepy face of a capybara
+    c.grad(0, 0, 64, 64, (178, 124, 82), (140, 92, 68))
+    c.ell(32, 47, 25, 18, (120, 78, 62)); c.ell(32, 45, 23, 15, (150, 102, 76))  # square muzzle
+    for x in (24, 40):
+        c.ell(x, 41, 3.4, 2.6, (54, 36, 44))
+    c.line(32, 46, 32, 52, 1.8, (64, 42, 48)); c.line(32, 52, 25, 55, 1.8, (64, 42, 48)); c.line(32, 52, 39, 55, 1.8, (64, 42, 48))
+    for s in (-1, 1):  # eyes shut with pleasure
+        x = 32 + s * 21
+        c.line(x - 6, 21, x, 25, 3.2, (44, 30, 42)); c.line(x, 25, x + 6, 21, 3.2, (44, 30, 42))
+        c.ell(32 + s * 24, 32, 5, 3, (226, 128, 104), .7)
+    c = cell("FUR", 64, 64, (156, 106, 74))
+    c.grad(0, 0, 64, 64, (180, 126, 84), (122, 80, 64))
+    for k in range(70):
+        x, y = R.random() * 64, R.random() * 60
+        c.line(x, y, x + 1.4, y + 4, 1.1, R.choice(((130, 86, 66), (196, 144, 98))))
+    c = cell("YUZU", 128, 96, (112, 190, 190))  # hot water full of floating yuzu
+    for k in range(26):
+        x, y = R.random() * 128, R.random() * 96
+        c.line(x, y, x + R.uniform(8, 20), y, 1.2, (184, 230, 220), .8)
+    for k in range(34):
+        x, y, r = R.uniform(7, 121), R.uniform(7, 89), R.uniform(3.8, 5.2)
+        c.ell(x, y + 1.4, r + 1.6, r + .8, (70, 134, 150)); c.ell(x, y, r, r, (226, 150, 36)); c.ell(x - .5, y - .6, r - .9, r - 1, (255, 212, 62)); c.ell(x - 1.4, y - 1.6, 1.2, 1, (255, 246, 180))
+    c = cell("CITRON", 16, 16, (255, 212, 62)); c.rect(0, 11, 16, 16, (242, 176, 44)); c.ell(6, 5, 2.6, 2, (255, 242, 160))
+    c = cell("YUZUYU", 40, 112, (255, 214, 74)); c.frame(0, 0, 40, 112, 2.4, (196, 108, 30)); c.vtext("ゆず湯", 20, 8, 104, 30, (120, 52, 34), .018)
     c = cell("TERRACE", 128, 128, (122, 120, 132))  # steep little streets, walls and gardens
     for r in range(4):
         y = r * 32

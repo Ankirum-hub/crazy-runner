@@ -167,6 +167,7 @@ typedef enum {
     SRC_IT_HOTEL2,
     SRC_IT_RYOKAN,
     SRC_IT_BATH,
+    SRC_IT_CAPY,
     SRC_IT_FISH,
     SRC_IT_SIGN,
     SRC_KY_MACHIYA,
