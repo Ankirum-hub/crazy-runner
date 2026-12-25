@@ -23,6 +23,8 @@
 #include "livery_shiori_t3x.h"
 #include "livery_lune_t3x.h"
 #include "livery_momoka_t3x.h"
+#include "livery_karusonic_t3x.h"
+#include "livery_maruboro_t3x.h"
 #include "sound.h"
 
 #define TRANSFER (GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(0) | GX_TRANSFER_RAW_COPY(0) | \
@@ -64,7 +66,8 @@ static int livery_at = TEX_LIVERY;
 static void load_livery(void) {
     const struct { const void *data; size_t size; } P[LIVERY_COUNT] = { { NULL, 0 }, { livery_kurumi_t3x, livery_kurumi_t3x_size },
         { livery_koharu_t3x, livery_koharu_t3x_size }, { livery_shiori_t3x, livery_shiori_t3x_size }, { livery_lune_t3x, livery_lune_t3x_size },
-        { livery_momoka_t3x, livery_momoka_t3x_size } };
+        { livery_momoka_t3x, livery_momoka_t3x_size }, { livery_karusonic_t3x, livery_karusonic_t3x_size },
+        { livery_maruboro_t3x, livery_maruboro_t3x_size } };
     int want = view_livery(&game);
     static int failed;
     if (!want || want == view_livery_loaded || want == failed) return;
@@ -428,12 +431,12 @@ int main(void) {
         if (frames == 0) { garage.coins = 1234; garage_open(&game); garage_act(&game, GA_SWAP); garage_act(&game, GA_RIGHT); garage_act(&game, GA_OK); }
         if (++frames > 200) {
 #elif CR_SELFTEST == 2 /* the garage instead of the road */
-        if (frames == 0) { garage.coins = 1234; garage_open(&game); garage_act(&game, GA_RIGHT); garage_act(&game, GA_RIGHT); garage_act(&game, GA_LIVERY); garage_act(&game, GA_OK); }
+        if (frames == 0) { garage.coins = 1234; garage_open(&game); garage_act(&game, GA_RIGHT); garage_act(&game, GA_RIGHT); garage_act(&game, GA_LIVERY); garage_act(&game, GA_OK); garage.livery[CAR_P520] = LIVERY_COUNT - 1; garage_done(GR_REPAINT); }
         if (frames == 250) garage_act(&game, GA_RIGHT); /* so that Hinata is saying a name when the picture is taken */
         if (++frames > 300) {
 #else
         if (frames == 0) game_start(&game, 5, false);
-        if (frames % 60 == 30) garage.livery[game.car] = (u8)(garage.livery[game.car] % (LIVERY_COUNT - 1) + 1);
+        if (frames % 28 == 14) { garage.livery[game.car] = (u8)(garage.livery[game.car] % (LIVERY_COUNT - 1) + 1); garage_done(GR_REPAINT); }
         bot_drive(&game, &in);
         if (++frames > 900 && game.state == ST_PLAY) {
 #endif

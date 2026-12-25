@@ -181,7 +181,7 @@ int garage_act(Game *g, int action) {
     case GA_RIGHT: show(g, (c + 1) % CAR_COUNT); g->ui_events |= EV_FLAT; return 0;
     case GA_PAINT_PREV: garage.paint[c] = (u8)((garage.paint[c] + PAINT_COUNT - 1) % PAINT_COUNT); return GR_REPAINT;
     case GA_PAINT_NEXT: garage.paint[c] = (u8)((garage.paint[c] + 1) % PAINT_COUNT); return GR_REPAINT;
-    case GA_LIVERY: garage.livery[c] = (u8)((garage.livery[c] + 1) % LIVERY_COUNT); g->ui_events |= EV_FLAT; return 0; /* the platform sees it by itself */
+    case GA_LIVERY: garage.livery[c] = (u8)((garage.livery[c] + 1) % LIVERY_COUNT); g->ui_events |= EV_FLAT; return GR_REPAINT;
     case GA_OK:
         if (garage_owns(c)) {
             garage.car = g->car = c;
