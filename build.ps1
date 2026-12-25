@@ -1,4 +1,4 @@
-# Builds Crazy Runner. Usage: .\build.ps1 [win|3ds|release|test|models|liveries|radio|all]
+# Builds Crazy Runner. Usage: .\build.ps1 [win|3ds|release|test|models|liveries|radio|voice|all]
 param([string]$What = "all")
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
@@ -16,13 +16,13 @@ if ($What -eq "liveries") { # tools\liveries -> src\gen\livery_*.png, drawn by a
     $py = Get-ChildItem "$(Split-Path $bl)\*\python\bin\python.exe" | Select-Object -First 1
     & $py.FullName tools/liveries/livery.py; Test-Exit "liveries"
 }
-if ($What -eq "radio") { # songs in music\ and lines in tools\radio\hosts.txt -> assets\romfs\radio
+if ($What -in "radio", "voice") { # songs in music\ and lines in tools\radio\hosts.txt -> assets\romfs\radio; Hinata: tools\voice\lines.txt -> assets\romfs\voice
     $bl = if ($env:BLENDER) { $env:BLENDER } else { "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" }
     $py = Get-ChildItem "$(Split-Path $bl)\*\python\bin\python.exe" | Select-Object -First 1
     $env:PYTHONIOENCODING = "utf-8"
     $vv = if ($env:VOICEVOX) { $env:VOICEVOX } else { "$env:USERPROFILE\CrazyRunnerTools\voicevox" }
-    if (Test-Path $vv) { & $py.FullName tools/radio/voices.py; Test-Exit "voices" }
-    & $bl --background --factory-startup --python-exit-code 1 --python tools/radio/build_radio.py; Test-Exit "radio"
+    if (Test-Path $vv) { & $py.FullName tools/radio/voices.py $What; Test-Exit "voices" }
+    & $bl --background --factory-startup --python-exit-code 1 --python tools/radio/build_radio.py -- $What; Test-Exit "radio"
 }
 if ($What -in "test", "all") {
     # the real 3DS freezes when a shader output is written in part or more than once; the emulator does not
@@ -39,11 +39,13 @@ if ($What -in "test", "all") {
     gcc -std=c11 -O2 -Wall -Wextra tests/test_core.c $core -o build/test_core.exe -lm; Test-Exit "test build"
     & "$PSScriptRoot\build\test_core.exe"; Test-Exit "tests"
     gcc -std=gnu11 -O2 -Wall -c src/core/decoders.c -o build/decoders.o; Test-Exit "decoder build"
-    $dec = "src/core/song.c", "build/decoders.o"
+    $dec = "src/core/song.c", "src/core/voice.c", "build/decoders.o"
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_audio.c src/core/audio.c $dec $core -o build/test_audio.exe -lm; Test-Exit "audio test build"
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_songs.c build/decoders.o -o build/test_songs.exe -lm; Test-Exit "song test build"
     & "$PSScriptRoot\build\test_audio.exe" assets/romfs/radio build/audio_test.wav; Test-Exit "audio tests"
     & "$PSScriptRoot\build\test_songs.exe" assets/romfs/radio; Test-Exit "song tests"
+    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_voice.c src/core/audio.c $dec $core -o build/test_voice.exe -lm; Test-Exit "voice test build"
+    & "$PSScriptRoot\build\test_voice.exe" assets/romfs/radio assets/romfs/voice build/voice_test.wav; Test-Exit "voice tests"
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_music.c $dec $core -o build/test_music.exe -lm; Test-Exit "my music test build"
     & "$PSScriptRoot\build\test_music.exe" tests/music assets/romfs/radio; Test-Exit "my music tests"
 }

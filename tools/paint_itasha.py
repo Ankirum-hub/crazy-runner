@@ -1,5 +1,5 @@
 """Pictures of the rare itasha cars of the traffic, for the main atlas: ITASHA_SIDE_n (192x48), ITASHA_BONNET_n (64x64)
-and ITASHA_REAR_n (64x32, rear window), n = 1, 2. The drawings come from tools/liveries/traffic.py."""
+and ITASHA_REAR_n (64x32, boot lid), n = 1, 2. The drawings come from tools/liveries/traffic.py."""
 import os
 import bpy
 import numpy as np

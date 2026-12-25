@@ -33,6 +33,8 @@
 #define TURBO_TIME 6.0f
 #define TURBO_SPEED 1.4f       /* times the normal speed */
 #define JET_Y 8.0f            /* cruising height of the flying car */
+#define LETTERS "REPAIR"         /* letters found on the road, in this order; the whole word gives a wrench */
+#define LETTERS_LEN 6
 
 typedef enum { OB_NONE, OB_SEDAN, OB_TRUCK, OB_RAMP, OB_PICKUP } ObType;
 /* What a vehicle looks like and how it behaves, within its type. K_PLAIN: the ordinary one of the type. */
@@ -46,7 +48,8 @@ typedef struct {
     u8 kind;
     float from_s, from_x;     /* K_CRATE: where it falls from; K_BOSO: from_x = middle of its path */
 } Obstacle;
-typedef enum { PW_NONE, PW_JET, PW_MAGNET, PW_TURBO, PW_SAVED } PowerType; /* PW_SAVED: only a message, the extra life was used */
+typedef enum { PW_NONE, PW_JET, PW_MAGNET, PW_TURBO, PW_SAVED /* only a message: the extra life was used */,
+               PW_LETTER /* the next letter of LETTERS */, PW_WRENCH, PW_REPAIRED /* messages */, PW_COUNT } PowerType;
 typedef struct { u8 type; float s, x, y; } Power;
 typedef struct { bool on; u8 value; float s, x, y; } Coin;
 typedef struct { float x, y, z, vx, vy, vz, life; Rgb c; } Spark; /* player-relative */
@@ -87,10 +90,16 @@ typedef struct Game {
     float boost;              /* 1, up to TURBO_SPEED with the turbo */
     float safe;               /* while positive, vehicles in the way are knocked aside */
     bool glide;               /* coming down softly after the jet */
-    int life;                 /* extra life from the turbo: survives one crash */
+    int life;                 /* extra life of the turbo: survives one crash, ends with it */
     Power power[MAX_POWER];
     float next_power, popup;  /* time of the next bonus; seconds left of the message */
     int last_power, popup_type;
+    float next_letter;
+    int letters;              /* how many letters of LETTERS are found; stays from one run to the next */
+    int won;                  /* wrenches won with the word in this run */
+    int repairs;              /* wrenches used in this run */
+    int milestones;           /* wrenches won with the points of all runs, counted when the run ends */
+    bool can_repair;          /* crashed with a wrench in stock: set by garage_bank */
     /* pursuit */
     float police, police_near; /* seconds left; 0..1 eased, for drawing */
     /* world */
@@ -104,7 +113,7 @@ typedef struct Game {
     int car;                  /* CarId; stays from one run to the next */
     int coins, picked, score, best; /* coins: what the run earns; picked: before the car's coin quality, for the score */
     float coin_part;          /* fraction of a coin still owed */
-    bool banked;              /* the coins are already in the savings */
+    int banked, banked_score, banked_won; /* what garage_bank has already counted: a repaired car goes on earning */
     float bonus;
     bool new_best;
     float shake;
@@ -115,6 +124,7 @@ typedef struct Game {
 void game_init(Game *g, u32 seed, int best);
 void game_start(Game *g, u32 seed, bool demo);
 void game_step(Game *g, const Input *in);
+void game_repair(Game *g); /* after a crash: the run goes on (garage_repair pays for it) */
 static inline float game_velocity(const Game *g) { return g->speed * g->speed_mul * g->boost; }
 const Shape *obstacle_shape(const Obstacle *o);
 float obstacle_x(const Obstacle *o, float time); /* where it is, or will be */

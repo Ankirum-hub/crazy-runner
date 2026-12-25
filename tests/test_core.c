@@ -98,6 +98,19 @@ int main(void) {
     scene(0, 0, 0); g.next_power = 1e9f; GIVE(PW_TURBO); run(0, -1, false, 60);
     g.ob[0] = (Obstacle){ OB_RAMP, 0, 0, g.t + 60, 0, 0, 0, 0, 0 }; e = run(0, -1, false, 100);
     CHECK((e & EV_LAUNCH) && g.life == 1 && g.turbo > 0, "a ramp still works at turbo speed");
+    scene(0, 0, 0); g.next_power = 1e9f; GIVE(PW_TURBO); run(0, -1, false, 60 * 8);
+    CHECK(g.turbo <= 0 && !g.life, "the extra life ends with the turbo");
+    g.ob[0] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 40, g.x, 0, 0, 0, 0 }; run(0, -1, false, 100);
+    CHECK(g.state == ST_DEAD, "and a crash after it is a crash");
+
+    /* the letters of the word, one after the other, over two runs */
+    scene(0, 0, 0); g.next_power = 1e9f;
+    for (int k = 0; k < LETTERS_LEN; k++) {
+        CHECK(g.letters == k && g.won == 0, "letter %d: %d, %d wrenches", k, g.letters, g.won);
+        if (k == 3) { game_start(&g, 9, false); g.next_row = 1e9f; g.next_power = 1e9f; CHECK(g.letters == 3, "the letters stay for the next run"); }
+        GIVE(PW_LETTER); run(0, -1, false, 60);
+    }
+    CHECK(g.letters == 0 && g.won == 1 && g.popup_type == PW_WRENCH, "the whole word gives one wrench");
 
     scene(0, 0, 0); g.next_power = 1e9f; GIVE(PW_MAGNET); e = run(0, -1, false, 40);
     for (int k = 0; k < 10; k++) g.coin[k] = (Coin){ true, 1, g.t + 40 + 3 * (float)k, k & 1 ? 3.6f : -3.6f, 0.6f };
@@ -176,6 +189,33 @@ int main(void) {
     game_start(&g, 3, false); g.coins = 620;
     CHECK(garage_bank(&g) && !garage_bank(&g) && garage.coins == 620, "a run is paid once");
     CHECK(!garage_open(&g), "not while driving");
+
+    /* wrenches: from the word, from the points of all runs, used to go on after a crash */
+    garage.wrenches = garage.total = 0;
+    scene(OB_TRUCK, 0, 30); g.next_power = 1e9f; g.won = 1; g.letters = 2; run(0, -1, false, 200);
+    int had = garage.coins;
+    g.coins = 10;
+    CHECK(g.state == ST_DEAD && garage_bank(&g) && g.can_repair && garage.wrenches == 1 && garage.letters == 2 && garage.total == g.score, "the word is paid at the end of the run");
+    CHECK(!garage_repair(&g) && garage.wrenches == 1, "not before the crash has been seen");
+    { Input a = { 0 }; for (int i = 0; i < 90; i++) game_step(&g, &a); a.jump = true; game_step(&g, &a); }
+    CHECK(g.state == ST_DEAD, "a late jump does not throw the run away");
+    int score = g.score;
+    g.ob[3] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 12, g.x, 0, 0, 0, 0 };
+    CHECK(garage_repair(&g) && garage.wrenches == 0 && g.state == ST_PLAY, "repaired");
+    run(0, -1, false, 120);
+    CHECK(g.state == ST_PLAY && g.score >= score && g.grounded && g.spin == 0, "goes on through what stood in the way");
+    g.coins += 5; run(0, -1, false, 120); g.ob[4] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 40, g.x, 0, 0, 0, 0 }; run(0, -1, false, 200);
+    CHECK(g.state == ST_DEAD && garage_bank(&g) && !garage_bank(&g) && garage.coins == had + 15 && garage.total == g.score, "coins and points are counted once each");
+    CHECK(!g.can_repair && !garage_repair(&g), "no wrench left");
+    garage.wrenches = 2; g.end = END_BUSTED; garage_bank(&g);
+    CHECK(!g.can_repair, "a wrench does not help against the police");
+    garage.wrenches = 0; garage.total = garage_milestone(0) - 1; game_start(&g, 3, false); g.score = garage_milestone(1); garage_bank(&g);
+    CHECK(garage.wrenches == 2 && g.milestones == 2 && garage.total == garage_milestone(0) - 1 + garage_milestone(1), "two milestones in one run: %d", garage.wrenches);
+    garage.wrenches = WRENCH_MAX; CHECK(!garage_add_wrench(1) && garage.wrenches == WRENCH_MAX, "the box is full");
+    garage.wrenches = 7; garage.letters = 4; garage.total = 123456; garage_save("build"); memset(&garage, 0, sizeof garage); garage_load("build", 0);
+    CHECK(garage.wrenches == 7 && garage.letters == 4 && garage.total == 123456, "wrenches, letters and points are saved");
+    garage.coins = 620;
+    game_init(&g, 3, 777);
     g.state = ST_TITLE;
     CHECK(garage_open(&g) && garage_act(&g, GA_LEFT) == 0 && garage.shown == CAR_COUNT - 1, "goes round");
     garage_act(&g, GA_OK);
@@ -200,7 +240,7 @@ int main(void) {
     CHECK(garage_touch(5, 50) == GA_LEFT && garage_touch(315, 50) == GA_RIGHT && garage_touch(GB_PAINT_X + 3 * GB_PAINT_STEP + 5, GB_PAINT_Y + 5) == GA_PAINT + 3 &&
           garage_touch(200, 215) == GA_OK && garage_touch(50, 215) == GA_BACK && garage_touch(160, 120) == GA_NONE, "touch");
     garage.shown = CAR_R12; g.state = ST_GARAGE;
-    CHECK(garage_touch(160, GB_LIVERY_Y + 5) == GA_LIVERY && garage_act(&g, GA_LIVERY) == 0 && garage.livery[CAR_R12] == 1, "livery by touch");
+    CHECK(garage_touch(160, GB_LIVERY_Y + 5) == GA_LIVERY && garage_act(&g, GA_LIVERY) == GR_REPAINT && garage.livery[CAR_R12] == 1, "livery by touch");
     for (int i = 1; i < LIVERY_COUNT; i++) garage_act(&g, GA_LIVERY);
     CHECK(garage.livery[CAR_R12] == 0 && garage.livery[CAR_MINIMO] == 4, "liveries go round, one per car");
     garage.livery[CAR_BITE] = 200; garage_save("build"); garage_load("build", 0);

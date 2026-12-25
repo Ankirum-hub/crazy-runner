@@ -77,6 +77,10 @@ static void garage_done(int todo) {
     if (todo & GR_SAVE) { save_dir(p, sizeof p); garage_save(p); }
 }
 static bool garage_input(void) {
+    if (game.state == ST_DEAD && hit['R']) {
+        if (garage_repair(&game)) garage_done(GR_SAVE);
+        return true;
+    }
     if (game.state != ST_GARAGE) {
         if (!hit['G'] || !garage_open(&game)) return false;
         garage_done(GR_SAVE);
@@ -167,6 +171,7 @@ EMBED(png_kurumi, "livery_kurumi.png"); EMBED(png_koharu, "livery_koharu.png"); 
 EMBED(png_sky_tokyo, "sky_tokyo.png"); PLACE_PNG(E)
 #undef E
 EMBED(png_lune, "livery_lune.png"); EMBED(png_momoka, "livery_momoka.png");
+EMBED(png_karusamui, "livery_karusamui.png"); EMBED(png_ramenboro, "livery_ramenboro.png");
 typedef struct { UINT version; void *callback; BOOL a, b; } GpStart;
 typedef struct { UINT w, h; INT stride, format; void *px; UINT_PTR reserved; } GpData;
 __declspec(dllimport) int WINAPI GdiplusStartup(ULONG_PTR *, const GpStart *, void *);
@@ -206,7 +211,8 @@ static void load_livery(void) { /* see view_livery */
     static int failed;
     if (!want || want == view_livery_loaded || want == failed) return;
     static const struct { const u8 *a, *b; } P[LIVERY_COUNT] = { { 0, 0 }, { png_kurumi, png_kurumi_end }, { png_koharu, png_koharu_end },
-        { png_shiori, png_shiori_end }, { png_lune, png_lune_end }, { png_momoka, png_momoka_end } };
+        { png_shiori, png_shiori_end }, { png_lune, png_lune_end }, { png_momoka, png_momoka_end },
+        { png_karusamui, png_karusamui_end }, { png_ramenboro, png_ramenboro_end } };
     if (load_picture(TEX_LIVERY, P[want].a, P[want].b, false, true)) view_livery_loaded = want;
     else { view_livery_loaded = 0; failed = want; }
 }
@@ -448,8 +454,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
         if (__argc >= 7) {
             int id = atoi(__argv[2]);
             if (id >= M_CAR && id <= M_CAR_LAST) garage.paint[id - M_CAR] = (u8)(atoi(__argv[6]) % PAINT_COUNT);
+            if (__argc >= 8 && id < CAR_COUNT) garage.livery[id] = (u8)(atoi(__argv[7]) % LIVERY_COUNT);
             view_mesh_vertices(id, mesh_v[id]);
-            if (__argc >= 8 && id < CAR_COUNT) { garage.livery[id] = (u8)(atoi(__argv[7]) % LIVERY_COUNT); }
         }
         game_init(&game, 1, 0);
         game.car = atoi(__argv[2]) % CAR_COUNT;
@@ -463,6 +469,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
         int steps = atoi(__argv[2]);
         u32 seed = (u32)atoi(__argv[3]);
         if (getenv("CR_LIVERY")) memset(garage.livery, atoi(getenv("CR_LIVERY")) % LIVERY_COUNT, sizeof garage.livery); /* tests */
+        for (int i = 0; i < CAR_COUNT; i++) view_mesh_vertices(M_CAR + i, mesh_v[M_CAR + i]);
         game_init(&game, seed, 12345);
         if (steps >= 0) game_start(&game, seed, false);
         if (getenv("CR_CAR")) game.car = atoi(getenv("CR_CAR")) % CAR_COUNT; /* tests: which car drives */
@@ -511,7 +518,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     int saved = load_best();
     for (int i = 0; i < CAR_COUNT; i++) view_mesh_vertices(M_CAR + i, mesh_v[M_CAR + i]);
     game_init(&game, GetTickCount(), saved);
-    game.car = garage.car;
+    game.car = garage.car; game.letters = garage.letters;
     LARGE_INTEGER freq, last, now;
     QueryPerformanceFrequency(&freq); QueryPerformanceCounter(&last);
     double acc = 0;

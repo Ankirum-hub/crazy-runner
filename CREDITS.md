@@ -60,3 +60,8 @@ Host HARU: VOICEVOX:春日部つむぎ (https://voicevox.hiroshiba.jp)
 - "KOGAO" by SUPERRICHMIMI ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)), https://freemusicarchive.org/music/superrichmimi/single/-24/
 - "OISHII OTOKO" by SUPERRICHMIMI ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)), https://freemusicarchive.org/music/superrichmimi/single/-23/
 - "ANATA WA TAISETSU NA HITO" by SUPERRICHMIMI ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)), https://freemusicarchive.org/music/superrichmimi/single/-18/
+
+## HINATA, THE DRIVER
+
+Voice: VOICEVOX:小夜/SAYO (https://voicevox.hiroshiba.jp, https://316soramegu.wixsite.com/sayo-official/guideline)
+

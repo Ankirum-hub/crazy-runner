@@ -103,6 +103,11 @@ ligne sous sa station dans `tools/radio/stations.txt`, puis lancer `.\build.ps1 
 sont dans `tools/radio/hosts.txt` ; les refaire demande [VOICEVOX CORE](https://github.com/VOICEVOX/voicevox_core)
 (variable `VOICEVOX`). Les bruitages sont calculés par le jeu, sans fichier. Sources et licences : [CREDITS.md](CREDITS.md).
 
+**La voix de Hinata** : ses répliques sont dans `tools/voice/lines.txt`, avec leur sens en anglais pour les tests (rien n'est affiché à l'écran). Pour une nouvelle
+voiture, ajouter une ligne `car_<clé de cars.c>`, puis lancer `.\build.ps1 voice` (il ne refait que les phrases modifiées
+et ne touche pas à la radio). `src/core/voice.c` décide quand elle parle ; ailleurs, `voice_say("outfit_maid")` suffit.
+Une réplique absente est simplement passée sous silence. `build.ps1 test` signale les voitures sans voix.
+
 **Ta propre musique sur la console** : copier des fichiers mp3, ogg ou flac dans `/3ds/CrazyRunner/music` sur la carte SD
 (les sous-dossiers marchent aussi), puis relancer le jeu. La station « MY MUSIC » les joue dans le désordre et règle leur
 volume. Ces fichiers restent sur la carte : ils ne vont ni dans le dépôt ni dans le jeu publié. Les m4a ne sont pas lus.
