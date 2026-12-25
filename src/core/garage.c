@@ -31,7 +31,7 @@ static bool read_file(const char *path) {
             if (i < 0) continue;
             if (a) garage.owned |= 1u << i;
             if (b >= 0 && b < PAINT_COUNT) garage.paint[i] = (u8)b;
-            if (c >= 0 && c < 256) garage.livery[i] = (u8)c;
+            if (c >= 0 && c < LIVERY_COUNT) garage.livery[i] = (u8)c;
         } else if (!strncmp(line, "end", 3)) complete = true;
     }
     fclose(f);
@@ -95,6 +95,7 @@ int garage_act(Game *g, int action) {
     case GA_RIGHT: show(g, (c + 1) % CAR_COUNT); g->ui_events |= EV_FLAT; return 0;
     case GA_PAINT_PREV: garage.paint[c] = (u8)((garage.paint[c] + PAINT_COUNT - 1) % PAINT_COUNT); return GR_REPAINT;
     case GA_PAINT_NEXT: garage.paint[c] = (u8)((garage.paint[c] + 1) % PAINT_COUNT); return GR_REPAINT;
+    case GA_LIVERY: garage.livery[c] = (u8)((garage.livery[c] + 1) % LIVERY_COUNT); g->ui_events |= EV_FLAT; return 0; /* the platform sees it by itself */
     case GA_OK:
         if (garage_owns(c)) {
             garage.car = g->car = c;
@@ -134,7 +135,8 @@ static bool in(int x, int y, int x0, int y0, int w, int h) { return x >= x0 && x
 int garage_touch(int x, int y) {
     if (in(x, y, 0, GB_ARROW_Y, GB_ARROW_W, GB_ARROW_H)) return GA_LEFT;
     if (in(x, y, 320 - GB_ARROW_W, GB_ARROW_Y, GB_ARROW_W, GB_ARROW_H)) return GA_RIGHT;
-    if (in(x, y, GB_PAINT_X, GB_PAINT_Y - 4, GB_PAINT_STEP * PAINT_COUNT, GB_PAINT_SIZE + 8)) return GA_PAINT + (x - GB_PAINT_X) / GB_PAINT_STEP;
+    if (in(x, y, GB_PAINT_X, GB_PAINT_Y - 3, GB_PAINT_STEP * PAINT_COUNT, GB_PAINT_SIZE + 6)) return GA_PAINT + (x - GB_PAINT_X) / GB_PAINT_STEP;
+    if (in(x, y, GB_LIVERY_X, GB_LIVERY_Y, GB_LIVERY_W, GB_LIVERY_H)) return GA_LIVERY;
     if (in(x, y, GB_OK_X, GB_BUTTON_Y, GB_OK_W, GB_BUTTON_H)) return GA_OK;
     if (in(x, y, GB_BACK_X, GB_BUTTON_Y, GB_BACK_W, GB_BUTTON_H)) return GA_BACK;
     return GA_NONE;

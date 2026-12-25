@@ -14,6 +14,7 @@ typedef enum {
     M_PICKUP, M_POUET0, M_POUET1, M_POUET2, M_ESTATE0, M_ESTATE1, M_BOSO0, M_BOSO1, M_DEKO, M_CARGO, M_COACH, M_TANKER, M_RESCUE, M_SWEET, M_CRATE, M_ITASHA0, M_ITASHA1,
     M_COIN, M_TOWER_A, M_TOWER_B, M_TOWER_C, M_TOWER_D, M_TOWER_E, M_TOWER_F,
     M_LAMP, M_SIGN, M_SIGN2, M_OVERPASS, M_SAKURA,
+    M_ART, M_ART_LAST = M_ART + CAR_COUNT - 1, /* M_ART + CarId: the livery over the bodywork, with the TEX_LIVERY picture */
     M_FAR,                    /* id + M_FAR: the simpler version drawn far away; the same mesh if there is none */
     M_COUNT = M_FAR * 2
 } MeshId;
@@ -25,6 +26,11 @@ void view_mesh_vertices(int id, Vtx *out); /* copy with the instance's paint app
 
 /* The upper body of each player's car takes the colour PAINTS[garage.paint[car]]. After a change the platform copies the
  * vertices of M_CAR + car again. */
+
+/* Before each view_build the platform compares view_livery with view_livery_loaded; if they differ it loads the picture
+ * livery_<file> as TEX_LIVERY and sets view_livery_loaded. The car wears its livery only while the two agree. */
+int view_livery(const Game *g); /* the one to show now, 0 = none */
+extern int view_livery_loaded;
 
 typedef struct {
     int mesh;
@@ -45,7 +51,7 @@ typedef enum {
     L_GLOW,                   /* atlas, added light */
     L_COUNT
 } Layer;
-typedef enum { TEX_ATLAS, TEX_SKY, TEX_ROAD, TEX_MATCAP, TEX_CARS, TEX_COUNT } TexId; /* models use the atlas, or TEX_CARS if Mesh.cars */
+typedef enum { TEX_ATLAS, TEX_SKY, TEX_ROAD, TEX_MATCAP, TEX_CARS, TEX_LIVERY, TEX_COUNT } TexId; /* models use the atlas, or TEX_CARS if Mesh.cars */
 typedef struct { s16 x, y, w, h; u8 r, g, b, a; } Rect;
 
 #define MAX_ITEM 320

@@ -199,6 +199,12 @@ int main(void) {
     CHECK(garage.coins == 120, "power lost while saving");
     CHECK(garage_touch(5, 50) == GA_LEFT && garage_touch(315, 50) == GA_RIGHT && garage_touch(GB_PAINT_X + 3 * GB_PAINT_STEP + 5, GB_PAINT_Y + 5) == GA_PAINT + 3 &&
           garage_touch(200, 215) == GA_OK && garage_touch(50, 215) == GA_BACK && garage_touch(160, 120) == GA_NONE, "touch");
+    garage.shown = CAR_R12; g.state = ST_GARAGE;
+    CHECK(garage_touch(160, GB_LIVERY_Y + 5) == GA_LIVERY && garage_act(&g, GA_LIVERY) == 0 && garage.livery[CAR_R12] == 1, "livery by touch");
+    for (int i = 1; i < LIVERY_COUNT; i++) garage_act(&g, GA_LIVERY);
+    CHECK(garage.livery[CAR_R12] == 0 && garage.livery[CAR_MINIMO] == 4, "liveries go round, one per car");
+    garage.livery[CAR_BITE] = 200; garage_save("build"); garage_load("build", 0);
+    CHECK(garage.livery[CAR_BITE] == 0, "a livery this version does not know is left out");
 
     /* bot over many seeds */
     double total = 0; float best = 0; int crash = 0, bust = 0, long_runs = 0;

@@ -1,4 +1,4 @@
-# Builds Crazy Runner. Usage: .\build.ps1 [win|3ds|release|test|models|radio|all]
+# Builds Crazy Runner. Usage: .\build.ps1 [win|3ds|release|test|models|liveries|radio|all]
 param([string]$What = "all")
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
@@ -10,6 +10,11 @@ $core = "src/core/game.c", "src/core/road.c", "src/core/bot.c", "src/core/cars.c
 if ($What -eq "models") {
     $bl = if ($env:BLENDER) { $env:BLENDER } else { "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" }
     & $bl --background --factory-startup --python-exit-code 1 --python tools/build_models.py; Test-Exit "models"
+}
+if ($What -eq "liveries") { # tools\liveries -> src\gen\livery_*.png, drawn by an installed Chrome or Edge
+    $bl = if ($env:BLENDER) { $env:BLENDER } else { "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" }
+    $py = Get-ChildItem "$(Split-Path $bl)\*\python\bin\python.exe" | Select-Object -First 1
+    & $py.FullName tools/liveries/livery.py; Test-Exit "liveries"
 }
 if ($What -eq "radio") { # songs in music\ and lines in tools\radio\hosts.txt -> assets\romfs\radio
     $bl = if ($env:BLENDER) { $env:BLENDER } else { "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" }

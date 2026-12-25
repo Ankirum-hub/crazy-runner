@@ -338,17 +338,6 @@ def workers():
     plate(c, 32, 50, "18-60", bg=(250, 214, 60), fg=INK, w=11, h=5)
 
 
-def itasha():
-    """until the liveries of the itasha cars are drawn"""
-    for k, a, b in (("1", (255, 176, 206), (120, 214, 240)), ("2", (190, 160, 250), (255, 214, 110))):
-        c = cell("ITASHA_SIDE_" + k, 192, 48, W)
-        c.poly([(0, 48), (0, 26), (120, 14), (192, 22), (192, 48)], a); c.poly([(0, 30), (0, 26), (120, 14), (192, 22), (192, 25), (120, 18)], b)
-        for x in (72, 118):
-            c.line(x, 0, x, 44, 1, LINE)
-        c = cell("ITASHA_BONNET_" + k, 64, 64, W)
-        c.poly([(0, 64), (0, 40), (64, 14), (64, 64)], a); c.poly([(0, 46), (0, 40), (64, 14), (64, 20)], b)
-
-
 def paint_specials():
-    itasha()
+    __import__("paint_itasha").paint(rear=True)
     small_cars(); show_trucks(); coach_and_tank(); workers()

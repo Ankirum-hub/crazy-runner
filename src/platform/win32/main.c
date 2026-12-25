@@ -83,7 +83,7 @@ static bool garage_input(void) {
         return true;
     }
     int a = hit[VK_LEFT] ? GA_LEFT : hit[VK_RIGHT] ? GA_RIGHT : hit[VK_UP] ? GA_PAINT_PREV : hit[VK_DOWN] ? GA_PAINT_NEXT : hit[VK_SPACE] || hit['A'] ? GA_OK :
-            hit[VK_ESCAPE] || hit[VK_BACK] || hit['B'] || hit['G'] ? GA_BACK : hit[VK_RETURN] ? GA_DRIVE : GA_NONE;
+            hit[VK_ESCAPE] || hit[VK_BACK] || hit['B'] || hit['G'] ? GA_BACK : hit[VK_RETURN] ? GA_DRIVE : hit['Y'] ? GA_LIVERY : GA_NONE;
     garage_done(garage_act(&game, a));
     return true;
 }
@@ -161,6 +161,8 @@ static bool open_window(HINSTANCE inst, bool hidden) {
 #define EMBED(name, file) __asm__(".section .rdata,\"dr\"\n.balign 16\n.globl " #name "\n" #name ":\n.incbin \"src/gen/" file "\"\n.globl " \
                                   #name "_end\n" #name "_end:\n.byte 0\n.text\n"); extern const u8 name[], name##_end[]
 EMBED(png_atlas, "atlas.png"); EMBED(png_sky, "sky.png"); EMBED(png_road, "road.png"); EMBED(png_matcap, "matcap.png"); EMBED(png_cars, "cars.png");
+EMBED(png_kurumi, "livery_kurumi.png"); EMBED(png_koharu, "livery_koharu.png"); EMBED(png_shiori, "livery_shiori.png");
+EMBED(png_lune, "livery_lune.png"); EMBED(png_momoka, "livery_momoka.png");
 typedef struct { UINT version; void *callback; BOOL a, b; } GpStart;
 typedef struct { UINT w, h; INT stride, format; void *px; UINT_PTR reserved; } GpData;
 __declspec(dllimport) int WINAPI GdiplusStartup(ULONG_PTR *, const GpStart *, void *);
@@ -193,6 +195,16 @@ static bool load_picture(int id, const u8 *data, const u8 *end, bool repeat, boo
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, (GLsizei)w, (GLsizei)h, 0, 0x80E1 /* BGRA */, GL_UNSIGNED_BYTE, d.px);
     while (glGetError()) {} /* a driver without anisotropic filtering just ignores it */
     return true;
+}
+
+static void load_livery(void) { /* see view_livery */
+    int want = view_livery(&game);
+    static int failed;
+    if (!want || want == view_livery_loaded || want == failed) return;
+    static const struct { const u8 *a, *b; } P[LIVERY_COUNT] = { { 0, 0 }, { png_kurumi, png_kurumi_end }, { png_koharu, png_koharu_end },
+        { png_shiori, png_shiori_end }, { png_lune, png_lune_end }, { png_momoka, png_momoka_end } };
+    if (load_picture(TEX_LIVERY, P[want].a, P[want].b, false, true)) view_livery_loaded = want;
+    else { view_livery_loaded = 0; failed = want; }
 }
 
 /* ---- shader: same sums as the .v.pica files and the texture stages of the 3DS layer ---- */
@@ -310,9 +322,10 @@ static void draw_items(void) {
     for (int i = 0; i < rl.n_item; i++) {
         const Item *it = &rl.item[i];
         const Mesh *m = view_mesh(it->mesh);
+        bool art = it->mesh >= M_ART && it->mesh <= M_ART_LAST;
         set_model(&it->m);
         pointers(mesh_v[it->mesh]);
-        glBindTexture(GL_TEXTURE_2D, tex[m->cars ? TEX_CARS : TEX_ATLAS]);
+        glBindTexture(GL_TEXTURE_2D, tex[art ? TEX_LIVERY : m->cars ? TEX_CARS : TEX_ATLAS]);
         glUniform4f(u_nx, it->nx[0] * N, it->nx[1] * N, it->nx[2] * N, 0);
         glUniform4f(u_ny, it->ny[0] * V, it->ny[1] * V, it->ny[2] * V, 0);
         glUniform4f(u_light, it->light[0], it->light[1], it->light[2], 0);
@@ -427,8 +440,11 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
             int id = atoi(__argv[2]);
             if (id >= M_CAR && id <= M_CAR_LAST) garage.paint[id - M_CAR] = (u8)(atoi(__argv[6]) % PAINT_COUNT);
             view_mesh_vertices(id, mesh_v[id]);
+            if (__argc >= 8 && id < CAR_COUNT) { garage.livery[id] = (u8)(atoi(__argv[7]) % LIVERY_COUNT); }
         }
         game_init(&game, 1, 0);
+        game.car = atoi(__argv[2]) % CAR_COUNT;
+        load_livery();
         view_model(&rl, atoi(__argv[2]), (float)atof(__argv[3]), (float)atof(__argv[4]));
         draw(); glFinish();
         write_bmp(__argv[5]);
@@ -437,6 +453,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     if (shot) {
         int steps = atoi(__argv[2]);
         u32 seed = (u32)atoi(__argv[3]);
+        if (getenv("CR_LIVERY")) memset(garage.livery, atoi(getenv("CR_LIVERY")) % LIVERY_COUNT, sizeof garage.livery); /* tests */
         game_init(&game, seed, 12345);
         if (steps >= 0) game_start(&game, seed, false);
         if (getenv("CR_CAR")) game.car = atoi(getenv("CR_CAR")) % CAR_COUNT; /* tests: which car drives */
@@ -458,6 +475,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
             for (int i = 0; i < wait; i++) { if (i == wait - 30) garage_act(&game, GA_OK); game_step(&game, &none); }
         }
         while (PeekMessageA(&m, NULL, 0, 0, PM_REMOVE)) DispatchMessageA(&m);
+        load_livery();
         view_build(&game, &rl, "ENTER");
         draw(); glFinish();
         write_bmp(__argv[4]);
