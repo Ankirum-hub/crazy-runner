@@ -78,7 +78,9 @@ def build(B, far):
         body(m, [(-2.04, .75, .34, .80, .865), (-1.94, .80, .25, .855, .915), (-1.2, .81, .22, .865, .92), (.84, .81, .22, .835, .89),
                  (1.86, .795, .24, .765, .82), (2.03, .76, .30, .72, .765)], "ITASHA_SIDE_" + itasha if itasha else "SIDE_ROYAL", "white" if itasha else PAINT, "white" if itasha else PAINT if taxi else "silver_low", (.84, 1.9),
              "ITASHA_BONNET_" + itasha if itasha else "BONNET")
-        m.cabin(-1.54, .88, -.92, .14, .715, .59, .885, 1.29, "white" if itasha else PAINT, [(.53, .92), (.17, .50)], rear=(.05, .95, .09, .90), glass="ITASHA_REAR_" + itasha if itasha else "GLASS_REAR")
+        m.cabin(-1.54, .88, -.92, .14, .715, .59, .885, 1.29, "white" if itasha else PAINT, [(.53, .92), (.17, .50)], rear=(.05, .95, .09, .90))
+        if itasha:  # on the boot lid, for those who drive behind; the windows stay clear
+            m.panel([(-.60, .932, -1.92), (.60, .932, -1.92), (.60, .930, -1.56), (-.60, .930, -1.56)], T("ITASHA_REAR_" + itasha, "y", -.60, .60, -1.92, -1.56, cap=GLOSS), (0, 1, 0))
         bumper(m, -2.12, .785, .24, .47, .20, "silver_low", "rubber")
         bumper(m, 2.11, .785, .23, .45, .20, "silver_low", "rubber")
         face(m, "REAR_ROYAL", .735, .53, .765, -2.052)

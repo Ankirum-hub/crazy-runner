@@ -113,12 +113,16 @@ static Rgb tone_color(Rgb c, int t) {
     int r = (int)(c.r * k) + (t == 1 ? 6 : 10), g = (int)(c.g * k), b = (int)(c.b * k) + (t == 1 ? 16 : 30);
     return (Rgb){ (u8)(r > 255 ? 255 : r), (u8)g, (u8)(b > 255 ? 255 : b) };
 }
+static Rgb car_paint(int car) { /* a racing livery brings the colour of its team */
+    int l = garage.livery[car];
+    return livery_is_team(l) ? LIVERIES[l].team : PAINTS[garage.paint[car]].c;
+}
 void view_mesh_vertices(int id, Vtx *out) {
     const Mesh *m = view_mesh(id);
     for (int i = 0; i < m->nv; i++) {
         out[i] = m->v[i];
         if (out[i].a >= 250 && out[i].a < 255) {
-            Rgb c = tone_color(is_car(id) ? PAINTS[garage.paint[id - M_CAR]].c : INST[id % M_FAR].paint, out[i].a - 250);
+            Rgb c = tone_color(is_car(id) ? car_paint(id - M_CAR) : INST[id % M_FAR].paint, out[i].a - 250);
             out[i].r = c.r; out[i].g = c.g; out[i].b = c.b;
         }
         out[i].a = 255;
@@ -937,7 +941,7 @@ static void build_paints(int y) { /* one square per paint, the chosen one framed
         if (k == garage.paint[garage.car]) rect(x - 2, y - 2, 16, 16, WHITE, 255);
         rect(x, y, 12, 12, INK, 255); rect(x + 1, y + 1, 10, 6, PAINTS[k].c, 255); /* the lower half stays black, like the car */
     }
-    snprintf(s, sizeof s, "%s", PAINTS[garage.paint[garage.car]].name);
+    snprintf(s, sizeof s, "%s", livery_is_team(garage.livery[garage.car]) ? "TEAM COLOURS" : PAINTS[garage.paint[garage.car]].name);
     text(s, TOP_W / 2, y + 17, 1, CENTER, false, WHITE);
 }
 static void build_top(const Game *g, const char *label) {
@@ -1192,7 +1196,7 @@ static void build_garage_bottom(const Game *g) {
         text(WHAT[k], 76, y, 2, LEFT, false, k == 2 ? YELLOW : WHITE);
         for (int i = 0; i < 5; i++) rect(150 + i * 20, y, 17, 13, i < level[k] ? (k == 2 ? YELLOW : k ? PINK : CYAN) : OFF, 255);
     }
-    text(PAINTS[garage.paint[id]].name, BOT_W / 2, 132, 1, CENTER, false, WHITE);
+    text(livery_is_team(garage.livery[id]) ? "TEAM COLOURS" : PAINTS[garage.paint[id]].name, BOT_W / 2, 132, 1, CENTER, false, WHITE);
     for (int k = 0; k < PAINT_COUNT; k++) {
         int x = GB_PAINT_X + k * GB_PAINT_STEP;
         if (k == garage.paint[id]) rect(x - 2, GB_PAINT_Y - 2, GB_PAINT_SIZE + 4, GB_PAINT_SIZE + 4, WHITE, 255);
