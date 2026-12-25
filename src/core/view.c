@@ -1058,7 +1058,7 @@ static void build_wardrobe(const Game *g) {
 }
 static void garage_camera(void) {
     if (garage.wardrobe) {
-        const float eye[3] = { 0, 1.0f, -2.6f }, to[3] = { 0, 0.78f, 0 };
+        const float eye[3] = { 0, 1.15f, -2.6f }, to[3] = { 0, 0.93f, 0 }; /* a crown stays below the title */
         out->focus = 2.8f;
         look_at(eye, to);
         return;
