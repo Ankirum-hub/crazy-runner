@@ -45,12 +45,12 @@ int main(int argc, char **argv) {
     game_init(&g, 3, 0);
     game_start(&g, 3, false);
     char first[72] = "";
-    for (int s = 0; s < 4; s++) { /* three stations, then off */
+    for (int s = 0; s < 7; s++) { /* six stations, then off */
         double v = run(14, true, &clip);
         audio_hud(&h, 0.1f);
         printf("%-24s | %-60s | level %.0f\n", h.station, h.line, v);
-        check(v > (s == 3 ? 300 : 1500) && v < 12000, "level");
-        check(audio_station() == (s == 3 ? -1 : s), "station order");
+        check(v > (s == 6 ? 300 : 1500) && v < 12000, "level");
+        check(audio_station() == (s == 6 ? -1 : s), "station order");
         check(strcmp(first, h.station) != 0, "station name changes");
         snprintf(first, sizeof first, "%s", h.station);
         audio_tune(1);

@@ -18,6 +18,8 @@ typedef enum {
     SRC_WHEEL_BITE,
     SRC_CAR_MATATA,
     SRC_WHEEL_MATATA,
+    SRC_CAR_H33,
+    SRC_WHEEL_H33,
     SRC_GIRL_HEAD,
     SRC_GIRL_LIDS,
     SRC_GIRL,
@@ -63,6 +65,7 @@ typedef enum {
     SRC_CAR_P520_ART,
     SRC_CAR_BITE_ART,
     SRC_CAR_MATATA_ART,
+    SRC_CAR_H33_ART,
     SRC_COUNT
 } SrcMesh;
 

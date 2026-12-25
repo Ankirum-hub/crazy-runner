@@ -47,6 +47,8 @@ static const CarLook CAR_LOOK[CAR_COUNT] = { /* measured on the models of tools/
                      .lx = { 0.40f, 0.55f }, .ly = 0.635f, .lz = -2.06f, .hw = 0.93f, .hl = 1.95f, .rear = -2.04f, .top = 1.335f, .mz = -0.88f, .seat = { 0.34f, 0.54f, -0.35f } },
     [CAR_HORIZON32] = { .src = SRC_CAR_H32, .wheel = SRC_WHEEL_H32, .art = SRC_CAR_H32_ART, .wx = 0.80f, .wy = 0.325f, .zf = 1.31f, .zr = -1.30f, .ws = 1,
                         .lx = { 0.41f, 0.63f }, .ly = 0.745f, .lz = -2.30f, .hw = 0.98f, .hl = 2.2f, .rear = -2.38f, .top = 1.33f, .mz = -0.38f },
+    [CAR_HORIZON33] = { .src = SRC_CAR_H33, .wheel = SRC_WHEEL_H33, .art = SRC_CAR_H33_ART, .wx = 0.815f, .wy = 0.335f, .zf = 1.36f, .zr = -1.36f, .ws = 1,
+                        .lx = { 0.42f, 0.63f }, .ly = 0.745f, .lz = -2.36f, .hw = 1.0f, .hl = 2.28f, .rear = -2.44f, .top = 1.34f, .mz = -0.36f },
 };
 int view_livery_loaded;
 int view_livery(const Game *g) { return garage.livery[g->state == ST_GARAGE ? garage.shown : g->car]; }
@@ -1013,7 +1015,8 @@ static void build_garage_top(const Game *g, const char *label) {
     panel = out->top; panel_n = &out->n_top;
     rect(0, 0, TOP_W, 43, INK, 170);
     snprintf(s, sizeof s, "%s %s", c->brand, c->model);
-    text(s, 8, 9, 3, LEFT, true, YELLOW);
+    bool wide = text_w(s, 3) > 290; /* a long name would run into the coins */
+    text(s, 8, wide ? 12 : 9, wide ? 2 : 3, LEFT, true, YELLOW);
     if (!mine) snprintf(s, sizeof s, "PRICE %d COINS", c->price);
     else snprintf(s, sizeof s, garage.shown == garage.car ? "YOUR CAR" : "IN YOUR GARAGE");
     text(s, 8, 33, 1, LEFT, false, mine ? CYAN : garage.coins >= c->price ? WHITE : RED);
@@ -1048,7 +1051,8 @@ static void build_garage_bottom(const Game *g) {
     rect(2, GB_ARROW_Y, GB_ARROW_W - 4, GB_ARROW_H, HEAD, 255); rect(BOT_W - GB_ARROW_W + 2, GB_ARROW_Y, GB_ARROW_W - 4, GB_ARROW_H, HEAD, 255);
     text("<", GB_ARROW_W / 2, GB_ARROW_Y + 18, 3, CENTER, false, CYAN); text(">", BOT_W - GB_ARROW_W / 2, GB_ARROW_Y + 18, 3, CENTER, false, CYAN);
     text(c->brand, BOT_W / 2, 36, 2, CENTER, false, CYAN);
-    text(c->model, BOT_W / 2, 58, 3, CENTER, true, WHITE);
+    bool wide = text_w(c->model, 3) > BOT_W - 2 * GB_ARROW_W - 10;
+    text(c->model, BOT_W / 2, wide ? 62 : 58, wide ? 2 : 3, CENTER, true, WHITE);
     for (int k = 0; k < 3; k++) {
         int y = 85 + k * 15;
         text(WHAT[k], 76, y, 2, LEFT, false, k == 2 ? YELLOW : WHITE);

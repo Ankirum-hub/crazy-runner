@@ -10,14 +10,21 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 OUT = os.path.join(ROOT, "assets", "romfs", "radio")
 RATE, MAX_SECONDS, FADE, LOUDNESS = 32000, 150, 3.0, 0.15
 LINKS = {"CC0 1.0": "https://creativecommons.org/publicdomain/zero/1.0/", "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/",
-         "CC BY 3.0": "https://creativecommons.org/licenses/by/3.0/"}
+         "CC BY 3.0": "https://creativecommons.org/licenses/by/3.0/", "PUBLIC DOMAIN": "https://creativecommons.org/publicdomain/mark/1.0/"}
 
-def convert(src, dst, channels, bitrate, level):
+def convert(src, dst, channels, bitrate, level, even=0.0):
     a = aud.Sound(src).resample(RATE, aud.RESAMPLE_QUALITY_HIGH if hasattr(aud, "RESAMPLE_QUALITY_HIGH") else 2).data()
     a = np.asarray(a, dtype=np.float32).reshape(len(a), -1)
     a = a[:, :1] if channels == 1 else np.repeat(a, 2, 1) if a.shape[1] == 1 else a[:, :2]
     loud = np.flatnonzero(np.abs(a).max(1) > 0.004)
     a = a[loud[0]:loud[-1] + 1][:MAX_SECONDS * RATE]
+    if even: # brings the quiet passages closer to the loud ones, over 4 seconds, so that the engine does not cover them
+        w = 4 * RATE
+        c = np.concatenate(([0.0], np.cumsum((a.astype(np.float64) ** 2).mean(1))))
+        i = np.arange(len(a))
+        lo, hi = np.maximum(i - w // 2, 0), np.minimum(i + w // 2, len(a))
+        env = np.sqrt((c[hi] - c[lo]) / (hi - lo)) + 0.003
+        a = a * (env ** -even).astype(np.float32)[:, None]
     a = a * (level / np.sqrt((a ** 2).mean()))
     over = np.abs(a) > 0.7 # soft limit
     a[over] = np.sign(a[over]) * (0.7 + 0.28 * np.tanh((np.abs(a[over]) - 0.7) / 0.28))
@@ -41,10 +48,11 @@ Made by tools/radio/build_radio.py from tools/radio/stations.txt. Do not edit by
 Songs are converted to 32 kHz Ogg Vorbis, levelled, and shortened with a fade-out when longer than %d seconds.
 FreeVibeVault makes its music with AI assistance (https://freevibevault.com/about) and asks for this credit:
 Music by FreeVibeVault via FreeVibeVault (https://freevibevault.com).
+The Superrichmimi songs are marked on their pages as generated, wholly or partly, by AI.
 """ % MAX_SECONDS)
 for row in rows("stations.txt"):
     if row.startswith("["):
-        name, freq, style, host, prefix, voice = [x.strip() for x in row.strip("[] ").split("|")]
+        name, freq, style, host, prefix, voice, kbps, even = [x.strip() for x in row.strip("[] ").split("|")]
         listing.append("station|%s|%s|%s" % (name, freq, style))
         credit.append("\n## %s %s\n\nHost %s: %s (https://voicevox.hiroshiba.jp)\n" % (name, freq, host, voice))
         for h in hosts:
@@ -57,7 +65,7 @@ for row in rows("stations.txt"):
         listing.append("track|%s|%s|%s" % (base, title, artist))
         by = " ([%s](%s))" % (lic, LINKS[lic]) if lic in LINKS else " (%s)" % lic
         credit.append("- \"%s\" by %s%s, %s" % (title, artist, by, url))
-        jobs.append((os.path.join(ROOT, "music", f), base, 2, 80, LOUDNESS))
+        jobs.append((os.path.join(ROOT, "music", f), base, 2, int(kbps), LOUDNESS, float(even)))
 def run(j):
     dst = os.path.join(OUT, j[1])
     if os.path.exists(j[0]): return "%s %.0f s %d KB" % (j[1], convert(j[0], dst, *j[2:]), os.path.getsize(dst) // 1024)

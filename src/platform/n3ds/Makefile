@@ -225,6 +225,16 @@ $(OUTPUT).elf	:	$(OFILES)
 	$(SILENTMSG) $(notdir $<)
 	$(bin2o)
 
+#---------------------------------------------------------------------------------
+# Pictures: converted again whenever the .png changes. The usual rule notes this in <name>.d, which cars.c and road.c
+# overwrite with their own notes: the console then kept old pictures with new models.
+#---------------------------------------------------------------------------------
+$(T3XFILES) : %.t3x : %.t3s $(TOPDIR)/../../gen/%.png
+	$(SILENTMSG) $(notdir $<)
+	$(SILENTCMD)tex3ds -i $< -H $*.h -d $*_picture.d -o $*.t3x
+
+$(T3XFILES:.t3x=.h) : %.h : %.t3x ;
+
 -include $(DEPSDIR)/*.d
 
 #---------------------------------------------------------------------------------------
