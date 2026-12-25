@@ -33,7 +33,8 @@ static const struct { u8 src; Rgb paint; } INST[M_FAR] = {
     [M_GIRL_ARM] = { SRC_GIRL_ARM, { 0, 0, 0 } },    [M_GIRL_LIDS] = { SRC_GIRL_LIDS, { 0, 0, 0 } },
     [M_GIRL_SEAT] = { SRC_GIRL_SEAT, { 0, 0, 0 } },  [M_GIRL_SEAT_HEAD] = { SRC_GIRL_SEAT_HEAD, { 0, 0, 0 } },
     [M_GIRL_OFFICE] = { SRC_GIRL_OFFICE, { 0, 0, 0 } }, [M_GIRL_OFFICE_ARM] = { SRC_GIRL_OFFICE_ARM, { 0, 0, 0 } },
-    [M_GIRL_OFFICE_SEAT] = { SRC_GIRL_OFFICE_SEAT, { 0, 0, 0 } },
+    [M_GIRL_OFFICE_SEAT] = { SRC_GIRL_OFFICE_SEAT, { 0, 0, 0 } }, [M_GIRL_RACER] = { SRC_GIRL_RACER, { 0, 0, 0 } },
+    [M_GIRL_RACER_ARM] = { SRC_GIRL_RACER_ARM, { 0, 0, 0 } }, [M_GIRL_RACER_SEAT] = { SRC_GIRL_RACER_SEAT, { 0, 0, 0 } },
 };
 /* The model of each car of cars.h. Lengths in metres. */
 typedef struct {
@@ -661,6 +662,7 @@ static void draw_gear(const Game *g, const Mat34 *m) {
 typedef struct { u8 body, arm, seat; } GirlLook;
 static const GirlLook GIRL_LOOK[8] = {
     { M_GIRL, M_GIRL_ARM, M_GIRL_SEAT }, { M_GIRL_OFFICE, M_GIRL_OFFICE_ARM, M_GIRL_OFFICE_SEAT },
+    { M_GIRL_RACER, M_GIRL_RACER_ARM, M_GIRL_RACER_SEAT },
 };
 int view_outfit;
 static const GirlLook *girl_look(void) { return &GIRL_LOOK[view_outfit > 0 && view_outfit < 8 && GIRL_LOOK[view_outfit].body ? view_outfit : 0]; }

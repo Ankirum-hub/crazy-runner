@@ -6,7 +6,9 @@ import math
 
 COLOURS = dict(
     vest=((170, 168, 166), 0), vest_dark=((92, 92, 104), 0), blouse=((246, 246, 250), 0), scarf=((44, 164, 172), 0), scarf_dark=((26, 118, 130), 0),
-    pump=((40, 36, 48), 1), strap=((52, 104, 190), 0), badge=((250, 250, 252), 0), badge_blue=((70, 130, 214), 0))
+    pump=((40, 36, 48), 1), strap=((52, 104, 190), 0), badge=((250, 250, 252), 0), badge_blue=((70, 130, 214), 0),
+    violet=((104, 62, 176), 0), violet_dark=((62, 36, 112), 0), teal=((38, 190, 184), 0), white2=((242, 242, 248), 0), jeans=((92, 122, 172), 0),
+    jeans_light=((132, 160, 204), 0), glove=((34, 32, 42), 0), sole=((236, 236, 240), 0), pink=((240, 84, 150), 0), steel=((190, 198, 214), 1))
 
 
 def build(model, C, h):
@@ -19,19 +21,20 @@ def build(model, C, h):
     LEFT = [(-.105, 1.262, -.002), (-.142, 1.236, 0), (-.166, 1.16, -.004), (-.190, 1.05, -.008), (-.208, .90, .028), (-.213, .845, .046)]
     RIGHT = [(-.048, .004, -.002), (-.012, -.020, 0), (.020, -.080, .014), (.082, -.178, .045), (.126, -.055, .110), (.140, .010, .128)]
 
-    def left_arm(m, mat, r, cuff):
+    def left_arm(m, mat, r, cuff, palm="skin"):
         n0 = len(m.v)
         m.tube(LEFT, r, mat, 10, .024)
         m.tube([(-.2115, .862, .040), (-.217, .832, .050)], r[-1] + .003, cuff, 10, .014)
-        h.hand(m, *h.LEFT_HAND)
+        h.hand(m, *h.LEFT_HAND, palm)
         lift(m, n0, .75)
 
-    def right_arm(name, mat, r, cuff):
+    def right_arm(name, mat, r, cuff, palm="skin"):
         a = model(name)
         a.tube(RIGHT, r, mat, 10, .024)
         a.tube([(.1375, -.008, .123), (.143, .022, .132)], r[-1] + .003, cuff, 10, .014)
-        h.hand(a, *h.RIGHT_HAND)
+        h.hand(a, *h.RIGHT_HAND, palm)
         lift(a, 0, .75)
+        return a
 
     def neck(m, n, dy=0):
         rings(m, [(1.27 + dy, .044, .042, -.004), (1.33 + dy, .040, .040, -.002), (1.40 + dy, .042, .042, .006)], "skin", n, 0)
@@ -88,3 +91,52 @@ def build(model, C, h):
     left_arm(b, "blouse", SLEEVE, "blouse")
     right_arm("GIRL_OFFICE_ARM", "blouse", SLEEVE, "blouse")
     seated("GIRL_OFFICE_SEAT", "vest", "blouse", "vest")
+
+    # --- street racer: team jacket of the nineties over a white T-shirt, jeans, high trainers, driving gloves ------
+    b = model("GIRL_RACER")
+    grow = lambda R, d: [(y, rx + d, rz + d, c) for y, rx, rz, c in R]
+    JACKET = [(.905, .158, .118, 0), (.96, .152, .114, 0), (1.03, .138, .106, .002), (1.12, .141, .110, .006), (1.19, .144, .110, .006), (1.25, .141, .092, 0), (1.285, .104, .070, -.006), (1.305, .066, .054, -.010)]
+    SLEEVE = [.030, .050, .053, .049, .045, .044]
+
+    def band(m, R, y0, y1, mat, n, d=.003):
+        """a flat stripe all around the shape R"""
+        def at(y):
+            for (a, *p), (c, *q) in zip(R, R[1:]):
+                if y <= c:
+                    return tuple(u + (v - u) * (y - a) / (c - a) for u, v in zip(p, q))
+        P = [(y, *at(y)) for y in [y0] + [r[0] for r in R if y0 < r[0] < y1] + [y1]]
+        rings(m, grow(P, d), mat, n, 0, 60)
+    rings(b, JACKET, "violet", 16, .026, 60)
+    band(b, JACKET, 1.085, 1.150, "white2", 16)
+    band(b, JACKET, 1.100, 1.135, "teal", 16, .005)
+    rings(b, [(.870, .146, .108, 0), (.885, .150, .112, 0), (.912, .152, .114, 0)], "violet_dark", 16, .022, 60)       # ribbed hem
+    neck(b, 10)
+    V = [(1.300, .040), (1.25, .036), (1.19, .030), (1.12, .024), (1.03, .017), (.96, .010), (.915, .002)]            # half open: T-shirt, then the zip
+    for (y0, w0), (y1, w1) in zip(V, V[1:]):
+        for s in (-1, 1):
+            b.panel(on(JACKET, [(0, y0), (s * w0, y0), (s * w1, y1), (0, y1)], .008), "white2", F)
+            b.panel(on(JACKET, [(s * w0, y0), (s * (w0 + .006), y0), (s * (w1 + .006), y1), (s * w1, y1)], .010), "steel", F)
+    for s in (-1, 1):                 # turned-up collar, slanted pockets
+        slab(b, [(s * .036, 1.275, .070), (s * .082, 1.262, .036), (s * .078, 1.340, .012), (s * .044, 1.338, .048)], .012, "violet_dark", .016)
+        slab(b, on(JACKET, [(s * .075, 1.010), (s * .086, 1.014), (s * .106, .945), (s * .095, .941)], .006), .006, "teal", .006)
+    slab(b, [(.082, 1.262, .030), (-.082, 1.262, .030), (-.078, 1.335, -.050), (.078, 1.335, -.050)], .012, "violet_dark", .014)
+    slab(b, on(JACKET, [(-.108, 1.212), (-.062, 1.212), (-.062, 1.176), (-.108, 1.176)], .008), .006, "pink", .008)     # team patch
+    b.panel(on(JACKET, [(-.102, 1.198), (-.068, 1.198), (-.068, 1.190), (-.102, 1.190)], .012), "white2", F)
+    rings(b, [(.690, .060, .052, 0), (.735, .118, .076, 0), (.785, .1445, .090, 0), (.83, .146, .104, 0), (.88, .138, .102, 0)], "jeans", 14, .012, 80)
+    for s, fz in ((-1, .020), (1, -.012)):
+        x = s * .070
+        rings(b, [(y, a, a * 1.05, c + fz) for y, a, c in ((.085, .054, -.004), (.20, .054, -.008), (.32, .057, -.006), (.44, .059, .002), (.58, .068, .002), (.70, .0745, 0), (.80, .073, 0))], "jeans", 10, .022, 70, 0, x)
+        rings(b, [(y, a, a * 1.05, -.004 + fz) for y, a in ((.080, .058), (.112, .057))], "jeans_light", 10, .016, 70, 0, x)      # turned-up ends
+        f = [(-.054, .034, .022, .078), (.0, .038, .022, .080), (.055, .043, .022, .060), (.112, .043, .022, .050), (.152, .030, .022, .040)]
+        pts = [(s * .073 + q * w, y, z + fz) for z, w, y0, y1 in f for q, y in ((-1, y0), (1, y0), (.76, y1), (-.76, y1))]
+        b.part(pts, h.SHOE_FACES, "white2", .020, 0, 40)
+        pts = [(s * .073 + q * (w + .004), y, z * 1.03 + fz) for z, w, y0, y1 in f for q, y in ((-1, 0), (1, 0), (1, .024), (-1, .024))]
+        b.part(pts, h.SHOE_FACES, "teal", .016, 0, 40)
+    left_arm(b, "white2", SLEEVE, "violet_dark", "glove")
+    a = right_arm("GIRL_RACER_ARM", "white2", SLEEVE, "violet_dark", "glove")
+    for m, P in ((b, LEFT), (a, RIGHT)):     # a stripe around each sleeve
+        p, q = P[2], P[3]
+        mid = lambda t: tuple(u + (v - u) * t for u, v in zip(p, q))
+        m.tube([mid(.10), mid(.42)], .0555, "teal", 10, 0)
+        m.tube([mid(.48), mid(.60)], .0550, "pink", 10, 0)
+    q = seated("GIRL_RACER_SEAT", "violet", "white2", "jeans")

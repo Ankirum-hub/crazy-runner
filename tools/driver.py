@@ -270,9 +270,9 @@ def build(model, T, C):
     b.tube([(-.105, 1.262, -.002), (-.142, 1.236, 0), (-.166, 1.16, -.004), (-.190, 1.05, -.008), (-.208, .90, .028), (-.213, .845, .046)], [.028, .044, .046, .041, .036, .038], "navy", 10, .024)
     b.tube([(-.2155, .850, .044), (-.217, .832, .050)], .034, "shirt", 10, .014)
 
-    def hand(m, P, fingers, thumb):
+    def hand(m, P, fingers, thumb, palm="skin"):
         """palm from 8 points, straight fingers"""
-        m.part(P, BOX8, "skin", .014, .005)
+        m.part(P, BOX8, palm, .014, .005)
         for p, q in fingers:
             m.tube([p, tuple((a + c) / 2 for a, c in zip(p, q)), q], [.0095, .0090, .0065], "skin", 5, .010)
         m.tube(thumb, [.0105, .0095, .007], "skin", 5, .010)
