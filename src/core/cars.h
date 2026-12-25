@@ -21,6 +21,11 @@ float car_turn(int car);      /* times the sideways speed */
 float car_jump(int car);      /* times the take-off speed of a jump (ramps throw every car alike) */
 float car_coins(int car);     /* times the value of a coin */
 
+/* Drawings over the bodywork (itasha): 0 = none. Saved by number: add new ones at the end. "file" names src/gen/livery_<file>.png */
+#define LIVERY_COUNT 6
+typedef struct { const char *file, *name, *tag; } Livery;
+extern const Livery LIVERIES[LIVERY_COUNT];
+
 #define PAINT_COUNT 11
 typedef struct { const char *name; Rgb c; } Paint;
 extern const Paint PAINTS[PAINT_COUNT]; /* saved by number: add new ones at the end */

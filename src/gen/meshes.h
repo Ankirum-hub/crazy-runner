@@ -56,6 +56,13 @@ typedef enum {
     SRC_SIGN,
     SRC_SIGN2,
     SRC_OVERPASS,
+    SRC_HORIZON_ART,
+    SRC_CAR_H32_ART,
+    SRC_CAR_MINIMO_ART,
+    SRC_CAR_R12_ART,
+    SRC_CAR_P520_ART,
+    SRC_CAR_BITE_ART,
+    SRC_CAR_MATATA_ART,
     SRC_COUNT
 } SrcMesh;
 
