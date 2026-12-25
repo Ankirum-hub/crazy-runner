@@ -918,15 +918,16 @@ static void build_camera(const Game *g) {
 }
 
 /* ---- HUD ------------------------------------------------------------------------------------ */
-static void build_radio_popup(const Game *g) { /* a new station: a few seconds on the top screen */
+static void build_radio_popup(int y) { /* a new station: a few seconds on the top screen, whatever the player is doing */
     const RadioHud *r = &view_radio;
-    if (r->popup <= 0 || !r->station[0] || g->state == ST_DEAD || g->state == ST_PAUSE) return;
-    int w = text_w(r->line, 1), y = g->state == ST_TITLE ? 150 : 34;
+    if (r->popup <= 0 || !r->station[0]) return;
+    int w = text_w(r->line, 1), tall = r->line[0] ? 34 : 24; /* no line while a host speaks */
     if (w < text_w(r->station, 2)) w = text_w(r->station, 2);
-    int tall = r->line[0] ? 32 : 22; /* no line while a host speaks */
-    rect(0, y, w + 18, tall, INK, 170); rect(0, y, 4, tall, PINK, 255);
-    text(r->station, 10, y + 4, 2, LEFT, false, CYAN);
-    text(r->line, 10, y + 21, 1, LEFT, false, WHITE);
+    w += 22;
+    int x = r->popup < 0.25f ? (int)(-w * (1 - r->popup * 4)) : 0; /* leaves to the left */
+    rect(x, y, w, tall, INK, 235); rect(x, y, 6, tall, PINK, 255);
+    text(r->station, x + 14, y + 5, 2, LEFT, false, CYAN);
+    text(r->line, x + 14, y + 23, 1, LEFT, false, WHITE);
 }
 static void build_paints(int y) { /* one square per paint, the chosen one framed and named */
     char s[32];
@@ -944,8 +945,8 @@ static void build_top(const Game *g, const char *label) {
     char s[48];
     panel = out->top; panel_n = &out->n_top;
     bool blink = (int)(g->state_time * 2.5f) & 1;
-    build_radio_popup(g);
     if (g->state == ST_TITLE) {
+        build_radio_popup(148);
         text("CRAZY", TOP_W / 2 - 34, 26, 7, CENTER, true, YELLOW);
         text("RUNNER", TOP_W / 2 + 14, 82, 7, CENTER, true, PINK);
         snprintf(s, sizeof s, "PRESS %s TO START", label);
@@ -963,6 +964,7 @@ static void build_top(const Game *g, const char *label) {
     text(s, TOP_W - 10, 8, 2, RIGHT, true, YELLOW);
     int cx = TOP_W - 10 - text_w(s, 2) - 16;
     coin_icon(cx, 8);
+    int radio_y = g->state == ST_PAUSE ? 172 : g->state == ST_DEAD ? 192 : 31; /* clear of the panels, high on the road */
     if (g->state != ST_DEAD) { /* what is running, and for how long */
         static const char *const NAME[4] = { "", "JET", "MAGNET", "TURBO X3" };
         float left[4] = { 0, g->jet / JET_TIME, g->magnet / MAGNET_TIME, g->turbo / TURBO_TIME };
@@ -975,8 +977,10 @@ static void build_top(const Game *g, const char *label) {
             rect(8, y + 10, (int)(90 * left[k]), 3, POWER_RGB[k], 255);
             y += 17;
         }
+        if (g->state == ST_PLAY) radio_y = g->popup > 0 && y < 58 ? 58 : y;
         if (g->life) { rect(TOP_W - 82, 31, 82, 13, INK, 150); text("EXTRA LIFE", TOP_W - 10, 34, 1, RIGHT, false, POWER_RGB[PW_SAVED]); }
     }
+    build_radio_popup(radio_y);
     if (g->state == ST_PLAY) {
         if (g->popup > 0) {
             static const char *const SAY[5] = { "", "JET!", "MAGNET!", "TURBO!", "SAVED!" };
@@ -1129,6 +1133,7 @@ static void build_garage_top(const Game *g, const char *label) {
     rect(0, TOP_H - 14, TOP_W, 14, INK, 170);
     snprintf(s, sizeof s, w ? "< > OUTFIT   A WEAR   X CARS   %s DRIVE" : "< > CAR   UP DOWN COLOUR   Y LIVERY   X HINATA   %s DRIVE", label);
     text(s, TOP_W / 2, TOP_H - 10, 1, CENTER, false, WHITE);
+    build_radio_popup(50);
     GarageNote n = garage_note(g);
     if (n == NOTE_NONE) return;
     snprintf(s, sizeof s, n == NOTE_POOR ? "%d MORE COINS NEEDED" : n == NOTE_SURE ? "BUY IT FOR %d COINS?" : n == NOTE_BOUGHT ? "IT IS YOURS!" : "BUY IT FIRST",
