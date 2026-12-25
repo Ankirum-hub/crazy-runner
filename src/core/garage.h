@@ -58,10 +58,10 @@ int garage_paint_step(const Game *g, int dir); /* in the pause */
 #define GB_ARROW_W 44
 #define GB_ARROW_Y 32
 #define GB_ARROW_H 58
-#define GB_PAINT_X 6
+#define GB_PAINT_X 4
 #define GB_PAINT_Y 144
-#define GB_PAINT_STEP 26
-#define GB_PAINT_SIZE 20
+#define GB_PAINT_STEP 21
+#define GB_PAINT_SIZE 17
 #define GB_LIVERY_X 17
 #define GB_LIVERY_Y 169
 #define GB_LIVERY_W 286

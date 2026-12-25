@@ -65,6 +65,20 @@ Haut et Bas sa couleur, A achète (avec confirmation) ou choisit, START démarre
 | NATSUMI Matata | 5 | 3 | 2 | 2 000 |
 | ANKI Horizon 32 | 4 | 3 | 3 | 3 000 |
 | ANKI Horizon 33 500L | 5 | 5 | 5 | 100 000 |
+| ANKI Horizon 34 | 4 | 4 | 3 | 10 000 |
+| BORSCHT Dark Raven | 5 | 4 | 2 | 18 000 |
+| ANKI Prettylady 30 | 3 | 3 | 4 | 5 000 |
+| FIORINNA Pestorosso | 4 | 4 | 4 | 25 000 |
+| BURITTO 112 | 5 | 4 | 3 | 40 000 |
+| NATSUMI Dorito | 4 | 4 | 2 | 4 000 |
+| NATSUMI Space | 3 | 5 | 3 | 8 000 |
+| TOTOCAT 1000 GTO | 3 | 3 | 5 | 15 000 |
+| BORSCHT 119 | 5 | 2 | 3 | 6 000 |
+| FIORINNA GT45 | 5 | 5 | 2 | 50 000 |
+| TORINO Coach | 3 | 5 | 4 | 30 000 |
+| BURITTO 53 | 2 | 5 | 5 | 75 000 |
+| ROLI-POLI Gold Soul | 2 | 4 | 5 | 20 000 |
+| TANAKA XNS | 5 | 3 | 3 | 12 000 |
 
 3 est la conduite de l'Horizon 31. Le robot gagne environ 200 pièces en 1 minute et 520 en 2 minutes (`tests/earnings.c`).
 Le score ne dépend pas de la qualité « pièces ». Ajouter une voiture : un nom dans `CarId`, une ligne dans `src/core/cars.c` et une ligne

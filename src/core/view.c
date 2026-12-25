@@ -337,6 +337,7 @@ static void on_model(const Mat34 *m, float x, float y, float z, float *p) {
 /* one of the player's wheels: follows the body, steers, turns */
 static void add_wheel(int id, const Mat34 *car, float x, float y, float z, float steer, float turn) {
     float h = steer + (x < 0 ? 3.1415927f : 0), t = x < 0 ? -turn : turn;
+    x += (x < 0 ? -0.24f : 0.24f) * fabsf(steer); /* a turned wheel comes out of its arch instead of cutting the body */
     float ch = cosf(h), sh = sinf(h), ct = cosf(t), st = sinf(t);
     float w = CAR_LOOK[id].ws;
     float L[3][4] = { { ch * w, sh * st * w, sh * ct * w, x }, { 0, ct * w, -st * w, y }, { -sh * w, ch * st * w, ch * ct * w, z } };
@@ -1265,7 +1266,7 @@ static void build_garage(float t, float clock) {
     }
     layer = L_SHADOW;
     pic(q[0], q[1], q[2], q[3], UV(SHADOW), SHADE, SHADE, 215);
-    Item *car = add_car(id, 0, GARAGE_CAR_X, 0, p, -0.35f, 0);
+    Item *car = add_car(id, 0, GARAGE_CAR_X, 0, p, -0.28f, 0);
     if (car && cosf(yaw) > 0) for (int i = 0; i < 4; i++) { /* tail lamps, when they face the camera */
         float e[3];
         on_model(&car->m, k->lx[i & 1] * (i < 2 ? -1.0f : 1.0f), k->ly, k->lz - 0.08f, e);
@@ -1352,7 +1353,7 @@ static void build_garage_top(const Game *g, const char *label) {
     rect(0, 0, TOP_W, 43, INK, 170);
     if (w || tools) snprintf(s, sizeof s, "%s", tools ? "REPAIR WRENCH" : w->name);
     else snprintf(s, sizeof s, "%s %s", c->brand, c->model);
-    bool wide = text_w(s, 3) > 290; /* a long name would run into the coins */
+    bool wide = text_w(s, 3) > 280; /* a long name would run into the coins */
     text(s, 8, wide ? 12 : 9, wide ? 2 : 3, LEFT, true, YELLOW);
     if (!mine) snprintf(s, sizeof s, "PRICE %d COINS", price);
     else if (w) snprintf(s, sizeof s, garage.tried == garage.outfit ? "HINATA WEARS IT" : "IN HER WARDROBE");
@@ -1617,6 +1618,6 @@ void view_model(RenderList *rl, int mesh, float angle, float height) {
         Mat34 mm = it->m;
         Item *art = add_livery(mesh - M_CAR, &mm);
         if (art) art->light[0] = art->light[1] = art->light[2] = 1;
-        for (int k = 0; k < 4; k++) add_wheel(mesh - M_CAR, &mm, (k & 1 ? 1.0f : -1.0f) * track(c, k & 2), c->wy, k & 2 ? c->zf : c->zr, k & 2 ? -0.35f : 0, 0);
+        for (int k = 0; k < 4; k++) add_wheel(mesh - M_CAR, &mm, (k & 1 ? 1.0f : -1.0f) * track(c, k & 2), c->wy, k & 2 ? c->zf : c->zr, k & 2 ? -0.28f : 0, 0);
     }
 }

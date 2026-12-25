@@ -16,6 +16,20 @@ car_bite|TANAKA BITE!
 car_matata|NATSUMI MATATA!
 car_horizon32|ANKI HORIZON 32!
 car_horizon33|ANKI HORIZON 33 500L!
+car_horizon34|ANKI HORIZON 34!
+car_raven|BORSCHT DARK RAVEN!
+car_lady|ANKI PRETTYLADY 30!
+car_pesto|FIORINNA PESTOROSSO!
+car_b112|BURITTO 112!
+car_dorito|NATSUMI DORITO!
+car_space|NATSUMI SPACE!
+car_gto|TOTOCAT 1000 GTO!
+car_b119|BORSCHT 119!
+car_gt45|FIORINNA GT45!
+car_coach|TORINO COACH!
+car_b53|BURITTO 53!
+car_soul|ROLI-POLI GOLD SOUL!
+car_xns|TANAKA XNS!
 livery_kurumi|KURUMI!
 livery_koharu|KOHARU!
 livery_shiori|SHIORI!

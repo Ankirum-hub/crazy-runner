@@ -28,6 +28,20 @@ car_bite|happy|タナカバイト！|TANAKA BITE!
 car_matata|happy|ナツミマタタ！|NATSUMI MATATA!
 car_horizon32|happy|アンキ、ホライゾンサーティーツー！|ANKI HORIZON 32!
 car_horizon33|happy|アンキ、ホライゾンサーティースリー、ごひゃくエル！|ANKI HORIZON 33 500L!
+car_horizon34|happy|アンキ、ホライゾンサーティーフォー！|ANKI HORIZON 34!
+car_raven|happy|ボルシチ、ダークレイヴン！|BORSCHT DARK RAVEN!
+car_lady|happy|アンキ、プリティレディ、サーティー！|ANKI PRETTYLADY 30!
+car_pesto|happy|フィオリーナ、ペストロッソ！|FIORINNA PESTOROSSO!
+car_b112|happy|ブリトー、ワンワンツー！|BURITTO 112!
+car_dorito|happy|ナツミドリート！|NATSUMI DORITO!
+car_space|happy|ナツミスペース！|NATSUMI SPACE!
+car_gto|happy|トトキャット、センジーティーオー！|TOTOCAT 1000 GTO!
+car_b119|happy|ボルシチ、ワンワンナイン！|BORSCHT 119!
+car_gt45|happy|フィオリーナ、ジーティーフォーティーファイブ！|FIORINNA GT45!
+car_coach|happy|トリノコーチ！|TORINO COACH!
+car_b53|happy|ブリトー、ゴジュウサン！|BURITTO 53!
+car_soul|happy|ロリポリ、ゴールドソウル！|ROLI-POLI GOLD SOUL!
+car_xns|happy|タナカ、エックスエヌエス！|TANAKA XNS!
 livery_kurumi|happy|クルミちゃん！|KURUMI!
 livery_koharu|happy|コハルちゃん！|KOHARU!
 livery_shiori|happy|シオリちゃん！|SHIORI!

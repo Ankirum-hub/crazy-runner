@@ -474,14 +474,14 @@ int main(void) {
         if (frames == 0) { garage.coins = 9876; garage.letters = 3; garage.total = 48210; game.word_done = false; garage_open(&game); garage_act(&game, GA_SWAP); garage_act(&game, GA_SWAP); for (int i = 0; i < 3; i++) garage_act(&game, GA_OK); }
         if (++frames > 200) {
 #elif CR_SELFTEST == 5 /* the title screen, with a car and its livery on the bottom screen */
-        if (frames == 0) { garage.owned |= 1u << CAR_HORIZON33; garage_act(&game, GA_LEFT); garage.livery[game.car] = 1; garage_done(GR_REPAINT); }
+        if (frames == 0) { garage.owned |= 1u << CAR_COACH; garage_act(&game, GA_LEFT); garage.livery[game.car] = 1; garage_done(GR_REPAINT); }
         bot_drive(&game, &in);
         in.start = in.jump = false;
         if (++frames > 300) {
 #elif CR_SELFTEST == 2 /* the garage instead of the road */
         if (frames == 0) { garage.coins = 1234; garage_open(&game); garage_act(&game, GA_RIGHT); garage_act(&game, GA_RIGHT); garage_act(&game, GA_LIVERY); garage_act(&game, GA_OK); garage.livery[CAR_P520] = LIVERY_COUNT - 1; garage_done(GR_REPAINT); }
         if (frames == 200) sound_keys(KEY_R, 0);
-        if (frames == 250) garage_act(&game, GA_RIGHT); /* so that Hinata is saying a name when the picture is taken */
+        if (frames == 250) { garage.shown = CAR_DORITO; garage_act(&game, GA_RIGHT); garage_done(GR_REPAINT); } /* so that Hinata is saying a name when the picture is taken */
         if (++frames > 300) {
 #else
 #if CR_SELFTEST == 4 /* every place in turn, one picture of each */
