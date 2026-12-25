@@ -29,11 +29,14 @@ if ($What -in "test", "all") {
     "shader outputs OK"
     gcc -std=c11 -O2 -Wall -Wextra tests/test_core.c $core -o build/test_core.exe -lm; Test-Exit "test build"
     & "$PSScriptRoot\build\test_core.exe"; Test-Exit "tests"
-    $vorbis = "src/core/vorbis.c"
-    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_audio.c src/core/audio.c $vorbis $core -o build/test_audio.exe -lm; Test-Exit "audio test build"
-    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_songs.c $vorbis -o build/test_songs.exe -lm; Test-Exit "song test build"
+    gcc -std=gnu11 -O2 -Wall -c src/core/decoders.c -o build/decoders.o; Test-Exit "decoder build"
+    $dec = "src/core/song.c", "build/decoders.o"
+    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_audio.c src/core/audio.c $dec $core -o build/test_audio.exe -lm; Test-Exit "audio test build"
+    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_songs.c build/decoders.o -o build/test_songs.exe -lm; Test-Exit "song test build"
     & "$PSScriptRoot\build\test_audio.exe" assets/romfs/radio build/audio_test.wav; Test-Exit "audio tests"
     & "$PSScriptRoot\build\test_songs.exe" assets/romfs/radio; Test-Exit "song tests"
+    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_music.c $dec $core -o build/test_music.exe -lm; Test-Exit "my music test build"
+    & "$PSScriptRoot\build\test_music.exe" tests/music assets/romfs/radio; Test-Exit "my music tests"
 }
 if ($What -in "win", "all") {
     gcc -std=gnu11 -O2 -Wall -Wextra -mwindows src/platform/win32/main.c src/core/view.c src/gen/meshes.c $core -o build/CrazyRunner.exe -static -lopengl32 -lgdi32 -luser32 -lgdiplus -lshlwapi -lm; Test-Exit "Windows build"
