@@ -18,6 +18,11 @@
 #include "road_t3x.h"
 #include "matcap_t3x.h"
 #include "cars_t3x.h"
+#include "livery_kurumi_t3x.h"
+#include "livery_koharu_t3x.h"
+#include "livery_shiori_t3x.h"
+#include "livery_lune_t3x.h"
+#include "livery_momoka_t3x.h"
 #include "sound.h"
 
 #define TRANSFER (GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(0) | GX_TRANSFER_RAW_COPY(0) | \
@@ -30,7 +35,7 @@ typedef enum { P_MODEL, P_LOOSE, P_INK, P_COUNT } Program;
 static shaderProgram_s program[P_COUNT];
 static DVLB_s *program_file[P_COUNT];
 static int u_mvp, u_fogrow, u_light, u_nx, u_ny, u_inkp;
-static C3D_Tex tex[TEX_COUNT];
+static C3D_Tex tex[TEX_COUNT + 1]; /* one more: a new livery loads while the GPU may still read the old one */
 static struct { Vtx *v; u16 *i; int ni, no, tex; } gpu_mesh[M_COUNT];
 static RenderList rl;
 static Game game;
@@ -52,6 +57,21 @@ static bool load_picture(int id, const void *data, size_t size, bool repeat, boo
     if (tex[id].maxLevel) { C3D_TexSetFilterMipmap(&tex[id], GPU_LINEAR); C3D_TexSetLodBias(&tex[id], -0.6f); }
     C3D_TexSetWrap(&tex[id], repeat ? GPU_REPEAT : GPU_CLAMP_TO_EDGE, repeat_v ? GPU_REPEAT : GPU_CLAMP_TO_EDGE);
     return true;
+}
+
+/* Only the chosen livery is in video memory. Call outside a frame; if it cannot load, the car keeps its plain paint. */
+static int livery_at = TEX_LIVERY;
+static void load_livery(void) {
+    const struct { const void *data; size_t size; } P[LIVERY_COUNT] = { { NULL, 0 }, { livery_kurumi_t3x, livery_kurumi_t3x_size },
+        { livery_koharu_t3x, livery_koharu_t3x_size }, { livery_shiori_t3x, livery_shiori_t3x_size }, { livery_lune_t3x, livery_lune_t3x_size },
+        { livery_momoka_t3x, livery_momoka_t3x_size } };
+    int want = view_livery(&game);
+    static int failed;
+    if (!want || want == view_livery_loaded || want == failed) return;
+    int next = livery_at == TEX_LIVERY ? TEX_COUNT : TEX_LIVERY;
+    if (tex[next].data) { C3D_TexDelete(&tex[next]); memset(&tex[next], 0, sizeof tex[next]); }
+    if (load_picture(next, P[want].data, P[want].size, false, false)) { livery_at = next; view_livery_loaded = want; }
+    else { memset(&tex[next], 0, sizeof tex[next]); view_livery_loaded = 0; failed = want; }
 }
 
 /* amount of fog = fogrow . position, with the row of the matrix that gives the distance ahead */
@@ -166,7 +186,8 @@ static void draw_items(const C3D_Mtx *pv) {
         uniform(u_ny, it->ny[0] * V, it->ny[1] * V, it->ny[2] * V, 0);
         uniform(u_light, it->light[0] - 1, it->light[1] - 1, it->light[2] - 1, 0);
         if (bound != it->mesh) use_buffer(gpu_mesh[bound = it->mesh].v);
-        if (picture != gpu_mesh[bound].tex) C3D_TexBind(0, &tex[picture = gpu_mesh[bound].tex]);
+        int now = bound >= M_ART && bound <= M_ART_LAST ? livery_at : gpu_mesh[bound].tex;
+        if (picture != now) C3D_TexBind(0, &tex[picture = now]);
         C3D_DrawElements(GPU_TRIANGLES, gpu_mesh[bound].ni, C3D_UNSIGNED_SHORT, gpu_mesh[bound].i);
     }
     set_mode(D_INK);
@@ -190,9 +211,14 @@ static void draw_world(C3D_RenderTarget *t, float iod) {
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, u_mvp, &pv);
     C3D_CullFace(GPU_CULL_NONE);
     use_buffer(rl.dyn);
-    for (int l = L_SKY; l <= L_BEAM; l++) draw_layer(l, &pv);
+    /* solid things from front to back, so that hidden pixels are not written; see-through things after them */
     draw_items(&pv);
     use_buffer(rl.dyn);
+    draw_layer(L_WORLD, &pv);
+    draw_layer(L_ROAD, &pv);
+    draw_layer(L_SKY, &pv);
+    draw_layer(L_SHADOW, &pv);
+    draw_layer(L_BEAM, &pv);
     draw_layer(L_SMOKE, &pv);
     draw_layer(L_GLOW, &pv);
 }
@@ -257,7 +283,7 @@ static bool garage_input(u32 kd) {
         return true;
     }
     int a = kd & KEY_LEFT ? GA_LEFT : kd & KEY_RIGHT ? GA_RIGHT : kd & KEY_UP ? GA_PAINT_PREV : kd & KEY_DOWN ? GA_PAINT_NEXT :
-            kd & KEY_A ? GA_OK : kd & (KEY_B | KEY_X) ? GA_BACK : kd & KEY_START ? GA_DRIVE : kd & KEY_TOUCH ? garage_touch(t.px, t.py) : GA_NONE;
+            kd & KEY_A ? GA_OK : kd & (KEY_B | KEY_X) ? GA_BACK : kd & KEY_START ? GA_DRIVE : kd & KEY_Y ? GA_LIVERY : kd & KEY_TOUCH ? garage_touch(t.px, t.py) : GA_NONE;
     garage_done(garage_act(&game, a));
     return true;
 }
@@ -395,10 +421,11 @@ int main(void) {
 #ifdef CR_SELFTEST
         static int frames;
 #if CR_SELFTEST == 2 /* the garage instead of the road */
-        if (frames == 0) { garage.coins = 1234; garage_open(&game); garage_act(&game, GA_RIGHT); garage_act(&game, GA_RIGHT); garage_act(&game, GA_OK); }
+        if (frames == 0) { garage.coins = 1234; garage_open(&game); garage_act(&game, GA_RIGHT); garage_act(&game, GA_RIGHT); garage_act(&game, GA_LIVERY); garage_act(&game, GA_OK); }
         if (++frames > 300) {
 #else
         if (frames == 0) game_start(&game, 5, false);
+        if (frames % 60 == 30) garage.livery[game.car] = (u8)(garage.livery[game.car] % (LIVERY_COUNT - 1) + 1);
         bot_drive(&game, &in);
         if (++frames > 900 && game.state == ST_PLAY) {
 #endif
@@ -410,8 +437,8 @@ int main(void) {
             dump(SAVE_DIR "/bottom.raw", GFX_BOTTOM, GFX_LEFT, 320);
             FILE *f = fopen(SAVE_DIR "/stats.txt", "w");
             if (f) {
-                fprintf(f, "fps %.1f cpu %.2f ms gpu %.2f ms t %.1f items %d world %d glow %d cmd %.2f detail %.2f linear free %lu\n", fps, C3D_GetProcessingTime(),
-                        C3D_GetDrawingTime(), game.time, rl.n_item, rl.n[L_WORLD], rl.n[L_GLOW], cmd, view_detail, (unsigned long)linearSpaceFree());
+                fprintf(f, "fps %.1f cpu %.2f ms gpu %.2f ms t %.1f items %d world %d glow %d cmd %.2f detail %.2f linear free %lu vram free %lu livery %d\n", fps, C3D_GetProcessingTime(),
+                        C3D_GetDrawingTime(), game.time, rl.n_item, rl.n[L_WORLD], rl.n[L_GLOW], cmd, view_detail, (unsigned long)linearSpaceFree(), (unsigned long)vramSpaceFree(), view_livery_loaded);
                 sound_report(f, SAVE_DIR "/sound.raw");
                 fclose(f);
             }
@@ -440,6 +467,7 @@ int main(void) {
         if (stats) snprintf(view_debug, sizeof view_debug, "FPS %.1f  CPU %.0f%%  GPU %.0f%%  SND %.0f%%", fps,
                             C3D_GetProcessingTime() * 6.0f, C3D_GetDrawingTime() * 6.0f, sound_load() * 100);
         sound_hud(&view_radio, (float)steps * STEP);
+        load_livery();
         view_build(&game, &rl, "START");
         int nt = rect_vertices(rl.top, rl.n_top, top[flip]), nb = rect_vertices(rl.bottom, rl.n_bottom, bottom[flip]);
 

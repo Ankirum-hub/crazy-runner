@@ -17,7 +17,7 @@ GEN = os.path.join(ROOT, "src", "gen")
 PREVIEW = os.path.join(ROOT, "docs", "preview")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 sys.dont_write_bytecode = True
-import paint
+import paint, livery_parts
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 
 PAINT = "PAINT"  # recoloured at load time by the game
@@ -60,6 +60,7 @@ def resolve(m, p):
 class Model:
     def __init__(self, name):
         self.name, self.v, self.i, self.o, self.lut, self.page = name, [], [], [], {}, PAGE
+        self.art = [] if PAGE == "cars" else None  # painted faces, kept for a livery (livery_parts.py)
         self.rnd, self.flush = random.Random(name), ()  # flush: places along z where two parts meet without a line
 
     def vert(self, p, n, nw, rgba, uv):
@@ -82,6 +83,8 @@ class Model:
         if n.dot(Vector(toward)) < 0:
             n, pts = -n, list(reversed(pts))
         c = [self.corner(p, n, mat) for p in pts]
+        if self.art is not None and isinstance(mat, T):
+            livery_parts.take(self, mat.cell, n, [(p, n, mat.cap) for p in [pts[0]] + pts[:0:-1]])
         for k in range(1, len(c) - 1):
             self.i += [c[0], c[k + 1], c[k]]  # same winding as part(): x right, y up, z forward is left-handed
 
@@ -132,7 +135,7 @@ class Model:
                 m = mats(g(f.normal), g(f.calc_center_median()))
             elif isinstance(mats, (list, tuple)):
                 m = mats[f.material_index]
-            c = []
+            c, kept = [], []
             for v in f.verts:
                 n = Vector()
                 for o in v.link_faces:
@@ -140,6 +143,9 @@ class Model:
                         n += o.normal * o.calc_area()
                 n = n.normalized() if n.length > 1e-9 else f.normal
                 c.append(self.corner(g(v.co), g(n), m))
+                kept.append((g(v.co), g(n), MATTE if m == "black" else m.cap if isinstance(m, T) else GLOSS))
+            if self.art is not None and (isinstance(m, T) or m == PAINT):
+                livery_parts.take(self, m.cell if isinstance(m, T) else "PLAIN", g(f.normal), kept)
             for k in range(1, len(c) - 1):
                 self.i += [c[0], c[k], c[k + 1]]
         bm.free()
@@ -460,10 +466,11 @@ def roadside():
 
     k = model("SAKURA")
     k.tube([(0, -3, 0), (.12, 0, 0), (-.10, 1.5, .1), (.10, 2.9, 0)], [.36, .27, .22, .16], "trunk", 6, .04)
-    k.tube([(-.05, 1.6, .1), (-.9, 2.6, .2), (-1.5, 3.5, .3)], [.14, .10, .06], "trunk", 5, .03)
-    k.tube([(0, 1.9, 0), (.9, 2.8, -.2), (1.5, 3.4, -.3)], [.13, .09, .05], "trunk", 5, .03)
+    if not FAR:
+        k.tube([(-.05, 1.6, .1), (-.9, 2.6, .2), (-1.5, 3.5, .3)], [.14, .10, .06], "trunk", 5, .03)
+        k.tube([(0, 1.9, 0), (.9, 2.8, -.2), (1.5, 3.4, -.3)], [.13, .09, .05], "trunk", 5, .03)
     for x, y, z, r in ((0, 4.6, 0, 1.75), (-1.5, 3.8, .3, 1.35), (1.6, 3.8, -.2, 1.4), (.3, 3.5, -.9, 1.2)):
-        bl = lambda n, c, r=r, y=y: T("BLOSSOM", "z", x - r, x + r, y - r, y + r) if abs(n.z) > .5 else T("BLOSSOM", "x", z - r, z + r, y - r, y + r) if abs(n.x) > .5 else T("BLOSSOM", "y", x - r, x + r, z - r, z + r)
+        bl = T("BLOSSOM", "z", x - r, x + r, y - r, y + r) if FAR else lambda n, c, r=r, y=y: T("BLOSSOM", "z", x - r, x + r, y - r, y + r) if abs(n.z) > .5 else T("BLOSSOM", "x", z - r, z + r, y - r, y + r) if abs(n.x) > .5 else T("BLOSSOM", "y", x - r, x + r, z - r, z + r)
         k.ball(x, y, z, r, .78, bl, 2, .07, .10)
     for x, y, z, r in ((-2.6, 3.7, -.2, .9), (2.75, 3.6, -.3, .9), (-1.3, 5.2, -.3, .9), (1.2, 5.5, -.2, .9), (-.7, 2.7, -1.4, .8), (1.5, 2.8, -1.1, .8)):
         for tw in ((0, 0, -1), (0, 0, 1)):
@@ -551,6 +558,31 @@ for k in range(9):
     o.box(-32.3 + k * 8, -31.7 + k * 8, 13.82, 14.0, -.8, .8, "sodium", 0)
 
 # --- Export -------------------------------------------------------------------------------
+def reorder(ix, size=16):
+    """Same triangles in an order that reuses the vertices the graphics chip has just computed (it remembers 16)."""
+    tris = [tuple(ix[k:k + 3]) for k in range(0, len(ix), 3)]
+    users = {}
+    for t, tri in enumerate(tris):
+        for v in tri:
+            users.setdefault(v, set()).add(t)
+    left, cache, out, start = set(range(len(tris))), [], [], 0
+    while left:
+        near = {t for v in cache for t in users[v]}
+        if near:  # fewest new vertices, then the one that finishes off old vertices
+            best = min(near, key=lambda t: (sum(v not in cache for v in tris[t]), sum(len(users[v]) for v in tris[t]), t))
+        else:
+            while start not in left:
+                start += 1
+            best = start
+        left.discard(best)
+        for v in tris[best]:
+            users[v].discard(best)
+            if v not in cache:
+                cache = (cache + [v])[-size:]
+        out += tris[best]
+    return out
+
+
 def export():
     os.makedirs(GEN, exist_ok=True)
     with open(os.path.join(GEN, "atlas_uv.h"), "w", newline="\n") as f:
@@ -566,6 +598,7 @@ def export():
         f.write('/* Generated by tools/build_models.py - do not edit. */\n#include "meshes.h"\n')
         for m in MODELS:
             assert len(m.v) < 65536
+            m.i, m.o = reorder(m.i), reorder(m.o)
             f.write(f"\nstatic const Vtx v_{m.name}[] = {{\n")
             f.write("".join("{%.4ff,%.4ff,%.4ff,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d},\n" % v for v in m.v))
             f.write(f"}};\nstatic const u16 i_{m.name}[] = {{\n")
@@ -576,6 +609,8 @@ def export():
         f.write("".join(f"    {{v_{m.name}, i_{m.name}, {len(m.v)}, {len(m.i)}, {len(m.o)}, {int(m.page == 'cars')}}},\n" for m in MODELS) + "};\n")
 
 
+for m in [m for m in MODELS if m.art]:
+    livery_parts.build(m, model(m.name + "_ART"))
 export()
 print("MESHES", ", ".join(f"{m.name}:{len(m.i) // 3}+{len(m.o) // 3}t/{len(m.v)}v" for m in MODELS))
 print("DONE")
