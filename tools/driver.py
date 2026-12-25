@@ -52,8 +52,8 @@ def build(model, T, C):
 
     class Hair:
         """colour by strand and height: light at the crown of the head, dark tips. along: which coordinate runs along the strands"""
-        def __init__(self, y0, y1, k=9.0, along=1):
-            self.y0, self.y1, self.k, self.along = y0, y1, k, along
+        def __init__(self, y0, y1, k=9.0, along=1, tone=1.0):
+            self.y0, self.y1, self.k, self.along, self.tone = y0, y1, k, along, tone
 
         def at(self, p):
             t = min(1, max(0, (p[self.along] - self.y0) / (self.y1 - self.y0)))
@@ -63,7 +63,7 @@ def build(model, T, C):
                     f = (t - a) / (b - a)
                     c = [ca[k] + (cb[k] - ca[k]) * f for k in range(3)]
                     break
-            q = 1 + .13 * math.sin(math.atan2(p[0], p[2]) * self.k + p[1] * 3)
+            q = self.tone + .13 * math.sin(math.atan2(p[0], p[2]) * self.k + p[1] * 3)
             return tuple(int(min(255, v * q)) for v in c) + (255,), 0
 
     def lift(m, start, keep, up=(0, .80, .52)):
@@ -140,16 +140,50 @@ def build(model, T, C):
         f += [(i(0, l, k), i(0, l, k + 1), i(1, l, k + 1), i(1, l, k)) for l in (0, L - 1) for k in range(cols)]
         m.part(pts, f, mat, ink, 0, 70)
 
+    # outside of the hair, bottom to top: y, rx, rz, cz
+    SHELL = [(-.55, .180, .095, -.112), (-.32, .218, .112, -.112), (-.14, .210, .138, -.092), (0, .190, .178, -.040), (.17, .186, .202, -.024),
+             (.31, .180, .195, -.016), (.37, .160, .175, -.012), (.415, .114, .128, -.010), (.445, .046, .052, -.008)]
+
+    def strand(m, P, mat, thick=.020, ink=.03):
+        """a pointed strand lying on the outside of the hair; P: (angle, y, half width in radians, lift). Angle 0 = front, pi = back"""
+        def at(a, y, off):
+            for (y0, *e0), (y1, *e1) in zip(SHELL, SHELL[1:]):
+                if y <= y1:
+                    f = max(0, (y - y0) / (y1 - y0))
+                    rx, rz, cz = (u + (v - u) * f for u, v in zip(e0, e1))
+                    break
+            return ((rx + off) * math.sin(a), y, cz + (rz + off) * math.cos(a))
+        pts = []
+        for a, y, w, up in P:
+            t = thick * min(1, w / .08)
+            pts += [at(a - w, y, up - t * .3), at(a, y, up + t), at(a + w, y, up - t * .3), at(a, y, up - t)]
+        f = [(s * 4 + q, s * 4 + (q + 1) % 4, s * 4 + 4 + (q + 1) % 4, s * 4 + 4 + q) for s in range(len(P) - 1) for q in range(4)]
+        m.part(pts, f + [(0, 1, 2, 3), tuple(range(len(pts) - 4, len(pts)))], mat, ink, 0, 60)
+
     # --- standing: head; the chin is at y 0 ------------------------------------------------------
     h = model("GIRL_HEAD")
     rings(h, HEAD, skin, 20, .022, 80)
     h.part([(-.011, .100, face_z(0, .10) - .004), (.011, .100, face_z(0, .10) - .004), (0, .150, face_z(0, .15) - .002), (0, .108, face_z(0, .108) + .017)],
            [(0, 1, 2), (0, 1, 3), (1, 2, 3), (2, 0, 3)], "skin", 0)   # nose
     lift(h, 0, .35)
-    hair = Hair(-.86, .44)
+    hair = Hair(-.50, .44)
     rings(h, [(.25, .158, .150, -.020), (.31, .176, .190, -.016), (.37, .158, .172, -.012), (.415, .112, .125, -.010), (.445, .045, .050, -.008)], hair, 20, .03, 80)
-    curtain(h, 18, [(0, .150, .155, -.018, 1.20), (.13, .180, .196, -.024, 1.26), (.28, .186, .176, -.040, 1.48), (.40, .212, .135, -.092, 1.72),
-                    (.62, .238, .105, -.120, 1.74), (.86, .220, .088, -.128, 1.78), (1, .175, .066, -.128, 1.84)], [-.90, -.78, -.86], hair)
+    curtain(h, 12, [(0, .150, .155, -.018, 1.20), (.23, .178, .194, -.024, 1.26), (.48, .180, .168, -.040, 1.48), (.68, .200, .126, -.092, 1.72), (1, .200, .090, -.112, 1.80)],
+            [-.34, -.28], Hair(-.50, .44, tone=.72))
+    # the back, in two layers of strands that part from the top of the head: long ones, then shorter ones over them
+    n0 = len(h.v)
+    for j in range(8):
+        a = math.pi + (j - 3.5) * .37
+        end, bend = (-.44, -.36, -.47, -.40, -.45, -.38, -.46, -.37)[j], (.05, -.04, .03, -.05, .05, -.03, .04, -.05)[j]
+        strand(h, [(a, .26, .15, .000), (a, .08, .20, .006), (a + bend, -.10, .20, .010), (a + bend * .4, -.27, .15, .014), (a + bend * 2.6, end, .008, .020)],
+               Hair(-.50, .44, 5, tone=(.88, 1.0)[j % 2]), .022)
+    for j in range(7):
+        a = math.pi + (j - 3) * .43
+        end, bend = (-.02, -.13, -.05, -.17, -.07, -.14, -.01)[j], (-.06, .05, -.05, .05, -.05, .04, .06)[j]
+        b = math.pi + (j - 3) * .40
+        strand(h, [(b, .425, .20, -.004), (a, .36, .23, .008), (a, .22, .235, .014), (a + bend, .06, .16, .020), (a + bend * 2.4, end, .008, .026)],
+               Hair(-.30, .445, 5, tone=(1.04, .94)[j % 2]), .020)
+    fine(h, n0, .7)
     fr, n0 = Hair(-.04, .45, 14), len(h.v)
     lock(h, [(-.022, .425, .024), (.050, .375, .042), (.112, .300, .034), (.158, .235, .016), (.184, .205, .002)], fr, .014, .030)
     lock(h, [(-.022, .395, .024), (.036, .330, .038), (.088, .258, .029), (.132, .200, .013), (.158, .172, .002)], fr, .010, .026)
@@ -158,7 +192,7 @@ def build(model, T, C):
     lock(h, [(-.060, .400, .016), (-.074, .325, .028), (-.074, .260, .018), (-.066, .210, .002)], fr, .010, .022, 0)
     lock(h, [(.010, .400, .016), (.030, .320, .024), (.042, .255, .015), (.046, .215, .002)], fr, .012, .020, 0)
     for s in (-1, 1):                 # strands framing the face, down to the chest
-        lock(h, [(s * .150, .30, .024, .070), (s * .170, .18, .030, .078), (s * .168, .04, .028, .082), (s * .160, -.12, .024, .100), (s * .150, -.28, .014, .140), (s * .140, -.36, .002, .150)], Hair(-.40, .44, 14), 0, .030)
+        lock(h, [(s * .150, .30, .024, .070), (s * .170, .18, .030, .078), (s * .168, .04, .028, .082), (s * .162, -.09, .020, .096), (s * .150, -.20, .002, .125)], Hair(-.30, .44, 14), 0, .030)
     lift(h, n0, .6); fine(h, n0)
     shrink(h)
 
@@ -265,12 +299,14 @@ def build(model, T, C):
     sh = Hair(-.12, .44)
     rings(k, [(.20, .164, .135, -.050), (.31, .178, .190, -.016), (.39, .138, .150, -.012), (.445, .045, .050, -.008)], sh, 10, .028, 80)
     # long hair blown back over the seat: z, bottom, half width, top
-    S = [(-.02, .02, .13, .28), (-.22, -.04, .185, .32), (-.48, -.05, .20, .28), (-.78, .02, .155, .23), (-1.02, .09, .05, .17)]
+    S = [(-.02, .02, .13, .28), (-.20, -.02, .180, .32), (-.40, -.02, .185, .27), (-.52, .05, .10, .20)]
     pts = []
     for z, y0, w, y1 in S:
         pts += [(-w, y0 + .04, z), (0, y0, z), (w, y0 + .04, z), (w * .8, y1 - .03, z), (0, y1, z), (-w * .8, y1 - .03, z)]
     f = [(s * 6 + j, s * 6 + (j + 1) % 6, s * 6 + 6 + (j + 1) % 6, s * 6 + 6 + j) for s in range(len(S) - 1) for j in range(6)]
-    k.part(pts, f + [tuple(range(6)), tuple(range(len(pts) - 6, len(pts)))], Hair(-1.15, .20, 9, 2), .028, 0, 60)
+    k.part(pts, f + [tuple(range(6)), tuple(range(len(pts) - 6, len(pts)))], Hair(-.85, .20, 9, 2), .028, 0, 60)
+    for x, y, z in ((-.13, .13, -.70), (.02, .06, -.76), (.12, .19, -.68)):
+        k.tube([(x * .8, .5 * y + .06, -.36), (x, y, z)], [.085, .006], Hair(-.85, .20, 9, 2), 4, .020)
     n0 = len(k.v)
     for P in ([(-.02, .41, .025), (.08, .34, .055), (.168, .21, .004)], [(-.035, .42, .025), (-.115, .32, .055), (-.166, .13, .004)], [(-.04, .40, .02), (-.02, .28, .03), (.014, .14, .003)]):
         lock(k, P, sh, .016, .026, 0)
