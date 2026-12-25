@@ -8,16 +8,16 @@ import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "assets", "romfs", "radio")
-RATE, MAX_SECONDS, FADE, LOUDNESS = 32000, 150, 3.0, 0.15
+RATE, MAX_SECONDS, FADE, LOUDNESS = 32000, 110, 3.0, 0.15
 LINKS = {"CC0 1.0": "https://creativecommons.org/publicdomain/zero/1.0/", "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/",
          "CC BY 3.0": "https://creativecommons.org/licenses/by/3.0/", "PUBLIC DOMAIN": "https://creativecommons.org/publicdomain/mark/1.0/"}
 
-def convert(src, dst, channels, bitrate, level, even=0.0):
+def convert(src, dst, channels, bitrate, level, even=0.0, seconds=MAX_SECONDS):
     a = aud.Sound(src).resample(RATE, aud.RESAMPLE_QUALITY_HIGH if hasattr(aud, "RESAMPLE_QUALITY_HIGH") else 2).data()
     a = np.asarray(a, dtype=np.float32).reshape(len(a), -1)
     a = a[:, :1] if channels == 1 else np.repeat(a, 2, 1) if a.shape[1] == 1 else a[:, :2]
     loud = np.flatnonzero(np.abs(a).max(1) > 0.004)
-    a = a[loud[0]:loud[-1] + 1][:MAX_SECONDS * RATE]
+    a = a[loud[0]:loud[-1] + 1][:int(seconds) * RATE]
     if even: # brings the quiet passages closer to the loud ones, over 4 seconds, so that the engine does not cover them
         w = 4 * RATE
         c = np.concatenate(([0.0], np.cumsum((a.astype(np.float64) ** 2).mean(1))))
@@ -60,12 +60,12 @@ for row in rows("stations.txt"):
                 listing.append("host|%s.ogg|%s|%s" % (h[0], h[6], host))
                 jobs.append((os.path.join(ROOT, "build", "voices", h[0] + ".wav"), h[0] + ".ogg", 1, 56, 0.17))
     else:
-        f, title, artist, lic, url = [x.strip() for x in row.split("|")]
+        f, title, artist, lic, url, *longer = [x.strip() for x in row.split("|")]
         base = os.path.splitext(f)[0] + ".ogg"
         listing.append("track|%s|%s|%s" % (base, title, artist))
         by = " ([%s](%s))" % (lic, LINKS[lic]) if lic in LINKS else " (%s)" % lic
         credit.append("- \"%s\" by %s%s, %s" % (title, artist, by, url))
-        jobs.append((os.path.join(ROOT, "music", f), base, 2, int(kbps), LOUDNESS, float(even)))
+        jobs.append((os.path.join(ROOT, "music", f), base, 2, int(kbps), LOUDNESS, float(even), *longer))
 VOICE, voice = os.path.join(ROOT, "assets", "romfs", "voice"), []
 if sys.argv[-1] == "voice": jobs = [] # the radio stays as it is
 os.makedirs(VOICE, exist_ok=True)
@@ -79,9 +79,11 @@ credit.append("\n## HINATA, THE DRIVER\n\nVoice: VOICEVOX:小夜/SAYO (https://v
 for old in os.listdir(VOICE):
     if old.endswith(".ogg") and not any(v.startswith(old[:-4] + "|") for v in voice): os.remove(os.path.join(VOICE, old))
 open(os.path.join(VOICE, "voice.txt"), "w", encoding="ascii", newline="\n").write("\n".join(voice) + "\n")
+ONLY = os.environ.get("ONLY", "").split() # to convert a few songs only: names, separated by spaces
 def run(j):
     dst = os.path.join(OUT, j[1])
     if sys.argv[-1] == "voice" and os.path.exists(j[0]) and os.path.exists(dst) and os.path.getmtime(dst) > os.path.getmtime(j[0]): return j[1] + " unchanged"
+    if os.path.exists(dst) and ONLY and not any(o in j[1] for o in ONLY): return j[1] + " kept"
     if os.path.exists(j[0]): return "%s %.0f s %d KB" % (j[1], convert(j[0], dst, *j[2:]), os.path.getsize(dst) // 1024)
     if os.path.exists(dst): return j[1] + " kept"
     raise SystemExit("missing source: " + j[0])
