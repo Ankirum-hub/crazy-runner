@@ -15,6 +15,7 @@
 .out outpos position
 .out outclr color
 .out outtc0 texcoord0
+.out outtc1 texcoord1
 .alias inpos v0
 .alias innrm v1
 .alias inclr v2
@@ -37,5 +38,6 @@
 
 	mul r4, uvs, inuv
 	add outtc0, k.xyxx, r4        ; v runs down in the picture, up on the console
+	mov outtc1, k.xxxx            ; the shading picture stays bound: always the same spot of it
 	end
 .end
