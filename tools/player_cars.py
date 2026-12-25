@@ -241,10 +241,10 @@ for z in (-1.13, 1.15):
     m.arch(z, .30, .33, .385, .765, .848, two)
 face(m, "REAR", "MATATA", -2.07, .09); face(m, "NOSE", "MATATA", 2.03, -.13)
 m.panel([(-.46, .21, 2.034), (.46, .21, 2.034), (.46, .40, 2.03), (-.46, .40, 2.03)], T("CHIN_MATATA", "z", .62, -.62, .20, .40, cap=UNLIT), (0, 0, 1))
-for s in (-1, 1):  # pop-up lamps
+for s in (-1, 1):  # pop-up lamps, fully raised: the bonnet is at .68 in front of them
     x0, x1 = sorted((s * .36, s * .62))
-    m.box(x0, x1, .60, .845, 1.32, 1.60, lambda n, c: PAINT if n.y > .5 else "trim", .022, top=(.015, .10, 0), bevel=.02)
-    m.cyl("z", s * .49, .735, 1.605, .088, .012, "bulb", 12, ink=.0, side="chrome")
+    m.box(x0, x1, .60, .935, 1.30, 1.60, lambda n, c: PAINT if n.y > .5 else "trim", .022, top=(.015, .10, 0), bevel=.02)
+    m.cyl("z", s * .49, .81, 1.605, .092, .012, "bulb", 12, ink=.0, side="chrome")
     m.box(*sorted((s * .835, s * .855)), .47, .51, 1.52, 1.62, "amber", 0)
 mirrors(m, .75, .87, .62, PAINT, .17, .11)
 m.cyl("z", .40, .23, -2.03, .05, .08, "black", 10, ink=.012, side="chrome")

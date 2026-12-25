@@ -9,7 +9,7 @@ typedef struct {
     u32 owned;                /* one bit per car */
     int car;                  /* the one that is driven */
     u8 paint[CAR_MAX];
-    u8 livery[CAR_MAX];       /* 0 = plain paint; room for drawings on the bodywork later */
+    u8 livery[CAR_MAX];       /* 0 = plain paint; drawing on the bodywork, see LIVERIES */
     /* the garage screen */
     int shown;                /* the car on the turntable, owned or not */
     float shown_at, note_until; /* on the clock Game.state_time */
@@ -24,7 +24,7 @@ static inline bool garage_owns(int car) { return garage.owned >> car & 1; }
 
 bool garage_bank(Game *g);    /* puts the coins of the run in the savings, once; true if there was something to save */
 
-typedef enum { GA_NONE, GA_LEFT, GA_RIGHT, GA_PAINT_PREV, GA_PAINT_NEXT, GA_OK, GA_BACK, GA_DRIVE, GA_PAINT } GarageAction; /* GA_PAINT + n: that paint */
+typedef enum { GA_NONE, GA_LEFT, GA_RIGHT, GA_PAINT_PREV, GA_PAINT_NEXT, GA_OK, GA_BACK, GA_DRIVE, GA_LIVERY, GA_PAINT } GarageAction; /* GA_PAINT + n: that paint */
 enum { GR_REPAINT = 1, GR_SAVE = 2 }; /* what the platform has to do: copy the shown car's vertices again, save */
 bool garage_open(Game *g);    /* from the title or after a run */
 int garage_act(Game *g, int action);
@@ -35,10 +35,14 @@ int garage_paint_step(const Game *g, int dir); /* on the title screen and in the
 #define GB_ARROW_W 44
 #define GB_ARROW_Y 32
 #define GB_ARROW_H 58
-#define GB_PAINT_X 4
-#define GB_PAINT_Y 160
+#define GB_PAINT_X 6
+#define GB_PAINT_Y 144
 #define GB_PAINT_STEP 26
-#define GB_PAINT_SIZE 24
+#define GB_PAINT_SIZE 20
+#define GB_LIVERY_X 17
+#define GB_LIVERY_Y 169
+#define GB_LIVERY_W 286
+#define GB_LIVERY_H 25
 #define GB_OK_X 104
 #define GB_OK_W 206
 #define GB_BACK_X 10

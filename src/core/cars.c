@@ -24,3 +24,8 @@ const Paint PAINTS[PAINT_COUNT] = { /* invented names */
     { "TOUGE GREEN", { 34, 104, 78 } }, { "SODIUM GOLD", { 206, 156, 66 } }, { "ANTHRACITE", { 62, 70, 82 } },
     { "CANARY YELLOW", { 246, 200, 30 } }, { "GUN GREY", { 84, 86, 94 } }, { "SUNRISE YELLOW", { 250, 184, 24 } },
 };
+
+const Livery LIVERIES[LIVERY_COUNT] = { /* invented characters, drawn by tools/liveries */
+    { "", "NO LIVERY", "" }, { "kurumi", "KURUMI", "TWIN TURBO" }, { "koharu", "KOHARU", "SIDE DRIFT" },
+    { "shiori", "SHIORI", "COLD START" }, { "lune", "LUNE", "NIGHT WITCH" }, { "momoka", "MOMOKA", "FULL SERVICE" },
+};

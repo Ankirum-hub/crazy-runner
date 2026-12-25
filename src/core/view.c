@@ -21,7 +21,7 @@ static const struct { u8 src; Rgb paint; } INST[M_FAR] = {
 };
 /* The model of each car of cars.h. Lengths in metres. */
 typedef struct {
-    u8 src, wheel;            /* SRC_ ids of the body and of one wheel */
+    u8 src, wheel, art;       /* SRC_ ids of the body, of one wheel and of the livery */
     float wx, wy, zf, zr;     /* wheels: half track, height of the axle (= radius), front and rear axle */
     float ws;                 /* size of the wheel model: 1 = as modelled */
     float lx[2], ly, lz;      /* tail lamps: inner and outer distance from the middle, height, rear end */
@@ -30,26 +30,29 @@ typedef struct {
     float seat[3];            /* hip point of the driver in an open car, all 0 = closed car */
 } CarLook;
 static const CarLook CAR_LOOK[CAR_COUNT] = { /* measured on the models of tools/player_cars.py */
-    [CAR_HORIZON31] = { .src = SRC_HORIZON, .wheel = SRC_WHEEL, .wx = 0.76f, .wy = 0.31f, .zf = 1.32f, .zr = -1.30f, .ws = 1,
+    [CAR_HORIZON31] = { .src = SRC_HORIZON, .wheel = SRC_WHEEL, .art = SRC_HORIZON_ART, .wx = 0.76f, .wy = 0.31f, .zf = 1.32f, .zr = -1.30f, .ws = 1,
                         .lx = { 0.45f, 0.63f }, .ly = 0.717f, .lz = -2.30f, .hw = 0.95f, .hl = 2.2f, .rear = -2.37f, .top = 1.285f, .mz = -0.32f },
-    [CAR_MINIMO] = { .src = SRC_CAR_MINIMO, .wheel = SRC_WHEEL_MINIMO, .wx = 0.70f, .wy = 0.28f, .zf = 0.98f, .zr = -1.02f, .ws = 1,
+    [CAR_MINIMO] = { .src = SRC_CAR_MINIMO, .wheel = SRC_WHEEL_MINIMO, .art = SRC_CAR_MINIMO_ART, .wx = 0.70f, .wy = 0.28f, .zf = 0.98f, .zr = -1.02f, .ws = 1,
                      .lx = { 0.55f, 0.64f }, .ly = 0.508f, .lz = -1.855f, .hw = 0.84f, .hl = 1.75f, .rear = -1.80f, .top = 1.745f, .mz = 0.70f },
-    [CAR_R12] = { .src = SRC_CAR_R12, .wheel = SRC_WHEEL_R12, .wx = 0.775f, .wy = 0.315f, .zf = 1.33f, .zr = -1.28f, .ws = 1,
+    [CAR_R12] = { .src = SRC_CAR_R12, .wheel = SRC_WHEEL_R12, .art = SRC_CAR_R12_ART, .wx = 0.775f, .wy = 0.315f, .zf = 1.33f, .zr = -1.28f, .ws = 1,
                   .lx = { 0.35f, 0.60f }, .ly = 0.71f, .lz = -2.28f, .hw = 0.96f, .hl = 2.2f, .rear = -2.38f, .top = 1.38f, .mz = -0.40f },
-    [CAR_P520] = { .src = SRC_CAR_P520, .wheel = SRC_WHEEL_P520, .wx = 0.745f, .wy = 0.30f, .zf = 1.22f, .zr = -1.20f, .ws = 1,
+    [CAR_P520] = { .src = SRC_CAR_P520, .wheel = SRC_WHEEL_P520, .art = SRC_CAR_P520_ART, .wx = 0.745f, .wy = 0.30f, .zf = 1.22f, .zr = -1.20f, .ws = 1,
                    .lx = { 0.57f, 0.60f }, .ly = 0.727f, .lz = -1.90f, .hw = 0.92f, .hl = 1.85f, .rear = -1.95f, .top = 1.375f, .mz = -0.65f },
-    [CAR_BITE] = { .src = SRC_CAR_BITE, .wheel = SRC_WHEEL_BITE, .wx = 0.685f, .wy = 0.275f, .zf = 1.13f, .zr = -1.14f, .ws = 1,
+    [CAR_BITE] = { .src = SRC_CAR_BITE, .wheel = SRC_WHEEL_BITE, .art = SRC_CAR_BITE_ART, .wx = 0.685f, .wy = 0.275f, .zf = 1.13f, .zr = -1.14f, .ws = 1,
                    .lx = { 0.41f, 0.52f }, .ly = 0.665f, .lz = -1.83f, .hw = 0.85f, .hl = 1.72f, .rear = -1.80f, .top = 1.20f, .mz = -0.28f },
-    [CAR_MATATA] = { .src = SRC_CAR_MATATA, .wheel = SRC_WHEEL_MATATA, .wx = 0.765f, .wy = 0.30f, .zf = 1.15f, .zr = -1.13f, .ws = 1,
+    [CAR_MATATA] = { .src = SRC_CAR_MATATA, .wheel = SRC_WHEEL_MATATA, .art = SRC_CAR_MATATA_ART, .wx = 0.765f, .wy = 0.30f, .zf = 1.15f, .zr = -1.13f, .ws = 1,
                      .lx = { 0.40f, 0.55f }, .ly = 0.635f, .lz = -2.06f, .hw = 0.93f, .hl = 1.95f, .rear = -2.04f, .top = 1.335f, .mz = -0.88f, .seat = { 0.34f, 0.42f, -0.35f } },
-    [CAR_HORIZON32] = { .src = SRC_CAR_H32, .wheel = SRC_WHEEL_H32, .wx = 0.80f, .wy = 0.325f, .zf = 1.31f, .zr = -1.30f, .ws = 1,
+    [CAR_HORIZON32] = { .src = SRC_CAR_H32, .wheel = SRC_WHEEL_H32, .art = SRC_CAR_H32_ART, .wx = 0.80f, .wy = 0.325f, .zf = 1.31f, .zr = -1.30f, .ws = 1,
                         .lx = { 0.41f, 0.63f }, .ly = 0.745f, .lz = -2.30f, .hw = 0.98f, .hl = 2.2f, .rear = -2.38f, .top = 1.33f, .mz = -0.38f },
-    [CAR_HORIZON33] = { .src = SRC_CAR_H33, .wheel = SRC_WHEEL_H33, .wx = 0.815f, .wy = 0.335f, .zf = 1.36f, .zr = -1.36f, .ws = 1,
+    [CAR_HORIZON33] = { .src = SRC_CAR_H33, .wheel = SRC_WHEEL_H33, .art = SRC_CAR_H33_ART, .wx = 0.815f, .wy = 0.335f, .zf = 1.36f, .zr = -1.36f, .ws = 1,
                         .lx = { 0.42f, 0.63f }, .ly = 0.745f, .lz = -2.36f, .hw = 1.0f, .hl = 2.28f, .rear = -2.44f, .top = 1.34f, .mz = -0.36f },
 };
+int view_livery_loaded;
+int view_livery(const Game *g) { return garage.livery[g->state == ST_GARAGE ? garage.shown : g->car]; }
 static bool is_car(int id) { return id >= M_CAR && id <= M_CAR_LAST; }
 static int source(int id) { /* SRC_ id of a mesh, near version */
     id %= M_FAR;
+    if (id >= M_ART && id <= M_ART_LAST) return CAR_LOOK[id - M_ART].art;
     return is_car(id) ? CAR_LOOK[id - M_CAR].src : id >= M_WHEEL && id <= M_WHEEL_LAST ? CAR_LOOK[id - M_WHEEL].wheel : INST[id].src;
 }
 static const u8 FAR_SRC[SRC_COUNT] = { /* 0 = none */
@@ -247,12 +250,20 @@ static void add_wheel(int id, const Mat34 *car, float x, float y, float z, float
             m.m[r][c] = car->m[r][0] * L[0][c] + car->m[r][1] * L[1][c] + car->m[r][2] * L[2][c] + (c == 3 ? car->m[r][3] : 0);
     place(M_WHEEL + id, &m, 0, 9);
 }
+/* the livery, right after the body it covers */
+static Item *add_livery(int id, const Mat34 *car) {
+    if (!garage.livery[id] || garage.livery[id] != view_livery_loaded) return NULL;
+    Item *it = place(M_ART + id, car, 0, 9);
+    if (it) it->outline = 0;
+    return it;
+}
 /* one of the player's cars on its four wheels; steer and turn: angles of the front wheels and of all of them */
 static Item *add_car(int id, float s, float x, float y, Pose p, float steer, float turn) {
     const CarLook *k = &CAR_LOOK[id];
     Item *it = add(M_CAR + id, s, x, y, p);
     if (!it) return NULL;
     Mat34 m = it->m;
+    add_livery(id, &m);
     for (int i = 0; i < 4; i++) add_wheel(id, &m, i & 1 ? k->wx : -k->wx, k->wy, i & 2 ? k->zf : k->zr, i & 2 ? steer : 0, turn);
     return it;
 }
@@ -960,7 +971,7 @@ static void garage_camera(void) {
     look_at(eye, to);
 }
 static void build_garage_top(const Game *g, const char *label) {
-    char s[48];
+    char s[64];
     const Car *c = &CARS[garage.shown];
     bool mine = garage_owns(garage.shown);
     panel = out->top; panel_n = &out->n_top;
@@ -975,7 +986,7 @@ static void build_garage_top(const Game *g, const char *label) {
     text(s, TOP_W - 8, 26, 2, RIGHT, true, YELLOW);
     coin_icon(TOP_W - 8 - text_w(s, 2) - 17, 26);
     rect(0, TOP_H - 14, TOP_W, 14, INK, 170);
-    snprintf(s, sizeof s, "< > CAR   UP DOWN COLOUR   %s DRIVE", label);
+    snprintf(s, sizeof s, "< > CAR   UP DOWN COLOUR   Y LIVERY   %s DRIVE", label);
     text(s, TOP_W / 2, TOP_H - 10, 1, CENTER, false, WHITE);
     GarageNote n = garage_note(g);
     if (n == NOTE_NONE) return;
@@ -987,7 +998,7 @@ static void build_garage_top(const Game *g, const char *label) {
 static void build_garage_bottom(const Game *g) {
     static const Rgb PANEL = { 36, 28, 58 }, HEAD = { 58, 42, 92 }, OFF = { 62, 52, 88 };
     static const char *const WHAT[3] = { "TURN", "JUMP", "COINS" };
-    char s[48];
+    char s[64];
     int id = garage.shown;
     const Car *c = &CARS[id];
     const int level[3] = { c->turn, c->jump, c->coins };
@@ -1005,18 +1016,21 @@ static void build_garage_bottom(const Game *g) {
     bool wide = text_w(c->model, 3) > BOT_W - 2 * GB_ARROW_W - 10;
     text(c->model, BOT_W / 2, wide ? 62 : 58, wide ? 2 : 3, CENTER, true, WHITE);
     for (int k = 0; k < 3; k++) {
-        int y = 96 + k * 16;
+        int y = 85 + k * 15;
         text(WHAT[k], 76, y, 2, LEFT, false, k == 2 ? YELLOW : WHITE);
         for (int i = 0; i < 5; i++) rect(150 + i * 20, y, 17, 13, i < level[k] ? (k == 2 ? YELLOW : k ? PINK : CYAN) : OFF, 255);
     }
-    text(PAINTS[garage.paint[id]].name, BOT_W / 2, 147, 1, CENTER, false, WHITE);
+    text(PAINTS[garage.paint[id]].name, BOT_W / 2, 132, 1, CENTER, false, WHITE);
     for (int k = 0; k < PAINT_COUNT; k++) {
         int x = GB_PAINT_X + k * GB_PAINT_STEP;
         if (k == garage.paint[id]) rect(x - 2, GB_PAINT_Y - 2, GB_PAINT_SIZE + 4, GB_PAINT_SIZE + 4, WHITE, 255);
         rect(x, GB_PAINT_Y, GB_PAINT_SIZE, GB_PAINT_SIZE, INK, 255);
         rect(x + 1, GB_PAINT_Y + 1, GB_PAINT_SIZE - 2, GB_PAINT_SIZE - 2, PAINTS[k].c, 255);
     }
-    if (view_debug[0]) text(view_debug, 12, 189, 1, LEFT, false, YELLOW);
+    const Livery *l = &LIVERIES[garage.livery[id]];
+    snprintf(s, sizeof s, l->tag[0] ? "Y  %s  %s" : "Y  %s", l->name, l->tag);
+    button(GB_LIVERY_X, GB_LIVERY_Y, GB_LIVERY_W, GB_LIVERY_H, s, garage.livery[id] ? PINK : OFF, garage.livery[id] ? INK : WHITE);
+    if (view_debug[0]) text(view_debug, 50, 28, 1, LEFT, false, YELLOW);
     button(GB_BACK_X, GB_BUTTON_Y, GB_BACK_W, GB_BUTTON_H, "B BACK", OFF, WHITE);
     if (!mine && !sure) snprintf(s, sizeof s, "A BUY %d", c->price);
     else snprintf(s, sizeof s, !mine ? "A YES, BUY IT" : id == garage.car ? "SELECTED" : "A SELECT");
@@ -1076,6 +1090,8 @@ void view_model(RenderList *rl, int mesh, float angle, float height) {
     if (it && is_car(mesh)) {
         const CarLook *c = &CAR_LOOK[mesh - M_CAR];
         Mat34 mm = it->m;
+        Item *art = add_livery(mesh - M_CAR, &mm);
+        if (art) art->light[0] = art->light[1] = art->light[2] = 1;
         for (int k = 0; k < 4; k++) add_wheel(mesh - M_CAR, &mm, k & 1 ? c->wx : -c->wx, c->wy, k & 2 ? c->zf : c->zr, k & 2 ? -0.35f : 0, 0);
     }
 }
