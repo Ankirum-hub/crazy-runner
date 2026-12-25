@@ -506,15 +506,43 @@ static void flame(const Mat34 *m, float x, float y, float z, float w, float len,
         tri(a, b, c, k ? inner : outer); tri(d, e, c, k ? inner : outer);
     }
 }
+/* a part hinged at (x, y, z) of its parent: turned by yaw, then leaning forward by pitch */
+static Mat34 hinge(const Mat34 *m, float x, float y, float z, float yaw, float pitch) {
+    float cy = cosf(yaw), sy = sinf(yaw), cp = cosf(pitch), sp = sinf(pitch);
+    const float A[3][3] = { { cy, 0, -sy }, { sy * sp, cp, cy * sp }, { sy * cp, -sp, cy * cp } }; /* right, up, forward */
+    Mat34 r;
+    float p[3];
+    local(m, x, y, z, p);
+    for (int k = 0; k < 3; k++) {
+        for (int c = 0; c < 3; c++) r.m[k][c] = m->m[k][0] * A[c][0] + m->m[k][1] * A[c][1] + m->m[k][2] * A[c][2];
+        r.m[k][3] = p[k];
+    }
+    return r;
+}
+/* the magnet at the end of a jointed arm bolted to the roof; it unfolds, sweeps the lanes and folds away */
+static void draw_magnet_arm(const Game *g, const Mat34 *m) {
+    static const Rgb STEEL = { 196, 202, 220 }, DARK = { 74, 78, 104 };
+    static const float PLATE[6] = { -0.30f, 1.24f, -0.62f, 0.30f, 1.36f, -0.06f }, LOW[6] = { -0.08f, 0, -0.08f, 0.08f, 0.56f, 0.08f };
+    static const float KNEE[6] = { -0.13f, -0.12f, -0.12f, 0.13f, 0.12f, 0.12f }, HIGH[6] = { -0.065f, 0.08f, -0.065f, 0.065f, 0.84f, 0.065f };
+    static const float U[5][6] = { { -0.35f, -0.10f, -0.12f, 0.35f, 0.11f, 0.12f }, { -0.35f, 0.11f, -0.12f, -0.13f, 0.30f, 0.12f }, { 0.13f, 0.11f, -0.12f, 0.35f, 0.30f, 0.12f },
+                                   { -0.35f, 0.30f, -0.12f, -0.13f, 0.46f, 0.12f }, { 0.13f, 0.30f, -0.12f, 0.35f, 0.46f, 0.12f } };
+    float k = fmaxf(0, fminf(1, fminf((MAGNET_TIME - g->magnet) / 0.35f, g->magnet / 0.7f))), t = g->state_time;
+    k = k * k * (3 - 2 * k);
+    const float SIDE = 1.5707963f; /* the arm bends across the car, so that its elbow shows from behind */
+    float a = 1.50f - 0.70f * k + 0.22f * k * sinf(t * 2.3f), b = -1.50f + 0.16f * k + 0.18f * k * sinf(t * 2.3f + 0.9f); /* from upright, left then right */
+    Mat34 low = hinge(m, -0.14f, 1.36f, -0.32f, -SIDE, a), high = hinge(&low, 0, 0.56f, 0, 0, b - a);
+    Mat34 wrist = hinge(&high, 0, 0.84f, 0, 0, -b), hand = hinge(&wrist, 0, 0.06f, 0, SIDE + 0.25f * k * sinf(t * 2.3f + 0.8f), 0.40f);
+    ink_box(m, PLATE, PLATE + 3, 0.04f, DARK);
+    ink_box(&low, LOW, LOW + 3, 0.035f, YELLOW);
+    ink_box(&high, HIGH, HIGH + 3, 0.035f, YELLOW);
+    ink_box(&high, KNEE, KNEE + 3, 0.035f, DARK);
+    for (int i = 0; i < 5; i++) ink_box(&hand, U[i], U[i] + 3, 0.045f, i < 3 ? RED : STEEL);
+}
 /* what the bonuses add to the car */
 static void draw_gear(const Game *g, const Mat34 *m) {
     layer = L_WORLD;
     float t = g->state_time, flick = 0.8f + 0.25f * sinf(t * 47);
-    if (g->magnet > 0 && (g->magnet > 2 || ((int)(g->magnet * 8) & 1))) {
-        static const float B[5][6] = { { -0.50f, 0.86f, 1.25f, 0.50f, 1.16f, 1.55f }, { -0.50f, 1.16f, 1.25f, -0.20f, 1.52f, 1.55f }, { 0.20f, 1.16f, 1.25f, 0.50f, 1.52f, 1.55f },
-                                       { -0.50f, 1.52f, 1.25f, -0.20f, 1.76f, 1.55f }, { 0.20f, 1.52f, 1.25f, 0.50f, 1.76f, 1.55f } };
-        for (int k = 0; k < 5; k++) ink_box(m, B[k], B[k] + 3, 0.05f, k < 3 ? RED : WHITE);
-    }
+    if (g->magnet > 0) draw_magnet_arm(g, m);
     if (g->jet > 0 || g->glide) { /* glowing discs under the four wheels, and two jets */
         for (int k = 0; k < 4; k++) {
             float x = k & 1 ? 0.86f : -0.86f, z = k & 2 ? 1.32f : -1.30f;
@@ -532,7 +560,7 @@ static void draw_gear(const Game *g, const Mat34 *m) {
         if (g->jet > 0) for (int s = -1; s <= 1; s += 2) flame(m, (float)s * 0.45f, 0.45f, -2.25f, 0.20f, 1.9f * flick, CYAN, WHITE);
     }
     if (g->boost > 1.05f)
-        for (int s = -1; s <= 1; s += 2) flame(m, (float)s * 0.52f, 0.28f, -2.3f, 0.24f, 2.6f * flick * (g->boost - 1), (Rgb){ 255, 110, 20 }, YELLOW);
+        for (int s = -1; s <= 1; s += 2) flame(m, (float)s * 0.52f, 0.28f, -2.3f, 0.24f, 2.6f * flick * (g->boost - 1) / (TURBO_SPEED - 1), (Rgb){ 255, 110, 20 }, YELLOW);
 }
 static void build_actors(const Game *g, const Biome *b) {
     static const Rgb SHADE = { 12, 10, 28 }, TAIL = { 255, 44, 40 }, HEAD = { 255, 236, 190 }, W = { 255, 255, 255 };
@@ -675,7 +703,7 @@ static void build_effects(const Game *g) {
 }
 
 static void build_camera(const Game *g) {
-    float back = 7.3f + 5.0f * g->police_near + 1.5f * g->crowd + 1.4f * (g->boost - 1), hop = g->high + (g->y - g->high) * 0.45f, up = 3.5f + 1.7f * g->crowd;
+    float back = 7.3f + 5.0f * g->police_near + 1.5f * g->crowd + 1.4f * (g->boost - 1) / (TURBO_SPEED - 1), hop = g->high + (g->y - g->high) * 0.45f, up = 3.5f + 1.7f * g->crowd;
     Node n = sample(-back), m = sample(7.5f);
     float j = g->shake * 0.22f, jx = sinf(g->state_time * 71) * j, jy = cosf(g->state_time * 83) * j;
     float eye[3], look[3], f[3], len = 0;

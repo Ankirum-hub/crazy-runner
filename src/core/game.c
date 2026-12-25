@@ -311,7 +311,7 @@ static void step_play(Game *g, const Input *in) {
     g->time += dt;
     g->speed = SPEED_START + (SPEED_MAX - SPEED_START) * (1 - expf(-g->time / 110.0f));
     g->speed_mul = approach(g->speed_mul, 1, dt * 0.12f);
-    g->boost = approach(g->boost, g->turbo > 0 ? 2.0f : 1.0f, dt * (g->turbo > 0 ? 2.5f : 1.2f));
+    g->boost = approach(g->boost, g->turbo > 0 ? TURBO_SPEED : 1.0f, dt * (g->turbo > 0 ? 1.2f : 0.5f));
     float base = g->speed * g->speed_mul, v = game_velocity(g), moved = (v - TRAFFIC_SPEED) * dt;
     g->dist += v * dt;
     g->t += moved;
