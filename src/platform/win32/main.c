@@ -137,6 +137,8 @@ static bool open_window(HINSTANCE inst, bool hidden) {
 #define EMBED(name, file) __asm__(".section .rdata,\"dr\"\n.balign 16\n.globl " #name "\n" #name ":\n.incbin \"src/gen/" file "\"\n.globl " \
                                   #name "_end\n" #name "_end:\n.byte 0\n.text\n"); extern const u8 name[], name##_end[]
 EMBED(png_atlas, "atlas.png"); EMBED(png_sky, "sky.png"); EMBED(png_road, "road.png"); EMBED(png_matcap, "matcap.png");
+EMBED(png_kurumi, "livery_kurumi.png"); EMBED(png_hinata, "livery_hinata.png"); EMBED(png_shiori, "livery_shiori.png");
+EMBED(png_lune, "livery_lune.png"); EMBED(png_momoka, "livery_momoka.png");
 typedef struct { UINT version; void *callback; BOOL a, b; } GpStart;
 typedef struct { UINT w, h; INT stride, format; void *px; UINT_PTR reserved; } GpData;
 __declspec(dllimport) int WINAPI GdiplusStartup(ULONG_PTR *, const GpStart *, void *);
@@ -169,6 +171,14 @@ static bool load_picture(int id, const u8 *data, const u8 *end, bool repeat, boo
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, (GLsizei)w, (GLsizei)h, 0, 0x80E1 /* BGRA */, GL_UNSIGNED_BYTE, d.px);
     while (glGetError()) {} /* a driver without anisotropic filtering just ignores it */
     return true;
+}
+
+static bool load_livery(void) {
+    static const struct { const u8 *a, *b; } P[LIVERY_COUNT] = { { 0, 0 }, { png_kurumi, png_kurumi_end }, { png_hinata, png_hinata_end },
+        { png_shiori, png_shiori_end }, { png_lune, png_lune_end }, { png_momoka, png_momoka_end } };
+    if (view_livery && load_picture(TEX_LIVERY, P[view_livery].a, P[view_livery].b, false, true)) return true;
+    view_livery = 0;
+    return false;
 }
 
 /* ---- shader: same sums as the .v.pica files and the texture stages of the 3DS layer ---- */
@@ -286,12 +296,15 @@ static void draw_items(void) {
     for (int i = 0; i < rl.n_item; i++) {
         const Item *it = &rl.item[i];
         const Mesh *m = view_mesh(it->mesh);
+        bool art = it->mesh == M_ART;
+        if (art) glBindTexture(GL_TEXTURE_2D, tex[TEX_LIVERY]);
         set_model(&it->m);
         pointers(mesh_v[it->mesh]);
         glUniform4f(u_nx, it->nx[0] * N, it->nx[1] * N, it->nx[2] * N, 0);
         glUniform4f(u_ny, it->ny[0] * V, it->ny[1] * V, it->ny[2] * V, 0);
         glUniform4f(u_light, it->light[0], it->light[1], it->light[2], 0);
         glDrawElements(GL_TRIANGLES, m->ni, GL_UNSIGNED_SHORT, m->i);
+        if (art) glBindTexture(GL_TEXTURE_2D, tex[TEX_ATLAS]);
         if (it->outline <= 0) continue;
         glUniform4f(u_fogp, -rl.fog_near * k, k, 1, it->outline / (127 * 62));
         glUniform4f(u_cap, 0, 0.875f, 0, 0);
@@ -398,6 +411,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     MSG m;
     if (__argc >= 6 && !strcmp(__argv[1], "--model")) {
         if (__argc >= 7) { view_paint = atoi(__argv[6]) % PAINT_COUNT; view_mesh_vertices(M_HORIZON, mesh_v[M_HORIZON]); }
+        if (__argc >= 8) { view_livery = atoi(__argv[7]) % LIVERY_COUNT; load_livery(); }
         game_init(&game, 1, 0);
         view_model(&rl, atoi(__argv[2]), (float)atof(__argv[3]), (float)atof(__argv[4]));
         draw(); glFinish();
@@ -407,6 +421,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     if (shot) {
         int steps = atoi(__argv[2]);
         u32 seed = (u32)atoi(__argv[3]);
+        if (getenv("CR_LIVERY")) { view_livery = atoi(getenv("CR_LIVERY")) % LIVERY_COUNT; load_livery(); }
         game_init(&game, seed, 12345);
         if (steps >= 0) game_start(&game, seed, false);
         for (int i = 0; i < abs(steps); i++) { Input in; bot_drive(&game, &in); if (steps < 0) in.jump = false; game_step(&game, &in); }

@@ -19,13 +19,18 @@ static const struct { u8 src; Rgb paint; } INST[M_FAR] = {
     [M_TOWER_F] = { SRC_TOWER_F, { 0, 0, 0 } },      [M_LAMP] = { SRC_LAMP, { 0, 0, 0 } },
     [M_SIGN] = { SRC_SIGN, { 0, 0, 0 } },            [M_SIGN2] = { SRC_SIGN2, { 0, 0, 0 } },
     [M_OVERPASS] = { SRC_OVERPASS, { 0, 0, 0 } },    [M_SAKURA] = { SRC_SAKURA, { 0, 0, 0 } },
+    [M_ART] = { SRC_HORIZON_ART, { 0, 0, 0 } },
 };
 static const struct { const char *name; Rgb c; } PAINT[PAINT_COUNT] = { /* invented names */
     { "SHUTTER GREY", { 124, 122, 119 } }, { "PAPER WHITE", { 232, 232, 236 } }, { "ASPHALT BLACK", { 44, 44, 56 } },
     { "MIDNIGHT BLUE", { 34, 48, 118 } }, { "BAY BLUE", { 40, 108, 196 } }, { "SIGNAL RED", { 190, 34, 44 } },
     { "TOUGE GREEN", { 34, 104, 78 } }, { "SODIUM GOLD", { 206, 156, 66 } },
 };
-int view_paint;
+int view_paint, view_livery;
+const struct Livery LIVERIES[LIVERY_COUNT] = { /* invented characters */
+    { "", "NO LIVERY", "" }, { "kurumi", "KURUMI", "TWIN TURBO" }, { "hinata", "HINATA", "SIDE DRIFT" },
+    { "shiori", "SHIORI", "COLD START" }, { "lune", "LUNE", "NIGHT WITCH" }, { "momoka", "MOMOKA", "FULL SERVICE" },
+};
 bool view_paint_step(const Game *g, int dir) {
     if (g->state != ST_TITLE && g->state != ST_PAUSE) return false;
     view_paint = (view_paint + (dir > 0 ? 1 : PAINT_COUNT - 1)) % PAINT_COUNT;
@@ -223,6 +228,13 @@ static void add_wheel(const Mat34 *car, float x, float y, float z, float steer, 
         for (int c = 0; c < 4; c++)
             m.m[r][c] = car->m[r][0] * L[0][c] + car->m[r][1] * L[1][c] + car->m[r][2] * L[2][c] + (c == 3 ? car->m[r][3] : 0);
     place(M_WHEEL, &m, 0, 9);
+}
+/* the livery, right after the body it covers */
+static void add_livery(const Mat34 *car) {
+    if (!view_livery) return;
+    Mat34 m = *car;
+    Item *it = place(M_ART, &m, 0, 9);
+    if (it) it->outline = 0;
 }
 /* a picture lying on the road from s0 to s1, following bends and slopes; v0 end is the far one */
 static void lay(float s0, float s1, float x0, float x1, float y, Uv t, Rgb c, int alpha, int parts) {
@@ -632,6 +644,7 @@ static void build_actors(const Game *g, const Biome *b) {
     Item *car = blink ? NULL : add(M_HORIZON, 0, g->x, g->y, p);
     if (car) {
         Mat34 m = car->m;
+        add_livery(&m);
         float turn = fmodf(g->dist / 0.31f, 6.2831853f), steer = g->state == ST_DEAD ? 0 : g->yaw * 0.9f;
         for (int k = 0; k < 4; k++) add_wheel(&m, k & 1 ? 0.76f : -0.76f, 0.31f, k & 2 ? 1.32f : -1.30f, k & 2 ? steer : 0, turn);
         draw_gear(g, &m);
@@ -897,6 +910,8 @@ void view_model(RenderList *rl, int mesh, float angle, float height) {
     if (it) it->light[0] = it->light[1] = it->light[2] = 1; /* true colours */
     if (it && mesh == M_HORIZON) {
         Mat34 mm = it->m;
+        add_livery(&mm);
+        out->item[out->n_item - 1].light[0] = out->item[out->n_item - 1].light[1] = out->item[out->n_item - 1].light[2] = 1;
         for (int k = 0; k < 4; k++) add_wheel(&mm, k & 1 ? 0.76f : -0.76f, 0.31f, k & 2 ? 1.32f : -1.30f, k & 2 ? -0.35f : 0, 0);
     }
 }

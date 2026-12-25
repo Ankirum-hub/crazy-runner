@@ -17,7 +17,7 @@ GEN = os.path.join(ROOT, "src", "gen")
 PREVIEW = os.path.join(ROOT, "docs", "preview")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 sys.dont_write_bytecode = True
-import paint
+import paint, livery_parts
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 
 PAINT = "PAINT"  # recoloured at load time by the game
@@ -60,6 +60,7 @@ def resolve(m, p):
 class Model:
     def __init__(self, name):
         self.name, self.v, self.i, self.o, self.lut = name, [], [], [], {}
+        self.art = None  # a list: the painted faces are kept for a livery (livery_parts.py)
         self.rnd = random.Random(name)
 
     def vert(self, p, n, nw, rgba, uv):
@@ -82,6 +83,8 @@ class Model:
         if n.dot(Vector(toward)) < 0:
             n, pts = -n, list(reversed(pts))
         c = [self.corner(p, n, mat) for p in pts]
+        if self.art is not None and isinstance(mat, T):
+            livery_parts.take(self, mat.cell, n, [(p, n, mat.cap) for p in [pts[0]] + pts[:0:-1]])
         for k in range(1, len(c) - 1):
             self.i += [c[0], c[k + 1], c[k]]  # same winding as part(): x right, y up, z forward is left-handed
 
@@ -128,7 +131,7 @@ class Model:
                 m = mats(g(f.normal), g(f.calc_center_median()))
             elif isinstance(mats, (list, tuple)):
                 m = mats[f.material_index]
-            c = []
+            c, kept = [], []
             for v in f.verts:
                 n = Vector()
                 for o in v.link_faces:
@@ -136,6 +139,9 @@ class Model:
                         n += o.normal * o.calc_area()
                 n = n.normalized() if n.length > 1e-9 else f.normal
                 c.append(self.corner(g(v.co), g(n), m))
+                kept.append((g(v.co), g(n), MATTE if m == "black" else m.cap if isinstance(m, T) else GLOSS))
+            if self.art is not None and isinstance(m, T):
+                livery_parts.take(self, m.cell, g(f.normal), kept)
             for k in range(1, len(c) - 1):
                 self.i += [c[0], c[k], c[k + 1]]
         bm.free()
@@ -325,6 +331,7 @@ def coupe(m, mat, side, police=False):
 
 
 h = model("HORIZON")
+h.art = []
 coupe(h, PAINT, "SIDE_COUPE")
 # one-piece spoiler standing on the boot, its ends running down to the wings
 sp = lambda n, c: T("SPOILER", "z", -.78, .78, .93, 1.075, PAINT, GLOSS) if n.z < -.6 else PAINT
@@ -576,6 +583,8 @@ def export():
         f.write("".join(f"    {{v_{m.name}, i_{m.name}, {len(m.v)}, {len(m.i)}, {len(m.o)}}},\n" for m in MODELS) + "};\n")
 
 
+for m in [m for m in MODELS if m.art]:
+    livery_parts.build(m, model(m.name + "_ART"))
 export()
 print("MESHES", ", ".join(f"{m.name}:{len(m.i) // 3}+{len(m.o) // 3}t/{len(m.v)}v" for m in MODELS))
 print("DONE")

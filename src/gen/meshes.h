@@ -38,6 +38,7 @@ typedef enum {
     SRC_SIGN,
     SRC_SIGN2,
     SRC_OVERPASS,
+    SRC_HORIZON_ART,
     SRC_COUNT
 } SrcMesh;
 
