@@ -432,11 +432,13 @@ int main(void) {
         if (++frames > 200) {
 #elif CR_SELFTEST == 2 /* the garage instead of the road */
         if (frames == 0) { garage.coins = 1234; garage_open(&game); garage_act(&game, GA_RIGHT); garage_act(&game, GA_RIGHT); garage_act(&game, GA_LIVERY); garage_act(&game, GA_OK); garage.livery[CAR_P520] = LIVERY_COUNT - 1; garage_done(GR_REPAINT); }
+        if (frames == 200) sound_keys(KEY_R, 0);
         if (frames == 250) garage_act(&game, GA_RIGHT); /* so that Hinata is saying a name when the picture is taken */
         if (++frames > 300) {
 #else
         if (frames == 0) game_start(&game, 5, false);
         if (frames % 28 == 14) { garage.livery[game.car] = (u8)(garage.livery[game.car] % (LIVERY_COUNT - 1) + 1); garage_done(GR_REPAINT); }
+        if (frames == 850) sound_keys(KEY_R, 0); /* so that the name of the station is in the picture */
         bot_drive(&game, &in);
         if (++frames > 900 && game.state == ST_PLAY) {
 #endif
