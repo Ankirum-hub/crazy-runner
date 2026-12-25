@@ -13,6 +13,7 @@ static long total;
 static double level(s16 *b, int n) { double s = 0; for (int i = 0; i < n; i++) s += (double)b[i] * b[i]; return sqrt(s / n); }
 static Game g;
 static double t_mix, t_dec;
+static int blank; /* frames without a song name: a host speaks, or the radio is off */
 static double run(float seconds, bool bot, int *clipped) { /* returns the average level */
     s16 b[534 * 2];
     double sum = 0;
@@ -26,6 +27,10 @@ static double run(float seconds, bool bot, int *clipped) { /* returns the averag
         while (audio_decode()) {}
         clock_t c = clock();
         audio_mix(b, 533);
+        RadioHud h;
+        audio_hud(&h, STEP);
+        if (!h.line[0]) blank++;
+        else if (strcmp(h.line, "TUNING...") && !strstr(h.line, " - ")) check(false, h.line);
         t_mix += (double)(clock() - c) / CLOCKS_PER_SEC; t_dec += (double)(c - a) / CLOCKS_PER_SEC;
         for (int k = 0; k < 1066; k++) if (abs(b[k]) >= 32767) ++*clipped;
         sum += level(b, 1066);
@@ -56,6 +61,8 @@ int main(int argc, char **argv) {
         audio_tune(1);
         if (g.state != ST_PLAY) game_start(&g, 4, false);
     }
+    printf("frames without a song name: %d\n", blank);
+    check(blank > 14 * 60, "no subtitles while a host speaks");
     check(audio_station() == 0, "back to the first station");
     audio_tune(-1);
     check(audio_station() == -1, "off");
