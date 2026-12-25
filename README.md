@@ -14,6 +14,7 @@ types d'obstacles, des pièces et la police.
 | Sauter | Espace ou Haut | A | A ou Haut |
 | S'aplatir | Bas, S ou Ctrl | B ou Bas | B ou Bas |
 | Démarrer, pause | Entrée | Start | START ou écran tactile |
+| Changer de radio | | | L et R |
 
 Windows : F11 pour le plein écran. 3DS : SELECT affiche les images par seconde et la charge ; L+R sur
 l'écran titre pour quitter.
@@ -26,6 +27,7 @@ l'écran titre pour quitter.
   saute les trous ; la troisième voie reste toujours libre au sol.
 - **Bonus** : le jet fait voler la voiture 7 s, l'aimant sur le capot attire les pièces 10 s, le turbo double la
   vitesse et triple le score 6 s, avec une vie supplémentaire qui sert au prochain choc de face.
+- **Radio** : trois stations et leurs animateurs japonais, plus la position « off ». La station choisie est gardée.
 - **Police** : un premier frottement l'attire ; un second dans les 7 secondes et tu es arrêté. Un choc de
   face termine la partie.
 
@@ -49,6 +51,7 @@ Sans QR code : copier `CrazyRunner.3dsx` dans le dossier `/3ds/` de la carte SD,
 .\build.ps1 3ds      # build\CrazyRunner.3dsx et .cia
 .\build.ps1 release  # refait les fichiers de 3ds\ que les QR codes téléchargent
 .\build.ps1 models   # refait les modèles avec Blender
+.\build.ps1 radio    # refait les stations de radio à partir de music\ et de tools\radio
 ```
 
 Outils : [w64devkit](https://github.com/skeeto/w64devkit) (variable `W64DEVKIT`),
@@ -56,11 +59,23 @@ Outils : [w64devkit](https://github.com/skeeto/w64devkit) (variable `W64DEVKIT`)
 Pour le `.cia` : [makerom](https://github.com/3DSGuy/Project_CTR) (variable `MAKEROM`) et
 [bannertool](https://github.com/carstene1ns/3ds-bannertool) (variable `BANNERTOOL`).
 
+## Radio et sons
+
+Pour ajouter un morceau : copier le fichier (wav, flac, ogg ou mp3) dans un dossier `music` à la racine, ajouter une
+ligne sous sa station dans `tools/radio/stations.txt`, puis lancer `.\build.ps1 radio`. Les phrases des animateurs
+sont dans `tools/radio/hosts.txt` ; les refaire demande [VOICEVOX CORE](https://github.com/VOICEVOX/voicevox_core)
+(variable `VOICEVOX`). Les bruitages sont calculés par le jeu, sans fichier. Sources et licences : [CREDITS.md](CREDITS.md).
+
+Sur la console, le son demande le fichier `/3ds/dspfirm.cdc`. S'il manque, le jeu affiche « NO SOUND » : ouvrir le menu
+Rosalina (L + bas + SELECT), puis « Miscellaneous options », puis « Dump DSP firmware ».
+
 ## Organisation
 
 - `src/core` : tout le jeu, sans code propre à une machine. `game.c` contient les règles, `road.c` la route,
   `view.c` fabrique la liste de ce qu'il faut dessiner, `bot.c` conduit pendant la démo et les tests.
 - `src/platform/win32`, `src/platform/n3ds` : fenêtre, commandes, affichage de la liste, sauvegarde.
+- `src/core/audio.c` : radio, moteur, sirène et bruitages, sans code propre à une machine. `src/platform/n3ds/sound.c`
+  le branche sur la 3DS. Windows n'a pas encore de son.
 - `src/gen` : modèles exportés par `tools/build_models.py`. Ne pas modifier à la main.
 - `tests` : `test_core.c`, `shots.ps1` (captures Windows), `emu3ds.ps1` (essai dans Azahar).
 

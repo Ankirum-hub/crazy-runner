@@ -6,3 +6,4 @@ build_selftest/
 *.map
 __pycache__/
 !3ds/CrazyRunner.3dsx
+music/

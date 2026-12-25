@@ -1,0 +1,22 @@
+/* Radio stations, engine, siren and sound effects. No platform code: the platform supplies
+ * threads and a place to send the samples (see src/platform/n3ds/sound.c).
+ *
+ *   game thread    audio_step after each game_step, audio_tune, audio_hud
+ *   radio thread   audio_decode in a loop: reads and decodes the songs ahead of time
+ *   mixer thread   audio_mix whenever the sound chip needs samples; never reads a file */
+#ifndef CR_AUDIO_H
+#define CR_AUDIO_H
+#include "game.h"
+
+#define AUDIO_RATE 32000
+typedef struct { char station[40], line[72]; float popup; } RadioHud; /* popup: seconds left to show it big */
+
+bool audio_init(const char *radio_dir, int station, u32 seed); /* false: not enough memory */
+void audio_exit(void);                  /* once both threads have stopped */
+void audio_step(const Game *g);
+void audio_tune(int step);              /* -1 or +1; "off" sits between the last station and the first */
+int audio_station(void);                /* to save: -1 = off */
+bool audio_decode(void);                /* false: enough is ready, wait a little */
+void audio_mix(s16 *stereo, int frames);
+void audio_hud(RadioHud *hud, float dt);
+#endif

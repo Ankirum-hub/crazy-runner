@@ -1,0 +1,69 @@
+"""Converts the songs and host lines to assets/romfs/radio and writes the game's station list and CREDITS.md.
+Run by "build.ps1 radio" inside Blender, which brings the audio reader and encoder (aud).
+A song whose source file is not in music/ keeps the converted file already in the repository."""
+import os
+from concurrent.futures import ThreadPoolExecutor
+import aud
+import numpy as np
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+OUT = os.path.join(ROOT, "assets", "romfs", "radio")
+RATE, MAX_SECONDS, FADE, LOUDNESS = 32000, 150, 3.0, 0.15
+LINKS = {"CC0 1.0": "https://creativecommons.org/publicdomain/zero/1.0/", "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/",
+         "CC BY 3.0": "https://creativecommons.org/licenses/by/3.0/"}
+
+def convert(src, dst, channels, bitrate, level):
+    a = aud.Sound(src).resample(RATE, aud.RESAMPLE_QUALITY_HIGH if hasattr(aud, "RESAMPLE_QUALITY_HIGH") else 2).data()
+    a = np.asarray(a, dtype=np.float32).reshape(len(a), -1)
+    a = a[:, :1] if channels == 1 else np.repeat(a, 2, 1) if a.shape[1] == 1 else a[:, :2]
+    loud = np.flatnonzero(np.abs(a).max(1) > 0.004)
+    a = a[loud[0]:loud[-1] + 1][:MAX_SECONDS * RATE]
+    a = a * (level / np.sqrt((a ** 2).mean()))
+    over = np.abs(a) > 0.7 # soft limit
+    a[over] = np.sign(a[over]) * (0.7 + 0.28 * np.tanh((np.abs(a[over]) - 0.7) / 0.28))
+    n = min(int((FADE if channels == 2 else 0.05) * RATE), len(a))
+    a[-n:] *= np.linspace(1, 0, n, dtype=np.float32)[:, None]
+    aud.Sound.buffer(np.ascontiguousarray(a, dtype=np.float32), RATE).write(dst, RATE, channels, aud.FORMAT_S16, aud.CONTAINER_OGG, aud.CODEC_VORBIS, bitrate * 1000)
+    return len(a) / RATE
+
+def rows(name):
+    for line in open(os.path.join(ROOT, "tools", "radio", name), encoding="utf-8"):
+        line = line.strip()
+        if line and not line.startswith("#"):
+            yield line
+
+os.makedirs(OUT, exist_ok=True)
+hosts = [r.split("|") for r in rows("hosts.txt")]
+listing, credit, jobs = [], [], []
+credit.append("""# Music and voice credits
+
+Made by tools/radio/build_radio.py from tools/radio/stations.txt. Do not edit by hand.
+Songs are converted to 32 kHz Ogg Vorbis, levelled, and shortened with a fade-out when longer than %d seconds.
+FreeVibeVault makes its music with AI assistance (https://freevibevault.com/about) and asks for this credit:
+Music by FreeVibeVault via FreeVibeVault (https://freevibevault.com).
+""" % MAX_SECONDS)
+for row in rows("stations.txt"):
+    if row.startswith("["):
+        name, freq, style, host, prefix, voice = [x.strip() for x in row.strip("[] ").split("|")]
+        listing.append("station|%s|%s|%s" % (name, freq, style))
+        credit.append("\n## %s %s\n\nHost %s: %s (https://voicevox.hiroshiba.jp)\n" % (name, freq, host, voice))
+        for h in hosts:
+            if h[0].startswith(prefix + "_"):
+                listing.append("host|%s.ogg|%s|%s" % (h[0], h[6], host))
+                jobs.append((os.path.join(ROOT, "build", "voices", h[0] + ".wav"), h[0] + ".ogg", 1, 56, 0.17))
+    else:
+        f, title, artist, lic, url = [x.strip() for x in row.split("|")]
+        base = os.path.splitext(f)[0] + ".ogg"
+        listing.append("track|%s|%s|%s" % (base, title, artist))
+        by = " ([%s](%s))" % (lic, LINKS[lic]) if lic in LINKS else " (%s)" % lic
+        credit.append("- \"%s\" by %s%s, %s" % (title, artist, by, url))
+        jobs.append((os.path.join(ROOT, "music", f), base, 2, 80, LOUDNESS))
+def run(j):
+    dst = os.path.join(OUT, j[1])
+    if os.path.exists(j[0]): return "%s %.0f s %d KB" % (j[1], convert(j[0], dst, *j[2:]), os.path.getsize(dst) // 1024)
+    if os.path.exists(dst): return j[1] + " kept"
+    raise SystemExit("missing source: " + j[0])
+with ThreadPoolExecutor(6) as pool:
+    for r in pool.map(run, jobs): print(r)
+open(os.path.join(OUT, "stations.txt"), "w", encoding="ascii", newline="\n").write("\n".join(listing) + "\n")
+open(os.path.join(ROOT, "CREDITS.md"), "w", encoding="utf-8", newline="\n").write("\n".join(credit) + "\n")

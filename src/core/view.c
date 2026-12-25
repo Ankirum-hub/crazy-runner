@@ -128,6 +128,7 @@ static const u8 FONT[59][5] = {
     {0x3F,0x40,0x38,0x40,0x3F},{0x63,0x14,8,0x14,0x63},{3,4,0x78,4,3},{0x61,0x59,0x49,0x4D,0x43},
 };
 char view_debug[64];
+RadioHud view_radio;
 static Rect *panel;
 static int *panel_n;
 static void rect(int x, int y, int w, int h, Rgb c, int a) {
@@ -493,10 +494,20 @@ static void build_camera(const Game *g) {
 }
 
 /* ---- HUD ------------------------------------------------------------------------------------ */
+static void build_radio_popup(const Game *g) { /* a new station: a few seconds on the top screen */
+    const RadioHud *r = &view_radio;
+    if (r->popup <= 0 || !r->station[0] || g->state == ST_DEAD || g->state == ST_PAUSE) return;
+    int w = text_w(r->line, 1), y = g->state == ST_TITLE ? 150 : 34;
+    if (w < text_w(r->station, 2)) w = text_w(r->station, 2);
+    rect(0, y, w + 18, 32, INK, 170); rect(0, y, 4, 32, PINK, 255);
+    text(r->station, 10, y + 4, 2, LEFT, false, CYAN);
+    text(r->line, 10, y + 21, 1, LEFT, false, WHITE);
+}
 static void build_top(const Game *g, const char *label) {
     char s[48];
     panel = out->top; panel_n = &out->n_top;
     bool blink = (int)(g->state_time * 2.5f) & 1;
+    build_radio_popup(g);
     if (g->state == ST_TITLE) {
         text("CRAZY", TOP_W / 2 - 34, 26, 7, CENTER, true, YELLOW);
         text("RUNNER", TOP_W / 2 + 14, 82, 7, CENTER, true, PINK);
@@ -561,6 +572,11 @@ static void build_bottom(const Game *g, const char *label) {
     text("ANKI HORIZON 31", 10, 9, 1, LEFT, false, WHITE);
     snprintf(s, sizeof s, "%s: %s", label, g->state == ST_PAUSE ? "RESUME" : "PAUSE");
     text(s, BOT_W - 10, 9, 1, RIGHT, false, CYAN);
+    if (view_radio.station[0]) {
+        snprintf(s, sizeof s, "L< %s >R", view_radio.station);
+        text(s, 10, 30, 1, LEFT, false, YELLOW);
+        text(view_radio.line, 10, 39, 1, LEFT, false, WHITE);
+    }
     float kmh = g->state == ST_PAUSE ? 0 : game_velocity(g) * 3.6f;
     int lit = (int)(kmh / 250 * 24);
     for (int k = 0; k < 24; k++) { /* rev bar */
