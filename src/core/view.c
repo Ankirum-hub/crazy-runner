@@ -1029,7 +1029,9 @@ static void build_home(const char *label) {
         text(k ? ">" : "<", x + (GB_ARROW_W - 6) / 2, GB_HOME_ARROW_Y + 18, 3, CENTER, false, CYAN);
     }
     rect(0, HOME_FOOT, BOT_W, BOT_H - HOME_FOOT, FOOT, 255);
-    for (int k = 0; k < PAINT_COUNT; k++) {
+    bool team = livery_is_team(garage.livery[garage.car]);
+    if (team) glyphs("TEAM COLOURS", (BOT_W - text_w("TEAM COLOURS", 2)) / 2, GB_HOME_PAINT_Y + 3, 2, false, CYAN);
+    for (int k = 0; k < PAINT_COUNT && !team; k++) {
         int x = GB_PAINT_X + k * GB_PAINT_STEP;
         if (k == garage.paint[garage.car]) rect(x - 2, GB_HOME_PAINT_Y - 2, GB_PAINT_SIZE + 4, GB_PAINT_SIZE + 4, WHITE, 255);
         rect(x, GB_HOME_PAINT_Y, GB_PAINT_SIZE, GB_PAINT_SIZE, INK, 255);

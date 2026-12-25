@@ -44,8 +44,10 @@ l'écran titre pour quitter.
 
 Dès le lancement, l'écran du bas montre la voiture choisie et Hinata dans leur atelier (`view_build_low`) : on y change de voiture
 parmi celles déjà achetées, de couleur et de livrée. Avec une seule voiture, les flèches ouvrent le garage sur les suivantes.
+Dans le garage, X passe des voitures à la garde-robe puis aux outils, où les clefs à molette se vendent (`WRENCH_PRICE`).
 
 ![Garage](docs/preview/garage.png)
+![Écran titre](docs/preview/title.png)
 
 Les pièces de chaque partie s'ajoutent aux économies, qui servent à acheter les voitures. Gauche et Droite changent de voiture,
 Haut et Bas sa couleur, A achète (avec confirmation) ou choisit, START démarre avec elle, B revient. Tout marche aussi au stylet.

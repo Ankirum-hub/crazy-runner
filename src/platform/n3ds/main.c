@@ -448,7 +448,7 @@ int main(void) {
         if (frames == 0) { garage.coins = 6543; garage.letters = 3; garage.total = 48210; garage_open(&game); garage_act(&game, GA_SWAP); garage_act(&game, GA_SWAP); for (int i = 0; i < 3; i++) garage_act(&game, GA_OK); }
         if (++frames > 200) {
 #elif CR_SELFTEST == 4 /* the title screen, with a car and its livery on the bottom screen */
-        if (frames == 0) { garage.owned |= 1u << CAR_HORIZON33; garage_act(&game, GA_LEFT); garage.livery[game.car] = 1; }
+        if (frames == 0) { garage.owned |= 1u << CAR_HORIZON33; garage_act(&game, GA_LEFT); garage.livery[game.car] = 1; garage_done(GR_REPAINT); }
         bot_drive(&game, &in);
         in.start = in.jump = false;
         if (++frames > 300) {

@@ -299,7 +299,10 @@ int main(void) {
     CHECK(garage.car == CAR_HORIZON31, "title: goes round");
     garage_act(&g, GA_LEFT);
     CHECK(garage.car == CAR_R12 && garage.coins == 900, "title: the other way");
-    CHECK(garage_act(&g, GA_PAINT + 6) == (GR_REPAINT | GR_SAVE) && garage.paint[CAR_R12] == 6 && garage_act(&g, GA_LIVERY) == GR_SAVE && garage.livery[CAR_R12] == 1, "title: colour and livery");
+    CHECK(garage_act(&g, GA_PAINT + 6) == (GR_REPAINT | GR_SAVE) && garage.paint[CAR_R12] == 6 && garage_act(&g, GA_LIVERY) == (GR_REPAINT | GR_SAVE) && garage.livery[CAR_R12] == 1, "title: colour and livery");
+    garage.livery[CAR_R12] = LIVERY_COUNT - 1;
+    CHECK(garage_act(&g, GA_PAINT_NEXT) == 0 && garage.paint[CAR_R12] == 6, "title: a team keeps its colours");
+    garage.livery[CAR_R12] = 0;
     CHECK(garage_touch_title(10, 90) == GA_LEFT && garage_touch_title(310, 90) == GA_RIGHT && garage_touch_title(GB_PAINT_X + 2 * GB_PAINT_STEP + 5, GB_HOME_PAINT_Y + 5) == GA_PAINT + 2 &&
           garage_touch_title(20, 220) == GA_LIVERY && garage_touch_title(120, 220) == GA_OPEN && garage_touch_title(200, 220) == GA_SWAP &&
           garage_touch_title(300, 220) == GA_DRIVE && garage_touch_title(160, 100) == GA_NONE, "title: touch");
