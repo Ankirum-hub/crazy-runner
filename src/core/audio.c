@@ -438,8 +438,8 @@ void audio_hud(RadioHud *h, float dt) {
         if (!n_mine) snprintf(h->line, sizeof h->line, "COPY MP3 FILES TO /3DS/CRAZYRUNNER/MUSIC");
         else snprintf(h->line, sizeof h->line, "%s", c ? c->title : failures >= n_mine ? "NO SONG COULD BE READ" : "TUNING...");
     } else if (!c) snprintf(h->line, sizeof h->line, "TUNING...");
-    else if (host) snprintf(h->line, sizeof h->line, "%s: %s", c->artist, c->title);
-    else snprintf(h->line, sizeof h->line, "%s - %s", c->title, c->artist);
+    else if (!host) /* no subtitles for the hosts */
+        snprintf(h->line, sizeof h->line, "%s - %s", c->title, c->artist);
     h->popup = popup;
 }
 
