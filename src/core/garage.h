@@ -35,7 +35,7 @@ int garage_paint_step(const Game *g, int dir); /* on the title screen and in the
 #define GB_ARROW_W 44
 #define GB_ARROW_Y 32
 #define GB_ARROW_H 58
-#define GB_PAINT_X 17
+#define GB_PAINT_X 4
 #define GB_PAINT_Y 160
 #define GB_PAINT_STEP 26
 #define GB_PAINT_SIZE 24

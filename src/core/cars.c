@@ -9,6 +9,7 @@ const Car CARS[CAR_COUNT] = {
     [CAR_BITE]      = { "bite",      "TANAKA",  "BITE",         5, 2, 2, 1500, 9 },
     [CAR_MATATA]    = { "matata",    "NATSUMI", "MATATA",       5, 3, 2, 2000, 5 },
     [CAR_HORIZON32] = { "horizon32", "ANKI",    "HORIZON 32",   4, 3, 3, 3000, 10 },
+    [CAR_HORIZON33] = { "horizon33", "ANKI",    "HORIZON 33 500L", 5, 5, 5, 100000, 11 },
 };
 _Static_assert(CAR_COUNT <= CAR_MAX, "Garage.owned is too small");
 
@@ -21,5 +22,5 @@ const Paint PAINTS[PAINT_COUNT] = { /* invented names */
     { "SHUTTER GREY", { 124, 122, 119 } }, { "PAPER WHITE", { 232, 232, 236 } }, { "ASPHALT BLACK", { 44, 44, 56 } },
     { "MIDNIGHT BLUE", { 34, 48, 118 } }, { "BAY BLUE", { 40, 108, 196 } }, { "SIGNAL RED", { 190, 34, 44 } },
     { "TOUGE GREEN", { 34, 104, 78 } }, { "SODIUM GOLD", { 206, 156, 66 } }, { "ANTHRACITE", { 62, 70, 82 } },
-    { "CANARY YELLOW", { 246, 200, 30 } }, { "GUN GREY", { 84, 86, 94 } },
+    { "CANARY YELLOW", { 246, 200, 30 } }, { "GUN GREY", { 84, 86, 94 } }, { "SUNRISE YELLOW", { 250, 184, 24 } },
 };

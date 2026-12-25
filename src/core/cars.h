@@ -4,7 +4,7 @@
 #define CR_CARS_H
 #include "types.h"
 
-typedef enum { CAR_HORIZON31, CAR_MINIMO, CAR_R12, CAR_P520, CAR_BITE, CAR_MATATA, CAR_HORIZON32, CAR_COUNT } CarId;
+typedef enum { CAR_HORIZON31, CAR_MINIMO, CAR_R12, CAR_P520, CAR_BITE, CAR_MATATA, CAR_HORIZON32, CAR_HORIZON33, CAR_COUNT } CarId;
 #define CAR_MAX 32 /* one bit each in Garage.owned */
 
 typedef struct {
@@ -21,7 +21,7 @@ float car_turn(int car);      /* times the sideways speed */
 float car_jump(int car);      /* times the take-off speed of a jump (ramps throw every car alike) */
 float car_coins(int car);     /* times the value of a coin */
 
-#define PAINT_COUNT 11
+#define PAINT_COUNT 12
 typedef struct { const char *name; Rgb c; } Paint;
 extern const Paint PAINTS[PAINT_COUNT]; /* saved by number: add new ones at the end */
 #endif

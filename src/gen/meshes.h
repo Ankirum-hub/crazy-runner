@@ -18,6 +18,8 @@ typedef enum {
     SRC_WHEEL_BITE,
     SRC_CAR_MATATA,
     SRC_WHEEL_MATATA,
+    SRC_CAR_H33,
+    SRC_WHEEL_H33,
     SRC_POLICE,
     SRC_SEDAN,
     SRC_TAXI,
