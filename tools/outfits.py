@@ -6,7 +6,7 @@ GIRL_<NAME>_HAT, if any, is worn on the head: same origin and size as the heads,
 import math
 
 COLOURS = dict(
-    vest=((50, 48, 60), 0), vest_dark=((118, 116, 134), 0), blouse=((246, 246, 250), 0), scarf=((44, 164, 172), 0), scarf_dark=((26, 118, 130), 0),
+    vest=((50, 48, 60), 0), lapel_black=((74, 72, 88), 0), bottom=((58, 56, 64), 0), bottom_dark=((36, 35, 42), 0), vest_dark=((118, 116, 134), 0), blouse=((246, 246, 250), 0), scarf=((44, 164, 172), 0), scarf_dark=((26, 118, 130), 0),
     pump=((40, 36, 48), 1), strap=((52, 104, 190), 0), badge=((250, 250, 252), 0), badge_blue=((70, 130, 214), 0),
     violet=((104, 62, 176), 0), violet_dark=((62, 36, 112), 0), teal=((38, 190, 184), 0), white2=((242, 242, 248), 0), jeans=((92, 122, 172), 0),
     jeans_light=((132, 160, 204), 0), glove=((34, 32, 42), 0), sole=((236, 236, 240), 0), pink=((240, 84, 150), 0), steel=((190, 198, 214), 1),
@@ -81,32 +81,34 @@ def build(model, C, h):
         q.tube([(.150 * math.cos(k * math.pi / 4), .290 + .140 * math.sin(k * math.pi / 4), .375 - .06 * math.sin(k * math.pi / 4)) for k in range(9)], .012, "black", 3, 0)
         return q
 
-    # --- office lady: vest and straight skirt, white blouse, scarf, black tights, low pumps ------------
+    # --- office lady: black blazer and straight skirt, white blouse, scarf, black tights, low pumps ----
     b = model("GIRL_OFFICE")
-    SLEEVE = [.028, .046, .049, .043, .040, .043]
-    rings(b, BODY[3:], "blouse", 18, .024, 60)
-    VEST = [(.850, .163, .119, 0), (.93, .143, .106, 0), (1.03, .119, .091, .002), (1.12, .134, .104, .006), (1.19, .139, .105, .006), (1.235, .128, .094, .002)]
-    rings(b, VEST, "vest", 18, .026, 60)
+    SLEEVE = [.029, .046, .048, .043, .038, .040]
+    BLAZER = [(.820, .168, .124, 0)] + [(y, a + .003, c + .003, z) for y, a, c, z in BODY[1:]]
+    rings(b, BLAZER, "vest", 18, .026, 60)
     neck(b, 10)
-    V = [(1.238, .062), (1.20, .052), (1.16, .036), (1.12, .018), (1.085, .001)]   # the blouse in the opening of the vest, and its dark edge
+    V = [(1.302, .050), (1.27, .052), (1.235, .048), (1.19, .040), (1.14, .029), (1.08, .015), (1.030, .001)]    # the blouse in the opening
     for (y0, w0), (y1, w1) in zip(V, V[1:]):
         for s in (-1, 1):
-            b.panel(on(VEST, [(0, y0), (s * w0, y0), (s * w1, y1), (0, y1)], .007), "blouse", F)
-            b.panel(on(VEST, [(s * w0, y0), (s * (w0 + .011), y0), (s * (w1 + .011), y1), (s * w1, y1)], .009), "vest_dark", F)
-    for s in (-1, 1):                 # collar, scarf, pockets
-        slab(b, [(s * .004, 1.292, .058), (s * .040, 1.268, .062), (s * .060, 1.318, .030), (s * .040, 1.334, .034)], .008, "blouse", .014)
-        slab(b, on(VEST, [(s * .050, .950), (s * .112, .950), (s * .114, .934), (s * .050, .934)], .006), .006, "vest_dark", .008)
+            b.panel(on(BLAZER, [(0, y0), (s * w0, y0), (s * w1, y1), (0, y1)], .009), "blouse", F)
+    for s in (-1, 1):                 # lapels, collar of the blouse, pockets
+        slab(b, on(BLAZER, [(s * .037, 1.232), (s * .092, 1.200), (s * .070, 1.120), (s * .010, 1.012), (s * .001, 1.036), (s * .026, 1.130)], .021), .010, "lapel_black", .014)
+        slab(b, on(BLAZER, [(s * .050, 1.300), (s * .100, 1.264), (s * .084, 1.220), (s * .040, 1.236)], .022), .010, "lapel_black", .014)
+        slab(b, [(s * .004, 1.292, .060), (s * .040, 1.268, .064), (s * .060, 1.318, .032), (s * .040, 1.334, .034)], .008, "blouse", .014)
+        slab(b, on(BLAZER, [(s * .058, .930), (s * .120, .930), (s * .123, .908), (s * .058, .908)], .008), .008, "lapel_black", .010)
     n0 = len(b.v)
     for s in (-1, 1):
         slab(b, [(s * .006, 1.288, .078), (s * .040, 1.312, .072), (s * .064, 1.284, .070), (s * .044, 1.252, .080), (s * .006, 1.270, .082)], .016, "scarf", .014)
         slab(b, [(s * .003, 1.272, .080), (s * .020, 1.268, .080), (s * .044, 1.196, .108), (s * .012, 1.182, .112)], .008, "scarf_dark", .012)
     b.box(-.012, .012, 1.262, 1.296, .072, .094, "scarf", .012)
+    b.v[n0:] = [q[:2] + (round(q[2] + .014, 4),) + q[3:] for q in b.v[n0:]]     # clear of the blouse
     lift(b, n0, .5)
-    for y in (1.050, .995, .940):
-        b.cyl("z", 0, y, front(VEST, 0, y) + .004, .010, .005, "vest_dark", 8, .008)
-    slab(b, on(VEST, [(-.096, 1.172), (-.052, 1.172), (-.052, 1.142), (-.096, 1.142)], .010), .006, "badge", .008)   # name badge
-    b.panel(on(VEST, [(-.096, 1.172), (-.052, 1.172), (-.052, 1.163), (-.096, 1.163)], .012), "badge_blue", F)
-    b.panel(on(VEST, [(-.088, 1.155), (-.062, 1.155), (-.062, 1.151), (-.088, 1.151)], .012), "vest_dark", F)
+    for y in (.995, .935):
+        b.cyl("z", .010, y, front(BLAZER, .010, y) + .004, .011, .005, "vest_dark", 8, .008)
+    b.panel([(x, y, front(BLAZER, 0, y) + .003) for x, y in ((-.004, 1.025), (.000, 1.025), (.000, .825), (-.004, .825))], "ink", F)
+    slab(b, on(BLAZER, [(-.116, 1.105), (-.076, 1.105), (-.076, 1.076), (-.116, 1.076)], .012), .006, "badge", .008)   # name badge
+    b.panel(on(BLAZER, [(-.116, 1.105), (-.076, 1.105), (-.076, 1.096), (-.116, 1.096)], .014), "badge_blue", F)
+    b.panel(on(BLAZER, [(-.109, 1.089), (-.083, 1.089), (-.083, 1.085), (-.109, 1.085)], .014), "vest_dark", F)
     rings(b, [(.500, .134, .112, .002), (.62, .152, .124, .002), (.76, .166, .134, 0), (.88, .139, .106, 0)], "vest", 20, .026, 60)
     b.panel([(-.005, .502, -.112), (.005, .502, -.112), (.003, .60, -.124), (-.003, .60, -.124)], "vest_dark", (0, 0, -1))
     for s, fz in ((-1, .020), (1, -.012)):
@@ -118,9 +120,11 @@ def build(model, C, h):
         b.part(pts, h.SHOE_FACES, "pump", .020, 0, 40)
         b.box(x - .017, x + .017, 0, .030, -.044 + fz, -.012 + fz, "pump", .014)
         b.tube([(x, .062, -.012 + fz), (x, .040, .050 + fz), (x, .028, .080 + fz)], [.028, .027, .018], "tights", 8, 0)   # top of the foot
-    left_arm(b, "blouse", SLEEVE, "blouse")
-    right_arm("GIRL_OFFICE_ARM", "blouse", SLEEVE, "blouse")
-    seated("GIRL_OFFICE_SEAT", "vest", "blouse", "vest")
+    left_arm(b, "vest", SLEEVE, None)
+    b.tube([(-.2155, .850, .044), (-.217, .830, .051)], .035, "blouse", 10, .014)                                    # cuffs of the blouse
+    a = right_arm("GIRL_OFFICE_ARM", "vest", SLEEVE, None)
+    a.tube([(.139, .004, .1265), (.143, .024, .1325)], .035, "blouse", 10, .014)
+    seated("GIRL_OFFICE_SEAT", "vest", "vest", "vest")
 
     # --- street racer: team jacket of the nineties over a white T-shirt, jeans, high trainers, driving gloves ------
     b = model("GIRL_RACER")
@@ -230,18 +234,18 @@ def build(model, C, h):
         q.tube([(s * .074, .36, .100), (s * .092, .478, .030), (s * .060, .40, -.100), (s * .035, .10, -.120)], .020, "apron", 4, .012)
         slab(q, [(s * .006, .130, -.126), (s * .105, .185, -.134), (s * .115, .080, -.134), (s * .006, .100, -.126)], .016, "apron", .014)
 
-    # --- hakama: pale pink kimono with petals, plum hakama tied high, laced boots, as for a graduation ---------------
+    # --- hakama: pink kimono in checks, very dark grey hakama tied high, laced boots, as for a graduation ---------------
     b = model("GIRL_HAKAMA")
     KIMONO = [(.96, .124, .096, 0), (1.03, .121, .093, .002), (1.10, .131, .101, .005), (1.17, .139, .105, .006), (1.235, .140, .094, .001), (1.285, .102, .068, -.006), (1.31, .066, .052, -.010)]
     TWO = ("kimono", "kimono_check")
     HAKAMA = [(.170, .222, .180, 0), (.40, .204, .164, 0), (.66, .176, .142, 0), (.88, .146, .112, 0), (1.03, .127, .099, .002)]
     rings(b, KIMONO, checks(TWO, 6, 12), 12, .024, 60)
-    rings(b, HAKAMA, "hakama", 28, .026, 20, .09)
-    rings(b, [(.985, .134, .106, .002), (1.045, .131, .104, .002)], "hakama_dark", 16, .016, 60)                      # belt, and its knot
+    rings(b, HAKAMA, "bottom", 28, .026, 20, .09)
+    rings(b, [(.985, .134, .106, .002), (1.045, .131, .104, .002)], "bottom_dark", 16, .016, 60)                      # belt, and its knot
     n0 = len(b.v)
     for s in (-1, 1):
-        slab(b, [(s * .004, 1.030, .122), (s * .050, 1.046, .118), (s * .052, 1.000, .120), (s * .004, 1.008, .124)], .012, "hakama_dark", .014)
-        slab(b, [(s * .002, 1.010, .118), (s * .018, 1.010, .118), (s * .034, .800, .146), (s * .010, .790, .150)], .008, "hakama_dark", .012)
+        slab(b, [(s * .004, 1.030, .122), (s * .050, 1.046, .118), (s * .052, 1.000, .120), (s * .004, 1.008, .124)], .012, "bottom_dark", .014)
+        slab(b, [(s * .002, 1.010, .118), (s * .018, 1.010, .118), (s * .034, .800, .146), (s * .010, .790, .150)], .008, "bottom_dark", .012)
     neck(b, 10)
     # crossed collars: white under, pink over; her left side lies on top
     for s, d, y in ((1, .013, 0), (-1, .018, 0)):
@@ -299,8 +303,8 @@ def build(model, C, h):
         slab(c, [(s * .006, .315, -.222), (s * .050, .310, -.226), (s * .105, .110, -.236), (s * .060, .085, -.240)], .012, "hakama_dark", .018)
     c.box(-.026, .026, .285, .355, -.262, -.212, "hakama_dark", .018)
     lift(c, 0, .7); h.shrink(c)
-    q = seated("GIRL_HAKAMA_SEAT", TWO, TWO, "hakama")
-    rings(q, [(.045, .170, .128, 0), (.150, .142, .110, 0), (.225, .130, .102, .002)], "hakama", 8, .020, 60)
+    q = seated("GIRL_HAKAMA_SEAT", TWO, TWO, "bottom")
+    rings(q, [(.045, .170, .128, 0), (.150, .142, .110, 0), (.225, .130, .102, .002)], "bottom", 8, .020, 60)
 
     def star(m, x, y, z, r, mat, to, inner=.30, n=4):
         """flat star with n points, facing along z"""
