@@ -63,7 +63,7 @@ typedef enum { TEX_ATLAS, TEX_SKY, TEX_ROAD, TEX_MATCAP, TEX_CARS, TEX_LIVERY, T
 typedef struct { s16 x, y, w, h; u8 r, g, b, a; } Rect;
 
 #define MAX_ITEM 320
-#define MAX_RECT 2600
+#define MAX_RECT 3400
 #define MAX_DYN 13500
 #define NEAR_Z 0.6f
 #define FAR_Z 1200.0f

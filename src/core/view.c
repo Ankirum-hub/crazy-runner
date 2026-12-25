@@ -1348,11 +1348,11 @@ static void build_tools_bottom(const Game *g) {
     glyphs("YOUR CAR AND THE RUN GOES ON.", 116, 95, 1, false, CYAN);
     for (int k = 0; k < LETTERS_LEN; k++) { /* what the road has given so far */
         const char one[2] = { LETTERS[k], 0 };
-        bool have = k < garage.letters;
+        bool have = g->word_done || k < garage.letters;
         rect(44 + k * 40, 130, 32, 28, INK, 255); rect(46 + k * 40, 132, 28, 24, have ? YELLOW : OFF, 255);
         glyphs(one, 53 + k * 40, 134, 3, false, have ? INK : PANEL);
     }
-    static const char *const FIND = "FREE ONE: FIND THE LETTERS ON THE ROAD";
+    const char *const FIND = g->word_done ? "TODAY'S WORD IS DONE, MORE LETTERS TOMORROW" : "ONE FREE A DAY: FIND THE LETTERS ON THE ROAD";
     glyphs(FIND, (BOT_W - text_w(FIND, 1)) / 2, 165, 1, false, WHITE);
     snprintf(s, sizeof s, "OR SCORE %d IN ALL YOUR RUNS (%d)", garage_next_milestone(), garage.total);
     glyphs(s, (BOT_W - text_w(s, 1)) / 2, 180, 1, false, WHITE);
