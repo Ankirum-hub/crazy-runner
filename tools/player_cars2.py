@@ -41,15 +41,6 @@ class Hull:
             self.m.panel([(s * x, self.y(x, z) + lift, z) for x, z in pts], mat, (0, 1, 0))
 
 
-def lid(m, hull, pts):
-    """outline of a lamp that is folded away; pts: (x, z)"""
-    for (a, b), (c, d) in zip(pts, pts[1:] + pts[:1]):
-        n = math.hypot(c - a, d - b) / .011
-        for t0, t1 in ((0, .5), (.5, 1)):
-            q = [(a + (c - a) * t, b + (d - b) * t) for t in (t0, t1)]
-            hull.decal([q[0], q[1], (q[1][0] + (d - b) / n, q[1][1] - (c - a) / n), (q[0][0] + (d - b) / n, q[0][1] - (c - a) / n)], "seam", .010)
-
-
 def cab(m, line, xb, k, yb, mat=PAINT, rear=(0,), wins=(), frame="trim", bevel=.045, glass="GLASS_REAR", inset=(.10, .08), front=(.07, .08), roof=True):
     """Greenhouse from its side view. line: (z, y) from the boot to the foot of the windscreen; the sides lean in by k for
     each metre above yb, so that every window (list of (z, y)) lies flat on them. rear: segments of line that are glass"""
@@ -109,6 +100,24 @@ def raised(m, x0, x1, z0, z1, y0, y1, trim="trim"):
         m.box(*sorted((s * x0, s * x1)), y0, y1, z0, z1, lambda n, c: PAINT if n.y > .4 or abs(n.x) > .6 else trim, .022, top=(.012, .16, 0), bevel=.015)
         b = T("LAMP_BOX", "z", *((s * (x1 - .02), s * (x0 + .02)) if s > 0 else (s * (x0 + .02), s * (x1 - .02))), y1 - (y1 - y0) * .62, y1 - .02, cap=UNLIT)
         m.panel([(s * x, y, z1 + .008) for x, y in ((x0 + .025, y1 - (y1 - y0) * .60), (x1 - .025, y1 - (y1 - y0) * .60), (x1 - .03, y1 - .025), (x0 + .03, y1 - .025))], b, (0, 0, 1))
+
+
+def popped(m, hull, x0, x1, z0, z1, up=.225, kind="box"):
+    """pop-up lamps, up, on this body. kind: "box" one lamp, "pair" two side by side, "round" a round one"""
+    y = hull.y((x0 + x1) / 2, z1)
+    a, b = y - .06, y + up
+    f0, f1, xm = b - (b - a) * .66, b - .025, (x0 + x1) / 2
+    for s in (-1, 1):
+        m.box(*sorted((s * x0, s * x1)), a, b, z0, z1, lambda n, c: PAINT if n.y > .4 or abs(n.x) > .6 else "trim", .022, top=(.012, .14, 0), bevel=.015)
+        r = min(f1 - f0, x1 - x0 - .04) / 2
+        for p, q in {"box": [(x0 + .025, x1 - .025)], "pair": [(x0 + .022, xm - .007), (xm + .007, x1 - .022)], "round": [(xm - r, xm + r)]}[kind]:
+            u, v = sorted((s * p, s * q))
+            if kind == "round":
+                pts = [((u + v) / 2 + r * math.cos(k * math.pi / 6), (f0 + f1) / 2 + r * math.sin(k * math.pi / 6)) for k in range(12)]
+                t = T("LAMP_ROUND", "z", u, v, (f0 + f1) / 2 - r, (f0 + f1) / 2 + r, cap=UNLIT)
+            else:
+                pts, t = [(u, f0), (v, f0), (v, f1), (u, f1)], T("LAMP_BOX", "z", u, v, f0, f1, cap=UNLIT)
+            m.panel([(x, y, z1 + .010) for x, y in pts], t, (0, 0, 1))
 
 
 def pipes(m, xs, y, z, r=.045, half=.08, side="chrome"):
@@ -231,6 +240,7 @@ m.box(-.78, .78, .19, .30, -2.22, -1.8, "trim", .015, bevel=.02)
 bumper(m, [(1.66, .90, .24, .56), (2.10, .85, .22, .55), (2.26, .78, .22, .53)])
 m.box(-.80, .80, .14, .24, 1.80, 2.27, "trim", .02, top=(.01, 0, .02), bevel=.015)
 m.sym(.86, .945, .16, .27, -.90, .90, "trim", .016, bevel=.015)
+popped(m, h, .42, .74, 1.46, 1.72, .20, "pair")
 face(m, "REAR", "PESTO", -2.18); face(m, "CHIN", "PESTO", 2.275)
 for s in (-1, 1):
     m.panel([(s * .79, .33, 2.262), (s * .79, .455, 2.262), (s * .864, .455, 2.09), (s * .864, .33, 2.09)], "orange", (s, 0, 1))
@@ -319,7 +329,7 @@ for z, w in ((-1.16, .805), (1.17, .80)):
 bumper(m, [(1.60, .77, .26, .56), (1.94, .70, .24, .52), (2.10, .60, .24, .49)], bevel=.04)
 bumper(m, [(-2.14, .60, .34, .52), (-1.70, .75, .30, .52)], bevel=.04)
 face(m, "REAR", "GTO", -2.162, .05); face(m, "CHIN", "GTO", 2.115)
-lid(m, h, [(.44, 1.86), (.60, 1.84), (.635, 1.66), (.50, 1.60), (.42, 1.68)])
+popped(m, h, .40, .62, 1.52, 1.76, .215, "round")
 for s in (-1, 1):  # chrome horns
     m.box(*sorted((s * .20, s * .245)), .31, .49, 2.10, 2.16, "chrome", .009, bevel=.014)
     m.box(*sorted((s * .225, s * .275)), .39, .62, -2.215, -2.15, "chrome", .009, bevel=.014)
@@ -368,7 +378,7 @@ bumper(m, [(1.60, .90, .20, .46), (2.06, .84, .17, .42), (2.26, .76, .17, .39)],
 m.sym(.84, .965, .16, .30, -.82, .82, PAINT, .018, top=(.05, 0, 0), bevel=.02)
 face(m, "REAR", "COACH", -2.082, -.03); face(m, "CHIN", "COACH", 2.272)
 h.decal([(.44, 2.02), (.72, 2.0), (.73, 1.80), (.46, 1.82)], "trim", .022); h.decal([(.45, 2.01), (.58, 2.0), (.59, 1.815), (.47, 1.825)], "lens", .030); h.decal([(.59, 1.997), (.71, 1.99), (.72, 1.81), (.60, 1.814)], "orange", .030)
-lid(m, h, [(.42, 1.74), (.72, 1.72), (.73, 1.46), (.44, 1.48)])
+popped(m, h, .42, .73, 1.44, 1.70, .20, "pair")
 wing = [(-2.36, 1.235), (-1.98, 1.20), (-1.98, 1.235), (-2.36, 1.28)]
 m.loft([(z, [(.90, y), (.90, y + .04)]) for z, y in ((-2.36, 1.25), (-1.94, 1.205))], PAINT, .028, .01)
 for s in (-1, 1):
@@ -468,7 +478,7 @@ for s in (-1, 1):  # lamps round the corner, hoop
     m.panel([(s * .575, .425, 2.193), (s * .58, .468, 2.19), (s * .755, .468, 2.03), (s * .755, .425, 2.03)], "lens", (s, 0, 1))
 slab(m, [(-2.26, .90), (-1.80, .915), (-2.02, 1.03), (-2.28, 1.04)], .80, .70, PAINT)
 m.box(-.74, .74, 1.00, 1.04, -2.29, -2.06, PAINT, .024, top=(0, .01, .03), bevel=.012)
-lid(m, h, [(.38, 1.76), (.66, 1.74), (.69, 1.50), (.40, 1.50)])
+popped(m, h, .37, .67, 1.46, 1.72, .20)
 plate(m, "XNS", 0, .45, -2.355); mirrors(m, .77, .88, .66, PAINT, .18, .11)
 pipes(m, (-.42, .42), .26, -2.34, .055)
 wheel_model("XNS", .325, .125)
