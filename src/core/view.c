@@ -1,20 +1,24 @@
 #include "view.h"
+#include "../gen/atlas_uv.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 
 /* ---- meshes ------------------------------------------------------------------------ */
 static const struct { u8 src; Rgb paint; } INST[M_COUNT] = {
-    [M_HORIZON] = { SRC_HORIZON, { 30, 110, 240 } }, [M_POLICE] = { SRC_POLICE, { 255, 255, 255 } },
-    [M_SEDAN0] = { SRC_SEDAN, { 255, 200, 40 } },    [M_SEDAN1] = { SRC_SEDAN, { 240, 240, 236 } },
-    [M_SEDAN2] = { SRC_SEDAN, { 232, 70, 110 } },    [M_TRUCK0] = { SRC_TRUCK, { 30, 170, 160 } },
-    [M_TRUCK1] = { SRC_TRUCK, { 240, 96, 60 } },     [M_TRUCK2] = { SRC_TRUCK, { 120, 90, 210 } },
-    [M_RAMP] = { SRC_RAMP, { 255, 255, 255 } },      [M_PICKUP0] = { SRC_PICKUP, { 230, 60, 60 } },
-    [M_PICKUP1] = { SRC_PICKUP, { 70, 190, 90 } },   [M_PICKUP2] = { SRC_PICKUP, { 40, 180, 230 } },
+    [M_HORIZON] = { SRC_HORIZON, { 34, 96, 226 } },  [M_WHEEL] = { SRC_WHEEL, { 0, 0, 0 } },
+    [M_POLICE] = { SRC_POLICE, { 255, 255, 255 } },
+    [M_SEDAN0] = { SRC_TAXI, { 238, 160, 44 } },     [M_SEDAN1] = { SRC_SEDAN, { 206, 212, 226 } },
+    [M_SEDAN2] = { SRC_HATCH, { 184, 54, 66 } },     [M_TRUCK0] = { SRC_TRUCK_A, { 44, 90, 190 } },
+    [M_TRUCK1] = { SRC_TRUCK_B, { 40, 136, 146 } },  [M_TRUCK2] = { SRC_TRUCK_C, { 118, 66, 142 } },
+    [M_RAMP] = { SRC_RAMP, { 255, 255, 255 } },      [M_PICKUP0] = { SRC_PICKUP, { 200, 50, 54 } },
+    [M_PICKUP1] = { SRC_PICKUP, { 56, 128, 92 } },   [M_PICKUP2] = { SRC_PICKUP, { 214, 166, 96 } },
     [M_COIN] = { SRC_COIN, { 0, 0, 0 } },            [M_TOWER_A] = { SRC_TOWER_A, { 0, 0, 0 } },
     [M_TOWER_B] = { SRC_TOWER_B, { 0, 0, 0 } },      [M_TOWER_C] = { SRC_TOWER_C, { 0, 0, 0 } },
-    [M_LAMP] = { SRC_LAMP, { 0, 0, 0 } },            [M_SIGN] = { SRC_SIGN, { 0, 0, 0 } },
-    [M_SAKURA] = { SRC_SAKURA, { 0, 0, 0 } },
+    [M_TOWER_D] = { SRC_TOWER_D, { 0, 0, 0 } },      [M_TOWER_E] = { SRC_TOWER_E, { 0, 0, 0 } },
+    [M_TOWER_F] = { SRC_TOWER_F, { 0, 0, 0 } },      [M_LAMP] = { SRC_LAMP, { 0, 0, 0 } },
+    [M_SIGN] = { SRC_SIGN, { 0, 0, 0 } },            [M_SIGN2] = { SRC_SIGN2, { 0, 0, 0 } },
+    [M_OVERPASS] = { SRC_OVERPASS, { 0, 0, 0 } },    [M_SAKURA] = { SRC_SAKURA, { 0, 0, 0 } },
 };
 const Mesh *view_mesh(int id) { return &g_src_meshes[INST[id].src]; }
 
@@ -39,15 +43,14 @@ void view_mesh_vertices(int id, Vtx *out) {
 
 /* ---- the look of one place; other biomes will be other rows of this kind ------------ */
 typedef struct {
-    Rgb sky[6], ground, fog, sun, far_city, mountain, snow;
-    Rgb road_a, road_b, joint, line, wall, wall_top, stripe, shadow;
+    Rgb sky_top, ground, park, fog, line, wall_top;
+    Rgb shade, lamp;          /* tint of things between two street lamps, and right under one */
+    float amb[3], warm[3];    /* same for the vehicles: between lamps, and what a lamp adds */
 } Biome;
-static const Biome TOKYO_SUNSET = {
-    .sky = { { 255, 206, 128 }, { 255, 160, 116 }, { 246, 112, 134 }, { 196, 84, 160 }, { 124, 70, 168 }, { 66, 58, 146 } },
-    .ground = { 150, 84, 142 }, .fog = { 250, 146, 128 }, .sun = { 255, 244, 190 },
-    .far_city = { 206, 100, 146 }, .mountain = { 158, 84, 156 }, .snow = { 255, 226, 214 },
-    .road_a = { 98, 88, 122 }, .road_b = { 92, 82, 116 }, .joint = { 66, 58, 90 }, .line = { 255, 250, 236 },
-    .wall = { 236, 208, 200 }, .wall_top = { 255, 238, 220 }, .stripe = { 236, 60, 72 }, .shadow = { 48, 40, 70 },
+static const Biome TOKYO_NIGHT = {
+    .sky_top = { 9, 11, 36 }, .ground = { 30, 28, 62 }, .park = { 36, 44, 70 }, .fog = { 66, 54, 104 },
+    .line = { 236, 232, 236 }, .wall_top = { 206, 202, 220 }, .shade = { 150, 154, 204 }, .lamp = { 255, 220, 176 },
+    .amb = { 0.70f, 0.74f, 0.96f }, .warm = { 0.42f, 0.26f, -0.06f },
 };
 
 /* ---- helpers --------------------------------------------------------------------------- */
@@ -59,14 +62,68 @@ static Node node[NODES];
 static float node0; /* distance from the player to node[0] */
 static RenderList *out;
 
-static void put(float x, float y, float z, Rgb c) {
-    out->dyn[out->n_dyn++] = (Vtx){ x, y, z, c.r, c.g, c.b, 255 };
+const int LAYER_AT[L_COUNT + 1] = { 0, 240, 600, 7000, 8300, 9500, 10900, MAX_DYN };
+const s16 VIEW_WHITE[2] = { (UV_WHITE_U0 + UV_WHITE_U1) / 2, (UV_WHITE_V0 + UV_WHITE_V1) / 2 };
+typedef struct { s16 u0, v0, u1, v1; } Uv;
+#define UV(name) ((Uv){ UV_##name })
+static Layer layer;
+
+static Vtx *room(int n) { /* space for n vertices in the current layer */
+    int at = LAYER_AT[layer] + out->n[layer];
+    if (at + n > LAYER_AT[layer + 1]) return NULL;
+    out->n[layer] += n;
+    return out->dyn + at;
+}
+static Vtx vtx(const float *p, Rgb c, int a, int u, int v) {
+    return (Vtx){ p[0], p[1], p[2], 0, 0, 0, 3, c.r, c.g, c.b, (u8)a, (s16)u, (s16)v };
 }
 static void tri(const float *a, const float *b, const float *c, Rgb k) {
-    if (out->n_dyn + 3 > MAX_DYN) return;
-    put(a[0], a[1], a[2], k); put(b[0], b[1], b[2], k); put(c[0], c[1], c[2], k);
+    Vtx *o = room(3);
+    if (!o) return;
+    o[0] = vtx(a, k, 255, VIEW_WHITE[0], VIEW_WHITE[1]);
+    o[1] = vtx(b, k, 255, VIEW_WHITE[0], VIEW_WHITE[1]);
+    o[2] = vtx(c, k, 255, VIEW_WHITE[0], VIEW_WHITE[1]);
 }
-static void quad(const float *a, const float *b, const float *c, const float *d, Rgb k) { tri(a, b, c, k); tri(a, c, d, k); }
+/* plain colour from edge ab (colour k) to edge dc (colour k2) */
+static void quad2(const float *a, const float *b, const float *c, const float *d, Rgb k, Rgb k2) {
+    Vtx *o = room(6);
+    if (!o) return;
+    int u = VIEW_WHITE[0], v = VIEW_WHITE[1];
+    o[0] = o[3] = vtx(a, k, 255, u, v); o[1] = vtx(b, k, 255, u, v);
+    o[2] = o[4] = vtx(c, k2, 255, u, v); o[5] = vtx(d, k2, 255, u, v);
+}
+static void quad(const float *a, const float *b, const float *c, const float *d, Rgb k) { quad2(a, b, c, d, k, k); }
+/* a piece of the picture: a bottom left, b bottom right, c top right, d top left; ka, kb: left and right colours */
+static void pic(const float *a, const float *b, const float *c, const float *d, Uv t, Rgb ka, Rgb kb, int alpha) {
+    Vtx *o = room(6);
+    if (!o) return;
+    o[0] = o[3] = vtx(a, ka, alpha, t.u0, t.v1); o[1] = vtx(b, kb, alpha, t.u1, t.v1);
+    o[2] = o[4] = vtx(c, kb, alpha, t.u1, t.v0); o[5] = vtx(d, ka, alpha, t.u0, t.v0);
+}
+/* flat picture facing the camera, turned by `rot` */
+static void sprite(const float *p, float rx, float ry, float rot, Uv t, Rgb c, int alpha) {
+    float co = cosf(rot), si = sinf(rot), q[4][3];
+    const float *R = out->view.m[0], *U = out->view.m[1];
+    static const s8 S[4][2] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } };
+    for (int k = 0; k < 4; k++) {
+        float x = (float)S[k][0] * rx, y = (float)S[k][1] * ry, X = x * co - y * si, Y = x * si + y * co;
+        for (int j = 0; j < 3; j++) q[k][j] = p[j] + R[j] * X + U[j] * Y;
+    }
+    pic(q[0], q[1], q[2], q[3], t, c, c, alpha);
+}
+static Rgb mix(Rgb a, Rgb b, float t) {
+    return (Rgb){ (u8)(a.r + (b.r - a.r) * t), (u8)(a.g + (b.g - a.g) * t), (u8)(a.b + (b.b - a.b) * t) };
+}
+static Rgb tint(Rgb a, Rgb b) { return (Rgb){ (u8)(a.r * b.r / 255), (u8)(a.g * b.g / 255), (u8)(a.b * b.b / 255) }; }
+
+#define LAMP_GAP 36.0f /* metres between street lamps */
+static float drive_dist;
+static const Biome *bio;
+static float lamp_at(float s) { /* 1 under a lamp, 0 between two */
+    float d = fmodf(drive_dist + s + 1000 * LAMP_GAP, LAMP_GAP);
+    if (d > LAMP_GAP / 2) d = LAMP_GAP - d;
+    return expf(-d * d / 62);
+}
 
 static Node sample(float s) {
     float f = (s - node0) / SEG_LEN;
@@ -81,37 +138,88 @@ static Node sample(float s) {
 static void at(const Node *n, float x, float y, float *p) {
     p[0] = n->x + cosf(n->h) * x; p[1] = n->y + y; p[2] = n->z - sinf(n->h) * x;
 }
+static Rgb glow_tint[NODES]; /* light of the street lamps along the road */
 static void strip(int i, float x0, float y0, float x1, float y1, Rgb c) {
     float a[3], b[3], d[3], e[3];
     at(&node[i], x0, y0, a); at(&node[i], x1, y1, b); at(&node[i + 1], x1, y1, d); at(&node[i + 1], x0, y0, e);
-    quad(a, b, d, e, c);
+    quad2(a, b, d, e, tint(c, glow_tint[i]), tint(c, glow_tint[i + 1]));
+}
+/* upright picture along one segment */
+static void panel_strip(int i, float x, float y0, float y1, Uv t) {
+    float a[3], b[3], c[3], d[3];
+    at(&node[i], x, y0, a); at(&node[i + 1], x, y0, b); at(&node[i + 1], x, y1, c); at(&node[i], x, y1, d);
+    pic(a, b, c, d, t, glow_tint[i], glow_tint[i + 1], 255);
 }
 
 typedef struct { float yaw, pitch, roll, sx, sy, sz; } Pose;
 static const Pose PLAIN = { 0, 0, 0, 1, 1, 1 };
-static void add(int mesh, float s, float x, float y, Pose p) {
-    if (out->n_item >= MAX_ITEM) return;
+static Item *place(int mesh, const Mat34 *m, float s, float radius) {
+    if (out->n_item >= MAX_ITEM) return NULL;
+    const float *R = out->view.m[0], *U = out->view.m[1], *F = out->view.m[2];
+    float x = m->m[0][3], y = m->m[1][3], z = m->m[2][3];
+    float depth = F[0] * x + F[1] * y + F[2] * z + F[3], side = R[0] * x + R[1] * y + R[2] * z + R[3];
+    if (depth < -radius || fabsf(side) > (depth > 0 ? depth : 0) * 0.92f + radius * 1.4f) return NULL; /* out of sight */
+    Item *it = &out->item[out->n_item++];
+    it->mesh = mesh;
+    it->m = *m;
+    for (int c = 0; c < 3; c++) {
+        float len = sqrtf(m->m[0][c] * m->m[0][c] + m->m[1][c] * m->m[1][c] + m->m[2][c] * m->m[2][c]);
+        it->nx[c] = (R[0] * m->m[0][c] + R[1] * m->m[1][c] + R[2] * m->m[2][c]) / len;
+        it->ny[c] = (U[0] * m->m[0][c] + U[1] * m->m[1][c] + U[2] * m->m[2][c]) / len;
+    }
+    float l = lamp_at(s);
+    for (int c = 0; c < 3; c++) it->light[c] = bio->amb[c] + bio->warm[c] * l;
+    it->outline = depth > 95 ? 0 : depth < 5 ? 0.022f : 0.0044f * depth; /* about one pixel on the console */
+    return it;
+}
+static Item *add(int mesh, float s, float x, float y, Pose p) {
     Node n = sample(s);
     float h = n.h + p.yaw, t = atanf(n.p) + p.pitch;
     float ch = cosf(h), sh = sinf(h), ct = cosf(t), st = sinf(t), cr = cosf(p.roll), sr = sinf(p.roll), o[3];
     at(&n, x, y, o);
     float F[3] = { sh * ct, st, ch * ct }, R0[3] = { ch, 0, -sh };
     float U0[3] = { F[1] * R0[2] - F[2] * R0[1], F[2] * R0[0] - F[0] * R0[2], F[0] * R0[1] - F[1] * R0[0] };
-    Item *it = &out->item[out->n_item++];
-    it->mesh = mesh;
+    Mat34 m;
     for (int k = 0; k < 3; k++) {
-        it->m.m[k][0] = (R0[k] * cr - U0[k] * sr) * p.sx;
-        it->m.m[k][1] = (U0[k] * cr + R0[k] * sr) * p.sy;
-        it->m.m[k][2] = F[k] * p.sz;
-        it->m.m[k][3] = o[k];
+        m.m[k][0] = (R0[k] * cr - U0[k] * sr) * p.sx;
+        m.m[k][1] = (U0[k] * cr + R0[k] * sr) * p.sy;
+        m.m[k][2] = F[k] * p.sz;
+        m.m[k][3] = o[k];
+    }
+    return place(mesh, &m, s, mesh == M_OVERPASS ? 45 : mesh == M_SIGN || mesh == M_SIGN2 ? 12 : 9);
+}
+static void on_model(const Mat34 *m, float x, float y, float z, float *p) {
+    for (int k = 0; k < 3; k++) p[k] = m->m[k][0] * x + m->m[k][1] * y + m->m[k][2] * z + m->m[k][3];
+}
+/* one of the player's wheels: follows the body, steers, turns */
+static void add_wheel(const Mat34 *car, float x, float y, float z, float steer, float turn) {
+    float h = steer + (x < 0 ? 3.1415927f : 0), t = x < 0 ? -turn : turn;
+    float ch = cosf(h), sh = sinf(h), ct = cosf(t), st = sinf(t);
+    float L[3][4] = { { ch, sh * st, sh * ct, x }, { 0, ct, -st, y }, { -sh, ch * st, ch * ct, z } };
+    Mat34 m;
+    for (int r = 0; r < 3; r++)
+        for (int c = 0; c < 4; c++)
+            m.m[r][c] = car->m[r][0] * L[0][c] + car->m[r][1] * L[1][c] + car->m[r][2] * L[2][c] + (c == 3 ? car->m[r][3] : 0);
+    place(M_WHEEL, &m, 0, 9);
+}
+/* a picture lying on the road from s0 to s1, following bends and slopes; v0 end is the far one */
+static void lay(float s0, float s1, float x0, float x1, float y, Uv t, Rgb c, int alpha, int parts) {
+    float p[4][3];
+    for (int k = 0; k < parts; k++) {
+        float f0 = (float)k / (float)parts, f1 = (float)(k + 1) / (float)parts;
+        Node a = sample(s0 + (s1 - s0) * f0), b = sample(s0 + (s1 - s0) * f1);
+        at(&a, x0, y, p[0]); at(&a, x1, y, p[1]); at(&b, x1, y, p[2]); at(&b, x0, y, p[3]);
+        Uv q = { t.u0, (s16)(t.v1 + (t.v0 - t.v1) * f1), t.u1, (s16)(t.v1 + (t.v0 - t.v1) * f0) };
+        pic(p[0], p[1], p[2], p[3], q, c, c, alpha);
     }
 }
 static void shadow(float s, float x, float y, float hw, float hl, Rgb c) {
-    Node a = sample(s - hl), b = sample(s + hl);
-    float p[4][3];
-    at(&a, x - hw, y, p[0]); at(&a, x + hw, y, p[1]); at(&b, x + hw, y, p[2]); at(&b, x - hw, y, p[3]);
-    quad(p[0], p[1], p[2], p[3], c);
+    Layer was = layer;
+    layer = L_SHADOW;
+    lay(s - hl - 0.2f, s + hl + 0.2f, x - hw - 0.25f, x + hw + 0.25f, y, UV(SHADOW), c, 215, 1);
+    layer = was;
 }
+static void glow(const float *p, float r, Rgb c, int alpha) { layer = L_GLOW; sprite(p, r, r, 0, UV(GLOW), c, alpha); }
 
 /* ---- text and panels ---------------------------------------------------------------------- */
 static const u8 FONT[59][5] = {
@@ -185,97 +293,119 @@ static void build_nodes(const Game *g) {
     }
 }
 
-static void sky_quad(float cx, float w0, float w1, float y0, float y1, float z, Rgb c) {
-    float a[3] = { cx - w0, y0, z }, b[3] = { cx + w0, y0, z }, d[3] = { cx + w1, y1, z }, e[3] = { cx - w1, y1, z };
-    quad(a, b, d, e, c);
-}
-static float wrap_angle(float a) {
-    a = fmodf(a, 6.2831853f);
-    return a > 3.1415927f ? a - 6.2831853f : a < -3.1415927f ? a + 6.2831853f : a;
+#define SKY_TURN 1.99f /* angle covered by the sky picture before it repeats */
+static void build_sky(const Game *g, const Biome *b) {
+    enum { CUTS = 10 };
+    float base = fmodf(g->heading * 0.25f, SKY_TURN) + SKY_TURN * 2; /* far things turn slowly, arcade style */
+    const float R = 900, Y0 = -26, Y1 = 459, TOP = 1500; /* the picture spans -1.6 to 27 degrees */
+    layer = L_SKY;
+    for (int k = 0; k < CUTS; k++) {
+        float a0 = -1.25f + 2.5f * (float)k / CUTS, a1 = -1.25f + 2.5f * (float)(k + 1) / CUTS;
+        float p[6][3] = { { sinf(a0) * R, Y0, cosf(a0) * R }, { sinf(a1) * R, Y0, cosf(a1) * R }, { sinf(a1) * R, Y1, cosf(a1) * R },
+                          { sinf(a0) * R, Y1, cosf(a0) * R }, { sinf(a1) * R, TOP, cosf(a1) * R }, { sinf(a0) * R, TOP, cosf(a0) * R } };
+        static const Rgb W = { 255, 255, 255 };
+        int u0 = (int)((a0 + base) / SKY_TURN * 2048), u1 = (int)((a1 + base) / SKY_TURN * 2048);
+        pic(p[0], p[1], p[2], p[3], (Uv){ (s16)u0, 6, (s16)u1, 2042 }, W, W, 255);
+        pic(p[3], p[2], p[4], p[5], (Uv){ 40, 6, 40, 6 }, W, W, 255); /* plain top colour */
+        float q[2][3] = { { p[0][0], -700, p[0][2] }, { p[1][0], -700, p[1][2] } };
+        pic(q[0], q[1], p[1], p[0], (Uv){ 40, 2040, 40, 2040 }, b->fog, b->fog, 255);
+    }
 }
 
-static void build_sky(const Game *g, const Biome *b) {
-    static const float H[7] = { 0, 44, 100, 175, 280, 420, 1100 };
-    sky_quad(0, 2600, 2600, -900, 0, 1100, b->ground);
-    for (int k = 0; k < 6; k++) sky_quad(0, 2600, 2600, H[k], H[k + 1], 1100, b->sky[k]);
-    float a = wrap_angle(0.28f - g->heading * 0.25f); /* far things turn slowly, arcade style */
-    if (fabsf(a) < 1.2f) {
-        float cx = tanf(a) * 1080, r = 120, cy = 96;
-        for (int k = 0; k < 12; k++) { /* banded retro sun */
-            float y0 = -r + 2 * r * (float)k / 12, y1 = y0 + 2 * r / 12;
-            if (k < 6) y1 -= (float)(6 - k) * 1.7f;
-            sky_quad(cx, sqrtf(fmaxf(r * r - y0 * y0, 0)), sqrtf(fmaxf(r * r - y1 * y1, 0)), cy + y0, cy + y1, 1080, b->sun);
-        }
-    }
-    a = wrap_angle(-0.38f - g->heading * 0.25f);
-    if (fabsf(a) < 1.2f) { /* Mount Fuji with its jagged snow cap */
-        float cx = tanf(a) * 1060;
-        sky_quad(cx, 420, 210, -20, 90, 1060, b->mountain);
-        sky_quad(cx, 210, 46, 90, 205, 1060, b->mountain);
-        sky_quad(cx, 98, 46, 168, 205, 1058, b->snow);
-        for (int k = -2; k <= 2; k++) {
-            float p[3] = { cx + (float)k * 39 - 20, 168.5f, 1058 }, q[3] = { p[0] + 40, 168.5f, 1058 };
-            float t[3] = { p[0] + 20 + (float)k * 4, 168.0f - (float)(20 + (k & 1) * 16), 1058 };
-            tri(p, q, t, b->snow);
-        }
-    }
-    for (int k = 0; k < 40; k++) { /* distant skyline */
-        u32 q = hash_u32((u32)k + 77);
-        a = wrap_angle((float)k * 0.157f - g->heading * 0.4f);
-        if (fabsf(a) > 1.1f) continue;
-        float cx = tanf(a) * 1000, w = 22 + (float)(q % 38), h = 16 + (float)((q >> 8) % 62);
-        sky_quad(cx, w, w, -40, h, 1000, b->far_city);
-    }
-}
+static bool is_park(int id) { return (hash_u32((u32)(id / 22)) & 3) == 0; } /* stretches lined with cherry trees */
 
 static void build_road(const Game *g, const Biome *b) {
+    static const Rgb W = { 255, 255, 255 }, SODIUM = { 255, 178, 92 };
     int base = (int)floorf(g->dist / SEG_LEN) - BACK;
+    for (int i = 0; i < NODES; i++) glow_tint[i] = mix(b->shade, b->lamp, lamp_at(node0 + (float)i * SEG_LEN));
     for (int i = NODES - 2; i >= 0; i--) {
         int id = base + i;
-        float curve = road_seg(&g->road, id)->curve;
-        bool near = i < 26;
-        strip(i, -7.2f, 0, 7.2f, 0, (id >> 1) & 1 ? b->road_a : b->road_b);
-        if (!(id & 3) && near) { /* expansion joint: gives a sense of speed */
-            Node m = node[i], n = sample(node0 + (float)i * SEG_LEN + 0.35f);
-            float p[4][3];
-            at(&m, -7.2f, 0.01f, p[0]); at(&m, 7.2f, 0.01f, p[1]); at(&n, 7.2f, 0.01f, p[2]); at(&n, -7.2f, 0.01f, p[3]);
-            quad(p[0], p[1], p[2], p[3], b->joint);
+        float curve = road_seg(&g->road, id)->curve, s = node0 + (float)i * SEG_LEN;
+        bool near = i < 26, park = is_park(id);
+        float p[4][3];
+        layer = L_ROAD; /* the picture covers four segments */
+        at(&node[i], -7.2f, 0, p[0]); at(&node[i], 7.2f, 0, p[1]); at(&node[i + 1], 7.2f, 0, p[2]); at(&node[i + 1], -7.2f, 0, p[3]);
+        Vtx *o = room(6);
+        if (o) {
+            int v1 = (4 - (id & 3)) * 512, v0 = v1 - 512;
+            Rgb k0 = glow_tint[i], k1 = glow_tint[i + 1];
+            o[0] = o[3] = vtx(p[0], k0, 255, 0, v1); o[1] = vtx(p[1], k0, 255, 2048, v1);
+            o[2] = o[4] = vtx(p[2], k1, 255, 2048, v0); o[5] = vtx(p[3], k1, 255, 0, v0);
         }
-        for (int s = -1; s <= 1; s += 2) {
-            float f = (float)s;
+        layer = L_WORLD;
+        for (int side = -1; side <= 1; side += 2) {
+            float f = (float)side;
             strip(i, f * 5.5f, 0.02f, f * 5.68f, 0.02f, b->line);
             if (!(id & 1)) strip(i, f * 1.8f - 0.08f, 0.02f, f * 1.8f + 0.08f, 0.02f, b->line);
-            strip(i, f * 7.2f, 0, f * 7.2f, 0.95f, b->wall);
-            strip(i, f * 7.2f, 0.95f, f * 7.6f, 0.95f, b->wall_top);
-            /* outside of a bend: red and white chevron blocks */
-            bool bend = fabsf(curve) > 0.0012f && curve * f < 0;
-            if (!bend || (id & 1)) strip(i, f * 7.17f, bend ? 0.12f : 0.52f, f * 7.17f, bend ? 0.83f : 0.70f, b->stripe);
-            if (near) {
-                strip(i, f * 7.16f, 0, f * 7.16f, 0.06f, INK);
-                strip(i, f * 7.16f, 0.90f, f * 7.16f, 0.97f, INK);
-            }
+            bool bend = fabsf(curve) > 0.0012f && curve * f < 0; /* outside of a bend: arrows */
+            panel_strip(i, f * 7.2f, 0, 0.98f, bend && !(id & 1) ? UV(WALL_BEND) : UV(WALL));
+            strip(i, f * 7.2f, 0.98f, f * 7.6f, 0.98f, b->wall_top);
+            if (near) strip(i, f * 7.18f, 0.93f, f * 7.18f, 1.0f, INK);
         }
+        if (!park && (hash_u32((u32)(id / 16) + 99) & 1)) panel_strip(i, -7.45f, 0.98f, 2.5f, UV(FENCE));
+        /* the other carriageway, on the right because Japan drives on the left */
+        strip(i, 7.6f, 0.0f, 15.8f, 0.0f, (Rgb){ 56, 56, 86 });
+        strip(i, 11.55f, 0.02f, 11.7f, 0.02f, (id & 1) ? (Rgb){ 56, 56, 86 } : b->line);
+        panel_strip(i, 15.8f, 0, 0.98f, UV(WALL));
+        strip(i, 15.8f, 0.98f, 16.2f, 0.98f, b->wall_top);
+        float gy = park ? -0.7f : -7;
+        strip(i, -7.6f, gy, -90, gy, park ? b->park : b->ground);
+        strip(i, 16.2f, gy, 100, gy, park ? b->park : b->ground);
+
+        if (s < -10) continue;
         /* roadside */
-        float s = node0 + (float)i * SEG_LEN;
-        if (s < -8) continue;
         u32 q = hash_u32((u32)id * 2654435761u);
         Pose flip = PLAIN;
         flip.yaw = 3.1415927f;
-        if (!(id % 6)) { add(M_LAMP, s, 7.4f, 0.9f, PLAIN); add(M_LAMP, s, -7.4f, 0.9f, flip); }
-        if (id % 47 == 20) { Pose tall = PLAIN; tall.sy = 2.07f; add(M_SIGN, s, 0, 0, tall); } /* keeps the road visible from a roof */
-        bool park = (hash_u32((u32)(id / 22)) & 3) == 0; /* stretches lined with cherry trees */
+        if (!(id % 6)) {
+            add(M_LAMP, s, 7.4f, 0.9f, PLAIN); add(M_LAMP, s, -7.4f, 0.9f, flip);
+            for (int side = -1; side <= 1; side += 2) {
+                float e[3], x = (float)side * 5.2f, fade = s < 150 ? 1 : (236 - s) / 86;
+                at(&node[i], x, 8.1f, e);
+                if (fade <= 0) continue;
+                if (s > 1) glow(e, 1.5f, SODIUM, (int)(210 * fade));
+                layer = L_BEAM;
+                if (s < 110) lay(s - 8, s + 8, x - 3.4f, x + 3.4f, 0.03f, UV(POOL), SODIUM, (int)(64 * (s < 60 ? 1 : (110 - s) / 50)), 2);
+            }
+        }
+        if (id % 47 == 20) add(id % 94 == 20 ? M_SIGN : M_SIGN2, s, 0, 0, PLAIN);
+        if (id % 83 == 60) add(M_OVERPASS, s, 0, 0, PLAIN);
         for (int side = -1; side <= 1; side += 2) {
             u32 k = side < 0 ? q : q >> 12;
+            float off = side > 0 ? 9.0f : 0;
             if (park) {
-                if ((id + (side > 0)) & 1) add(M_SAKURA, s, (float)side * (10.8f + (float)(k & 3)), -0.6f, PLAIN);
-            } else if ((id + (side > 0 ? 2 : 0)) % 4 == 0) {
-                add(M_TOWER_A + (int)(k % 3), s, (float)side * (17.5f + (float)(k >> 3 & 7) * 1.4f), -1, PLAIN);
+                Pose t = PLAIN;
+                t.yaw = (float)(k & 15) * 0.4f; t.sx = t.sy = t.sz = 0.9f + 0.05f * (float)(k >> 4 & 7);
+                if ((id + (side > 0)) & 1) add(M_SAKURA, s, (float)side * (10.6f + off + (float)(k & 3)), -0.6f, t);
+            } else if ((id + (side > 0 ? 2 : 0)) % 3 == 0) {
+                add(M_TOWER_A + (int)(k % 6), s, (float)side * (17.0f + off + (float)(k >> 3 & 7) * 1.3f), 0, PLAIN);
             }
         }
     }
+    /* oncoming cars; their place depends only on the distance driven, so a pause freezes them */
+    static const Rgb BEAM = { 255, 240, 206 };
+    for (int k = 0; k < 6; k++) {
+        float gap = 42, s = fmodf((float)k * gap + 6 * gap * 4000 + (float)(k * k % 5) * 6 - g->dist * 1.55f, 6 * gap) - 14;
+        if (s > 215) continue;
+        Pose p = PLAIN;
+        p.yaw = 3.1415927f;
+        float x = k & 1 ? 9.7f : 13.7f, e[3];
+        int mesh = k == 3 ? M_TRUCK1 : M_SEDAN0 + k % 3;
+        float hl = k == 3 ? 6.1f : 2.1f;
+        add(mesh, s, x, 0, p);
+        shadow(s, x, 0.03f, k == 3 ? 1.3f : 0.9f, hl, (Rgb){ 12, 10, 28 });
+        Node n = sample(s - hl);
+        for (int d = -1; d <= 1; d += 2) {
+            at(&n, x + (float)d * (k == 3 ? 0.85f : 0.55f), k == 3 ? 0.8f : 0.52f, e);
+            if (s > hl) glow(e, 0.75f + s * 0.006f, BEAM, s < 150 ? 230 : (int)(230 * (215 - s) / 65));
+        }
+    }
+    (void)W;
 }
 
 static void build_actors(const Game *g, const Biome *b) {
+    static const Rgb SHADE = { 12, 10, 28 }, TAIL = { 255, 44, 40 }, HEAD = { 255, 236, 190 }, W = { 255, 255, 255 };
+    (void)b;
     for (int i = 0; i < MAX_OB; i++) {
         const Obstacle *o = &g->ob[i];
         float s = o->s - g->t;
@@ -285,7 +415,16 @@ static void build_actors(const Game *g, const Biome *b) {
         p.sy = 1 + 0.015f * sinf(g->state_time * 17 + (float)i * 2);
         int base = o->type == OB_SEDAN ? M_SEDAN0 : o->type == OB_TRUCK ? M_TRUCK0 : M_PICKUP0;
         add(o->type == OB_RAMP ? M_RAMP : base + o->color % 3, s, o->x, 0, p);
-        if (s < 150) shadow(s, o->x, 0.035f, o->type == OB_SEDAN ? 0.95f : 1.35f, hl + 0.15f, b->shadow);
+        if (s < 150) shadow(s, o->x, 0.035f, o->type == OB_SEDAN ? 0.95f : 1.35f, hl + 0.15f, SHADE);
+        if (s - hl < 1) continue;
+        /* tail lamps: the way to read the traffic at night */
+        float x = o->type == OB_SEDAN ? 0.55f : o->type == OB_PICKUP ? 1.03f : o->type == OB_TRUCK ? 0.98f : 1.12f;
+        float y = o->type == OB_SEDAN ? 0.60f : o->type == OB_PICKUP ? 1.42f : o->type == OB_TRUCK ? 0.66f : 0.41f;
+        float r = (o->type == OB_SEDAN ? 0.50f : 0.62f) + s * 0.006f, e[3];
+        int alpha = s < 160 ? 150 : (int)(150 * (226 - s) / 66);
+        Node n = sample(s - hl - 0.12f);
+        for (int d = -1; d <= 1; d += 2) { at(&n, o->x + (float)d * x, y, e); glow(e, r, TAIL, alpha); }
+        if (s < 70) { layer = L_BEAM; lay(s - hl - 3.6f, s - hl + 0.4f, o->x - 1.3f, o->x + 1.3f, 0.04f, UV(POOL), TAIL, 46, 1); }
     }
     for (int i = 0; i < MAX_COIN; i++) {
         const Coin *c = &g->coin[i];
@@ -295,38 +434,100 @@ static void build_actors(const Game *g, const Biome *b) {
         p.yaw = g->state_time * 4 + c->s * 0.35f;
         if (c->value > 1) p.sx = p.sy = p.sz = 1.3f;
         add(M_COIN, s, c->x, c->y, p);
+        float w = sinf(g->state_time * 5 + c->s * 0.9f); /* a glint runs along the line */
+        if (s < 70 && w > 0.75f) {
+            Node n = sample(s - 0.2f);
+            float e[3], r = (w - 0.75f) * 2.6f;
+            at(&n, c->x + 0.18f, c->y + 0.2f, e);
+            layer = L_GLOW;
+            sprite(e, r, r, g->state_time, UV(STAR), (Rgb){ 255, 246, 200 }, 255);
+        }
     }
     /* the player */
     float f = g->flat < -0.35f ? -0.35f : g->flat > 1.15f ? 1.15f : g->flat;
     Pose p = { g->yaw + g->spin, g->pitch, g->roll + g->spin * 0.6f, 1 + 0.30f * f, 1 - 0.62f * f, 1 + 0.12f * f };
     bool blink = g->invuln > 0 && g->state == ST_PLAY && ((int)(g->invuln * 20) & 1);
-    shadow(0, g->x, g->support + 0.045f, 0.95f * p.sx, 2.2f, b->shadow);
-    if (!blink) add(M_HORIZON, 0, g->x, g->y, p);
+    shadow(0, g->x, g->support + 0.045f, 0.95f * p.sx, 2.2f, SHADE);
+    layer = L_BEAM; /* headlights on the road */
+    if (g->state != ST_DEAD) lay(2.0f, 26, g->x - 3.6f + g->yaw * 5, g->x + 3.6f + g->yaw * 5, g->support + 0.05f, UV(BEAM), HEAD, 88, 5);
+    Item *car = blink ? NULL : add(M_HORIZON, 0, g->x, g->y, p);
+    if (car) {
+        Mat34 m = car->m; /* adding wheels never moves the list, but keep it simple */
+        float turn = fmodf(g->dist / 0.31f, 6.2831853f), steer = g->state == ST_DEAD ? 0 : g->yaw * 0.9f;
+        for (int k = 0; k < 4; k++) add_wheel(&m, k & 1 ? 0.76f : -0.76f, 0.31f, k & 2 ? 1.32f : -1.30f, k & 2 ? steer : 0, turn);
+        float fast = (g->speed * g->speed_mul - 26) / 40;
+        fast = fast < 0 ? 0 : fast > 1 ? 1 : fast;
+        for (int k = 0; k < 4; k++) {
+            static const float LX[4] = { -0.58f, -0.34f, 0.34f, 0.58f };
+            float e[3], q[4][3], back = 1.0f + 2.6f * fast, sway = -g->vx * 0.05f;
+            on_model(&m, LX[k], 0.67f, -2.30f, e);
+            glow(e, 0.36f, TAIL, 170);
+            if (k == 1 || k == 2 || g->state == ST_DEAD) continue;
+            layer = L_GLOW; /* light trails */
+            on_model(&m, LX[k] - 0.10f, 0.67f, -2.22f, q[0]); on_model(&m, LX[k] + 0.10f, 0.67f, -2.22f, q[1]);
+            on_model(&m, LX[k] + 0.05f + sway, 0.62f, -2.22f - back, q[2]); on_model(&m, LX[k] - 0.05f + sway, 0.62f, -2.22f - back, q[3]);
+            Uv t = UV(STREAK), up = { t.u0, t.v1, t.u1, t.v0 };
+            pic(q[0], q[1], q[2], q[3], up, TAIL, TAIL, (int)(60 + 150 * fast));
+        }
+    }
     if (g->police_near > 0.01f) {
         float s = -20 + 14.4f * g->police_near;
         float x = g->x * 0.8f + sinf(g->state_time * 2.3f) * 0.5f;
         Pose q = PLAIN;
         q.yaw = cosf(g->state_time * 2.3f) * 0.05f + g->yaw * 0.5f;
-        shadow(s, x, 0.04f, 0.95f, 2.2f, b->shadow);
+        shadow(s, x, 0.04f, 0.95f, 2.2f, SHADE);
         add(M_POLICE, s, x, 0, q);
-        float side = ((int)(g->state_time * 9) & 1) ? 0.28f : -0.28f; /* flashing roof light */
-        Node m = sample(s - 0.45f);
+        bool left = (int)(g->state_time * 9) & 1; /* turning red lamps, as on Japanese patrol cars */
+        Node m = sample(s - 0.55f);
         float c[3];
-        at(&m, x + side, 1.50f, c);
-        for (int k = 0; k < 4; k++) {
-            float a0 = (float)k * 0.785f + g->state_time * 3, u = cosf(a0), w = sinf(a0);
-            float e0[3] = { c[0] + u * 0.55f, c[1] + w * 0.55f, c[2] }, e1[3] = { c[0] - u * 0.55f, c[1] - w * 0.55f, c[2] };
-            float e2[3] = { c[0] - w * 0.10f, c[1] + u * 0.10f, c[2] }, e3[3] = { c[0] + w * 0.10f, c[1] - u * 0.10f, c[2] };
-            quad(e0, e2, e1, e3, RED);
-        }
+        at(&m, x + (left ? -0.28f : 0.28f), 1.48f, c);
+        glow(c, 1.15f, (Rgb){ 255, 40, 36 }, 255); glow(c, 0.42f, (Rgb){ 255, 200, 180 }, 255);
+        layer = L_BEAM;
+        lay(s - 4, s + 9, x + (left ? -5 : -1), x + (left ? 1 : 5), 0.05f, UV(POOL), (Rgb){ 255, 40, 36 }, 90, 2);
     }
+    layer = L_GLOW;
     for (int i = 0; i < MAX_SPARK; i++) {
         const Spark *k = &g->spark[i];
         if (k->life <= 0) continue;
-        float r = 0.05f + k->life * 0.14f;
-        float a[3] = { k->x - r, k->y, k->z }, c[3] = { k->x + r, k->y, k->z };
-        float d[3] = { k->x, k->y + r * 1.6f, k->z }, e[3] = { k->x, k->y - r * 1.6f, k->z };
-        quad(a, d, c, e, k->c);
+        float r = 0.06f + k->life * 0.22f, e[3] = { k->x, k->y, k->z };
+        sprite(e, r * 0.8f, r * 1.5f, k->life * 9, UV(STAR), k->c, 255);
+        sprite(e, r * 0.4f, r * 0.7f, k->life * 9, UV(STAR), W, 255);
+    }
+}
+
+/* smoke, petals, speed: worked out from the clock, nothing to remember between frames */
+static void build_effects(const Game *g) {
+    float drift = fabsf(g->yaw) * 3.2f - 0.35f;
+    bool ground = g->grounded && g->state != ST_TITLE;
+    if (g->state == ST_DEAD) drift = g->state_time < 1.2f ? 1 : 0;
+    drift = drift < 0 || !ground ? 0 : drift > 1 ? 1 : drift;
+    layer = L_SMOKE;
+    if (drift > 0) for (int k = 0; k < 8; k++) { /* brushed tyre smoke */
+        float t = fmodf(g->state_time * 2.2f + (float)k * 0.125f, 1), r = (0.16f + 0.62f * t) * (0.5f + 0.5f * drift);
+        float side = k & 1 ? 0.72f : -0.72f;
+        Node n = sample(-1.6f - 3.2f * t);
+        float e[3];
+        at(&n, g->x + side * (1 + 0.6f * t) - g->yaw * 2, g->y + 0.18f + r * 0.7f, e);
+        sprite(e, k & 2 ? r : -r, r * 0.86f, (float)k * 0.7f, UV(PUFF), (Rgb){ 214, 214, 240 }, (int)(230 * drift * (1 - t * t)));
+    }
+    int here = (int)floorf(g->dist / SEG_LEN);
+    if (is_park(here + 3)) for (int k = 0; k < 18; k++) {
+        u32 q = hash_u32((u32)k + 500);
+        float s = fmodf((float)(q % 400) * 0.1f + 40 * 4000 - g->dist, 40) - 4, a = g->state_time * (1.5f + (float)(k & 3) * 0.5f) + (float)k;
+        Node n = sample(s);
+        float e[3];
+        at(&n, (float)(q >> 9 & 127) * 0.12f - 7.6f + sinf(a) * 0.5f, 0.6f + (float)(q >> 17 & 63) * 0.09f + cosf(a * 0.7f) * 0.3f, e);
+        sprite(e, 0.10f, 0.10f * (0.4f + 0.6f * fabsf(cosf(a))), a, UV(PETAL), (Rgb){ 255, 236, 244 }, 255);
+    }
+    float fast = (g->speed * g->speed_mul - 40) / 26;
+    if (fast > 0 && g->state == ST_PLAY) for (int k = 0; k < 12; k++) { /* thin lines at the edges of the view */
+        u32 q = hash_u32((u32)k + 900);
+        float s = fmodf((float)(q % 600) * 0.1f + 60 * 6000 - g->dist * 1.4f, 60) - 6, len = 3 + 6 * fast;
+        float x = (k & 1 ? 1.0f : -1.0f) * (6.2f + (float)(q >> 8 & 15) * 0.12f), y = 1.4f + (float)(q >> 13 & 31) * 0.16f, p[4][3];
+        Node a = sample(s), b = sample(s + len);
+        at(&a, x, y, p[0]); at(&a, x, y + 0.05f, p[1]); at(&b, x, y + 0.05f, p[2]); at(&b, x, y, p[3]);
+        layer = L_GLOW;
+        pic(p[0], p[1], p[2], p[3], UV(STREAK), (Rgb){ 200, 214, 255 }, (Rgb){ 200, 214, 255 }, (int)(110 * (fast > 1 ? 1 : fast)));
     }
 }
 
@@ -426,16 +627,18 @@ static void build_bottom(const Game *g, const char *label) {
 }
 
 void view_build(const Game *g, RenderList *rl, const char *start_label) {
-    const Biome *b = &TOKYO_SUNSET;
+    const Biome *b = bio = &TOKYO_NIGHT;
     out = rl;
-    rl->n_dyn = rl->n_sky = rl->n_item = rl->n_top = rl->n_bottom = 0;
-    rl->fog = b->fog; rl->fog_near = 70; rl->fog_far = 236;
+    memset(rl->n, 0, sizeof rl->n);
+    rl->n_item = rl->n_top = rl->n_bottom = 0;
+    rl->fog = b->fog; rl->fog_near = 45; rl->fog_far = 236;
+    drive_dist = g->dist;
     build_nodes(g);
     build_camera(g);
     build_sky(g, b);
-    rl->n_sky = rl->n_dyn;
     build_road(g, b);
     build_actors(g, b);
+    build_effects(g);
     build_top(g, start_label);
     build_bottom(g, start_label);
 }

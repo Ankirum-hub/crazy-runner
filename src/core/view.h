@@ -6,20 +6,39 @@
 #include "../gen/meshes.h"
 
 typedef enum {
-    M_HORIZON, M_POLICE, M_SEDAN0, M_SEDAN1, M_SEDAN2, M_TRUCK0, M_TRUCK1, M_TRUCK2, M_RAMP,
-    M_PICKUP0, M_PICKUP1, M_PICKUP2, M_COIN, M_TOWER_A, M_TOWER_B, M_TOWER_C, M_LAMP, M_SIGN,
-    M_SAKURA, M_COUNT
+    M_HORIZON, M_WHEEL, M_POLICE, M_SEDAN0, M_SEDAN1, M_SEDAN2, M_TRUCK0, M_TRUCK1, M_TRUCK2, M_RAMP,
+    M_PICKUP0, M_PICKUP1, M_PICKUP2, M_COIN, M_TOWER_A, M_TOWER_B, M_TOWER_C, M_TOWER_D, M_TOWER_E, M_TOWER_F,
+    M_LAMP, M_SIGN, M_SIGN2, M_OVERPASS, M_SAKURA, M_COUNT
 } MeshId;
 
 const Mesh *view_mesh(int id);
 void view_mesh_vertices(int id, Vtx *out); /* copy with the instance's paint applied */
 
-typedef struct { int mesh; Mat34 m; } Item;
+typedef struct {
+    int mesh;
+    Mat34 m;
+    float nx[3], ny[3];       /* model normal to screen right and up, for the shading picture */
+    float light[3];           /* colour of the light where it stands */
+    float outline;            /* line thickness in metres, 0 = none */
+} Item;
+
+/* Loose triangles, in drawing order. Items come between L_BEAM and L_SMOKE. */
+typedef enum {
+    L_SKY,                    /* sky picture, no fog */
+    L_ROAD,                   /* road picture, fog */
+    L_WORLD,                  /* atlas with cut-outs, fog */
+    L_SHADOW,                 /* atlas, see-through */
+    L_BEAM,                   /* atlas, added light on the ground */
+    L_SMOKE,                  /* atlas, see-through */
+    L_GLOW,                   /* atlas, added light */
+    L_COUNT
+} Layer;
+typedef enum { TEX_ATLAS, TEX_SKY, TEX_ROAD, TEX_MATCAP, TEX_COUNT } TexId;
 typedef struct { s16 x, y, w, h; u8 r, g, b, a; } Rect;
 
 #define MAX_ITEM 320
 #define MAX_RECT 2600
-#define MAX_DYN 6000
+#define MAX_DYN 13500
 #define NEAR_Z 0.6f
 #define FAR_Z 1200.0f
 #define FOV_Y 0.96f       /* radians */
@@ -33,13 +52,15 @@ typedef struct {
     Rgb fog;
     float fog_near, fog_far;
     Vtx *dyn;                 /* MAX_DYN vertices, supplied by the platform; triangles, no culling */
-    int n_sky, n_dyn;         /* [0, n_sky) without fog, [n_sky, n_dyn) with fog */
+    int n[L_COUNT];           /* vertices used in each layer, from LAYER_AT[layer] */
     Item item[MAX_ITEM];
     int n_item;
     Rect top[MAX_RECT], bottom[MAX_RECT];
     int n_top, n_bottom;
 } RenderList;
 
+extern const int LAYER_AT[L_COUNT + 1];
+extern const s16 VIEW_WHITE[2]; /* a plain white spot of the atlas */
 extern char view_debug[64]; /* shown on the bottom screen when not empty */
 
 /* start_label: what to press, e.g. "START" on 3DS, "ENTER" on Windows */

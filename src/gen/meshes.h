@@ -5,17 +5,27 @@
 
 typedef enum {
     SRC_HORIZON,
+    SRC_WHEEL,
     SRC_POLICE,
     SRC_SEDAN,
-    SRC_TRUCK,
+    SRC_TAXI,
+    SRC_HATCH,
+    SRC_TRUCK_A,
+    SRC_TRUCK_B,
+    SRC_TRUCK_C,
     SRC_RAMP,
     SRC_PICKUP,
     SRC_COIN,
     SRC_TOWER_A,
     SRC_TOWER_B,
     SRC_TOWER_C,
+    SRC_TOWER_D,
+    SRC_TOWER_E,
+    SRC_TOWER_F,
     SRC_LAMP,
     SRC_SIGN,
+    SRC_SIGN2,
+    SRC_OVERPASS,
     SRC_SAKURA,
     SRC_COUNT
 } SrcMesh;
