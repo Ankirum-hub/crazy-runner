@@ -29,6 +29,9 @@ static const struct { u8 src; Rgb paint; } INST[M_FAR] = {
     [M_TOWER_F] = { SRC_TOWER_F, { 0, 0, 0 } },      [M_LAMP] = { SRC_LAMP, { 0, 0, 0 } },
     [M_SIGN] = { SRC_SIGN, { 0, 0, 0 } },            [M_SIGN2] = { SRC_SIGN2, { 0, 0, 0 } },
     [M_OVERPASS] = { SRC_OVERPASS, { 0, 0, 0 } },    [M_SAKURA] = { SRC_SAKURA, { 0, 0, 0 } },
+    [M_GIRL] = { SRC_GIRL, { 0, 0, 0 } },            [M_GIRL_HEAD] = { SRC_GIRL_HEAD, { 0, 0, 0 } },
+    [M_GIRL_ARM] = { SRC_GIRL_ARM, { 0, 0, 0 } },    [M_GIRL_LIDS] = { SRC_GIRL_LIDS, { 0, 0, 0 } },
+    [M_GIRL_SEAT] = { SRC_GIRL_SEAT, { 0, 0, 0 } },  [M_GIRL_SEAT_HEAD] = { SRC_GIRL_SEAT_HEAD, { 0, 0, 0 } },
 };
 /* The model of each car of cars.h. Lengths in metres. */
 typedef struct {
@@ -52,7 +55,7 @@ static const CarLook CAR_LOOK[CAR_COUNT] = { /* measured on the models of tools/
     [CAR_BITE] = { .src = SRC_CAR_BITE, .wheel = SRC_WHEEL_BITE, .art = SRC_CAR_BITE_ART, .wx = 0.685f, .wy = 0.275f, .zf = 1.13f, .zr = -1.14f, .ws = 1,
                    .lx = { 0.41f, 0.52f }, .ly = 0.665f, .lz = -1.83f, .hw = 0.85f, .hl = 1.72f, .rear = -1.80f, .top = 1.20f, .mz = -0.28f },
     [CAR_MATATA] = { .src = SRC_CAR_MATATA, .wheel = SRC_WHEEL_MATATA, .art = SRC_CAR_MATATA_ART, .wx = 0.765f, .wy = 0.30f, .zf = 1.15f, .zr = -1.13f, .ws = 1,
-                     .lx = { 0.40f, 0.55f }, .ly = 0.635f, .lz = -2.06f, .hw = 0.93f, .hl = 1.95f, .rear = -2.04f, .top = 1.335f, .mz = -0.88f, .seat = { 0.34f, 0.42f, -0.35f } },
+                     .lx = { 0.40f, 0.55f }, .ly = 0.635f, .lz = -2.06f, .hw = 0.93f, .hl = 1.95f, .rear = -2.04f, .top = 1.335f, .mz = -0.88f, .seat = { 0.34f, 0.54f, -0.35f } },
     [CAR_HORIZON32] = { .src = SRC_CAR_H32, .wheel = SRC_WHEEL_H32, .art = SRC_CAR_H32_ART, .wx = 0.80f, .wy = 0.325f, .zf = 1.31f, .zr = -1.30f, .ws = 1,
                         .lx = { 0.41f, 0.63f }, .ly = 0.745f, .lz = -2.30f, .hw = 0.98f, .hl = 2.2f, .rear = -2.38f, .top = 1.33f, .mz = -0.38f },
     [CAR_HORIZON33] = { .src = SRC_CAR_H33, .wheel = SRC_WHEEL_H33, .art = SRC_CAR_H33_ART, .wx = 0.815f, .wy = 0.335f, .zf = 1.36f, .zr = -1.36f, .ws = 1,
@@ -650,6 +653,38 @@ static void draw_gear(const Game *g, const Mat34 *m) {
     if (g->boost > 1.05f)
         for (int s = -1; s <= 1; s += 2) flame(m, (float)s * 0.52f, 0.28f, look->rear + 0.07f, 0.24f, 2.6f * flick * (g->boost - 1) / (TURBO_SPEED - 1), (Rgb){ 255, 110, 20 }, YELLOW);
 }
+/* ---- Hinata, the driver ----------------------------------------------------------------------------- */
+#define GIRL_INK 0.45f /* her outline is finer than that of the cars: she is small and her face must stay clear */
+/* a part of her hung at (x, y, z) of its parent, turned by yaw, pitch and roll */
+static void add_limb(int mesh, const Mat34 *m, float s, float x, float y, float z, float yaw, float pitch, float roll) {
+    Mat34 h = hinge(m, x, y, z, yaw, pitch), r = h;
+    float c = cosf(roll), n = sinf(roll);
+    for (int k = 0; k < 3; k++) { r.m[k][0] = h.m[k][0] * c + h.m[k][1] * n; r.m[k][1] = h.m[k][1] * c - h.m[k][0] * n; }
+    Item *it = place(mesh, &r, s, 2);
+    if (it) it->outline *= GIRL_INK;
+}
+/* standing, feet at (s, x, y); yaw 0 = her back to the camera, pi = facing it; t: a running clock. For menus only. */
+static void add_girl(float s, float x, float y, float yaw, float t) {
+    float breath = sinf(t * 2.1f), turn = 0.10f * sinf(t * 0.7f), tilt = 0.05f * sinf(t * 1.1f), w = fmodf(t, 7);
+    Pose p = PLAIN;
+    p.yaw = yaw; p.sy = 1 + 0.004f * breath;
+    Item *it = add(M_GIRL, s, x, y, p);
+    if (!it) return;
+    it->outline *= GIRL_INK;
+    Mat34 m = it->m;
+    float wave = w < 2.4f ? sinf(w / 2.4f * 3.1415927f) * sinf(w * 9) * 0.16f : 0;
+    add_limb(M_GIRL_HEAD, &m, s, 0, 1.36f, 0, turn, 0, tilt);
+    if (fmodf(t, 3.7f) > 3.58f) add_limb(M_GIRL_LIDS, &m, s, 0, 1.36f, 0, turn, 0, tilt);
+    add_limb(M_GIRL_ARM, &m, s, 0.154f, 1.257f, 0, 0, 0, wave + 0.02f * breath);
+}
+/* at the wheel: seat = place of the cushion on the car; steer turns her head, wind moves her hair */
+#define SEAT_SIZE 1.22f /* a little larger than life: she is seen from far behind and must show over the roll bar */
+static void add_driver(const Mat34 *car, const float *seat, float steer, float t) {
+    Mat34 m = hinge(car, seat[0], seat[1], seat[2], 0, 0);
+    for (int k = 0; k < 3; k++) for (int c = 0; c < 3; c++) m.m[k][c] *= SEAT_SIZE;
+    add_limb(M_GIRL_SEAT, &m, 0, 0, 0, 0, 0, 0, 0);
+    add_limb(M_GIRL_SEAT_HEAD, &m, 0, 0, 0.56f, 0, steer * 0.8f + 0.03f * sinf(t * 7), 0.03f * sinf(t * 9.3f), -steer * 0.25f);
+}
 /* OB_ type, then 4 + K_ kind: first mesh, number of versions, tail lamps (distance from the middle, height; 0 = none) */
 typedef struct { u8 mesh, n; float lx, ly; } Look;
 static const Look LOOK[4 + K_COUNT] = {
@@ -741,6 +776,7 @@ static void build_actors(const Game *g, const Biome *b) {
     if (car) {
         Mat34 m = car->m;
         draw_gear(g, &m);
+        if (look->seat[1] > 0) add_driver(&m, look->seat, steer, g->state_time);
         float fast = (game_velocity(g) - 26) / 40;
         fast = fast < 0 ? 0 : fast > 1 ? 1 : fast;
         for (int k = 0; k < 4; k++) {
@@ -983,6 +1019,7 @@ static void open_stage(void) {
     stage.dist = (float)k * LAMP_GAP - 5; /* a street lamp 5 m ahead */
 }
 static void build_garage(const Game *g) {
+    static const float GIRL_AT[2] = { -2.6f, 1.40f }; /* closer than the car, so that her face can be read */
     static const Rgb SHADE = { 12, 10, 28 }, TAIL = { 255, 44, 40 }, RING = { 90, 190, 255 };
     int id = garage.shown;
     const CarLook *k = &CAR_LOOK[id];
@@ -1006,7 +1043,8 @@ static void build_garage(const Game *g) {
         on_model(&car->m, k->lx[i & 1] * (i < 2 ? -1.0f : 1.0f), k->ly, k->lz - 0.08f, e);
         glow(e, 0.30f, TAIL, (int)(150 * cosf(yaw)));
     }
-    /* the driver stands here, facing the camera: add_girl(-0.6f, 2.1f, 0, 3.1415927f, g->state_time) */
+    shadow(GIRL_AT[0], GIRL_AT[1], 0.05f, 0.12f, 0.10f, SHADE);
+    add_girl(GIRL_AT[0], GIRL_AT[1], 0, 3.1415927f + 0.30f, g->state_time); /* the driver, facing the camera */
 }
 static void garage_camera(void) {
     const float eye[3] = { 0.1f, GARAGE_CAM[1], -GARAGE_CAM[0] }, to[3] = { 0.1f, 0.62f, 0 };
@@ -1127,6 +1165,20 @@ void view_model(RenderList *rl, int mesh, float angle, float height) {
     float d = size * 1.4f + 1.1f, eye[3] = { -sinf(a) * d, height, -cosf(a) * d }, y = size * 0.28f;
     const float to[3] = { 0, y, 0 };
     look_at(eye, to);
+    if (mesh == M_GIRL) { /* whole, with her head and arm; angles from 360 on: close to her face */
+        rl->view.m[1][3] -= angle >= 360 ? 1.42f : 0.80f;
+        if (angle >= 360) rl->view.m[2][3] -= 1.15f;
+        add_girl(0, 0, 0, 0, 0.9f);
+        for (int k = 0; k < rl->n_item; k++) rl->item[k].light[0] = rl->item[k].light[1] = rl->item[k].light[2] = 1;
+        return;
+    }
+    if (mesh == M_GIRL_SEAT) {
+        static const float O[3] = { 0, 0, 0 };
+        Mat34 one = { { { 1, 0, 0, 0 }, { 0, 1, 0, 0 }, { 0, 0, 1, 0 } } };
+        add_driver(&one, O, 0, 0);
+        for (int k = 0; k < rl->n_item; k++) rl->item[k].light[0] = rl->item[k].light[1] = rl->item[k].light[2] = 1;
+        return;
+    }
     Item *it = add(mesh, 0, 0, 0, PLAIN);
     if (it) it->light[0] = it->light[1] = it->light[2] = 1; /* true colours */
     if (it && is_car(mesh)) {

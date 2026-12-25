@@ -17,7 +17,7 @@ GEN = os.path.join(ROOT, "src", "gen")
 PREVIEW = os.path.join(ROOT, "docs", "preview")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 sys.dont_write_bytecode = True
-import paint, livery_parts
+import paint, driver, livery_parts
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 
 PAINT = "PAINT"  # recoloured at load time by the game
@@ -49,6 +49,8 @@ class T:
 
 def resolve(m, p):
     """material, position -> rgba, shading, uv"""
+    if hasattr(m, "at"):  # a colour that depends on the place: hair of the driver
+        return m.at(p) + (resolve("white", p)[2],)
     if isinstance(m, T):
         col = (200, 200, 200, 252) if m.col == PAINT else tuple(m.col) + (255,)
         return col, m.cap, m.uv(p)
@@ -339,6 +341,7 @@ def coupe(m, mat, side, police=False):
 # the cars the player drives, in their own file but with the names of this one
 PAGE = "cars"
 exec(compile(open(os.path.join(ROOT, "tools", "player_cars.py"), encoding="utf-8").read(), "player_cars.py", "exec"))
+driver.build(model, T, C)
 PAGE = "atlas"
 
 def coin():

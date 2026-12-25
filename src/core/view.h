@@ -14,6 +14,8 @@ typedef enum {
     M_PICKUP, M_POUET0, M_POUET1, M_POUET2, M_ESTATE0, M_ESTATE1, M_BOSO0, M_BOSO1, M_DEKO, M_CARGO, M_COACH, M_TANKER, M_RESCUE, M_SWEET, M_CRATE, M_ITASHA0, M_ITASHA1,
     M_COIN, M_TOWER_A, M_TOWER_B, M_TOWER_C, M_TOWER_D, M_TOWER_E, M_TOWER_F,
     M_LAMP, M_SIGN, M_SIGN2, M_OVERPASS, M_SAKURA,
+    M_GIRL, M_GIRL_HEAD, M_GIRL_ARM, M_GIRL_LIDS, /* the driver standing: see add_girl in view.c */
+    M_GIRL_SEAT, M_GIRL_SEAT_HEAD,               /* the driver at the wheel of an open car, very light */
     M_ART, M_ART_LAST = M_ART + CAR_COUNT - 1, /* M_ART + CarId: the livery over the bodywork, with the TEX_LIVERY picture */
     M_FAR,                    /* id + M_FAR: the simpler version drawn far away; the same mesh if there is none */
     M_COUNT = M_FAR * 2

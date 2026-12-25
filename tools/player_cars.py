@@ -225,11 +225,13 @@ m.panel([(-.62, .32, MB), (.62, .32, MB), (.62, .32, MF), (-.62, .32, MF)], "bla
 m.box(-.09, .09, .32, .50, MB, .30, "trim", .015, bevel=.02)                                                                               # tunnel
 m.box(-.61, .61, .60, .90, .40, .72, "trim", .018, top=(.03, .06, .10), bevel=.03)                                                        # dashboard
 m.box(-.62, .62, .83, .945, -1.16, -.92, "soft", .025, top=(.04, .05, .03), bevel=.03)                                                    # folded top
-for x in (-.34, .34):  # seats; the driver's hip point is (.34, .42, -.35)
+for x in (-.34, .34):  # seats; the driver's hip point is (.34, .54, -.35); her seat is low and has no headrest, so that she shows from behind
+    top = .96 if x > 0 else 1.10
     k = T("SEAT", "z", x - .22, x + .22, .62, 1.10)
     m.box(x - .23, x + .23, .32, .42, -.66, -.08, "seat", .02, bevel=.03)
-    m.box(x - .22, x + .22, .38, 1.10, -.86, -.66, lambda n, c: k if abs(n.z) > .7 else "seat", .02, top=(.04, .0, .06), bevel=.03)
-    m.box(x - .13, x + .13, 1.09, 1.24, -.85, -.74, "seat", .018, top=(.02, .01, .01), bevel=.025)
+    m.box(x - .22, x + .22, .38, top, -.86, -.66, lambda n, c: k if abs(n.z) > .7 else "seat", .02, top=(.04, .0, .06), bevel=.03)
+    if x < 0:
+        m.box(x - .13, x + .13, 1.09, 1.24, -.85, -.74, "seat", .018, top=(.02, .01, .01), bevel=.025)
 m.tube([(-.60, .86, -.90), (-.57, 1.22, -.90), (-.48, 1.31, -.90), (.48, 1.31, -.90), (.57, 1.22, -.90), (.60, .86, -.90)], .034, "chrome", 6, .02)
 wx = lambda u, v: (u * (.66 - .13 * v), .85 + .40 * v, .84 - .50 * v)                                                                      # windscreen
 m.tube([(-.69, .78, .87), wx(-1, .92), wx(-.9, 1), wx(.9, 1), wx(1, .92), (.69, .78, .87)], .030, "trim", 5, .015)

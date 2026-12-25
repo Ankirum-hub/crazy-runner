@@ -4,7 +4,7 @@ Positions are in metres, as in player_cars.py: a = left to right in the picture,
 left. REAR_, NOSE_ and CHIN_ pictures are cut out: the painted body shows between lamps, badges and seams.
 Parodies: every badge, maker and plate is invented."""
 import math
-import paint
+import paint, driver
 from paint import INK, mix
 
 W, K, RED, AMBER, LENS = (255, 255, 255), (20, 20, 34), (226, 34, 44), (255, 160, 50), (232, 238, 246)
@@ -394,4 +394,4 @@ def wheels():
 
 def draw():
     paint.cell("WHITE", 8, 8, W)
-    paint.glass(); plates(); horizon31(); horizon32(); minimo(); rene12(); paulo520(); bite(); matata(); horizon33(); wheels()
+    paint.glass(); plates(); horizon31(); horizon32(); minimo(); rene12(); paulo520(); bite(); matata(); horizon33(); wheels(); driver.paint_face(paint.cell)
