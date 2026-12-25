@@ -35,6 +35,14 @@ static const struct { u8 src; Rgb paint; } INST[M_FAR] = {
     [M_GIRL_OFFICE] = { SRC_GIRL_OFFICE, { 0, 0, 0 } }, [M_GIRL_OFFICE_ARM] = { SRC_GIRL_OFFICE_ARM, { 0, 0, 0 } },
     [M_GIRL_OFFICE_SEAT] = { SRC_GIRL_OFFICE_SEAT, { 0, 0, 0 } }, [M_GIRL_RACER] = { SRC_GIRL_RACER, { 0, 0, 0 } },
     [M_GIRL_RACER_ARM] = { SRC_GIRL_RACER_ARM, { 0, 0, 0 } }, [M_GIRL_RACER_SEAT] = { SRC_GIRL_RACER_SEAT, { 0, 0, 0 } },
+    [M_GIRL_MAID] = { SRC_GIRL_MAID, { 0, 0, 0 } },
+    [M_GIRL_MAID_ARM] = { SRC_GIRL_MAID_ARM, { 0, 0, 0 } },
+    [M_GIRL_MAID_SEAT] = { SRC_GIRL_MAID_SEAT, { 0, 0, 0 } },
+    [M_GIRL_MAID_HAT] = { SRC_GIRL_MAID_HAT, { 0, 0, 0 } },
+    [M_GIRL_HAKAMA] = { SRC_GIRL_HAKAMA, { 0, 0, 0 } },
+    [M_GIRL_HAKAMA_ARM] = { SRC_GIRL_HAKAMA_ARM, { 0, 0, 0 } },
+    [M_GIRL_HAKAMA_SEAT] = { SRC_GIRL_HAKAMA_SEAT, { 0, 0, 0 } },
+    [M_GIRL_HAKAMA_HAT] = { SRC_GIRL_HAKAMA_HAT, { 0, 0, 0 } },
 };
 /* The model of each car of cars.h. Lengths in metres. */
 typedef struct {
@@ -659,10 +667,11 @@ static void draw_gear(const Game *g, const Mat34 *m) {
 /* ---- Hinata, the driver ----------------------------------------------------------------------------- */
 #define GIRL_INK 0.45f /* her outline is finer than that of the cars: she is small and her face must stay clear */
 /* her clothes: body and raised arm when she stands, body at the wheel; an empty row = the school uniform */
-typedef struct { u8 body, arm, seat; } GirlLook;
+typedef struct { u8 body, arm, seat, hat; } GirlLook; /* hat: worn on the head, 0 = none */
 static const GirlLook GIRL_LOOK[8] = {
-    { M_GIRL, M_GIRL_ARM, M_GIRL_SEAT }, { M_GIRL_OFFICE, M_GIRL_OFFICE_ARM, M_GIRL_OFFICE_SEAT },
-    { M_GIRL_RACER, M_GIRL_RACER_ARM, M_GIRL_RACER_SEAT },
+    { M_GIRL, M_GIRL_ARM, M_GIRL_SEAT, 0 }, { M_GIRL_OFFICE, M_GIRL_OFFICE_ARM, M_GIRL_OFFICE_SEAT, 0 },
+    { M_GIRL_RACER, M_GIRL_RACER_ARM, M_GIRL_RACER_SEAT, 0 },
+    { M_GIRL_MAID, M_GIRL_MAID_ARM, M_GIRL_MAID_SEAT, M_GIRL_MAID_HAT }, { M_GIRL_HAKAMA, M_GIRL_HAKAMA_ARM, M_GIRL_HAKAMA_SEAT, M_GIRL_HAKAMA_HAT },
 };
 int view_outfit;
 static const GirlLook *girl_look(void) { return &GIRL_LOOK[view_outfit > 0 && view_outfit < 8 && GIRL_LOOK[view_outfit].body ? view_outfit : 0]; }
@@ -686,6 +695,7 @@ static void add_girl(float s, float x, float y, float yaw, float t) {
     Mat34 m = it->m;
     float wave = w < 2.4f ? sinf(w / 2.4f * 3.1415927f) * sinf(w * 9) * 0.16f : 0;
     add_limb(M_GIRL_HEAD, &m, s, 0, 1.36f, 0, turn, 0, tilt);
+    if (look->hat) add_limb(look->hat, &m, s, 0, 1.36f, 0, turn, 0, tilt);
     if (fmodf(t, 3.7f) > 3.58f) add_limb(M_GIRL_LIDS, &m, s, 0, 1.36f, 0, turn, 0, tilt);
     add_limb(look->arm, &m, s, 0.154f, 1.257f, 0, 0, 0, wave + 0.02f * breath);
 }
@@ -694,8 +704,11 @@ static void add_girl(float s, float x, float y, float yaw, float t) {
 static void add_driver(const Mat34 *car, const float *seat, float steer, float t) {
     Mat34 m = hinge(car, seat[0], seat[1], seat[2], 0, 0);
     for (int k = 0; k < 3; k++) for (int c = 0; c < 3; c++) m.m[k][c] *= SEAT_SIZE;
-    add_limb(girl_look()->seat, &m, 0, 0, 0, 0, 0, 0, 0);
-    add_limb(M_GIRL_SEAT_HEAD, &m, 0, 0, 0.56f, 0, steer * 0.8f + 0.03f * sinf(t * 7), 0.03f * sinf(t * 9.3f), -steer * 0.25f);
+    const GirlLook *look = girl_look();
+    float yaw = steer * 0.8f + 0.03f * sinf(t * 7), pitch = 0.03f * sinf(t * 9.3f), roll = -steer * 0.25f;
+    add_limb(look->seat, &m, 0, 0, 0, 0, 0, 0, 0);
+    add_limb(M_GIRL_SEAT_HEAD, &m, 0, 0, 0.56f, 0, yaw, pitch, roll);
+    if (look->hat) add_limb(look->hat, &m, 0, 0, 0.56f, 0, yaw, pitch, roll);
 }
 /* OB_ type, then 4 + K_ kind: first mesh, number of versions, tail lamps (distance from the middle, height; 0 = none) */
 typedef struct { u8 mesh, n; float lx, ly; } Look;
