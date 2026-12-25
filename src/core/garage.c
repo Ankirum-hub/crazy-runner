@@ -1,6 +1,7 @@
 #include "garage.h"
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 Garage garage = { .owned = 1, .clothes = 1 };
 #define COINS_MAX 9999999
@@ -41,6 +42,7 @@ static bool read_file(const char *path) {
         else if (sscanf(line, "outfit %31s", key) == 1) { if ((a = outfit_of(key)) >= 0) garage.clothes |= 1u << a; }
         else if (sscanf(line, "wrenches %d", &a) == 1) garage.wrenches = a < 0 ? 0 : a > WRENCH_MAX ? WRENCH_MAX : a;
         else if (sscanf(line, "letters %d", &a) == 1) garage.letters = a < 0 || a >= LETTERS_LEN ? 0 : a;
+        else if (sscanf(line, "word %d", &a) == 1) garage.word_day = a;
         else if (sscanf(line, "total %d", &a) == 1) garage.total = a < 0 ? 0 : a > TOTAL_MAX ? TOTAL_MAX : a;
         else if (!strncmp(line, "end", 3)) complete = true;
     }
@@ -70,7 +72,7 @@ bool garage_save(const char *dir) {
     for (int i = 0; i < CAR_COUNT; i++) fprintf(f, "car %s %d %d %d\n", CARS[i].key, garage_owns(i), garage.paint[i], garage.livery[i]);
     fprintf(f, "wear %s\n", OUTFITS[garage.outfit].key); /* versions without a wardrobe skip these lines */
     for (int i = 0; i < OUTFIT_COUNT; i++) if (garage_has_outfit(i)) fprintf(f, "outfit %s\n", OUTFITS[i].key);
-    fprintf(f, "wrenches %d\nletters %d\ntotal %d\n", garage.wrenches, garage.letters, garage.total);
+    fprintf(f, "wrenches %d\nletters %d\nword %d\ntotal %d\n", garage.wrenches, garage.letters, garage.word_day, garage.total);
     fprintf(f, "end\n");
     bool ok = !ferror(f);
     ok = !fclose(f) && ok;
@@ -91,6 +93,17 @@ int garage_next_milestone(void) {
     while (k < 40000 && garage_milestone(k) <= garage.total) k++;
     return garage_milestone(k);
 }
+int garage_test_day;
+static int today(void) {
+    if (garage_test_day) return garage_test_day;
+    time_t now = time(NULL);
+    const struct tm *t = localtime(&now);
+    return t ? (t->tm_year + 1900) * 10000 + (t->tm_mon + 1) * 100 + t->tm_mday : 1;
+}
+void garage_daily(Game *g) {
+    garage.run_day = today();
+    g->word_done = garage.word_day == garage.run_day; /* another day, even an earlier one if the clock was wrong: letters again */
+}
 bool garage_bank(Game *g) {
     if (g->demo) return false;
     int coins = g->coins - g->banked, points = g->score - g->banked_score, won = g->won - g->banked_won;
@@ -101,6 +114,7 @@ bool garage_bank(Game *g) {
         if (garage.coins > COINS_MAX) garage.coins = COINS_MAX;
         garage.letters = g->letters;
         garage_add_wrench(won);
+        if (won > 0) garage.word_day = garage.run_day ? garage.run_day : today(); /* a run past midnight counts for the day it started */
         while (points > 0) { /* a long run can pass several milestones */
             int next = garage_next_milestone(), step = next - garage.total;
             if (step <= 0 || step > points) { garage.total = garage.total > TOTAL_MAX - points ? TOTAL_MAX : garage.total + points; break; }

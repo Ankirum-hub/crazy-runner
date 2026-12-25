@@ -1111,7 +1111,7 @@ static void build_bottom(const Game *g, const char *label) {
     snprintf(s, sizeof s, "%3d", (int)kmh);
     text(s, 196, 112, 7, RIGHT, true, WHITE);
     text("KM/H", 212, 145, 2, LEFT, true, CYAN);
-    word_tiles(BOT_W - 85, 108, 1, g->letters, false); /* the word, and the wrenches in stock */
+    word_tiles(BOT_W - 85, 108, 1, g->won || g->word_done ? LETTERS_LEN : g->letters, false); /* the word, and the wrenches in stock */
     wrench_icon(BOT_W - 85, 126, 1, POWER_RGB[PW_WRENCH]);
     snprintf(s, sizeof s, "X%d", garage.wrenches + g->won - g->banked_won); text(s, BOT_W - 73, 130, 1, LEFT, false, WHITE);
     if (g->state == ST_DEAD && g->can_repair && g->state_time > 0.7f) {
