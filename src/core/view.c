@@ -965,6 +965,7 @@ static void build_garage(const Game *g) {
         on_model(&car->m, k->lx[i & 1] * (i < 2 ? -1.0f : 1.0f), k->ly, k->lz - 0.08f, e);
         glow(e, 0.30f, TAIL, (int)(150 * cosf(yaw)));
     }
+    shadow(GIRL_AT[0], GIRL_AT[1], 0.05f, 0.12f, 0.10f, SHADE);
     add_girl(GIRL_AT[0], GIRL_AT[1], 0, 3.1415927f + 0.30f, g->state_time); /* the driver, facing the camera */
 }
 static void garage_camera(void) {
