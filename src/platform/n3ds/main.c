@@ -126,7 +126,7 @@ static void draw_items(const C3D_Mtx *pv) {
         uniform(u_light, it->light[0], it->light[1], it->light[2], 0);
         if (bound != it->mesh) use_buffer(gpu_mesh[bound = it->mesh].v);
         C3D_DrawElements(GPU_TRIANGLES, gpu_mesh[bound].ni, C3D_UNSIGNED_SHORT, gpu_mesh[bound].i);
-        if (it->outline <= 0) continue;
+        if (it->outline <= 0 || !gpu_mesh[bound].no) continue; /* never ask the GPU to draw nothing */
         uniform(u_fogp, -rl.fog_near * k, k, 1, it->outline / (127 * 62));
         uniform(u_cap, 0, 0.875f, 0, 0);
         uniform(u_nx, 0, 0, 0, 0);
@@ -170,6 +170,7 @@ static int rect_vertices(const Rect *r, int n, Vtx *o) {
     return (int)(o - s);
 }
 static void draw_panel(const Vtx *v, int n, float w, float h) {
+    if (!n) return;
     C3D_Mtx m;
     Mtx_OrthoTilt(&m, 0, w, h, 0, 0, 1, true);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, u_mvp, &m);
@@ -199,6 +200,40 @@ static void save_best(int v) {
     if (f) { fprintf(f, "%d %d\n", v, view_paint); fclose(f); }
 }
 
+/* Start-up log on the SD card. If the last start never reached "running", its steps are shown before trying again,
+ * because an emulator does not show every problem of the real console. */
+#define BOOT_FILE SAVE_DIR "/boot.txt"
+static void boot_step(const char *what) {
+    FILE *f = fopen(BOOT_FILE, "a");
+    if (f) { fprintf(f, "%s\n", what); fclose(f); }
+}
+static void boot_begin(void) {
+    char text[400] = "";
+    mkdir("sdmc:/3ds", 0777);
+    mkdir(SAVE_DIR, 0777);
+    FILE *f = fopen(BOOT_FILE, "r");
+    if (f) { text[fread(text, 1, sizeof text - 1, f)] = 0; fclose(f); }
+    if (text[0] && !strstr(text, "running")) {
+        gfxInitDefault();
+        consoleInit(GFX_TOP, NULL);
+        printf("\n CRAZY RUNNER\n\n The last start did not finish.\n Please take a photo of this screen.\n\n%s\n Press A to start again.\n", text);
+        while (aptMainLoop()) {
+            hidScanInput();
+            if (hidKeysDown() & KEY_A) break;
+#ifdef CR_SELFTEST
+            static int wait;
+            if (++wait > 240) break;
+#endif
+            gfxFlushBuffers();
+            gfxSwapBuffers();
+            gspWaitForVBlank();
+        }
+        gfxExit();
+    }
+    f = fopen(BOOT_FILE, "w");
+    if (f) { fputs("start " __DATE__ " " __TIME__ "\n", f); fclose(f); }
+}
+
 #ifdef CR_SELFTEST
 /* Test build: the bot drives in 3D, then the three screens and the timings go to the SD card. */
 static void dump(const char *path, gfxScreen_t s, gfx3dSide_t side, int w) {
@@ -214,6 +249,7 @@ static void dump(const char *path, gfxScreen_t s, gfx3dSide_t side, int w) {
 
 int main(void) {
     osSetSpeedupEnable(true); /* New 3DS: 804 MHz and L2 cache */
+    boot_begin();
     gfxInitDefault();
     gfxSet3D(true);
     C3D_Init(C3D_DEFAULT_CMDBUF_SIZE * 2);
@@ -246,7 +282,9 @@ int main(void) {
     /* two sets: the GPU reads one while the CPU fills the other */
     Vtx *dyn[2], *top[2], *bottom[2];
     int saved = load_best(), flip = 0; /* before upload(): the file holds the paint too */
+    boot_step("screens");
     bool ok = upload();
+    boot_step(ok ? "models and textures" : "FAILED: models and textures");
     C3D_TexBind(1, &tex[TEX_MATCAP]);
     for (int i = 0; i < 2; i++) {
         dyn[i] = linearAlloc(sizeof(Vtx) * MAX_DYN);
@@ -258,6 +296,11 @@ int main(void) {
     float fps = 60;
     game_init(&game, (u32)svcGetSystemTick(), saved);
     sound_init(SAVE_DIR);
+    boot_step(ok ? "sound" : "FAILED: memory");
+    int sent = 0;
+#ifdef CR_SELFTEST
+    float cmd = 0;
+#endif
     u32 frame = C3D_FrameCounter(0);
     u64 tick = svcGetSystemTick();
     while (ok && aptMainLoop()) {
@@ -294,8 +337,8 @@ int main(void) {
             dump(SAVE_DIR "/bottom.raw", GFX_BOTTOM, GFX_LEFT, 320);
             FILE *f = fopen(SAVE_DIR "/stats.txt", "w");
             if (f) {
-                fprintf(f, "fps %.1f cpu %.2f ms gpu %.2f ms t %.1f items %d world %d glow %d linear free %lu\n", fps, C3D_GetProcessingTime(),
-                        C3D_GetDrawingTime(), game.time, rl.n_item, rl.n[L_WORLD], rl.n[L_GLOW], (unsigned long)linearSpaceFree());
+                fprintf(f, "fps %.1f cpu %.2f ms gpu %.2f ms t %.1f items %d world %d glow %d cmd %.2f linear free %lu\n", fps, C3D_GetProcessingTime(),
+                        C3D_GetDrawingTime(), game.time, rl.n_item, rl.n[L_WORLD], rl.n[L_GLOW], cmd, (unsigned long)linearSpaceFree());
                 sound_report(f, SAVE_DIR "/sound.raw");
                 fclose(f);
             }
@@ -337,6 +380,11 @@ int main(void) {
         C3D_FrameDrawOn(low);
         draw_panel(bottom[flip], nb, BOT_W, BOT_H);
         C3D_FrameEnd(0);
+        if (++sent <= 3) boot_step("picture sent");
+        else if (sent == 60) boot_step("running"); /* the GPU has finished many pictures by now */
+#ifdef CR_SELFTEST
+        cmd = fmaxf(cmd, C3D_GetCmdBufUsage());
+#endif
     }
     sound_exit();
     shaderProgramFree(&prog);

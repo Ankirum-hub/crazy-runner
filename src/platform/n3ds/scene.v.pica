@@ -1,4 +1,6 @@
 ; One shader for everything: ink outline, picture coordinates, shading coordinates, light, fog.
+; The console's GPU freezes unless all four components of every output are written exactly once. Emulators
+; do not mind, so always write outputs whole (build.ps1 test checks this).
 .fvec mvp[4]
 .fvec nx              ; model normal to shading picture, across (already scaled)
 .fvec ny              ; the same, upwards
@@ -30,6 +32,7 @@
 
 	mul r2, k.zzzz, inclr         ; bytes to 0..1
 	mov r6, innrm
+	mov r3, k.xxxx
 	sge r3.x, r6.wwww, h.yyyy     ; 1 = lit by itself
 	mov r7, k.yyyy
 	add r7.xyz, -light, r7
@@ -47,13 +50,13 @@
 	mov r2, inuv
 	mul r2.xy, k.wwww, r2         ; 2048 = the whole picture
 	add r2.y, k.yyyy, -r2.yyyy    ; v runs down in the atlas, up on the console
-	mov outtc0.xy, r2.xyyy
+	mov outtc0, r2
 	mul r3.x, cap.xxxx, r6.wwww
 	add r3.x, cap.yyyy, r3.xxxx
 	dp3 r5.x, nx, r6
 	add r3.x, r5.xxxx, r3.xxxx
 	dp3 r3.y, ny, r6
 	add r3.y, h.xxxx, r3.yyyy
-	mov outtc1.xy, r3.xyyy
+	mov outtc1, r3
 	end
 .end
