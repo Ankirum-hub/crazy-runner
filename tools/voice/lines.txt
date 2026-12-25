@@ -33,7 +33,7 @@ livery_koharu|happy|コハルちゃん！|KOHARU!
 livery_shiori|happy|シオリちゃん！|SHIORI!
 livery_lune|happy|リュンヌちゃん！|LUNE!
 livery_momoka|happy|ももかちゃん！|MOMOKA!
-livery_karusamui|happy|カルサムイ！|KARUSAMUI!
+livery_karusamui|happy|カル寒い！|KARUSAMUI!
 livery_ramenboro|happy|ラーメンボロ！|RAMENBORO!
 
 # buying
