@@ -14,8 +14,8 @@ SIDE = dict(H32=(-2.26, 2.18, .20, .97), MINIMO=(-1.78, 1.72, .30, 1.10), R12=(-
             BITE=(-1.72, 1.72, .18, .93), MATATA=(-1.96, 1.94, .18, .92))
 # rear, nose and chin pictures: half width, bottom y, top y
 REAR = dict(H32=(.76, .54, .90), MINIMO=(.71, .42, .92), R12=(.76, .55, .91), P520=(.755, .60, .92), BITE=(.66, .42, .78), MATATA=(.70, .44, .78))
-NOSE = dict(H32=(.76, .57, .73), MINIMO=(.70, .72, 1.00), R12=(.76, .56, .78), P520=(.72, .55, .75), BITE=(.62, .40, .56), MATATA=(.66, .36, .54))
-CHIN = dict(H32=(.78, .20, .56), MINIMO=(.72, .36, .66), R12=(.79, .19, .53), P520=(.75, .22, .54))
+NOSE = dict(H32=(.76, .57, .73), MINIMO=(.70, .72, 1.00), R12=(.76, .56, .78), P520=(.72, .55, .75), BITE=(.68, .42, .60), MATATA=(.66, .36, .54))
+CHIN = dict(H32=(.78, .20, .56), MINIMO=(.72, .36, .66), R12=(.79, .19, .53), P520=(.75, .23, .42))
 
 
 class Flat:
@@ -51,6 +51,12 @@ class Flat:
 
     def text(self, s, a, b, h, col, fit=None, align=.5, bold=.014, sx=1.0):
         self.c.text(s, self.x(a), self.y(b), h * self.ky, col, align, bold, sx, fit=fit and fit * self.k)
+
+    def tag(self, a, b, w, h, *parts):
+        """a badge on its own dark plate: letters cut out one by one would be ragged. parts: (text, place, colour)"""
+        self.rect(a - w / 2, a + w / 2, b - h / 2, b + h / 2, (26, 26, 38))
+        for s, x, col in parts:
+            self.text(s, a + x, b, h * .62, col, fit=w * .9 / len(parts), sx=1.15, bold=.02)
 
     def lamp(self, a0, a1, b0, b1, col):
         """a lens in a black frame, brighter at the top"""
@@ -97,6 +103,11 @@ def badge(name, w, h, bg, parts):
     return c
 
 
+def plates():  # rear plates that sit on a bumper
+    for n, s, bg, fg in (("PLATE_H32", "32-90", (246, 246, 236), (30, 96, 74)), ("PLATE_P520", "520 PA 75", (28, 28, 36), (240, 240, 244))):
+        c = paint.cell(n, 56, 24, INK); c.rect(1.4, 1.4, 54.6, 22.6, bg); c.text(s, 28, 12, 12, fg, fit=48, bold=.014)
+
+
 def horizon31():
     c = paint.cell("SIDE_COUPE", 256, 64, W)  # left = rear, top = belt line
     L = SEAM
@@ -138,7 +149,7 @@ def horizon32():
     for x in (-.63, -.41, .41, .63):
         f.round_lamp(x, .745, .092)
     f.rect(-.30, .30, .675, .76, (30, 30, 44)); f.text("HORIZON", 0, .717, .05, (132, 134, 156), fit=.5, sx=1.5)
-    f.line(-.76, .605, .76, .605, 1.3, INK); f.text("ANKI", -.60, .875, .034, LENS, fit=.2); f.text("GT", .52, .872, .042, LENS); f.text("32", .62, .872, .042, RED)
+    f.line(-.76, .605, .76, .605, 1.3, INK); f.tag(-.60, .868, .22, .062, ("ANKI", 0, LENS)); f.tag(.58, .868, .24, .062, ("GT", -.055, LENS), ("32", .055, (255, 70, 70)))
     f = flat("NOSE", "H32")
     for s in (-1, 1):
         f.poly([(s * .30, .575), (s * .76, .59), (s * .76, .725), (s * .30, .715)], INK)
@@ -207,7 +218,7 @@ def rene12():
     f.both(.61, .73, .595, .665, (124, 22, 40)); f.both(.48, .60, .595, .665, (178, 92, 40))
     f.plate(0, .67, "12 RN 90", .205, .062, (28, 28, 36), (240, 240, 244))
     f.line(-.76, .80, .76, .80, 1.2, INK)
-    f.text("RENÉ", -.55, .858, .046, LENS, fit=.3, sx=1.2); f.text("12 TURBO", .52, .855, .042, LENS, fit=.36, sx=1.2)
+    f.tag(-.58, .856, .28, .078, ("RENÉ", 0, LENS)); f.tag(.52, .856, .40, .078, ("12 TURBO", 0, LENS))
     f = flat("NOSE", "R12")
     f.rect(-.76, .76, .565, .775, INK)
     for s in (-1, 1):
@@ -247,28 +258,27 @@ def paulo520():
         f.rect(-.35, .35, .592 + n * .05, .615 + n * .05, (112, 114, 138))
     f.rect(-.10, .10, .60, .70, INK); f.text("P", 0, .65, .075, LENS)
     f = flat("CHIN", "P520")
-    f.both(.52, .70, .26, .36, INK); f.both(.535, .685, .27, .35, LENS); f.both(.535, .685, .27, .30, (190, 200, 216)); f.rect(-.42, .42, .25, .33, INK)
-    f.plate(0, .40, "520 PA 75", .22, .055, (246, 246, 236), (30, 30, 40))
+    f.both(.52, .70, .27, .38, INK); f.both(.535, .685, .282, .368, LENS); f.both(.535, .685, .282, .315, (190, 200, 216)); f.rect(-.42, .42, .25, .33, INK)
+    f.plate(0, .345, "520 PA 75", .22, .055, (246, 246, 236), (30, 30, 40))
     badge("TAG_P520", 64, 32, (44, 44, 58), (("GTX", 32, 15, (250, 50, 56)),)).frame(1, 1, 63, 31, 1.6, (150, 152, 170))
 
 
 def bite():
     f = side("BITE", .80, .50, (-.40, .56), (-.32,))
     f.poly([(-.62, .80), (-.50, .80), (-.56, .36), (-.64, .36)], SOFT); f.poly([(-.585, .76), (-.52, .76), (-.565, .42), (-.60, .42)], INK)  # air for the engine
-    badge("TAG_BITE", 64, 24, None, (("BITE", 32, 15, (24, 24, 36)),))
     f = flat("REAR", "BITE", 176)
     for s in (-1, 1):
         f.ell(s * .47, .665, .165, .092, INK); f.ell(s * .47, .665, .150, .078, (226, 30, 42)); f.ell(s * .41, .665, .068, .05, (255, 176, 120)); f.ell(s * .52, .665, .075, .052, (255, 74, 60)); f.ell(s * .50, .70, .05, .015, W)
         for n in range(2):
             f.both(.27, .60, .455 + n * .05, .485 + n * .05, INK)
     f.plate(0, .545, "軽 656", .17, .075, (250, 214, 40), (30, 30, 40)); f.line(-.30, .755, .30, .755, 1.2, SEAM)
-    f.text("TANAKA", 0, .70, .045, K, fit=.24, sx=1.2)
+    f.tag(0, .685, .32, .066, ("TANAKA", 0, LENS))
     f = flat("NOSE", "BITE", 160)
     for s in (-1, 1):
-        f.poly([(s * .26, .47), (s * .34, .435), (s * .62, .45), (s * .62, .555), (s * .50, .545)], INK)
-        f.poly([(s * .29, .47), (s * .35, .447), (s * .53, .455), (s * .53, .535), (s * .49, .53)], LENS); f.poly([(s * .54, .457), (s * .62, .462), (s * .62, .543), (s * .54, .536)], AMBER)
-        f.ell(s * .44, .492, .034, .034, (255, 248, 214))
-    f.ell(0, .50, .035, .03, (120, 122, 146)); f.text("T", 0, .50, .04, (40, 40, 60))
+        f.poly([(s * .24, .50), (s * .32, .455), (s * .68, .46), (s * .68, .592), (s * .50, .582)], INK)
+        f.poly([(s * .275, .50), (s * .33, .468), (s * .54, .47), (s * .54, .568), (s * .49, .566)], LENS); f.poly([(s * .555, .472), (s * .68, .474), (s * .68, .578), (s * .555, .57)], AMBER)
+        f.ell(s * .44, .515, .040, .040, (120, 130, 160)); f.ell(s * .44, .515, .032, .032, (255, 248, 214))
+    f.ell(0, .52, .038, .034, (120, 122, 146)); f.text("T", 0, .52, .044, (40, 40, 60))
     f = Flat("CHIN_BITE", (-.62, .62, .20, .40), 160)
     f.both(.20, .55, .315, .345, INK); f.both(.20, .53, .255, .285, INK); f.plate(0, .30, "軽 656", .155, .07, (250, 214, 40), (30, 30, 40))
 
@@ -281,12 +291,11 @@ def matata():
     for s in (-1, 1):  # smoked ovals: round lamp inside, indicator outside
         f.ell(s * .49, .635, .20, .092, INK); f.ell(s * .49, .635, .188, .080, (112, 14, 34))
         f.ell(s * .40, .635, .074, .068, (240, 36, 46)); f.ell(s * .40, .635, .044, .042, (232, 226, 232)); f.ell(s * .575, .635, .062, .056, (255, 140, 44)); f.ell(s * .54, .69, .08, .012, (255, 200, 200))
-    f.plate(0, .605, "57-05", .17, .072); f.text("NATSUMI", -.0, .728, .036, LENS, fit=.26, sx=1.2)
-    f.line(-.70, .50, .70, .50, 1.4, INK); f.rect(-.10, .02, .445, .485, INK); f.rect(-.09, .01, .45, .48, (200, 24, 38))
+    f.plate(0, .605, "57-05", .17, .072); f.tag(0, .728, .36, .066, ("NATSUMI", 0, LENS))
+    f.rect(-.10, .02, .445, .485, INK); f.rect(-.09, .01, .45, .48, (200, 24, 38))
     f = flat("NOSE", "MATATA", 160)  # indicators beside a smiling mouth
     for s in (-1, 1):
         f.poly([(s * .34, .455), (s * .62, .47), (s * .62, .525), (s * .36, .515)], INK); f.poly([(s * .355, .463), (s * .52, .472), (s * .52, .515), (s * .37, .507)], LENS); f.poly([(s * .53, .472), (s * .615, .477), (s * .615, .518), (s * .53, .515)], AMBER)
-    f.text("NATSUMI", .50, .41, .036, (250, 170, 170), fit=.24)
     f = Flat("CHIN_MATATA", (-.62, .62, .20, .40), 160)
     f.ell(0, .30, .36, .072, INK); f.rect(-.30, .30, .296, .304, (84, 84, 110)); f.plate(0, .355, "57-05", .16, .042)
     c = paint.cell("SCREEN", 96, 48, (150, 184, 224), 0)  # windscreen seen from inside: only its reflections
@@ -351,4 +360,4 @@ def wheels():
 
 def draw():
     paint.cell("WHITE", 8, 8, W)
-    paint.glass(); horizon31(); horizon32(); minimo(); rene12(); paulo520(); bite(); matata(); wheels()
+    paint.glass(); plates(); horizon31(); horizon32(); minimo(); rene12(); paulo520(); bite(); matata(); wheels()

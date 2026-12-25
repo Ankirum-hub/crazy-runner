@@ -17,6 +17,7 @@
 #include "sky_t3x.h"
 #include "road_t3x.h"
 #include "matcap_t3x.h"
+#include "cars_t3x.h"
 #include "sound.h"
 
 #define TRANSFER (GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(0) | GX_TRANSFER_RAW_COPY(0) | \
@@ -30,7 +31,7 @@ static shaderProgram_s program[P_COUNT];
 static DVLB_s *program_file[P_COUNT];
 static int u_mvp, u_fogrow, u_light, u_nx, u_ny, u_inkp;
 static C3D_Tex tex[TEX_COUNT];
-static struct { Vtx *v; u16 *i; int ni, no; } gpu_mesh[M_COUNT];
+static struct { Vtx *v; u16 *i; int ni, no, tex; } gpu_mesh[M_COUNT];
 static RenderList rl;
 static Game game;
 
@@ -126,12 +127,13 @@ static bool upload(void) {
         gpu_mesh[i].v = linearAlloc(sizeof(Vtx) * m->nv);
         gpu_mesh[i].i = linearAlloc(sizeof(u16) * (m->ni + m->no));
         if (!gpu_mesh[i].v || !gpu_mesh[i].i) return false;
-        gpu_mesh[i].ni = m->ni; gpu_mesh[i].no = m->no;
+        gpu_mesh[i].ni = m->ni; gpu_mesh[i].no = m->no; gpu_mesh[i].tex = m->cars ? TEX_CARS : TEX_ATLAS;
         adapt_mesh(i);
         memcpy(gpu_mesh[i].i, m->i, sizeof(u16) * (m->ni + m->no));
     }
     return load_picture(TEX_ATLAS, atlas_t3x, atlas_t3x_size, false, false) && load_picture(TEX_SKY, sky_t3x, sky_t3x_size, true, false) &&
-           load_picture(TEX_ROAD, road_t3x, road_t3x_size, true, true) && load_picture(TEX_MATCAP, matcap_t3x, matcap_t3x_size, false, false);
+           load_picture(TEX_ROAD, road_t3x, road_t3x_size, true, true) && load_picture(TEX_MATCAP, matcap_t3x, matcap_t3x_size, false, false) &&
+           load_picture(TEX_CARS, cars_t3x, cars_t3x_size, false, false);
 }
 
 static void draw_layer(int l, const C3D_Mtx *pv) {
@@ -151,11 +153,10 @@ static void set_matrix(const C3D_Mtx *m) {
 /* all bodies, then all outlines: changing what the chip does costs time too */
 static void draw_items(const C3D_Mtx *pv) {
     const float N = 0.47f / 4 / 127, V = 0.47f / 127;
-    int bound = -1;
+    int bound = -1, picture = -1;
     C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
     C3D_CullFace(GPU_CULL_BACK_CCW);
     set_mode(D_BODY);
-    C3D_TexBind(0, &tex[TEX_ATLAS]);
     for (int i = 0; i < rl.n_item; i++) {
         const Item *it = &rl.item[i];
         C3D_Mtx m = to_mtx(&it->m);
@@ -165,6 +166,7 @@ static void draw_items(const C3D_Mtx *pv) {
         uniform(u_ny, it->ny[0] * V, it->ny[1] * V, it->ny[2] * V, 0);
         uniform(u_light, it->light[0] - 1, it->light[1] - 1, it->light[2] - 1, 0);
         if (bound != it->mesh) use_buffer(gpu_mesh[bound = it->mesh].v);
+        if (picture != gpu_mesh[bound].tex) C3D_TexBind(0, &tex[picture = gpu_mesh[bound].tex]);
         C3D_DrawElements(GPU_TRIANGLES, gpu_mesh[bound].ni, C3D_UNSIGNED_SHORT, gpu_mesh[bound].i);
     }
     set_mode(D_INK);

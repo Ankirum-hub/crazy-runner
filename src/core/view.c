@@ -22,23 +22,31 @@ static const struct { u8 src; Rgb paint; } INST[M_FAR] = {
     [M_SIGN] = { SRC_SIGN, { 0, 0, 0 } },            [M_SIGN2] = { SRC_SIGN2, { 0, 0, 0 } },
     [M_OVERPASS] = { SRC_OVERPASS, { 0, 0, 0 } },    [M_SAKURA] = { SRC_SAKURA, { 0, 0, 0 } },
 };
-/* The model of each car of cars.h. Until a car has its own, it borrows the Horizon 31. Lengths in metres. */
+/* The model of each car of cars.h. Lengths in metres. */
 typedef struct {
     u8 src, wheel;            /* SRC_ ids of the body and of one wheel */
-    float wx, wy, zf, zr;     /* wheels: half track, height of the axle, front and rear axle */
-    float ws;                 /* size of the wheel model: 1 = as modelled (radius 0.31) */
+    float wx, wy, zf, zr;     /* wheels: half track, height of the axle (= radius), front and rear axle */
+    float ws;                 /* size of the wheel model: 1 = as modelled */
     float lx[2], ly, lz;      /* tail lamps: inner and outer distance from the middle, height, rear end */
+    float hw, hl, rear;       /* half width and half length of the shadow; where the car ends behind */
+    float top, mz;            /* height of the roof (or roll bar) and place along the car where the magnet is bolted */
+    float seat[3];            /* hip point of the driver in an open car, all 0 = closed car */
 } CarLook;
-#define LIKE_HORIZON31 { .src = SRC_HORIZON, .wheel = SRC_WHEEL, .wx = 0.76f, .wy = 0.31f, .zf = 1.32f, .zr = -1.30f, .ws = 1, \
-                         .lx = { 0.45f, 0.63f }, .ly = 0.717f, .lz = -2.30f }
-static const CarLook CAR_LOOK[CAR_COUNT] = {
-    [CAR_HORIZON31] = LIKE_HORIZON31,
-    [CAR_MINIMO] = LIKE_HORIZON31,
-    [CAR_R12] = LIKE_HORIZON31,
-    [CAR_P520] = LIKE_HORIZON31,
-    [CAR_BITE] = LIKE_HORIZON31,
-    [CAR_MATATA] = LIKE_HORIZON31,
-    [CAR_HORIZON32] = LIKE_HORIZON31,
+static const CarLook CAR_LOOK[CAR_COUNT] = { /* measured on the models of tools/player_cars.py */
+    [CAR_HORIZON31] = { .src = SRC_HORIZON, .wheel = SRC_WHEEL, .wx = 0.76f, .wy = 0.31f, .zf = 1.32f, .zr = -1.30f, .ws = 1,
+                        .lx = { 0.45f, 0.63f }, .ly = 0.717f, .lz = -2.30f, .hw = 0.95f, .hl = 2.2f, .rear = -2.37f, .top = 1.285f, .mz = -0.32f },
+    [CAR_MINIMO] = { .src = SRC_CAR_MINIMO, .wheel = SRC_WHEEL_MINIMO, .wx = 0.70f, .wy = 0.28f, .zf = 0.98f, .zr = -1.02f, .ws = 1,
+                     .lx = { 0.55f, 0.64f }, .ly = 0.508f, .lz = -1.855f, .hw = 0.84f, .hl = 1.75f, .rear = -1.80f, .top = 1.745f, .mz = 0.70f },
+    [CAR_R12] = { .src = SRC_CAR_R12, .wheel = SRC_WHEEL_R12, .wx = 0.775f, .wy = 0.315f, .zf = 1.33f, .zr = -1.28f, .ws = 1,
+                  .lx = { 0.35f, 0.60f }, .ly = 0.71f, .lz = -2.28f, .hw = 0.96f, .hl = 2.2f, .rear = -2.38f, .top = 1.38f, .mz = -0.40f },
+    [CAR_P520] = { .src = SRC_CAR_P520, .wheel = SRC_WHEEL_P520, .wx = 0.745f, .wy = 0.30f, .zf = 1.22f, .zr = -1.20f, .ws = 1,
+                   .lx = { 0.57f, 0.60f }, .ly = 0.727f, .lz = -1.90f, .hw = 0.92f, .hl = 1.85f, .rear = -1.95f, .top = 1.375f, .mz = -0.65f },
+    [CAR_BITE] = { .src = SRC_CAR_BITE, .wheel = SRC_WHEEL_BITE, .wx = 0.685f, .wy = 0.275f, .zf = 1.13f, .zr = -1.14f, .ws = 1,
+                   .lx = { 0.41f, 0.52f }, .ly = 0.665f, .lz = -1.83f, .hw = 0.85f, .hl = 1.72f, .rear = -1.80f, .top = 1.20f, .mz = -0.28f },
+    [CAR_MATATA] = { .src = SRC_CAR_MATATA, .wheel = SRC_WHEEL_MATATA, .wx = 0.765f, .wy = 0.30f, .zf = 1.15f, .zr = -1.13f, .ws = 1,
+                     .lx = { 0.40f, 0.55f }, .ly = 0.635f, .lz = -2.06f, .hw = 0.93f, .hl = 1.95f, .rear = -2.04f, .top = 1.335f, .mz = -0.88f, .seat = { 0.34f, 0.42f, -0.35f } },
+    [CAR_HORIZON32] = { .src = SRC_CAR_H32, .wheel = SRC_WHEEL_H32, .wx = 0.80f, .wy = 0.325f, .zf = 1.31f, .zr = -1.30f, .ws = 1,
+                        .lx = { 0.41f, 0.63f }, .ly = 0.745f, .lz = -2.30f, .hw = 0.98f, .hl = 2.2f, .rear = -2.38f, .top = 1.33f, .mz = -0.38f },
 };
 static bool is_car(int id) { return id >= M_CAR && id <= M_CAR_LAST; }
 static int source(int id) { /* SRC_ id of a mesh, near version */
@@ -584,12 +592,16 @@ static void draw_magnet_arm(const Game *g, const Mat34 *m) {
 }
 /* what the bonuses add to the car */
 static void draw_gear(const Game *g, const Mat34 *m) {
+    const CarLook *look = &CAR_LOOK[g->car];
     layer = L_WORLD;
     float t = g->state_time, flick = 0.8f + 0.25f * sinf(t * 47);
-    if (g->magnet > 0) draw_magnet_arm(g, m);
+    if (g->magnet > 0) { /* the arm was drawn for the roof of the Horizon 31 */
+        Mat34 roof = hinge(m, 0, look->top - 1.285f, look->mz + 0.32f, 0, 0);
+        draw_magnet_arm(g, &roof);
+    }
     if (g->jet > 0 || g->glide) { /* glowing discs under the four wheels, and two jets */
         for (int k = 0; k < 4; k++) {
-            float x = k & 1 ? 0.86f : -0.86f, z = k & 2 ? 1.32f : -1.30f;
+            float x = (look->wx + 0.10f) * (k & 1 ? 1.0f : -1.0f), z = k & 2 ? look->zf : look->zr;
             for (int ring = 0; ring < 3; ring++) {
                 float r = ring == 0 ? 0.52f : ring == 1 ? 0.45f : 0.24f * flick, c[3], a[3], b[3];
                 float y = -0.04f + 0.03f * (float)ring;
@@ -601,10 +613,10 @@ static void draw_gear(const Game *g, const Mat34 *m) {
                 }
             }
         }
-        if (g->jet > 0) for (int s = -1; s <= 1; s += 2) flame(m, (float)s * 0.45f, 0.45f, -2.25f, 0.20f, 1.9f * flick, CYAN, WHITE);
+        if (g->jet > 0) for (int s = -1; s <= 1; s += 2) flame(m, (float)s * 0.45f, 0.45f, look->rear + 0.12f, 0.20f, 1.9f * flick, CYAN, WHITE);
     }
     if (g->boost > 1.05f)
-        for (int s = -1; s <= 1; s += 2) flame(m, (float)s * 0.52f, 0.28f, -2.3f, 0.24f, 2.6f * flick * (g->boost - 1) / (TURBO_SPEED - 1), (Rgb){ 255, 110, 20 }, YELLOW);
+        for (int s = -1; s <= 1; s += 2) flame(m, (float)s * 0.52f, 0.28f, look->rear + 0.07f, 0.24f, 2.6f * flick * (g->boost - 1) / (TURBO_SPEED - 1), (Rgb){ 255, 110, 20 }, YELLOW);
 }
 static void build_actors(const Game *g, const Biome *b) {
     static const Rgb SHADE = { 12, 10, 28 }, TAIL = { 255, 44, 40 }, HEAD = { 255, 236, 190 }, W = { 255, 255, 255 };
@@ -661,11 +673,11 @@ static void build_actors(const Game *g, const Biome *b) {
     float f = g->flat < -0.35f ? -0.35f : g->flat > 1.15f ? 1.15f : g->flat;
     Pose p = { g->yaw + g->spin, g->pitch, g->roll + g->spin * 0.6f, 1 + 0.30f * f, 1 - 0.62f * f, 1 + 0.12f * f };
     bool blink = g->invuln > 0 && g->state == ST_PLAY && ((int)(g->invuln * 20) & 1);
-    shadow(0, g->x, g->support + 0.045f, 0.95f * p.sx, 2.2f, SHADE);
-    layer = L_BEAM; /* headlights on the road */
-    if (g->state != ST_DEAD) lay(1.9f, 30, g->x - 3.2f + g->yaw * 5, g->x + 3.2f + g->yaw * 5, g->support + 0.05f, UV(BEAM), HEAD, 150, 5);
     const CarLook *look = &CAR_LOOK[g->car];
-    float turn = fmodf(g->dist / (0.31f * look->ws), 6.2831853f), steer = g->state == ST_DEAD ? 0 : g->yaw * 0.9f;
+    shadow(0, g->x, g->support + 0.045f, look->hw * p.sx, look->hl, SHADE);
+    layer = L_BEAM; /* headlights on the road */
+    if (g->state != ST_DEAD) lay(look->hl - 0.3f, 30, g->x - 3.4f * look->hw + g->yaw * 5, g->x + 3.4f * look->hw + g->yaw * 5, g->support + 0.05f, UV(BEAM), HEAD, 150, 5);
+    float turn = fmodf(g->dist / (look->wy * look->ws), 6.2831853f), steer = g->state == ST_DEAD ? 0 : g->yaw * 0.9f;
     Item *car = blink ? NULL : add_car(g->car, 0, g->x, g->y, p, steer, turn);
     if (car) {
         Mat34 m = car->m;
@@ -922,7 +934,7 @@ static void build_garage(const Game *g) {
     lay(-3.1f, 3.1f, GARAGE_CAR_X - 3.1f, GARAGE_CAR_X + 3.1f, 0.035f, UV(POOL), RING, 90, 2);
     /* the shadow turns with the car */
     float c = cosf(yaw), s = sinf(yaw), q[4][3];
-    static const float W = 1.15f, L = 2.4f;
+    const float W = k->hw + 0.2f, L = k->hl + 0.2f;
     for (int i = 0; i < 4; i++) {
         float x = i == 0 || i == 3 ? -W : W, z = i < 2 ? -L : L;
         q[i][0] = GARAGE_CAR_X + c * x + s * z; q[i][1] = 0.05f; q[i][2] = -s * x + c * z;
