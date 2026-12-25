@@ -204,7 +204,7 @@ static void draw_items(const C3D_Mtx *pv) {
 }
 static void draw_world(C3D_RenderTarget *t, float iod) {
     C3D_Mtx proj, view = to_mtx(&rl.view), pv;
-    Mtx_PerspStereoTilt(&proj, FOV_Y, C3D_AspectRatioTop, NEAR_Z, FAR_Z, iod, 8.0f, true);
+    Mtx_PerspStereoTilt(&proj, FOV_Y, C3D_AspectRatioTop, NEAR_Z, FAR_Z, iod * rl.focus / FOCUS, rl.focus, true); /* so the far end keeps the same depth */
     Mtx_Multiply(&pv, &proj, &view);
     C3D_RenderTargetClear(t, C3D_CLEAR_ALL, (u32)rl.clear.r << 24 | (u32)rl.clear.g << 16 | (u32)rl.clear.b << 8 | 0xFF, 0);
     C3D_FrameDrawOn(t);
@@ -283,7 +283,7 @@ static bool garage_input(u32 kd) {
         return true;
     }
     int a = kd & KEY_LEFT ? GA_LEFT : kd & KEY_RIGHT ? GA_RIGHT : kd & KEY_UP ? GA_PAINT_PREV : kd & KEY_DOWN ? GA_PAINT_NEXT :
-            kd & KEY_A ? GA_OK : kd & (KEY_B | KEY_X) ? GA_BACK : kd & KEY_START ? GA_DRIVE : kd & KEY_Y ? GA_LIVERY : kd & KEY_TOUCH ? garage_touch(t.px, t.py) : GA_NONE;
+            kd & KEY_A ? GA_OK : kd & KEY_B ? GA_BACK : kd & KEY_X ? GA_SWAP : kd & KEY_START ? GA_DRIVE : kd & KEY_Y ? GA_LIVERY : kd & KEY_TOUCH ? garage_touch(t.px, t.py) : GA_NONE;
     garage_done(garage_act(&game, a));
     return true;
 }
@@ -420,7 +420,10 @@ int main(void) {
 
 #ifdef CR_SELFTEST
         static int frames;
-#if CR_SELFTEST == 2 /* the garage instead of the road */
+#if CR_SELFTEST == 3 /* the wardrobe */
+        if (frames == 0) { garage.coins = 1234; garage_open(&game); garage_act(&game, GA_SWAP); garage_act(&game, GA_RIGHT); garage_act(&game, GA_OK); }
+        if (++frames > 200) {
+#elif CR_SELFTEST == 2 /* the garage instead of the road */
         if (frames == 0) { garage.coins = 1234; garage_open(&game); garage_act(&game, GA_RIGHT); garage_act(&game, GA_RIGHT); garage_act(&game, GA_LIVERY); garage_act(&game, GA_OK); }
         if (++frames > 300) {
 #else

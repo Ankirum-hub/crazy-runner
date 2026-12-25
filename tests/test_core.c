@@ -206,6 +206,34 @@ int main(void) {
     garage.livery[CAR_BITE] = 200; garage_save("build"); garage_load("build", 0);
     CHECK(garage.livery[CAR_BITE] == 0, "a livery this version does not know is left out");
 
+    /* wardrobe */
+    FILE *old = fopen("build/garage.txt", "w"); /* as written by the version before it */
+    fputs("coins 2600\ndrive bite\ncar horizon31 1 2 1\ncar bite 1 9 3\ncar r12 0 4 0\nend\n", old); fclose(old);
+    remove("build/garage.new");
+    garage_load("build", 0);
+    CHECK(garage.coins == 2600 && garage.owned == (1u << CAR_HORIZON31 | 1u << CAR_BITE) && garage.car == CAR_BITE && garage.paint[CAR_HORIZON31] == 2 &&
+          garage.livery[CAR_BITE] == 3 && garage.clothes == 1 && garage.outfit == OUT_UNIFORM, "an older save keeps cars, colours and coins");
+    game_init(&g, 3, 777); garage_open(&g);
+    garage_act(&g, GA_SWAP);
+    CHECK(garage.wardrobe && garage_outfit() == OUT_UNIFORM, "opens on what she wears");
+    garage_act(&g, GA_LEFT); garage_act(&g, GA_OK);
+    CHECK(garage_outfit() == OUT_PRINCESS && garage_note(&g) == NOTE_POOR && garage.clothes == 1, "the dress is too dear");
+    garage_act(&g, GA_OUTFIT + OUT_MAID); garage_act(&g, GA_OK);
+    CHECK(garage.coins == 2600 && garage_note(&g) == NOTE_SURE, "asks before buying clothes");
+    garage_act(&g, GA_LIVERY); garage_act(&g, GA_OK);
+    CHECK(garage.coins == 2600 && garage.livery[CAR_BITE] == 3, "another button cancels, and does not touch the car");
+    CHECK(garage_act(&g, GA_OK) == GR_SAVE && garage.coins == 600 && garage.outfit == OUT_MAID, "outfit bought and worn");
+    garage_act(&g, GA_OUTFIT + OUT_IDOL); garage_act(&g, GA_BACK);
+    CHECK(g.state == ST_GARAGE && !garage.wardrobe && garage_outfit() == OUT_MAID, "trying on is not wearing");
+    garage_act(&g, GA_RIGHT); garage_act(&g, GA_SWAP); garage_act(&g, GA_OUTFIT + OUT_UNIFORM); garage_act(&g, GA_DRIVE);
+    CHECK(g.state == ST_PLAY && g.car == CAR_BITE && garage_outfit() == OUT_UNIFORM, "drives off in the owned outfit and car");
+    garage.outfit = OUT_MAID; garage_save("build"); memset(&garage, 0, sizeof garage); garage_load("build", 0);
+    CHECK(garage.coins == 600 && garage.clothes == (1u << OUT_UNIFORM | 1u << OUT_MAID) && garage.outfit == OUT_MAID && garage_owns(CAR_BITE) && garage.livery[CAR_BITE] == 3, "clothes are saved with the cars");
+    CHECK(garage_touch(GB_SWAP_X + 5, 10) == GA_SWAP && garage_touch(160, GB_LIVERY_Y + 5) == GA_LIVERY, "touch, cars");
+    garage.wardrobe = true;
+    CHECK(garage_touch(20, 45) == GA_OUTFIT && garage_touch(300, 165) == GA_OUTFIT + OUT_PRINCESS && garage_touch(200, 215) == GA_OK, "touch, clothes");
+    garage.wardrobe = false;
+
     /* bot over many seeds */
     double total = 0; float best = 0; int crash = 0, bust = 0, long_runs = 0;
     u32 seen = 0;
