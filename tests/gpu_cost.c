@@ -28,7 +28,7 @@ static void raster(float p[3][3], bool cull, bool write, Cost *c) {
     for (int i = 0; i < n; i++) { s[i][0] = 200 + q[i][0] / q[i][2] * f; s[i][1] = 120 - q[i][1] / q[i][2] * f; s[i][2] = 1 / q[i][2]; }
     for (int i = 1; i + 1 < n; i++) {
         float *A = s[0], *B = s[i], *C = s[i + 1], area = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]);
-        if (area == 0 || (cull && area < 0)) continue;
+        if (area == 0 || (cull && area > 0)) continue;
         int x0 = (int)fmaxf(0, floorf(fminf(A[0], fminf(B[0], C[0])))), x1 = (int)fminf(399, ceilf(fmaxf(A[0], fmaxf(B[0], C[0]))));
         int y0 = (int)fmaxf(0, floorf(fminf(A[1], fminf(B[1], C[1])))), y1 = (int)fminf(239, ceilf(fmaxf(A[1], fmaxf(B[1], C[1]))));
         for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
