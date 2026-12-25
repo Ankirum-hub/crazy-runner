@@ -1,7 +1,7 @@
 #include "outfits.h"
 
 const Outfit OUTFITS[OUTFIT_COUNT] = {
-    [OUT_UNIFORM]  = { "uniform",  "SCHOOL UNIFORM",     0 },
+    [OUT_UNIFORM]  = { "school",   "SCHOOL UNIFORM",     0 },
     [OUT_OFFICE]   = { "office",   "OFFICE LADY",      500 },
     [OUT_RACER]    = { "racer",    "STREET RACER",    1000 },
     [OUT_MAID]     = { "maid",     "MAID",            2000 },
