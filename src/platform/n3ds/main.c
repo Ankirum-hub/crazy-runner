@@ -190,9 +190,14 @@ static void draw_world(C3D_RenderTarget *t, float iod) {
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, u_mvp, &pv);
     C3D_CullFace(GPU_CULL_NONE);
     use_buffer(rl.dyn);
-    for (int l = L_SKY; l <= L_BEAM; l++) draw_layer(l, &pv);
+    /* solid things from front to back, so that hidden pixels are not written; see-through things after them */
     draw_items(&pv);
     use_buffer(rl.dyn);
+    draw_layer(L_WORLD, &pv);
+    draw_layer(L_ROAD, &pv);
+    draw_layer(L_SKY, &pv);
+    draw_layer(L_SHADOW, &pv);
+    draw_layer(L_BEAM, &pv);
     draw_layer(L_SMOKE, &pv);
     draw_layer(L_GLOW, &pv);
 }

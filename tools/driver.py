@@ -123,9 +123,9 @@ def build(model, T, C):
         f = [(s * 4 + q, s * 4 + (q + 1) % 4, s * 4 + 4 + (q + 1) % 4, s * 4 + 4 + q) for s in range(len(P) - 1) for q in range(4)]
         m.part(pts, f + [(0, 1, 2, 3), tuple(range(len(pts) - 4, len(pts)))], mat, ink, 0, 75)
 
-    def curtain(m, cols, levels, tips, mat, thick=.05, ink=.03):
+    def curtain(m, cols, levels, tips, mat, thick=.05, ink=.03, top=.34):
         """long hair around the back. levels: (t, rx, rz, cz, a) with t 0 = top, 1 = tip, a = angle of the front edge"""
-        top, pts = .34, []
+        pts = []
         for wall in (0, 1):
             for t, rx, rz, cz, a in levels:
                 for k in range(cols + 1):
@@ -297,16 +297,21 @@ def build(model, T, C):
     rings(k, [HEAD[0], HEAD[2], HEAD[4], HEAD[6]], skin, 10, 0, 80)
     lift(k, 0, .35)
     sh = Hair(-.12, .44)
-    rings(k, [(.20, .164, .135, -.050), (.31, .178, .190, -.016), (.39, .138, .150, -.012), (.445, .045, .050, -.008)], sh, 10, .028, 80)
-    # long hair blown back over the seat: z, bottom, half width, top
-    S = [(-.02, .02, .13, .28), (-.20, -.02, .180, .32), (-.40, -.02, .185, .27), (-.52, .05, .10, .20)]
-    pts = []
-    for z, y0, w, y1 in S:
-        pts += [(-w, y0 + .04, z), (0, y0, z), (w, y0 + .04, z), (w * .8, y1 - .03, z), (0, y1, z), (-w * .8, y1 - .03, z)]
-    f = [(s * 6 + j, s * 6 + (j + 1) % 6, s * 6 + 6 + (j + 1) % 6, s * 6 + 6 + j) for s in range(len(S) - 1) for j in range(6)]
-    k.part(pts, f + [tuple(range(6)), tuple(range(len(pts) - 6, len(pts)))], Hair(-.85, .20, 9, 2), .028, 0, 60)
-    for x, y, z in ((-.13, .13, -.70), (.02, .06, -.76), (.12, .19, -.68)):
-        k.tube([(x * .8, .5 * y + .06, -.36), (x, y, z)], [.085, .006], Hair(-.85, .20, 9, 2), 4, .020)
+    # The side the player sees while driving, a few pixels tall: a round, shiny head, a first layer of locks that ends at
+    # the neck, then a wider one blown to the sides. Few black lines: at that size they would turn into stripes.
+    rings(k, [(.20, .156, .140, -.020), (.31, .172, .172, -.008), (.39, .132, .134, -.004), (.445, .045, .050, -.004)], sh, 12, .028, 80)
+    curtain(k, 12, [(0, .150, .150, -.018, 1.20), (.42, .166, .156, -.044, 1.40), (.72, .236, .150, -.110, 1.66), (1, .290, .130, -.185, 1.78)],
+            [-.24, -.46, -.30, -.40], Hair(-.62, .40, 5, tone=.80), ink=.026)
+    curtain(k, 10, [(0, .085, .098, -.012, 1.10), (.16, .166, .182, -.014, 1.10), (.40, .200, .216, -.022, 1.18), (.72, .194, .206, -.040, 1.34), (1, .214, .216, -.072, 1.46)],
+            [.10, -.09, .05, -.05], Hair(-.16, .46, 5, tone=1.08), ink=.022, top=.428)
+    for j in range(5):                # partings, and shine between them
+        a = math.pi + (j - 2) * .52
+        strand(k, [(math.pi + (j - 2) * .36, .385, .02, .012), (a, .25, (.08, .12, .08, .11, .08)[j], .020), (a + (.05, -.05)[j % 2], .05, .008, .026)],
+               Hair(-.16, .46, 5, tone=(.80, 1.25)[j % 2]), .010, 0)
+    for s in (-1, 1):                 # locks that fly out on both sides
+        for y, w, out, end, back, tone in ((.10, .050, .330, .02, -.20, 1.0), (.00, .055, .385, -.13, -.26, .86), (-.12, .055, .350, -.30, -.30, .95)):
+            lock(k, [(s * .120, y + .06, w * .8, -.12), (s * .200, y + .01, w, -.17), (s * (out + .17) / 2, (y + end) / 2 - .01, w * .7, -.21), (s * out, end + (.03 if s > 0 else 0), .003, back)],
+                 Hair(-.50, .30, 5, tone=tone), 0, .030, .022)
     n0 = len(k.v)
     for P in ([(-.02, .41, .025), (.08, .34, .055), (.168, .21, .004)], [(-.035, .42, .025), (-.115, .32, .055), (-.166, .13, .004)], [(-.04, .40, .02), (-.02, .28, .03), (.014, .14, .003)]):
         lock(k, P, sh, .016, .026, 0)

@@ -181,16 +181,17 @@ static void at(const Node *n, float x, float y, float *p) {
     p[0] = n->x + cosf(n->h) * x; p[1] = n->y + y; p[2] = n->z - sinf(n->h) * x;
 }
 static Rgb glow_tint[NODES]; /* light of the street lamps along the road */
+static int reach = 1; /* how many segments strip() and panel_strip() span */
 static void strip(int i, float x0, float y0, float x1, float y1, Rgb c) {
     float a[3], b[3], d[3], e[3];
-    at(&node[i], x0, y0, a); at(&node[i], x1, y1, b); at(&node[i + 1], x1, y1, d); at(&node[i + 1], x0, y0, e);
-    quad2(a, b, d, e, tint(c, glow_tint[i]), tint(c, glow_tint[i + 1]));
+    at(&node[i], x0, y0, a); at(&node[i], x1, y1, b); at(&node[i + reach], x1, y1, d); at(&node[i + reach], x0, y0, e);
+    quad2(a, b, d, e, tint(c, glow_tint[i]), tint(c, glow_tint[i + reach]));
 }
 /* upright picture along one segment */
 static void panel_strip(int i, float x, float y0, float y1, Uv t) {
     float a[3], b[3], c[3], d[3];
-    at(&node[i], x, y0, a); at(&node[i + 1], x, y0, b); at(&node[i + 1], x, y1, c); at(&node[i], x, y1, d);
-    pic(a, b, c, d, t, glow_tint[i], glow_tint[i + 1], 255);
+    at(&node[i], x, y0, a); at(&node[i + reach], x, y0, b); at(&node[i + reach], x, y1, c); at(&node[i], x, y1, d);
+    pic(a, b, c, d, t, glow_tint[i], glow_tint[i + reach], 255);
 }
 
 typedef struct { float yaw, pitch, roll, sx, sy, sz; } Pose;
@@ -398,6 +399,10 @@ static void build_road(const Game *g, const Biome *b) {
             o[2] = o[4] = vtx(p[2], k1, 255, 2048, v0); o[5] = vtx(p[3], k1, 255, 0, v0);
         }
         layer = L_WORLD;
+        /* far away, one piece of wall and ground covers two segments: the even one draws, the odd one has nothing to do */
+        bool pair = i - (id & 1) >= BACK + 16;
+        reach = pair && i + 2 < NODES ? 2 : 1;
+        if (!pair || !(id & 1)) {
         for (int side = -1; side <= 1; side += 2) {
             float f = (float)side;
             strip(i, f * 5.5f, 0.02f, f * 5.68f, 0.02f, b->line);
@@ -416,6 +421,8 @@ static void build_road(const Game *g, const Biome *b) {
         float gy = park ? -0.7f : -7;
         strip(i, -7.6f, gy, -170, gy, park ? b->park : b->ground);
         strip(i, 16.2f, gy, 180, gy, park ? b->park : b->ground);
+        }
+        reach = 1;
 
         if (s < -10) continue;
         /* roadside */
@@ -618,7 +625,7 @@ static void draw_gear(const Game *g, const Mat34 *m) {
     if (g->boost > 1.05f)
         for (int s = -1; s <= 1; s += 2) flame(m, (float)s * 0.52f, 0.28f, look->rear + 0.07f, 0.24f, 2.6f * flick * (g->boost - 1) / (TURBO_SPEED - 1), (Rgb){ 255, 110, 20 }, YELLOW);
 }
-/* ---- the driver ----------------------------------------------------------------------------- */
+/* ---- Hinata, the driver ----------------------------------------------------------------------------- */
 #define GIRL_INK 0.45f /* her outline is finer than that of the cars: she is small and her face must stay clear */
 /* a part of her hung at (x, y, z) of its parent, turned by yaw, pitch and roll */
 static void add_limb(int mesh, const Mat34 *m, float s, float x, float y, float z, float yaw, float pitch, float roll) {

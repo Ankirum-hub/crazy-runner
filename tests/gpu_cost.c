@@ -28,7 +28,7 @@ static void raster(float p[3][3], bool cull, bool write, Cost *c) {
     for (int i = 0; i < n; i++) { s[i][0] = 200 + q[i][0] / q[i][2] * f; s[i][1] = 120 - q[i][1] / q[i][2] * f; s[i][2] = 1 / q[i][2]; }
     for (int i = 1; i + 1 < n; i++) {
         float *A = s[0], *B = s[i], *C = s[i + 1], area = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]);
-        if (area == 0 || (cull && area < 0)) continue;
+        if (area == 0 || (cull && area > 0)) continue;
         int x0 = (int)fmaxf(0, floorf(fminf(A[0], fminf(B[0], C[0])))), x1 = (int)fminf(399, ceilf(fmaxf(A[0], fmaxf(B[0], C[0]))));
         int y0 = (int)fmaxf(0, floorf(fminf(A[1], fminf(B[1], C[1])))), y1 = (int)fminf(239, ceilf(fmaxf(A[1], fmaxf(B[1], C[1]))));
         for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
@@ -94,13 +94,13 @@ int main(int argc, char **argv) {
             Cost before = { 0 }, after = { 0 };
             for (int l = 0; l < L_COUNT; l++) before.miss += by_layer[l].miss, before.pix += by_layer[l].pix;
             for (int m = 0; m < M_COUNT; m++) before.miss += by_mesh[m].miss + by_ink[m].miss, before.pix += by_mesh[m].pix + by_ink[m].pix;
-            for (int l = 0; l <= L_BEAM; l++) layer_cost(l);
             for (int i = 0; i < rl.n_item; i++) {
                 const Item *it = &rl.item[i]; const Mesh *m = view_mesh(it->mesh);
                 mesh_cost(it, mv[it->mesh], m->i, m->ni, false, &by_mesh[it->mesh]);
                 if (it->outline > 0 && m->no) mesh_cost(it, mv[it->mesh], m->i + m->ni, m->no, true, &by_ink[it->mesh]);
             }
-            layer_cost(L_SMOKE); layer_cost(L_GLOW);
+            static const int ORDER[] = { L_WORLD, L_ROAD, L_SKY, L_SHADOW, L_BEAM, L_SMOKE, L_GLOW }; /* as in draw_world() on the console */
+            for (int l = 0; l < L_COUNT; l++) layer_cost(ORDER[l]);
             for (int l = 0; l < L_COUNT; l++) after.miss += by_layer[l].miss, after.pix += by_layer[l].pix;
             for (int m = 0; m < M_COUNT; m++) after.miss += by_mesh[m].miss + by_ink[m].miss, after.pix += by_mesh[m].pix + by_ink[m].pix;
             worst_v = fmax(worst_v, after.miss - before.miss); worst_p = fmax(worst_p, after.pix - before.pix);
