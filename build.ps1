@@ -29,6 +29,8 @@ if ($What -in "test", "all") {
         }
     }
     "shader outputs OK"
+    # C3D_TexBind reads the texture before using it: NULL stops the real console, the emulator does not mind
+    if (Select-String -Path src\platform\n3ds\*.c -Pattern "^[^*]*C3D_TexBind\(.*NULL") { throw "C3D_TexBind must never get NULL" }
     gcc -std=c11 -O2 -Wall -Wextra tests/test_core.c $core -o build/test_core.exe -lm; Test-Exit "test build"
     & "$PSScriptRoot\build\test_core.exe"; Test-Exit "tests"
     gcc -std=gnu11 -O2 -Wall -c src/core/decoders.c -o build/decoders.o; Test-Exit "decoder build"

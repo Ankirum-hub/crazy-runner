@@ -13,6 +13,10 @@ Start-Sleep 1
 if (-not $p.HasExited) { Stop-Process -Id $p.Id }
 if (-not (Test-Path "$out\stats.txt")) { "no result after $i s"; exit 1 }
 Get-Content "$out\stats.txt"
+# the emulator forgives accesses to memory that does not exist; the real console stops
+$bad = @(Select-String -Path "$az\user\log\azahar_log.txt" -Pattern "UnmappedAccess")
+if ($bad.Count) { $bad | Select-Object -First 5 | ForEach-Object { $_.Line }; "FAILED: $($bad.Count) accesses to missing memory, this would crash a real console"; exit 1 }
+"no access to missing memory"
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
 using System.Drawing; using System.IO;
 public static class Fb {

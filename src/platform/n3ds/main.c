@@ -69,8 +69,6 @@ static void set_mode(Draw d) {
     C3D_TexEnv *e;
     C3D_BindProgram(&program[d == D_BODY ? P_MODEL : d == D_INK ? P_INK : P_LOOSE]);
     if (d != D_BODY) uniform(u_light, 1 / 255.0f, 1 / 255.0f, 1 / 255.0f, solid ? 0 : 1 / 255.0f);
-    C3D_TexBind(1, d == D_BODY ? &tex[TEX_MATCAP] : NULL);
-    if (d == D_INK) C3D_TexBind(0, NULL);
     e = C3D_GetTexEnv(n++);
     C3D_TexEnvInit(e);
     if (d == D_INK) {
@@ -351,6 +349,10 @@ int main(void) {
     boot_step("screens");
     bool ok = same && upload();
     boot_step(ok ? "models and textures" : same ? "FAILED: models and textures" : "FAILED: shaders");
+    /* Both pictures stay bound for good. Never call C3D_TexBind(1, NULL) to save a read: it looks inside the texture first,
+     * which stops the real console at once; the emulator only logs it. */
+    C3D_TexBind(0, &tex[TEX_ATLAS]);
+    C3D_TexBind(1, &tex[TEX_MATCAP]);
     for (int i = 0; i < 2; i++) {
         dyn[i] = linearAlloc(sizeof(Vtx) * MAX_DYN);
         top[i] = linearAlloc(sizeof(Vtx) * MAX_RECT * 6);
