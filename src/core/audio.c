@@ -5,6 +5,7 @@
 #include <string.h>
 #include <dirent.h>
 #include "song.h"
+#include "voice.h"
 
 #define TAU 6.2831853f
 #define MAX_STATION 8
@@ -168,6 +169,7 @@ static void next_clip(const Station *s) {
     on_air(c, host);
 }
 bool audio_decode(void) {
+    if (voice_decode()) return true; /* first: it answers a button */
     int st = wanted;
     if (st != playing) {
         song_close(song);
@@ -280,7 +282,13 @@ static void play(int id, float rate, float vol) {
     queue_w++;
 }
 
+#define MIX_MAX 1024
 void audio_mix(s16 *stereo, int frames) {
+    static s16 hinata[MIX_MAX];
+    static int hush; /* samples during which the radio stays low: it does not come back between two words */
+    if (frames > MIX_MAX) { audio_mix(stereo, MIX_MAX); audio_mix(stereo + MIX_MAX * 2, frames - MIX_MAX); return; }
+    int said = voice_mix(hinata, frames);
+    hush = said ? AUDIO_RATE / 4 : hush > frames ? hush - frames : 0;
     static float eng_ph, eng_hz = 60, eng_vol, load, sir_ph, sir_vol, sir_t, wind, wind_vol, jet, jet_vol, radio_vol, song_ph, song_t, song_vol;
     static u32 r = 9;
     while (queue_r != queue_w) {
@@ -298,7 +306,7 @@ void audio_mix(s16 *stereo, int frames) {
     u32 skip = ring_skip, w = ring_w, rd = ring_r;
     barrier();
     if ((int32_t)(skip - rd) > 0) rd = skip;
-    float hz1 = to_engine_hz, ev1 = to_engine_vol, ld1 = to_engine_load, sv1 = to_siren_vol, wv1 = to_wind_vol, jv1 = to_jet_vol, rv1 = to_radio_vol, gv1 = to_song_vol;
+    float hz1 = to_engine_hz, ev1 = to_engine_vol, ld1 = to_engine_load, sv1 = to_siren_vol, wv1 = to_wind_vol, jv1 = to_jet_vol, rv1 = to_radio_vol * (hush ? 0.35f : 1.0f), gv1 = to_song_vol;
     /* Japanese patrol cars sweep slowly between about 430 and 870 Hz */
     float sweep = 0.5f - 0.5f * cosf(sir_t * TAU / 4.0f), sir_inc = (430 + 440 * sweep) * WAVE / AUDIO_RATE;
     sir_t += (float)frames / AUDIO_RATE;
@@ -346,6 +354,7 @@ void audio_mix(s16 *stereo, int frames) {
             jet += ((float)(s16)(r >> 16) - jet) * 0.30f;
             m += wind * wind_vol + (jet * 0.5f + wind) * jet_vol;
         }
+        if (i < said) m += hinata[i] * 1.25f;
         for (int j = 0; j < MAX_VOICE; j++) {
             Voice *v = &voice[j];
             if (!v->s) continue;
@@ -364,6 +373,7 @@ void audio_mix(s16 *stereo, int frames) {
 void audio_step(const Game *g) {
     static int gear, combo;
     static float since_coin, rpm = 0.4f;
+    voice_step(g);
     u32 e = g->events;
     if (e & EV_COIN) { /* quick runs of coins climb the scale */
         static const float SCALE[8] = { 1, 1.122f, 1.26f, 1.335f, 1.498f, 1.682f, 1.888f, 2 };
@@ -444,7 +454,7 @@ void audio_hud(RadioHud *h, float dt) {
 }
 
 /* ---- life cycle ---------------------------------------------------------------------- */
-bool audio_init(const char *radio_dir, const char *music_dir, int station, u32 seed) {
+bool audio_init(const char *radio_dir, const char *voice_dir, const char *music_dir, int station, u32 seed) {
     radio_rng = seed ? seed : 1;
     snprintf(dir, sizeof dir, "%s", radio_dir);
     stations = calloc(MAX_STATION, sizeof *stations);
@@ -457,6 +467,7 @@ bool audio_init(const char *radio_dir, const char *music_dir, int station, u32 s
     }
     make_waves();
     load_stations();
+    voice_init(voice_dir, seed);
     if (music_dir && n_station < MAX_STATION && (mine = calloc(MAX_MINE, sizeof *mine))) {
         snprintf(my_dir, sizeof my_dir, "%s", music_dir);
         scan("", 0);
@@ -470,6 +481,7 @@ bool audio_init(const char *radio_dir, const char *music_dir, int station, u32 s
     return true;
 }
 void audio_exit(void) {
+    voice_exit();
     song_close(song);
     song = NULL;
     for (int i = 0; i < n_mine; i++) free(mine[i]);

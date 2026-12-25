@@ -6,6 +6,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include "sound.h"
+#include "../../core/voice.h"
 
 #define FRAMES 512 /* 16 ms */
 #define BUFFERS 3
@@ -73,7 +74,7 @@ void sound_init(const char *save_dir) {
     if (f) { if (fscanf(f, "%d", &station) != 1) station = 0; fclose(f); }
     romfs = R_SUCCEEDED(romfsInit());
     dsp = R_SUCCEEDED(ndspInit()); /* fails when the console has no sdmc:/3ds/dspfirm.cdc */
-    if (!dsp || !audio_init("romfs:/radio", music, station, (u32)svcGetSystemTick())) return;
+    if (!dsp || !audio_init("romfs:/radio", "romfs:/voice", music, station, (u32)svcGetSystemTick())) return;
     samples = linearAlloc(FRAMES * 4 * BUFFERS);
     if (!samples) return;
     memset(samples, 0, FRAMES * 4 * BUFFERS);
@@ -130,8 +131,8 @@ float sound_load(void) {
 void sound_report(FILE *f, const char *raw) {
     RadioHud h;
     sound_hud(&h, 0);
-    fprintf(f, "sound romfs %d dsp %d mixer %d radio %d taped %.1f s played %lu load %.3f [%s] [%s]\n", romfs, dsp, mixer != NULL, radio != NULL,
-            (float)taped / AUDIO_RATE, (unsigned long)ndspChnGetSamplePos(0), sound_load(), h.station, h.line);
+    fprintf(f, "sound romfs %d dsp %d mixer %d radio %d taped %.1f s played %lu load %.3f [%s] [%s] [%s]\n", romfs, dsp, mixer != NULL, radio != NULL,
+            (float)taped / AUDIO_RATE, (unsigned long)ndspChnGetSamplePos(0), sound_load(), h.station, h.line, voice_caption());
     FILE *o = fopen(raw, "wb");
     if (o && tape) for (u32 i = 0; i < taped; i += 256) { s16 b[512]; memcpy(b, tape + i * 2, sizeof b); fwrite(b, 1, sizeof b, o); }
     if (o) fclose(o);

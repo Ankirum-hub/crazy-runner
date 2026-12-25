@@ -1,5 +1,5 @@
-"""Speaks tools/radio/hosts.txt with VOICEVOX CORE into build/voices/*.wav.
-Usage: python voices.py   (any 64-bit Python 3; VOICEVOX = folder with the core, the dictionary and the .vvm files)"""
+"""Speaks tools/radio/hosts.txt, or tools/voice/lines.txt (Hinata), with VOICEVOX CORE into build/voices/*.wav.
+Usage: python voices.py [voice]  (any 64-bit Python 3; VOICEVOX = folder with the core, the dictionary and the .vvm files)"""
 import ctypes as C, glob, json, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 VV = os.environ.get("VOICEVOX") or os.path.expanduser(r"~\CrazyRunnerTools\voicevox")
@@ -27,9 +27,17 @@ for f in glob.glob(os.path.join(VV, "*.vvm")):
     ck(vv.voicevox_synthesizer_load_voice_model(syn, m, vv.voicevox_make_default_load_voice_model_options()))
 out = os.path.join(ROOT, "build", "voices")
 os.makedirs(out, exist_ok=True)
-for line in open(os.path.join(ROOT, "tools", "radio", "hosts.txt"), encoding="utf-8"):
-    if line.startswith("#") or not line.strip(): continue
-    name, style, speed, pitch, inton, text, _ = line.rstrip("\n").split("|")
+def lines():
+    hinata, mood = "voice" in sys.argv[1:], {}
+    for line in open(os.path.join(ROOT, "tools", "voice" if hinata else "radio", "lines.txt" if hinata else "hosts.txt"), encoding="utf-8"):
+        f = line.strip().split("|")
+        if line.startswith("#") or not line.strip(): continue
+        if not hinata: yield f[:6]
+        elif f[0][0] == "@": mood[f[0][1:]] = f[1:]
+        else: yield ["hinata_" + f[0]] + mood[f[1]] + [f[2]]
+for name, style, speed, pitch, inton, text in lines():
+    note, said = os.path.join(out, name + ".txt"), "|".join((style, speed, pitch, inton, text)) # only what has changed is spoken again
+    if os.path.exists(note) and open(note, encoding="utf-8").read() == said and os.path.exists(note[:-3] + "wav"): continue
     q, n, wav = C.c_char_p(), C.c_size_t(), C.POINTER(C.c_uint8)()
     ck(vv.voicevox_synthesizer_create_audio_query(syn, text.encode(), C.c_uint32(int(style)), C.byref(q)))
     d = json.loads(q.value)
@@ -38,5 +46,6 @@ for line in open(os.path.join(ROOT, "tools", "radio", "hosts.txt"), encoding="ut
     ck(vv.voicevox_synthesizer_synthesis(syn, json.dumps(d).encode(), C.c_uint32(int(style)),
        vv.voicevox_make_default_synthesis_options(), C.byref(n), C.byref(wav)))
     open(os.path.join(out, name + ".wav"), "wb").write(C.string_at(wav, n.value))
+    open(note, "w", encoding="utf-8").write(said)
     kana = d.get("kana")
     print(name, round((n.value - 44) / 48000, 1), "s", kana)

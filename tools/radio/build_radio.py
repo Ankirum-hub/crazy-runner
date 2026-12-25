@@ -1,7 +1,7 @@
 """Converts the songs and host lines to assets/romfs/radio and writes the game's station list and CREDITS.md.
-Run by "build.ps1 radio" inside Blender, which brings the audio reader and encoder (aud).
+Run by "build.ps1 radio", or "build.ps1 voice" for the lines of Hinata only, inside Blender, which brings the audio reader and encoder (aud).
 A song whose source file is not in music/ keeps the converted file already in the repository."""
-import os
+import os, sys
 from concurrent.futures import ThreadPoolExecutor
 import aud
 import numpy as np
@@ -66,8 +66,22 @@ for row in rows("stations.txt"):
         by = " ([%s](%s))" % (lic, LINKS[lic]) if lic in LINKS else " (%s)" % lic
         credit.append("- \"%s\" by %s%s, %s" % (title, artist, by, url))
         jobs.append((os.path.join(ROOT, "music", f), base, 2, int(kbps), LOUDNESS, float(even)))
+VOICE, voice = os.path.join(ROOT, "assets", "romfs", "voice"), []
+if sys.argv[-1] == "voice": jobs = [] # the radio stays as it is
+os.makedirs(VOICE, exist_ok=True)
+for line in open(os.path.join(ROOT, "tools", "voice", "lines.txt"), encoding="utf-8"):
+    f = line.strip().split("|")
+    if line[0] == "#" or len(f) != 4: continue # comments and moods
+    if len(f[0]) > 27 or len(f[3]) > 42 or f[3] != f[3].upper(): raise SystemExit("line too long, or caption not in capitals: " + f[0])
+    voice.append(f[0] + "|" + f[3])
+    if sys.argv[-1] == "voice": jobs.append((os.path.join(ROOT, "build", "voices", "hinata_" + f[0] + ".wav"), "../voice/" + f[0] + ".ogg", 1, 48, 0.17))
+credit.append("\n## HINATA, THE DRIVER\n\nVoice: VOICEVOX:小夜/SAYO (https://voicevox.hiroshiba.jp, https://316soramegu.wixsite.com/sayo-official/guideline)\n")
+for old in os.listdir(VOICE):
+    if old.endswith(".ogg") and not any(v.startswith(old[:-4] + "|") for v in voice): os.remove(os.path.join(VOICE, old))
+open(os.path.join(VOICE, "voice.txt"), "w", encoding="ascii", newline="\n").write("\n".join(voice) + "\n")
 def run(j):
     dst = os.path.join(OUT, j[1])
+    if sys.argv[-1] == "voice" and os.path.exists(j[0]) and os.path.exists(dst) and os.path.getmtime(dst) > os.path.getmtime(j[0]): return j[1] + " unchanged"
     if os.path.exists(j[0]): return "%s %.0f s %d KB" % (j[1], convert(j[0], dst, *j[2:]), os.path.getsize(dst) // 1024)
     if os.path.exists(dst): return j[1] + " kept"
     raise SystemExit("missing source: " + j[0])

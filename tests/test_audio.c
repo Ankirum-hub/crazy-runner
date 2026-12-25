@@ -41,7 +41,7 @@ static double run(float seconds, bool bot, int *clipped) { /* returns the averag
 }
 int main(int argc, char **argv) {
     if (argc < 3) return 2;
-    check(audio_init(argv[1], NULL, 0, 5), "init");
+    check(audio_init(argv[1], NULL, NULL, 0, 5), "init");
     out = fopen(argv[2], "wb");
     u8 head[44] = { 0 };
     if (out) fwrite(head, 1, 44, out);
@@ -49,7 +49,7 @@ int main(int argc, char **argv) {
     int clip = 0;
     game_init(&g, 3, 0);
     game_start(&g, 3, false);
-    char first[72] = "";
+    char first[96] = "";
     for (int s = 0; s < 7; s++) { /* six stations, then off */
         double v = run(14, true, &clip);
         audio_hud(&h, 0.1f);

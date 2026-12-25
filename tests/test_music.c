@@ -35,12 +35,12 @@ int main(int argc, char **argv) {
     for (int i = 0; i < 3; i++) { snprintf(p, sizeof p, "%s/%s", argv[1], F[i]); tone(p); }
 
     RadioHud h;
-    check(audio_init(argv[2], argv[1], -1, 3), "init");
+    check(audio_init(argv[2], NULL, argv[1], -1, 3), "init");
     check(n_mine == 4, "files found");
     audio_tune(-1); /* from off, back to the last station */
     static s16 out[533 * 2];
     int seen = 0;
-    char last[72] = "";
+    char last[96] = "";
     for (int i = 0; i < 60 * 24; i++) {
         while (audio_decode()) {}
         audio_mix(out, 533);
@@ -52,7 +52,7 @@ int main(int argc, char **argv) {
     audio_exit();
     n_station = n_mine = 0;
     snprintf(p, sizeof p, "%s/nothing", argv[1]);
-    check(audio_init(argv[2], p, 6, 3), "init without songs");
+    check(audio_init(argv[2], NULL, p, 6, 3), "init without songs");
     for (int i = 0; i < 100; i++) { audio_decode(); audio_mix(out, 533); }
     audio_hud(&h, STEP);
     printf("%s | %s\n", h.station, h.line);

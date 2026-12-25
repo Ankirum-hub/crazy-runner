@@ -1,0 +1,52 @@
+title_1|CRAZY RUNNER! IT'S HINATA. LET'S DRIVE!
+title_2|I WAS WAITING! THE ENGINE IS WARM!
+title_3|GOOD EVENING. THE ROAD LOOKS LOVELY.
+garage_1|WELCOME TO THE GARAGE!
+garage_2|THE GARAGE. WHICH ONE TONIGHT?
+pause_1|PAUSE. LET'S TAKE A BREAK.
+resume_1|AND BACK TO IT!
+go_1|OFF WE GO!
+go_2|SEAT BELT ON! HERE WE GO!
+go_3|LET'S DRIVE UNTIL MORNING!
+car_horizon31|ANKI HORIZON 31!
+car_minimo|TANAKA MINIMO!
+car_r12|REN~ 12 TURBO!
+car_p520|PAULO 520 GTX!
+car_bite|TANAKA BITE!
+car_matata|NATSUMI MATATA!
+car_horizon32|ANKI HORIZON 32!
+car_horizon33|ANKI HORIZON 33 500L!
+livery_kurumi|KURUMI!
+livery_koharu|KOHARU!
+livery_shiori|SHIORI!
+livery_lune|LUNE!
+livery_momoka|MOMOKA!
+sure_1|SHALL WE REALLY BUY IT?
+bought_1|YAY! A NEW CAR!
+bought_2|IT'S OURS! LET'S TAKE GOOD CARE OF IT!
+poor_1|HMM, NOT ENOUGH COINS.
+poor_2|LET'S DRIVE MORE AND SAVE UP.
+locked_1|WE DON'T OWN THIS ONE YET.
+choose_1|LET'S TAKE THIS ONE!
+wardrobe_1|TIME TO CHANGE CLOTHES!
+wardrobe_2|WHAT SHALL I WEAR TODAY?
+outfit_school|SCHOOL UNIFORM.
+outfit_office|OFFICE LADY.
+outfit_racer|STREET RACER!
+outfit_maid|MAID!
+outfit_hakama|HAKAMA.
+outfit_idol|IDOL!
+outfit_designer|DESIGNER CLOTHES.
+outfit_princess|PRINCESS DRESS.
+dressed_1|WOW, SO CUTE! THANK YOU!
+dressed_2|WELL? DOES IT SUIT ME?
+jet_1|WE'RE FLYING!
+magnet_1|COME HERE, COINS!
+turbo_1|FULL TURBO!
+saved_1|THAT WAS CLOSE!
+police_1|HERE COME THE POLICE!
+police_2|THEY'LL CATCH US!
+crash_1|OW, OW, OW...
+crash_2|WE CRASHED...
+busted_1|I'M SO SORRY, OFFICER!
+best_1|A NEW RECORD! AMAZING!
