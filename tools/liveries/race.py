@@ -1,4 +1,4 @@
-"""The two racing liveries. Invented brands: KARUSONIC makes air conditioners, MARUBORO makes ramen. The whole car also
+"""The two racing liveries. Invented brands: KARUSAMUI makes air conditioners, RAMENBORO makes ramen. The whole car also
 takes the colour of the team (LIVERIES in src/core/cars.c), so the drawings are cut out on it."""
 import math
 from livery import sheet, words, slab
@@ -16,7 +16,7 @@ def disc(x, y, r, n, ring):
     return f'<circle cx="{x}" cy="{y}" r="{r}" fill="{ring}"/><circle cx="{x}" cy="{y}" r="{r * .88}" fill="#fff"/>' + plain(n, x, y + r * .42, r * 1.18, INK, extra='letter-spacing="-1"')
 
 
-# ---- KARUSONIC: three gusts of cold air ending in curls
+# ---- KARUSAMUI: three gusts of cold air ending in curls
 def gust(x, y, k, col, q=1):
     p = "M0,0 H60 C78,0 78,-20 63,-20 C53,-20 53,-8 62,-8 M-14,10 H84 C104,10 104,32 87,32 C76,32 76,19 86,19 M8,20 H50 C64,20 64,36 52,36 C45,36 45,28 51,28"
     return f'<path transform="translate({x} {y}) scale({k * q} {k})" d="{p}" fill="none" stroke="{col}" stroke-width="6" stroke-linecap="round"/>'
@@ -28,23 +28,23 @@ def karu():
         s = f'<rect width="512" height="112" fill="{BLUE}"/><g transform="translate({0 if q > 0 else 512} 0) scale({q} 1)">'
         s += '<path d="M0,63 H150 C230,63 300,60 512,40 V56 C300,72 230,74 150,74 H0 Z" fill="#fff"/>' + f'<path d="M0,78 H150 C230,78 300,76 512,60 V66 C300,81 230,83 150,83 H0 Z" fill="{ICE}"/>'
         s += '<path d="M200,0 L197,72 M343,0 L340,68" stroke="#0a2a78" stroke-width="1.6"/></g>'
-        s += words("KARUSONIC", X(262), 48, 34, "#ffffff", NAVY, 3, extra='textLength="196" lengthAdjust="spacingAndGlyphs"')
+        s += words("KARUSAMUI", X(262), 48, 34, "#ffffff", NAVY, 3, extra='textLength="196" lengthAdjust="spacingAndGlyphs"')
         s += gust(X(26) if q > 0 else X(26), 24, .42, "#fff", q) + plain("COOL AIR", X(107), 15, 12, "#fff") + disc(X(462), 20, 17, "8", NAVY)
         return s + plain("NEKO OIL", X(405), 16, 11, ICE)
 
     def bonnet():
         s = '<path d="M0,176 L0,150 C70,120 186,120 256,150 V176 Z" fill="#fff"/>' + f'<path d="M0,142 C70,112 186,112 256,142 V134 C186,104 70,104 0,134 Z" fill="{ICE}"/>'
-        return s + gust(94, 34, .8, "#fff") + words("KARUSONIC", 128, 101, 30, "#ffffff", NAVY, 3, extra='textLength="164" lengthAdjust="spacingAndGlyphs"') + plain("COOL AIR FOR HOT CARS", 128, 156, 12, NAVY, w=130)
+        return s + gust(94, 34, .8, "#fff") + words("KARUSAMUI", 128, 101, 30, "#ffffff", NAVY, 3, extra='textLength="164" lengthAdjust="spacingAndGlyphs"') + plain("COOL AIR FOR HOT CARS", 128, 156, 12, NAVY, w=130)
 
     def roof():
-        return f'<path d="M0,0 H176 V30 H0 Z" fill="#fff"/><path d="M0,36 H176 V42 H0 Z" fill="{ICE}"/>' + plain("KARUSONIC", 88, 22, 20, BLUE, w=140) + disc(88, 106, 54, "8", NAVY)
+        return f'<path d="M0,0 H176 V30 H0 Z" fill="#fff"/><path d="M0,36 H176 V42 H0 Z" fill="{ICE}"/>' + plain("KARUSAMUI", 88, 22, 20, BLUE, w=140) + disc(88, 106, 54, "8", NAVY)
 
     def boot():
-        return '<path d="M0,72 H256 V94 H0 Z" fill="#fff"/>' + words("KARUSONIC", 128, 56, 40, "#ffffff", NAVY, 3, extra='textLength="214" lengthAdjust="spacingAndGlyphs"') + plain("COOL AIR", 128, 89, 16, BLUE)
+        return '<path d="M0,72 H256 V94 H0 Z" fill="#fff"/>' + words("KARUSAMUI", 128, 56, 40, "#ffffff", NAVY, 3, extra='textLength="214" lengthAdjust="spacingAndGlyphs"') + plain("COOL AIR", 128, 89, 16, BLUE)
     return sheet(dict(right=side(1), left=side(-1), bonnet=bonnet(), roof=roof(), boot=boot()))
 
 
-# ---- MARUBORO: a steaming bowl, a fish cake with its pink swirl, noodle waves and the square spiral that runs round ramen bowls
+# ---- RAMENBORO: a steaming bowl, a fish cake with its pink swirl, noodle waves and the square spiral that runs round ramen bowls
 def key_band(x0, x1, y, h, col):
     k = h / 10
     one = "M0,10 V1 H9 V8 H3 V4.5 H6"
@@ -68,7 +68,7 @@ def bowl(x, y, k):
 
 
 def name(x, y, size, w, col=INK):
-    return plain("MARUBORO", x, y, size, col, font="Rockwell Extra Bold, Rockwell, Georgia", w=w)
+    return plain("RAMENBORO", x, y, size, col, font="Rockwell Extra Bold, Rockwell, Georgia", w=w)
 
 
 def waves(w, y, h, n, col):
@@ -102,7 +102,7 @@ def maru():
     return sheet(dict(right=side(1), left=side(-1), bonnet=bonnet(), roof=roof(), boot=boot()))
 
 
-TEAMS = dict(karusonic=karu, maruboro=maru)
+TEAMS = dict(karusamui=karu, ramenboro=maru)
 
 
 def art(key):
