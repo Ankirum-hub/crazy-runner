@@ -14,7 +14,7 @@ HEAD_SIZE = .64
 SKIN, LASH = (255, 210, 172), (58, 20, 30)
 NAVY = (32, 41, 90)
 COLOURS = dict(skin=(SKIN, 0), shirt=((244, 244, 250), 0), navy=(NAVY, 0), lapel=((46, 57, 116), 0), skirt=((66, 68, 76), 0), ribbon=((206, 36, 54), 0),
-               brass=((255, 204, 72), 1), sock=((26, 28, 54), 0), tights=((30, 28, 36), 1), shoe=((104, 54, 40), 1), lash=(LASH, 3))
+               brass=((255, 204, 72), 1), sock=((26, 28, 54), 0), tights=((30, 28, 36), 1), shoe=((84, 42, 28), 0), lash=(LASH, 3))
 FW, FH = 96, 96                       # the face picture, and the part of the head it covers: x +-.155, y 0 to .31
 FX, FY = .155, .31
 
