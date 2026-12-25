@@ -97,6 +97,7 @@ void voice_step(const Game *g) {
     static bool wardrobe;
     static float note_until, quiet, run_time;
     static bool started, best_said;
+    static int milestones; /* wrenches won with points that she has announced */
     if (!n_line) return;
     if (!started) { started = true; if (g->state == ST_TITLE) soon("title", 1.0f, false); }
     if (quiet > 0) quiet -= STEP;
@@ -107,7 +108,7 @@ void voice_step(const Game *g) {
         switch (state) {
         case ST_GARAGE: voice_say("garage"); car = garage.shown; livery = garage.livery[car]; note_until = garage.note_until; wardrobe = false; break;
         case ST_PAUSE: voice_say("pause"); break;
-        case ST_PLAY: voice_say(was == ST_PAUSE ? "resume" : "go"); quiet = 4; break;
+        case ST_PLAY: voice_say(was == ST_PAUSE ? "resume" : was == ST_DEAD && g->repairs > 0 && g->popup_type == PW_REPAIRED ? "repaired" : "go"); quiet = 4; break;
         case ST_DEAD: soon(g->end == END_BUSTED ? "busted" : "crash", 0.8f, false); best_said = false; break; /* after the noise */
         case ST_TITLE: break;
         }
@@ -144,15 +145,22 @@ void voice_step(const Game *g) {
     } else if (state == ST_PLAY) {
         u32 e = g->events;
         bool saved = (e & EV_SMASH) && g->popup_type == PW_SAVED && g->popup > 1.375f;
+        bool wrench = (e & EV_POWER) && g->popup_type == PW_WRENCH;
         if (saved) { next[0] = 0; voice_say("saved"); quiet = QUIET; }
+        else if (wrench) { soon("wrench", 0.35f, false); quiet = QUIET; }
         else if (quiet <= 0 && !speaking() && !next[0]) {
-            const char *id = e & EV_POWER ? (g->popup_type == PW_JET ? "jet" : g->popup_type == PW_MAGNET ? "magnet" : g->popup_type == PW_TURBO ? "turbo" : NULL) : e & EV_SCRAPE ? "police" : NULL;
+            const char *id = e & EV_POWER ? (g->popup_type == PW_JET ? "jet" : g->popup_type == PW_MAGNET ? "magnet" : g->popup_type == PW_TURBO ? "turbo" :
+                g->popup_type == PW_LETTER && g->letters == LETTERS_LEN - 1 ? "letter_last" : NULL) /* the other letters pass in silence */ : e & EV_SCRAPE ? "police" : NULL;
             if (id) { soon(id, 0.35f, false); quiet = QUIET; }
         }
     } else if (state == ST_DEAD && g->new_best && !best_said && !next[0]) {
         best_said = true;
         soon("best", 0.2f, true);
+    } else if (state == ST_DEAD && g->milestones > milestones && !next[0]) {
+        milestones = g->milestones;
+        soon("wrench", 0.2f, true);
     }
+    if (g->milestones < milestones) milestones = g->milestones; /* a new run */
     run_time = g->time;
     if (next[0] && (next_in -= STEP) <= 0 && !(patient && speaking())) { voice_say(next); next[0] = 0; }
 }
