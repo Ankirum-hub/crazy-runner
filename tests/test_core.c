@@ -299,6 +299,46 @@ int main(void) {
     CHECK(garage_touch(20, 45) == GA_OUTFIT && garage_touch(300, 165) == GA_OUTFIT + OUT_PRINCESS && garage_touch(200, 215) == GA_OK, "touch, clothes");
     garage.wardrobe = false;
 
+    /* wrenches for sale: the third page */
+    game_init(&g, 3, 777); garage_open(&g);
+    garage.coins = 2 * WRENCH_PRICE + 7; garage.wrenches = 0; int owned = (int)garage.owned;
+    garage_act(&g, GA_SWAP); garage_act(&g, GA_SWAP);
+    CHECK(garage.tools && !garage.wardrobe && garage_touch(160, 120) == GA_NONE && garage_touch(200, 215) == GA_OK, "third page");
+    garage_act(&g, GA_LEFT); garage_act(&g, GA_LIVERY); garage_act(&g, GA_PAINT + 1);
+    CHECK(garage_act(&g, GA_OK) == 0 && garage.wrenches == 0, "asks before selling a wrench");
+    CHECK(garage_act(&g, GA_OK) == GR_SAVE && garage.wrenches == 1 && garage.coins == WRENCH_PRICE + 7, "a wrench bought");
+    garage_act(&g, GA_OK); garage_act(&g, GA_OK); garage_act(&g, GA_OK); garage_act(&g, GA_OK);
+    CHECK(garage.wrenches == 2 && garage.coins == 7 && garage_note(&g) == NOTE_POOR && (int)garage.owned == owned, "they stack, until the coins run out");
+    garage.wrenches = WRENCH_MAX; garage.coins = 9 * WRENCH_PRICE; garage_act(&g, GA_OK); garage_act(&g, GA_OK);
+    CHECK(garage.wrenches == WRENCH_MAX && garage.coins == 9 * WRENCH_PRICE, "a full box costs nothing");
+    garage_act(&g, GA_SWAP);
+    CHECK(g.state == ST_GARAGE && !garage.tools && !garage.wardrobe, "back to the cars");
+    garage.wrenches = 0;
+
+    /* title screen: the chosen car on the bottom screen */
+    remove("build/garage.txt"); remove("build/garage.new");
+    garage_load("build", 0); garage.owned = 1u << CAR_HORIZON31 | 1u << CAR_R12; garage.coins = 900;
+    memset(&g, 0, sizeof g); game_init(&g, 3, 777);
+    CHECK(garage_act(&g, GA_RIGHT) == GR_SAVE && garage.car == CAR_R12 && g.car == CAR_R12 && g.state == ST_TITLE, "title: next car already bought");
+    garage_act(&g, GA_RIGHT);
+    CHECK(garage.car == CAR_HORIZON31, "title: goes round");
+    garage_act(&g, GA_LEFT);
+    CHECK(garage.car == CAR_R12 && garage.coins == 900, "title: the other way");
+    CHECK(garage_act(&g, GA_PAINT + 6) == (GR_REPAINT | GR_SAVE) && garage.paint[CAR_R12] == 6 && garage_act(&g, GA_LIVERY) == (GR_REPAINT | GR_SAVE) && garage.livery[CAR_R12] == 1, "title: colour and livery");
+    garage.livery[CAR_R12] = LIVERY_COUNT - 1;
+    CHECK(garage_act(&g, GA_PAINT_NEXT) == 0 && garage.paint[CAR_R12] == 6, "title: a team keeps its colours");
+    garage.livery[CAR_R12] = 0;
+    CHECK(garage_touch_title(10, 90) == GA_LEFT && garage_touch_title(310, 90) == GA_RIGHT && garage_touch_title(GB_PAINT_X + 2 * GB_PAINT_STEP + 5, GB_HOME_PAINT_Y + 5) == GA_PAINT + 2 &&
+          garage_touch_title(20, 220) == GA_LIVERY && garage_touch_title(120, 220) == GA_OPEN && garage_touch_title(200, 220) == GA_SWAP &&
+          garage_touch_title(300, 220) == GA_DRIVE && garage_touch_title(160, 100) == GA_NONE, "title: touch");
+    CHECK(garage_act(&g, GA_SWAP) == GR_SAVE && g.state == ST_GARAGE && garage.wardrobe && garage.shown == CAR_R12, "title: straight to the wardrobe");
+    game_start(&g, 3, true);
+    CHECK(garage_act(&g, GA_OPEN) == GR_SAVE && g.state == ST_GARAGE && !garage.wardrobe, "title: garage");
+    game_start(&g, 3, true); garage_act(&g, GA_DRIVE);
+    CHECK(g.state == ST_PLAY && g.car == CAR_R12, "title: drive");
+    garage.owned = 1; garage.car = g.car = 0; game_start(&g, 3, true); garage_act(&g, GA_RIGHT);
+    CHECK(g.state == ST_GARAGE && garage.shown == 1 && garage.car == 0, "title: with one car the arrows show those for sale");
+
     /* bot over many seeds */
     double total = 0; float best = 0; int crash = 0, bust = 0, long_runs = 0;
     u32 seen = 0;

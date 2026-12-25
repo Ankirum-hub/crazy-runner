@@ -24,7 +24,8 @@ static WINDOWPLACEMENT placement = { .length = sizeof(WINDOWPLACEMENT) };
 
 static Vtx *mesh_v[M_COUNT];
 static Vtx dyn[MAX_DYN];
-static RenderList rl;
+static RenderList rl, home; /* the picture; the car in the corner while the title shows */
+static const RenderList *scene; /* the one being drawn */
 static Game game;
 
 /* ---- pad (loaded at run time: the game still starts without XInput) ---- */
@@ -77,6 +78,12 @@ static void garage_done(int todo) {
     if (todo & GR_SAVE) { save_dir(p, sizeof p); garage_save(p); }
 }
 static bool garage_input(void) {
+    if (game.state == ST_TITLE) {
+        int a = hit[VK_LEFT] ? GA_LEFT : hit[VK_RIGHT] ? GA_RIGHT : hit[VK_UP] ? GA_PAINT_PREV : hit[VK_DOWN] ? GA_PAINT_NEXT :
+                hit['Y'] ? GA_LIVERY : hit['X'] || hit['G'] ? GA_OPEN : GA_NONE;
+        garage_done(garage_act(&game, a));
+        return a != GA_NONE;
+    }
     if (game.state == ST_DEAD && hit['R']) {
         if (garage_repair(&game)) garage_done(GR_SAVE);
         return true;
@@ -313,9 +320,9 @@ static void pointers(const Vtx *v) {
 }
 /* solid: shaded, cut-outs, fog; otherwise see-through with the vertex alpha */
 static void set_mode(bool solid, bool fog, bool add) {
-    float k = 1.0f / (rl.fog_far - rl.fog_near);
-    glUniform4f(u_fogc, rl.fog.r / 255.0f, rl.fog.g / 255.0f, rl.fog.b / 255.0f, solid ? 1 : 0);
-    glUniform4f(u_fogp, -rl.fog_near * k, k, fog ? 1 : 0, 0);
+    float k = 1.0f / (scene->fog_far - scene->fog_near);
+    glUniform4f(u_fogc, scene->fog.r / 255.0f, scene->fog.g / 255.0f, scene->fog.b / 255.0f, solid ? 1 : 0);
+    glUniform4f(u_fogp, -scene->fog_near * k, k, fog ? 1 : 0, 0);
     glUniform4f(u_light, 1, 1, 1, solid ? 0 : 1);
     glUniform4f(u_cap, 0.25f, 0.125f, 0, 0);
     if (solid) glDisable(GL_BLEND); else glEnable(GL_BLEND);
@@ -323,18 +330,18 @@ static void set_mode(bool solid, bool fog, bool add) {
     glDepthMask(solid);
 }
 static void draw_layer(int l) {
-    if (!rl.n[l]) return;
+    if (!scene->n[l]) return;
     set_mode(l <= L_WORLD, l >= L_ROAD && l <= L_WORLD, l == L_BEAM || l == L_GLOW);
-    glBindTexture(GL_TEXTURE_2D, tex[l == L_SKY ? TEX_SKY + rl.place : l == L_ROAD ? TEX_ROAD : l == L_PLACE ? TEX_PLACE + rl.place : TEX_ATLAS]);
-    pointers(rl.dyn);
-    glDrawArrays(GL_TRIANGLES, LAYER_AT[l], rl.n[l]);
+    glBindTexture(GL_TEXTURE_2D, tex[l == L_SKY ? TEX_SKY + scene->place : l == L_ROAD ? TEX_ROAD : l == L_PLACE ? TEX_PLACE + scene->place : TEX_ATLAS]);
+    pointers(scene->dyn);
+    glDrawArrays(GL_TRIANGLES, LAYER_AT[l], scene->n[l]);
 }
 static void draw_items(void) {
-    const float N = 0.47f / 4 / 127, V = 0.47f / 127, k = 1.0f / (rl.fog_far - rl.fog_near);
+    const float N = 0.47f / 4 / 127, V = 0.47f / 127, k = 1.0f / (scene->fog_far - scene->fog_near);
     set_mode(true, true, false);
     glEnable(GL_CULL_FACE); glFrontFace(GL_CCW); glCullFace(GL_BACK);
-    for (int i = 0; i < rl.n_item; i++) {
-        const Item *it = &rl.item[i];
+    for (int i = 0; i < scene->n_item; i++) {
+        const Item *it = &scene->item[i];
         const Mesh *m = view_mesh(it->mesh);
         bool art = it->mesh >= M_ART && it->mesh <= M_ART_LAST;
         set_model(&it->m);
@@ -345,11 +352,11 @@ static void draw_items(void) {
         glUniform4f(u_light, it->light[0], it->light[1], it->light[2], 0);
         glDrawElements(GL_TRIANGLES, m->ni, GL_UNSIGNED_SHORT, m->i);
         if (it->outline <= 0) continue;
-        glUniform4f(u_fogp, -rl.fog_near * k, k, 1, it->outline / (127 * 62));
+        glUniform4f(u_fogp, -scene->fog_near * k, k, 1, it->outline / (127 * 62));
         glUniform4f(u_cap, 0, 0.875f, 0, 0);
         glUniform4f(u_nx, 0, 0, 0, 0); glUniform4f(u_ny, 0, 0, 0, 0);
         glDrawElements(GL_TRIANGLES, m->no, GL_UNSIGNED_SHORT, m->i + m->ni);
-        glUniform4f(u_fogp, -rl.fog_near * k, k, 1, 0);
+        glUniform4f(u_fogp, -scene->fog_near * k, k, 1, 0);
         glUniform4f(u_cap, 0.25f, 0.125f, 0, 0);
     }
     glDisable(GL_CULL_FACE);
@@ -367,18 +374,21 @@ static void rects(const Rect *r, int n, float ox, float oy, float k) {
     pointers(v);
     glDrawArrays(GL_TRIANGLES, 0, n * 6);
 }
-static void draw(void) {
-    float f = 1 / tanf(FOV_Y / 2), asp = (float)win_w / (float)win_h;
+static void draw_scene(const RenderList *what, int x, int y, int w, int h) { /* y from the foot of the window */
+    scene = what;
+    float f = 1 / tanf(FOV_Y / 2), asp = (float)w / (float)h;
     const float P[4] = { f / asp, f, (FAR_Z + NEAR_Z) / (FAR_Z - NEAR_Z), -2 * FAR_Z * NEAR_Z / (FAR_Z - NEAR_Z) };
     float pv[16];
     for (int c = 0; c < 4; c++) {
-        const Mat34 *w = &rl.view;
-        pv[c * 4] = w->m[0][c] * P[0]; pv[c * 4 + 1] = w->m[1][c] * P[1];
-        pv[c * 4 + 2] = w->m[2][c] * P[2] + (c == 3 ? P[3] : 0); pv[c * 4 + 3] = w->m[2][c];
+        const Mat34 *v = &scene->view;
+        pv[c * 4] = v->m[0][c] * P[0]; pv[c * 4 + 1] = v->m[1][c] * P[1];
+        pv[c * 4 + 2] = v->m[2][c] * P[2] + (c == 3 ? P[3] : 0); pv[c * 4 + 3] = v->m[2][c];
     }
-    glViewport(0, 0, win_w, win_h);
+    glViewport(x, y, w, h);
+    glScissor(x, y, w, h);
+    glEnable(GL_SCISSOR_TEST);
     glDepthMask(1);
-    glClearColor(rl.clear.r / 255.0f, rl.clear.g / 255.0f, rl.clear.b / 255.0f, 1);
+    glClearColor(scene->clear.r / 255.0f, scene->clear.g / 255.0f, scene->clear.b / 255.0f, 1);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL);
     glUniformMatrix4fv(u_pv, 1, 0, pv);
@@ -386,17 +396,22 @@ static void draw(void) {
     for (int l = L_SKY; l <= L_BEAM; l++) draw_layer(l);
     draw_items();
     draw_layer(L_SMOKE); draw_layer(L_GLOW);
+    glDisable(GL_SCISSOR_TEST);
+}
+static void draw(void) {
+    float q = (float)win_h * 0.27f / BOT_H, pad = (float)win_h * 0.02f; /* the 3DS lower screen becomes a small dashboard */
+    if (getenv("CR_LOW")) { q = (float)win_h / BOT_H; pad = 0; } /* tests: the lower screen as large as the window allows */
+    draw_scene(&rl, 0, 0, win_w, win_h);
+    if (home.n_item) draw_scene(&home, (int)pad, (int)pad, (int)(BOT_W * q), (int)(BOT_H * q));
+    glViewport(0, 0, win_w, win_h);
     glDisable(GL_DEPTH_TEST);
     set_mode(false, false, false);
     const float ortho[16] = { 2.0f / (float)win_w, 0, 0, 0, 0, -2.0f / (float)win_h, 0, 0, 0, 0, 1, 0, -1, 1, 0, 1 };
     glUniformMatrix4fv(u_pv, 1, 0, ortho);
     glBindTexture(GL_TEXTURE_2D, tex[TEX_ATLAS]);
     float k = fminf((float)win_w / TOP_W, (float)win_h / TOP_H);
-    rects(rl.top, rl.n_top, ((float)win_w - TOP_W * k) / 2, ((float)win_h - TOP_H * k) / 2, k);
-    if (game.state != ST_TITLE) { /* the 3DS lower screen becomes a small dashboard */
-        float q = (float)win_h * 0.27f / BOT_H, pad = (float)win_h * 0.02f;
-        rects(rl.bottom, rl.n_bottom, pad, (float)win_h - BOT_H * q - pad, q);
-    }
+    if (!getenv("CR_LOW")) rects(rl.top, rl.n_top, ((float)win_w - TOP_W * k) / 2, ((float)win_h - TOP_H * k) / 2, k);
+    rects(rl.bottom, rl.n_bottom, pad, (float)win_h - BOT_H * q - pad, q);
 }
 static void write_bmp(const char *path) {
     int stride = (win_w * 3 + 3) & ~3;
@@ -448,6 +463,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
         view_mesh_vertices(i, mesh_v[i]);
     }
     rl.dyn = dyn;
+    static Vtx home_dyn[MAX_DYN];
+    home.dyn = home_dyn;
     MSG m;
     if (getenv("CR_OUTFIT")) garage.outfit = garage.tried = atoi(getenv("CR_OUTFIT")) % OUTFIT_COUNT; /* tests: what the driver wears */
     if (__argc >= 6 && !strcmp(__argv[1], "--model")) {
@@ -507,8 +524,18 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
             for (int i = 0; i < more; i++) game_step(&game, &none);
         }
         while (PeekMessageA(&m, NULL, 0, 0, PM_REMOVE)) DispatchMessageA(&m);
+        if (getenv("CR_HOME")) { /* tests: "car steps" shows the title screen */
+            int at = 0, run = 60;
+            sscanf(getenv("CR_HOME"), "%d %d", &at, &run);
+            garage.car = at % CAR_COUNT;
+            game_init(&game, seed, 12345);
+            game.car = garage.car;
+            Input none = { 0 };
+            for (int i = 0; i < run; i++) { game_step(&game, &none); view_build_low(&game, &home); }
+        }
         load_livery();
         view_build(&game, &rl, getenv("CR_LABEL") ? getenv("CR_LABEL") : "ENTER"); /* tests: START shows the texts of the console */
+        view_build_low(&game, &home);
         draw(); glFinish();
         write_bmp(__argv[4]);
         int tris = 0;
@@ -553,6 +580,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
         if (game.best != saved) save_best(saved = game.best);
         if (game.state == ST_DEAD) { if (garage_bank(&game)) garage_done(GR_SAVE); garage_daily(&game); }
         view_build(&game, &rl, "ENTER");
+        view_build_low(&game, &home);
         draw();
         SwapBuffers(dc);
         if (IsIconic(win)) Sleep(30);

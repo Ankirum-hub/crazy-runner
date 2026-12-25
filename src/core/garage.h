@@ -20,6 +20,7 @@ typedef struct {
     int total;                /* points of all the runs together, for the milestones */
     /* the garage screen */
     bool wardrobe;            /* her clothes instead of the cars */
+    bool tools;               /* the page that sells wrenches; never together with wardrobe */
     int tried;                /* the outfit she tries on there, owned or not */
     int shown;                /* the car on the turntable, owned or not */
     float shown_at, note_until; /* on the clock Game.state_time */
@@ -45,13 +46,13 @@ int garage_milestone(int k);  /* points of all runs together that give wrench nu
 int garage_next_milestone(void);
 bool garage_touch_repair(const Game *g, int x, int y);
 
-typedef enum { GA_NONE, GA_LEFT, GA_RIGHT, GA_PAINT_PREV, GA_PAINT_NEXT, GA_OK, GA_BACK, GA_DRIVE, GA_LIVERY, GA_SWAP /* cars or wardrobe */,
+typedef enum { GA_NONE, GA_LEFT, GA_RIGHT, GA_PAINT_PREV, GA_PAINT_NEXT, GA_OK, GA_BACK, GA_DRIVE, GA_LIVERY, GA_SWAP /* next page: cars, wardrobe, tools */, GA_OPEN /* title: the garage */,
                GA_PAINT = 100, GA_OUTFIT = 200 } GarageAction; /* GA_PAINT + n: that paint, GA_OUTFIT + n: that outfit */
 enum { GR_REPAINT = 1, GR_SAVE = 2 }; /* what the platform has to do: copy the shown car's vertices again, save */
 bool garage_open(Game *g);    /* from the title or after a run */
-int garage_act(Game *g, int action);
+int garage_act(Game *g, int action);  /* in the garage and on the title screen, where only cars already bought are offered */
 GarageNote garage_note(const Game *g); /* what to tell the player now */
-int garage_paint_step(const Game *g, int dir); /* on the title screen and in the pause */
+int garage_paint_step(const Game *g, int dir); /* in the pause */
 
 /* the bottom screen of the garage, for drawing and for touching */
 #define GB_ARROW_W 44
@@ -65,7 +66,7 @@ int garage_paint_step(const Game *g, int dir); /* on the title screen and in the
 #define GB_LIVERY_Y 169
 #define GB_LIVERY_W 286
 #define GB_LIVERY_H 25
-#define GB_SWAP_X 122         /* in the title bar: to the wardrobe and back */
+#define GB_SWAP_X 122         /* in the title bar: to the next page */
 #define GB_SWAP_W 124
 #define GB_SWAP_H 26
 #define GB_WEAR_X 8            /* the wardrobe: two columns of outfits */
@@ -80,7 +81,12 @@ int garage_paint_step(const Game *g, int dir); /* on the title screen and in the
 #define GB_BACK_W 84
 #define GB_BUTTON_Y 200
 #define GB_BUTTON_H 32
-#define GB_OPEN_X 80          /* GARAGE button on the title and after a run */
+#define GB_HOME_Y 206         /* title screen: four buttons in a row, under the paints */
+#define GB_HOME_W 78
+#define GB_HOME_H 32
+#define GB_HOME_PAINT_Y 178
+#define GB_HOME_ARROW_Y 62
+#define GB_OPEN_X 80          /* GARAGE button after a run */
 #define GB_OPEN_Y 214
 #define GB_OPEN_W 160
 #define GB_OPEN_H 24
@@ -89,5 +95,6 @@ int garage_paint_step(const Game *g, int dir); /* on the title screen and in the
 #define GB_FIX_W 220
 #define GB_FIX_H 40
 int garage_touch(int x, int y);           /* an action */
+int garage_touch_title(int x, int y);     /* the same on the title screen */
 bool garage_touch_open(const Game *g, int x, int y);
 #endif
