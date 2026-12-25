@@ -923,7 +923,8 @@ static void build_radio_popup(const Game *g) { /* a new station: a few seconds o
     if (r->popup <= 0 || !r->station[0] || g->state == ST_DEAD || g->state == ST_PAUSE) return;
     int w = text_w(r->line, 1), y = g->state == ST_TITLE ? 150 : 34;
     if (w < text_w(r->station, 2)) w = text_w(r->station, 2);
-    rect(0, y, w + 18, 32, INK, 170); rect(0, y, 4, 32, PINK, 255);
+    int tall = r->line[0] ? 32 : 22; /* no line while a host speaks */
+    rect(0, y, w + 18, tall, INK, 170); rect(0, y, 4, tall, PINK, 255);
     text(r->station, 10, y + 4, 2, LEFT, false, CYAN);
     text(r->line, 10, y + 21, 1, LEFT, false, WHITE);
 }

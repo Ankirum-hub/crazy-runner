@@ -1,4 +1,4 @@
-# Radio hosts. One line per announcement: file | VOICEVOX style id | speed | pitch | intonation | Japanese text | caption shown in game
+# Radio hosts. One line per announcement: file | VOICEVOX style id | speed | pitch | intonation | Japanese text | translation (not shown in game)
 # 2 = Shikoku Metan (0.vvm), 81 = Aoyama Ryusei "hot-blooded" (15.vvm), 11 = Kurono Takehiro (4.vvm),
 # 84 = Aoyama Ryusei "gentle" (15.vvm), 14 = Meimei Himari (1.vvm), 8 = Kasukabe Tsumugi (0.vvm)
 city_h1|2|1.0|0|1.2|ホライゾン・エフエム、はちじゅうはってんいち。ミカです。今夜も首都高から、素敵なシティポップをお届けします。|THIS IS MIKA. CITY POP ALL NIGHT LONG.
