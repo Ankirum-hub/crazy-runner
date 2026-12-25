@@ -3,32 +3,33 @@
 #ifndef CR_VIEW_H
 #define CR_VIEW_H
 #include "game.h"
+#include "garage.h"
 #include "audio.h"
 #include "../gen/meshes.h"
 
 typedef enum {
-    M_HORIZON, M_WHEEL, M_POLICE, M_SEDAN0, M_SEDAN1, M_SEDAN2, M_TRUCK0, M_TRUCK1, M_TRUCK2, M_RAMP,
+    M_CAR, M_CAR_LAST = M_CAR + CAR_COUNT - 1, /* M_CAR + CarId: the player's cars, each with its own paint */
+    M_WHEEL,  M_WHEEL_LAST = M_WHEEL + CAR_COUNT - 1, /* M_WHEEL + CarId */
+    M_POLICE, M_SEDAN0, M_SEDAN1, M_SEDAN2, M_TRUCK0, M_TRUCK1, M_TRUCK2, M_RAMP,
     M_PICKUP0, M_PICKUP1, M_PICKUP2, M_COIN, M_TOWER_A, M_TOWER_B, M_TOWER_C, M_TOWER_D, M_TOWER_E, M_TOWER_F,
     M_LAMP, M_SIGN, M_SIGN2, M_OVERPASS, M_SAKURA,
-    M_ART,                    /* livery over the bodywork of the player's car, with the TEX_LIVERY picture */
+    M_ART, M_ART_LAST = M_ART + CAR_COUNT - 1, /* M_ART + CarId: the livery over the bodywork, with the TEX_LIVERY picture */
     M_FAR,                    /* id + M_FAR: the simpler version drawn far away; the same mesh if there is none */
     M_COUNT = M_FAR * 2
 } MeshId;
+#define M_HORIZON M_CAR
 
 extern float view_detail;     /* how far detailed models and outlines go: 1 on the console, more on a large screen */
 const Mesh *view_mesh(int id);
 void view_mesh_vertices(int id, Vtx *out); /* copy with the instance's paint applied */
 
-/* Paint of the player's car (upper body; the lower body is always black). It can be changed on the
- * title screen and in the pause. After a change the platform copies the M_HORIZON vertices again. */
-#define PAINT_COUNT 8
-extern int view_paint;        /* 0..PAINT_COUNT-1, 0 = the original grey */
-bool view_paint_step(const Game *g, int dir); /* next or previous paint; false if it cannot change now */
+/* The upper body of each player's car takes the colour PAINTS[garage.paint[car]]. After a change the platform copies the
+ * vertices of M_CAR + car again. */
 
-/* Livery of the player's car: 0 = none. After a change the platform loads the picture livery_<file> as TEX_LIVERY. */
-#define LIVERY_COUNT 6
-extern const struct Livery { const char *file, *name, *tag; } LIVERIES[LIVERY_COUNT];
-extern int view_livery;
+/* Before each view_build the platform compares view_livery with view_livery_loaded; if they differ it loads the picture
+ * livery_<file> as TEX_LIVERY and sets view_livery_loaded. The car wears its livery only while the two agree. */
+int view_livery(const Game *g); /* the one to show now, 0 = none */
+extern int view_livery_loaded;
 
 typedef struct {
     int mesh;

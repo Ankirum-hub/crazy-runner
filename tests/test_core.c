@@ -1,5 +1,5 @@
 /* Headless checks: rules one by one, then the bot over many seeds. */
-#include "../src/core/game.h"
+#include "../src/core/garage.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -113,6 +113,72 @@ int main(void) {
         landed += g.state == ST_PLAY && high > 7 && g.grounded;
     }
     CHECK(landed == 40, "safe landings after the jet: %d/40", landed);
+
+    /* qualities of the cars */
+    CHECK(car_turn(CAR_HORIZON31) == 1 && car_jump(CAR_HORIZON31) == 1 && car_coins(CAR_HORIZON31) == 1, "the first car is the reference");
+    for (int c = 0; c < CAR_COUNT; c++) {
+        float high = 0, wide;
+        int over = 0;
+        #define CAR_SCENE(type, ahead) scene(type, 0, ahead); g.car = c
+        CAR_SCENE(0, 0); g.next_power = 1e9f; run(1, -1, false, 15); wide = g.x;
+        CAR_SCENE(0, 0); g.next_power = 1e9f;
+        for (int i = 0; i < 60; i++) { run(0, i ? -1 : 0, false, 1); high = fmaxf(high, g.y); }
+        for (int j = 0; j < 90; j++) { CAR_SCENE(OB_SEDAN, 40); run(0, j, false, 150); over += g.state == ST_PLAY; }
+        CHECK(over >= 8, "%s must be able to jump a sedan, window %d steps", CARS[c].model, over);
+        CAR_SCENE(0, 0); g.next_power = 1e9f;
+        for (int k = 0; k < 100; k++) g.coin[k] = (Coin){ true, 1, g.t + 20 + (float)k, 0, 0.6f };
+        run(0, -1, false, 400);
+        CHECK(g.picked == 100 && abs(g.coins - (int)lroundf(100 * car_coins(c))) <= 1, "%s coins %d of %d", CARS[c].model, g.coins, g.picked);
+        float alive = 0;
+        for (int s = 1; s <= 30; s++) {
+            memset(&g, 0, sizeof g); g.car = c; game_start(&g, (u32)s * 7919u, false);
+            CHECK(g.car == c, "a new run keeps the car");
+            for (int i = 0; i < 60 * 120 && g.state == ST_PLAY; i++) { Input in; bot_drive(&g, &in); game_step(&g, &in); }
+            alive += g.time / 30;
+        }
+        printf("%-7s %-10s %d/%d/%d: %.2f m aside in 0.25 s, jumps %.2f m, sedan window %d, 100 coins give %d, bot lasts %.0f/120 s\n", CARS[c].brand, CARS[c].model,
+               CARS[c].turn, CARS[c].jump, CARS[c].coins, wide, high, over, (int)lroundf(100 * car_coins(c)), alive);
+        CHECK(alive > 60, "%s is too hard to drive", CARS[c].model);
+    }
+
+    /* garage: savings, purchase, save file */
+    remove("build/garage.txt"); remove("build/garage.new");
+    garage_load("build", 5);
+    CHECK(garage.owned == 1 && garage.coins == 0 && garage.paint[0] == 5 && garage.paint[CAR_R12] == 3, "first start keeps the paint of the older version");
+    memset(&g, 0, sizeof g); game_init(&g, 3, 777); g.coins = 50;
+    CHECK(!garage_bank(&g), "the demo of the title screen earns nothing");
+    game_start(&g, 3, false); g.coins = 620;
+    CHECK(garage_bank(&g) && !garage_bank(&g) && garage.coins == 620, "a run is paid once");
+    CHECK(!garage_open(&g), "not while driving");
+    g.state = ST_TITLE;
+    CHECK(garage_open(&g) && garage_act(&g, GA_LEFT) == 0 && garage.shown == CAR_COUNT - 1, "goes round");
+    garage_act(&g, GA_OK);
+    CHECK(garage.owned == 1 && garage_note(&g) == NOTE_POOR, "not enough coins");
+    garage_act(&g, GA_DRIVE);
+    CHECK(g.state == ST_GARAGE && garage_note(&g) == NOTE_LOCKED, "cannot drive what is not bought");
+    garage_act(&g, GA_RIGHT); garage_act(&g, GA_RIGHT); garage_act(&g, GA_OK);
+    CHECK(garage.coins == 620 && garage_note(&g) == NOTE_SURE, "asks before buying");
+    garage_act(&g, GA_PAINT_NEXT); garage_act(&g, GA_OK);
+    CHECK(garage.coins == 620, "doing something else cancels the purchase");
+    CHECK(garage_act(&g, GA_OK) == GR_SAVE && garage.coins == 120 && garage_owns(CAR_MINIMO) && garage.car == CAR_MINIMO, "bought");
+    garage_act(&g, GA_OK);
+    CHECK(garage.coins == 120, "never paid twice");
+    garage.livery[CAR_MINIMO] = 4;
+    CHECK(garage_act(&g, GA_DRIVE) == GR_SAVE && g.state == ST_PLAY && g.car == CAR_MINIMO && g.best == 777, "drives the new car, the record stays");
+    CHECK(garage_save("build") && garage_save("build"), "saves over an older file");
+    Garage was = garage;
+    memset(&garage, 0, sizeof garage); garage_load("build", 0);
+    CHECK(garage.coins == 120 && garage.owned == was.owned && garage.car == CAR_MINIMO && !memcmp(garage.paint, was.paint, CAR_COUNT) && garage.livery[CAR_MINIMO] == 4, "save file");
+    rename("build/garage.txt", "build/garage.new"); garage_load("build", 0);
+    CHECK(garage.coins == 120, "power lost while saving");
+    CHECK(garage_touch(5, 50) == GA_LEFT && garage_touch(315, 50) == GA_RIGHT && garage_touch(GB_PAINT_X + 3 * GB_PAINT_STEP + 5, GB_PAINT_Y + 5) == GA_PAINT + 3 &&
+          garage_touch(200, 215) == GA_OK && garage_touch(50, 215) == GA_BACK && garage_touch(160, 120) == GA_NONE, "touch");
+    garage.shown = CAR_R12; g.state = ST_GARAGE;
+    CHECK(garage_touch(160, GB_LIVERY_Y + 5) == GA_LIVERY && garage_act(&g, GA_LIVERY) == 0 && garage.livery[CAR_R12] == 1, "livery by touch");
+    for (int i = 1; i < LIVERY_COUNT; i++) garage_act(&g, GA_LIVERY);
+    CHECK(garage.livery[CAR_R12] == 0 && garage.livery[CAR_MINIMO] == 4, "liveries go round, one per car");
+    garage.livery[CAR_BITE] = 200; garage_save("build"); garage_load("build", 0);
+    CHECK(garage.livery[CAR_BITE] == 0, "a livery this version does not know is left out");
 
     /* bot over many seeds */
     double total = 0; float best = 0; int crash = 0, bust = 0, long_runs = 0;

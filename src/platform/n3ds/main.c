@@ -1,6 +1,7 @@
 /* Nintendo 3DS layer: citro3d, stereoscopic top screen, dashboard on the bottom screen.
  * Controls: circle pad or d-pad, A jump, B or down flatten, START or touch pause.
  * L and R change the radio station. Left and right choose the paint on the title screen and in the pause.
+ * X opens the garage from the title screen or after a run; see garage_input.
  * SELECT shows frame rate and CPU/GPU load; on the title screen L+R quits. */
 #include <3ds.h>
 #include <citro3d.h>
@@ -58,16 +59,18 @@ static bool load_picture(int id, const void *data, size_t size, bool repeat, boo
 }
 
 /* Only the chosen livery is in video memory. Call outside a frame; if it cannot load, the car keeps its plain paint. */
-static int livery_at = TEX_LIVERY, livery_in;
+static int livery_at = TEX_LIVERY;
 static void load_livery(void) {
     const struct { const void *data; size_t size; } P[LIVERY_COUNT] = { { NULL, 0 }, { livery_kurumi_t3x, livery_kurumi_t3x_size },
         { livery_hinata_t3x, livery_hinata_t3x_size }, { livery_shiori_t3x, livery_shiori_t3x_size }, { livery_lune_t3x, livery_lune_t3x_size },
         { livery_momoka_t3x, livery_momoka_t3x_size } };
-    if (view_livery == livery_in || !view_livery) return;
+    int want = view_livery(&game);
+    static int failed;
+    if (!want || want == view_livery_loaded || want == failed) return;
     int next = livery_at == TEX_LIVERY ? TEX_COUNT : TEX_LIVERY;
     if (tex[next].data) { C3D_TexDelete(&tex[next]); memset(&tex[next], 0, sizeof tex[next]); }
-    if (load_picture(next, P[view_livery].data, P[view_livery].size, false, false)) { livery_at = next; livery_in = view_livery; }
-    else { memset(&tex[next], 0, sizeof tex[next]); view_livery = 0; }
+    if (load_picture(next, P[want].data, P[want].size, false, false)) { livery_at = next; view_livery_loaded = want; }
+    else { memset(&tex[next], 0, sizeof tex[next]); view_livery_loaded = 0; failed = want; }
 }
 
 /* amount of fog = fogrow . position, with the row of the matrix that gives the distance ahead */
@@ -182,7 +185,7 @@ static void draw_items(const C3D_Mtx *pv) {
         uniform(u_ny, it->ny[0] * V, it->ny[1] * V, it->ny[2] * V, 0);
         uniform(u_light, it->light[0] - 1, it->light[1] - 1, it->light[2] - 1, 0);
         if (bound != it->mesh) use_buffer(gpu_mesh[bound = it->mesh].v);
-        bool art = bound == M_ART;
+        bool art = bound >= M_ART && bound <= M_ART_LAST;
         if (art) C3D_TexBind(0, &tex[livery_at]);
         C3D_DrawElements(GPU_TRIANGLES, gpu_mesh[bound].ni, C3D_UNSIGNED_SHORT, gpu_mesh[bound].i);
         if (art) C3D_TexBind(0, &tex[TEX_ATLAS]);
@@ -241,21 +244,43 @@ static void draw_panel(const Vtx *v, int n, float w, float h) {
 }
 
 static int load_best(void) {
-    int v = 0;
+    int v = 0, paint = 0;
     FILE *f = fopen(SAVE_FILE, "r");
     if (f) { 
-        int n = fscanf(f, "%d %d", &v, &view_paint); /* files of older versions hold the score alone */
+        int n = fscanf(f, "%d %d", &v, &paint); /* the paint: from versions without a garage */
         if (n < 1) v = 0;
-        if (n < 2 || view_paint < 0 || view_paint >= PAINT_COUNT) view_paint = 0;
+        if (n < 2) paint = 0;
         fclose(f);
     }
+    garage_load(SAVE_DIR, paint);
     return v;
 }
 static void save_best(int v) {
     mkdir("sdmc:/3ds", 0777);
     mkdir(SAVE_DIR, 0777);
     FILE *f = fopen(SAVE_FILE, "w");
-    if (f) { fprintf(f, "%d %d\n", v, view_paint); fclose(f); }
+    if (f) { fprintf(f, "%d %d\n", v, garage.paint[0]); fclose(f); }
+}
+
+/* what the garage asks for: a new coat of paint, a save */
+static void garage_done(int todo) {
+    if (todo & GR_REPAINT) adapt_mesh(M_CAR + (game.state == ST_GARAGE ? garage.shown : garage.car));
+    if (todo & GR_SAVE) garage_save(SAVE_DIR);
+}
+/* Buttons of the garage, and the one that opens it. True if the press was for the garage and not for the game. */
+static bool garage_input(u32 kd) {
+    touchPosition t = { 0 };
+    if (kd & KEY_TOUCH) hidTouchRead(&t);
+    if (game.state != ST_GARAGE) {
+        if (!(kd & KEY_X) && !((kd & KEY_TOUCH) && garage_touch_open(&game, t.px, t.py))) return false;
+        if (!garage_open(&game)) return false;
+        garage_done(GR_SAVE);
+        return true;
+    }
+    int a = kd & KEY_LEFT ? GA_LEFT : kd & KEY_RIGHT ? GA_RIGHT : kd & KEY_UP ? GA_PAINT_PREV : kd & KEY_DOWN ? GA_PAINT_NEXT :
+            kd & KEY_A ? GA_OK : kd & (KEY_B | KEY_X) ? GA_BACK : kd & KEY_START ? GA_DRIVE : kd & KEY_Y ? GA_LIVERY : kd & KEY_TOUCH ? garage_touch(t.px, t.py) : GA_NONE;
+    garage_done(garage_act(&game, a));
+    return true;
 }
 
 /* Start-up log on the SD card. If the last start never reached "running", its steps are shown before trying again,
@@ -343,13 +368,9 @@ int main(void) {
 
     /* two sets: the GPU reads one while the CPU fills the other */
     Vtx *dyn[2], *top[2], *bottom[2];
-    int saved = load_best(), flip = 0; /* before upload(): the file holds the paint too */
+    int saved = load_best(), flip = 0; /* before upload(): the paints are needed there */
     boot_step("screens");
     bool ok = same && upload();
-#ifdef CR_SELFTEST
-    view_livery = 1;
-#endif
-    if (ok) load_livery();
     boot_step(ok ? "models and textures" : same ? "FAILED: models and textures" : "FAILED: shaders");
     /* Both pictures stay bound for good. Never call C3D_TexBind(1, NULL) to save a read: it looks inside the texture first,
      * which stops the real console at once; the emulator only logs it. */
@@ -364,6 +385,7 @@ int main(void) {
     bool stats = false;
     float fps = 60, gpu = 0;
     game_init(&game, (u32)svcGetSystemTick(), saved);
+    game.car = garage.car;
     sound_init(SAVE_DIR);
     boot_step(ok ? "sound" : "FAILED: memory");
     int sent = 0;
@@ -380,10 +402,8 @@ int main(void) {
         if (game.state == ST_TITLE && (kh & KEY_L) && (kh & KEY_R)) break;
         if (kd & KEY_SELECT) stats = !stats;
         sound_keys(kd, kh);
-        if ((kd & (KEY_LEFT | KEY_RIGHT)) && view_paint_step(&game, kd & KEY_RIGHT ? 1 : -1)) {
-            adapt_mesh(M_HORIZON);
-            save_best(saved);
-        }
+        if (garage_input(kd)) kd = kh = 0;
+        else if (kd & (KEY_LEFT | KEY_RIGHT)) garage_done(garage_paint_step(&game, kd & KEY_RIGHT ? 1 : -1));
         Input in = { 0 };
         in.steer = c.dx > 20 || c.dx < -20 ? c.dx / 140.0f : 0;
         if (kh & KEY_DLEFT) in.steer -= 1;
@@ -395,10 +415,15 @@ int main(void) {
 
 #ifdef CR_SELFTEST
         static int frames;
+#if CR_SELFTEST == 2 /* the garage instead of the road */
+        if (frames == 0) { garage.coins = 1234; garage_open(&game); garage_act(&game, GA_RIGHT); garage_act(&game, GA_RIGHT); garage_act(&game, GA_LIVERY); garage_act(&game, GA_OK); }
+        if (++frames > 300) {
+#else
         if (frames == 0) game_start(&game, 5, false);
-        if (frames % 60 == 30) { view_livery = view_livery % (LIVERY_COUNT - 1) + 1; load_livery(); }
+        if (frames % 60 == 30) garage.livery[game.car] = (u8)(garage.livery[game.car] % (LIVERY_COUNT - 1) + 1);
         bot_drive(&game, &in);
         if (++frames > 900 && game.state == ST_PLAY) {
+#endif
             mkdir("sdmc:/3ds", 0777);
             mkdir(SAVE_DIR, 0777);
             gspWaitForVBlank();
@@ -408,7 +433,7 @@ int main(void) {
             FILE *f = fopen(SAVE_DIR "/stats.txt", "w");
             if (f) {
                 fprintf(f, "fps %.1f cpu %.2f ms gpu %.2f ms t %.1f items %d world %d glow %d cmd %.2f detail %.2f linear free %lu vram free %lu livery %d\n", fps, C3D_GetProcessingTime(),
-                        C3D_GetDrawingTime(), game.time, rl.n_item, rl.n[L_WORLD], rl.n[L_GLOW], cmd, view_detail, (unsigned long)linearSpaceFree(), (unsigned long)vramSpaceFree(), view_livery);
+                        C3D_GetDrawingTime(), game.time, rl.n_item, rl.n[L_WORLD], rl.n[L_GLOW], cmd, view_detail, (unsigned long)linearSpaceFree(), (unsigned long)vramSpaceFree(), view_livery_loaded);
                 sound_report(f, SAVE_DIR "/sound.raw");
                 fclose(f);
             }
@@ -422,6 +447,7 @@ int main(void) {
         steps = steps < 1 ? 1 : steps > 4 ? 4 : steps;
         for (int i = 0; i < steps; i++) { game_step(&game, &in); sound_step(&game); in.jump = in.start = false; }
         if (game.best != saved) save_best(saved = game.best);
+        if (game.state == ST_DEAD && garage_bank(&game)) garage_done(GR_SAVE);
 
         flip ^= 1;
         rl.dyn = dyn[flip];
@@ -436,6 +462,7 @@ int main(void) {
         if (stats) snprintf(view_debug, sizeof view_debug, "FPS %.1f  CPU %.0f%%  GPU %.0f%%  SND %.0f%%", fps,
                             C3D_GetProcessingTime() * 6.0f, C3D_GetDrawingTime() * 6.0f, sound_load() * 100);
         sound_hud(&view_radio, (float)steps * STEP);
+        load_livery();
         view_build(&game, &rl, "START");
         int nt = rect_vertices(rl.top, rl.n_top, top[flip]), nb = rect_vertices(rl.bottom, rl.n_bottom, bottom[flip]);
 
@@ -462,6 +489,7 @@ int main(void) {
         cmd = fmaxf(cmd, C3D_GetCmdBufUsage());
 #endif
     }
+    if (ok) { garage_bank(&game); garage_done(GR_SAVE); } /* the coins of a run that is left count too */
     sound_exit();
     for (int i = 0; i < P_COUNT; i++) { shaderProgramFree(&program[i]); DVLB_Free(program_file[i]); }
     C3D_Fini();

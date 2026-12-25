@@ -1,7 +1,7 @@
 # Crazy Runner
 
 Course sans fin sur une autoroute japonaise des années 90, en cel-shading, pour New 3DS et Windows
-(portage PSP envisagé). Prototype : une voiture (ANKI Horizon 31), une route générée à l'infini, quatre
+(portage PSP envisagé). Sept voitures à collectionner, une route générée à l'infini, quatre
 types d'obstacles, des pièces et la police.
 
 ![Tokyo de nuit](docs/preview/night.png)
@@ -18,6 +18,7 @@ types d'obstacles, des pièces et la police.
 | Démarrer, pause | Entrée | Start | START ou écran tactile |
 | Changer de radio | | | L et R |
 | Couleur de la voiture (écran titre et pause) | Gauche et Droite | | Gauche et Droite |
+| Garage (écran titre et fin de partie) | G | | X ou écran tactile |
 
 Windows : F11 pour le plein écran. 3DS : SELECT affiche les images par seconde et la charge ; L+R sur
 l'écran titre pour quitter.
@@ -33,6 +34,27 @@ l'écran titre pour quitter.
   pièces 10 s, le turbo va 1,4 fois plus vite et triple le score 6 s, avec une vie supplémentaire qui sert au prochain choc de face.
 - **Police** : un premier frottement l'attire ; un second dans les 7 secondes et tu es arrêté. Un choc de
   face termine la partie.
+
+## Garage
+
+![Garage](docs/preview/garage.png)
+
+Les pièces de chaque partie s'ajoutent aux économies, qui servent à acheter les voitures. Gauche et Droite changent de voiture,
+Haut et Bas sa couleur, A achète (avec confirmation) ou choisit, START démarre avec elle, B revient. Tout marche aussi au stylet.
+
+| Voiture | Virage | Saut | Pièces | Prix |
+| --- | --- | --- | --- | --- |
+| ANKI Horizon 31 | 3 | 3 | 3 | offerte |
+| TANAKA Minimo | 2 | 3 | 4 | 500 |
+| RENÉ 12 Turbo | 2 | 4 | 3 | 800 |
+| PAULO 520 GTX | 4 | 3 | 2 | 1 000 |
+| TANAKA Bite | 5 | 2 | 2 | 1 500 |
+| NATSUMI Matata | 5 | 3 | 2 | 2 000 |
+| ANKI Horizon 32 | 4 | 3 | 3 | 3 000 |
+
+3 est la conduite de l'Horizon 31. Le robot gagne environ 200 pièces en 1 minute et 520 en 2 minutes (`tests/earnings.c`).
+Le score ne dépend pas de la qualité « pièces ». Ajouter une voiture : un nom dans `CarId`, une ligne dans `src/core/cars.c` et une ligne
+dans `CAR_LOOK` (`src/core/view.c`). Sauvegarde : `garage.txt`, à côté de `best.txt`.
 
 ## Installer sur 3DS
 

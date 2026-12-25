@@ -53,7 +53,7 @@ CFLAGS	:=	-g -Wall -O2 -std=gnu11 -ffast-math -mword-relocations \
 			-ffunction-sections \
 			$(ARCH)
 
-CFLAGS	+=	$(INCLUDE) -D__3DS__ $(if $(SELFTEST),-DCR_SELFTEST)
+CFLAGS	+=	$(INCLUDE) -D__3DS__ $(if $(SELFTEST),-DCR_SELFTEST=$(SELFTEST))
 
 CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions -std=gnu++11
 

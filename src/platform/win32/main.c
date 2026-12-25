@@ -38,30 +38,54 @@ static void pad_init(void) {
 }
 
 /* ---- best score ---- */
-static void save_path(char *p, size_t n) {
+static void save_dir(char *p, size_t n) {
     const char *base = getenv("APPDATA");
     snprintf(p, n, "%s\\CrazyRunner", base ? base : ".");
     CreateDirectoryA(p, NULL);
-    snprintf(p, n, "%s\\CrazyRunner\\best.txt", base ? base : ".");
+}
+static void save_path(char *p, size_t n) {
+    save_dir(p, n - 9);
+    strcat(p, "\\best.txt");
 }
 static int load_best(void) {
     char p[MAX_PATH];
-    int v = 0;
+    int v = 0, paint = 0;
     save_path(p, sizeof p);
     FILE *f = fopen(p, "r");
     if (f) { 
-        int n = fscanf(f, "%d %d", &v, &view_paint); /* files of older versions hold the score alone */
+        int n = fscanf(f, "%d %d", &v, &paint); /* the paint: from versions without a garage */
         if (n < 1) v = 0;
-        if (n < 2 || view_paint < 0 || view_paint >= PAINT_COUNT) view_paint = 0;
+        if (n < 2) paint = 0;
         fclose(f);
     }
+    save_dir(p, sizeof p);
+    garage_load(p, paint);
     return v;
 }
 static void save_best(int v) {
     char p[MAX_PATH];
     save_path(p, sizeof p);
     FILE *f = fopen(p, "w");
-    if (f) { fprintf(f, "%d %d\n", v, view_paint); fclose(f); }
+    if (f) { fprintf(f, "%d %d\n", v, garage.paint[0]); fclose(f); }
+}
+
+/* same as in the 3DS layer; G opens the garage */
+static void garage_done(int todo) {
+    char p[MAX_PATH];
+    int car = game.state == ST_GARAGE ? garage.shown : garage.car;
+    if (todo & GR_REPAINT) view_mesh_vertices(M_CAR + car, mesh_v[M_CAR + car]);
+    if (todo & GR_SAVE) { save_dir(p, sizeof p); garage_save(p); }
+}
+static bool garage_input(void) {
+    if (game.state != ST_GARAGE) {
+        if (!hit['G'] || !garage_open(&game)) return false;
+        garage_done(GR_SAVE);
+        return true;
+    }
+    int a = hit[VK_LEFT] ? GA_LEFT : hit[VK_RIGHT] ? GA_RIGHT : hit[VK_UP] ? GA_PAINT_PREV : hit[VK_DOWN] ? GA_PAINT_NEXT : hit[VK_SPACE] || hit['A'] ? GA_OK :
+            hit[VK_ESCAPE] || hit[VK_BACK] || hit['B'] || hit['G'] ? GA_BACK : hit[VK_RETURN] ? GA_DRIVE : hit['Y'] ? GA_LIVERY : GA_NONE;
+    garage_done(garage_act(&game, a));
+    return true;
 }
 
 /* ---- window ---- */
@@ -173,12 +197,14 @@ static bool load_picture(int id, const u8 *data, const u8 *end, bool repeat, boo
     return true;
 }
 
-static bool load_livery(void) {
+static void load_livery(void) { /* see view_livery */
+    int want = view_livery(&game);
+    static int failed;
+    if (!want || want == view_livery_loaded || want == failed) return;
     static const struct { const u8 *a, *b; } P[LIVERY_COUNT] = { { 0, 0 }, { png_kurumi, png_kurumi_end }, { png_hinata, png_hinata_end },
         { png_shiori, png_shiori_end }, { png_lune, png_lune_end }, { png_momoka, png_momoka_end } };
-    if (view_livery && load_picture(TEX_LIVERY, P[view_livery].a, P[view_livery].b, false, true)) return true;
-    view_livery = 0;
-    return false;
+    if (load_picture(TEX_LIVERY, P[want].a, P[want].b, false, true)) view_livery_loaded = want;
+    else { view_livery_loaded = 0; failed = want; }
 }
 
 /* ---- shader: same sums as the .v.pica files and the texture stages of the 3DS layer ---- */
@@ -296,7 +322,7 @@ static void draw_items(void) {
     for (int i = 0; i < rl.n_item; i++) {
         const Item *it = &rl.item[i];
         const Mesh *m = view_mesh(it->mesh);
-        bool art = it->mesh == M_ART;
+        bool art = it->mesh >= M_ART && it->mesh <= M_ART_LAST;
         if (art) glBindTexture(GL_TEXTURE_2D, tex[TEX_LIVERY]);
         set_model(&it->m);
         pointers(mesh_v[it->mesh]);
@@ -403,6 +429,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     if (!graphics_init()) { MessageBoxA(NULL, "OpenGL 2.0 is not available.", "Crazy Runner", MB_ICONERROR); return 1; }
     pad_init();
     view_detail = 3; /* large screen */
+    garage_load("build/none", 0); /* factory paints; the player's own garage comes with load_best */
     for (int i = 0; i < M_COUNT; i++) {
         mesh_v[i] = malloc(sizeof(Vtx) * (size_t)view_mesh(i)->nv);
         view_mesh_vertices(i, mesh_v[i]);
@@ -410,9 +437,15 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     rl.dyn = dyn;
     MSG m;
     if (__argc >= 6 && !strcmp(__argv[1], "--model")) {
-        if (__argc >= 7) { view_paint = atoi(__argv[6]) % PAINT_COUNT; view_mesh_vertices(M_HORIZON, mesh_v[M_HORIZON]); }
-        if (__argc >= 8) { view_livery = atoi(__argv[7]) % LIVERY_COUNT; load_livery(); }
+        if (__argc >= 7) {
+            int id = atoi(__argv[2]);
+            if (id >= M_CAR && id <= M_CAR_LAST) garage.paint[id - M_CAR] = (u8)(atoi(__argv[6]) % PAINT_COUNT);
+            view_mesh_vertices(id, mesh_v[id]);
+            if (__argc >= 8 && id < CAR_COUNT) { garage.livery[id] = (u8)(atoi(__argv[7]) % LIVERY_COUNT); }
+        }
         game_init(&game, 1, 0);
+        game.car = atoi(__argv[2]) % CAR_COUNT;
+        load_livery();
         view_model(&rl, atoi(__argv[2]), (float)atof(__argv[3]), (float)atof(__argv[4]));
         draw(); glFinish();
         write_bmp(__argv[5]);
@@ -421,7 +454,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     if (shot) {
         int steps = atoi(__argv[2]);
         u32 seed = (u32)atoi(__argv[3]);
-        if (getenv("CR_LIVERY")) { view_livery = atoi(getenv("CR_LIVERY")) % LIVERY_COUNT; load_livery(); }
+        if (getenv("CR_LIVERY")) memset(garage.livery, atoi(getenv("CR_LIVERY")) % LIVERY_COUNT, sizeof garage.livery); /* tests */
         game_init(&game, seed, 12345);
         if (steps >= 0) game_start(&game, seed, false);
         for (int i = 0; i < abs(steps); i++) { Input in; bot_drive(&game, &in); if (steps < 0) in.jump = false; game_step(&game, &in); }
@@ -431,7 +464,18 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
             for (int i = 0; i < 36000 && !(game.events & mask); i++) { bot_drive(&game, &in); game_step(&game, &in); }
             for (int i = 0; i < atoi(__argv[6]); i++) { bot_drive(&game, &in); game_step(&game, &in); }
         }
+        const char *cars = getenv("CR_GARAGE"); /* tests: "coins car steps" shows the garage */
+        int coins, car, wait;
+        if (cars && sscanf(cars, "%d %d %d", &coins, &car, &wait) == 3) {
+            garage.coins = coins;
+            game.state = ST_TITLE;
+            garage_open(&game);
+            garage.shown = car % CAR_COUNT;
+            Input none = { 0 };
+            for (int i = 0; i < wait; i++) { if (i == wait - 30) garage_act(&game, GA_OK); game_step(&game, &none); }
+        }
         while (PeekMessageA(&m, NULL, 0, 0, PM_REMOVE)) DispatchMessageA(&m);
+        load_livery();
         view_build(&game, &rl, "ENTER");
         draw(); glFinish();
         write_bmp(__argv[4]);
@@ -447,8 +491,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
         return 0;
     }
     int saved = load_best();
-    view_mesh_vertices(M_HORIZON, mesh_v[M_HORIZON]);
+    for (int i = 0; i < CAR_COUNT; i++) view_mesh_vertices(M_CAR + i, mesh_v[M_CAR + i]);
     game_init(&game, GetTickCount(), saved);
+    game.car = garage.car;
     LARGE_INTEGER freq, last, now;
     QueryPerformanceFrequency(&freq); QueryPerformanceCounter(&last);
     double acc = 0;
@@ -457,7 +502,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
         while (PeekMessageA(&m, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageA(&m); }
         if (hit[VK_F11]) toggle_fullscreen();
         int turn = (hit[VK_RIGHT] || hit['D'] ? 1 : 0) - (hit[VK_LEFT] || hit['A'] || hit['Q'] ? 1 : 0);
-        if (turn && view_paint_step(&game, turn)) { view_mesh_vertices(M_HORIZON, mesh_v[M_HORIZON]); save_best(saved); }
+        if (garage_input()) { memset(hit, 0, sizeof hit); in.jump = in.start = false; }
+        else if (turn) garage_done(garage_paint_step(&game, turn));
         QueryPerformanceCounter(&now);
         acc += (double)(now.QuadPart - last.QuadPart) / (double)freq.QuadPart;
         last = now;
@@ -472,10 +518,12 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
             acc -= STEP;
         }
         if (game.best != saved) save_best(saved = game.best);
+        if (game.state == ST_DEAD && garage_bank(&game)) garage_done(GR_SAVE);
         view_build(&game, &rl, "ENTER");
         draw();
         SwapBuffers(dc);
         if (IsIconic(win)) Sleep(30);
     }
+    garage_bank(&game); garage_done(GR_SAVE);
     return 0;
 }
