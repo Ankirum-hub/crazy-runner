@@ -10,6 +10,20 @@ const Car CARS[CAR_COUNT] = {
     [CAR_MATATA]    = { "matata",    "NATSUMI", "MATATA",       5, 3, 2, 2000, 5 },
     [CAR_HORIZON32] = { "horizon32", "ANKI",    "HORIZON 32",   4, 3, 3, 3000, 10 },
     [CAR_HORIZON33] = { "horizon33", "ANKI",    "HORIZON 33 500L", 5, 5, 5, 100000, 11 },
+    [CAR_HORIZON34] = { "horizon34", "ANKI",    "HORIZON 34",   4, 4, 3, 10000, 4 },
+    [CAR_RAVEN]     = { "raven",     "BORSCHT", "DARK RAVEN",   5, 4, 2, 18000, 2 },
+    [CAR_LADY]      = { "lady",      "ANKI",    "PRETTYLADY 30", 3, 3, 4, 5000, 3 },
+    [CAR_PESTO]     = { "pesto",     "FIORINNA", "PESTOROSSO",  4, 4, 4, 25000, 5 },
+    [CAR_E112]      = { "b112",      "BURITTO", "112",          5, 4, 3, 40000, 4 },
+    [CAR_DORITO]    = { "dorito",    "NATSUMI", "DORITO",       4, 4, 2, 4000, 9 },
+    [CAR_SPACE]     = { "space",     "NATSUMI", "SPACE",        3, 5, 3, 8000, 1 },
+    [CAR_GTO]       = { "gto",       "TOTOCAT", "1000 GTO",     3, 3, 5, 15000, 1 },
+    [CAR_B119]      = { "b119",      "BORSCHT", "119",          5, 2, 3, 6000, 12 },
+    [CAR_GT45]      = { "gt45",      "FIORINNA", "GT45",        5, 5, 2, 50000, 5 },
+    [CAR_COACH]     = { "coach",     "TORINO",  "COACH",        3, 5, 4, 30000, 1 },
+    [CAR_B53]       = { "b53",       "BURITTO", "53",           2, 5, 5, 75000, 14 },
+    [CAR_SOUL]      = { "soul",      "ROLI-POLI", "GOLD SOUL",  2, 4, 5, 20000, 13 },
+    [CAR_XNS]       = { "xns",       "TANAKA",  "XNS",          5, 3, 3, 12000, 5 },
 };
 _Static_assert(CAR_COUNT <= CAR_MAX, "Garage.owned is too small");
 
@@ -23,6 +37,7 @@ const Paint PAINTS[PAINT_COUNT] = { /* invented names */
     { "MIDNIGHT BLUE", { 34, 48, 118 } }, { "BAY BLUE", { 40, 108, 196 } }, { "SIGNAL RED", { 190, 34, 44 } },
     { "TOUGE GREEN", { 34, 104, 78 } }, { "SODIUM GOLD", { 206, 156, 66 } }, { "ANTHRACITE", { 62, 70, 82 } },
     { "CANARY YELLOW", { 246, 200, 30 } }, { "GUN GREY", { 84, 86, 94 } }, { "SUNRISE YELLOW", { 250, 184, 24 } },
+    { "GULF BREEZE", { 126, 186, 214 } }, { "STERLING SILVER", { 156, 160, 170 } }, { "GRAND PRIX BLUE", { 26, 96, 186 } },
 };
 
 const Livery LIVERIES[LIVERY_COUNT] = { /* invented characters and brands, drawn by tools/liveries */

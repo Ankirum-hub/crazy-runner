@@ -174,8 +174,8 @@ def save(path, px):
 
 # ---- atlas -----------------------------------------------------------------------------------
 SIZE, PAD = 1024, 4
-PAGES = {"atlas": {}, "cars": {}}  # texture -> name -> picture; "cars" holds the player's cars (paint_cars.py)
-UVS = {"atlas": {}, "cars": {}}    # texture -> name -> (u0, v0, u1, v1) in 1/2048 of its width and height, v down
+PAGES = {"atlas": {}, "cars": {}, "cars2": {}}  # texture -> name -> picture; "cars" holds the player's cars (paint_cars.py)
+UVS = {"atlas": {}, "cars": {}, "cars2": {}}    # texture -> name -> (u0, v0, u1, v1) in 1/2048 of its width and height, v down
 CELLS = PAGES["atlas"]             # the texture being painted
 UV = UVS["atlas"]
 
@@ -754,7 +754,11 @@ def paint_all(gen):
     import paint_cars
     CELLS = PAGES["cars"]
     paint_cars.draw()
+    import paint_cars2
+    CELLS = PAGES["cars2"]
+    paint_cars2.draw()
     CELLS = PAGES["atlas"]
     save(os.path.join(gen, "cars.png"), pack("cars"))
+    save(os.path.join(gen, "cars2.png"), pack("cars2"))
     save(os.path.join(gen, "road.png"), paint_road())
     save(os.path.join(gen, "matcap.png"), paint_matcap())

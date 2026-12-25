@@ -4,7 +4,8 @@
 #define CR_CARS_H
 #include "types.h"
 
-typedef enum { CAR_HORIZON31, CAR_MINIMO, CAR_R12, CAR_P520, CAR_BITE, CAR_MATATA, CAR_HORIZON32, CAR_HORIZON33, CAR_COUNT } CarId;
+typedef enum { CAR_HORIZON31, CAR_MINIMO, CAR_R12, CAR_P520, CAR_BITE, CAR_MATATA, CAR_HORIZON32, CAR_HORIZON33,
+    CAR_HORIZON34, CAR_RAVEN, CAR_LADY, CAR_PESTO, CAR_E112, CAR_DORITO, CAR_SPACE, CAR_GTO, CAR_B119, CAR_GT45, CAR_COACH, CAR_B53, CAR_SOUL, CAR_XNS, CAR_COUNT } CarId;
 #define CAR_MAX 32 /* one bit each in Garage.owned */
 
 typedef struct {
@@ -26,7 +27,7 @@ float car_coins(int car);     /* times the value of a coin */
 typedef struct { const char *file, *name, *tag; Rgb team; } Livery; /* team: paints the whole car in this colour; black = the player's own paint */
 extern const Livery LIVERIES[LIVERY_COUNT];
 
-#define PAINT_COUNT 12
+#define PAINT_COUNT 15
 typedef struct { const char *name; Rgb c; } Paint;
 extern const Paint PAINTS[PAINT_COUNT]; /* saved by number: add new ones at the end */
 bool livery_is_team(int livery);

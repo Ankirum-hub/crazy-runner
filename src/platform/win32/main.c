@@ -164,7 +164,7 @@ static bool open_window(HINSTANCE inst, bool hidden) {
 /* ---- pictures: PNG files placed in the program, read by Windows itself (GDI+) ---- */
 #define EMBED(name, file) __asm__(".section .rdata,\"dr\"\n.balign 16\n.globl " #name "\n" #name ":\n.incbin \"src/gen/" file "\"\n.globl " \
                                   #name "_end\n" #name "_end:\n.byte 0\n.text\n"); extern const u8 name[], name##_end[]
-EMBED(png_atlas, "atlas.png"); EMBED(png_road, "road.png"); EMBED(png_matcap, "matcap.png"); EMBED(png_cars, "cars.png");
+EMBED(png_atlas, "atlas.png"); EMBED(png_road, "road.png"); EMBED(png_matcap, "matcap.png"); EMBED(png_cars, "cars.png"); EMBED(png_cars2, "cars2.png");
 EMBED(png_kurumi, "livery_kurumi.png"); EMBED(png_koharu, "livery_koharu.png"); EMBED(png_shiori, "livery_shiori.png");
 #define PLACE_PNG(X) X(country) X(fuji) X(town) X(hokkaido) X(osaka) X(sea) X(ito) X(kyoto)
 #define E(n) EMBED(png_place_##n, "place_" #n ".png"); EMBED(png_sky_##n, "sky_" #n ".png");
@@ -289,7 +289,7 @@ static bool graphics_init(void) {
     glGenTextures(TEX_COUNT, tex);
     bool ok = load_picture(TEX_ATLAS, png_atlas, png_atlas_end, false, true) && load_picture(TEX_SKY, png_sky_tokyo, png_sky_tokyo_end, true, false) &&
               load_picture(TEX_ROAD, png_road, png_road_end, true, true) && load_picture(TEX_MATCAP, png_matcap, png_matcap_end, false, false) &&
-              load_picture(TEX_CARS, png_cars, png_cars_end, false, true);
+              load_picture(TEX_CARS, png_cars, png_cars_end, false, true) && load_picture(TEX_CARS2, png_cars2, png_cars2_end, false, true);
     int place = 0;
 #define E(n) place++; ok = ok && load_picture(TEX_PLACE + place, png_place_##n, png_place_##n##_end, false, true) && load_picture(TEX_SKY + place, png_sky_##n, png_sky_##n##_end, true, false);
     PLACE_PNG(E)

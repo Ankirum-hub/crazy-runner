@@ -7,7 +7,8 @@ from livery import AREA, SIZE, WHEELS
 
 LIFT = .004      # metres over the paint, so the two never flicker
 AXLES = dict(HORIZON=(-1.30, 1.32), CAR_MINIMO=(-1.02, .98), CAR_R12=(-1.28, 1.33), CAR_P520=(-1.20, 1.22), CAR_BITE=(-1.14, 1.13),
-             CAR_MATATA=(-1.13, 1.15), CAR_H32=(-1.30, 1.31), CAR_H33=(-1.36, 1.36))  # rear and front, as in CAR_LOOK (view.c)
+             CAR_MATATA=(-1.13, 1.15), CAR_H32=(-1.30, 1.31), CAR_H33=(-1.36, 1.36),
+             CAR_H34=(-1.33, 1.33), CAR_RAVEN=(-1.13, 1.13), CAR_B119=(-1.13, 1.13), CAR_LADY=(-1.17, 1.15), CAR_PESTO=(-1.27, 1.29), CAR_E112=(-1.27, 1.28), CAR_DORITO=(-1.21, 1.22), CAR_SPACE=(-1.05, 1.14), CAR_GTO=(-1.16, 1.17), CAR_GT45=(-1.22, 1.23), CAR_COACH=(-1.2, 1.25), CAR_B53=(-1.18, 1.26), CAR_SOUL=(-1.42, 1.44), CAR_XNS=(-1.3, 1.23))  # rear and front, as in CAR_LOOK (view.c)
 
 
 def zone(cell, n):

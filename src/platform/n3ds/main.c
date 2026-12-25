@@ -35,6 +35,7 @@
 #include "road_t3x.h"
 #include "matcap_t3x.h"
 #include "cars_t3x.h"
+#include "cars2_t3x.h"
 #include "livery_kurumi_t3x.h"
 #include "livery_koharu_t3x.h"
 #include "livery_shiori_t3x.h"
@@ -175,7 +176,7 @@ static bool upload(void) {
     int place = 0;
     bool ok = load_picture(TEX_ATLAS, atlas_t3x, atlas_t3x_size, false, false) && load_picture(TEX_SKY, sky_tokyo_t3x, sky_tokyo_t3x_size, true, false) &&
            load_picture(TEX_ROAD, road_t3x, road_t3x_size, true, true) && load_picture(TEX_MATCAP, matcap_t3x, matcap_t3x_size, false, false) &&
-           load_picture(TEX_CARS, cars_t3x, cars_t3x_size, false, false);
+           load_picture(TEX_CARS, cars_t3x, cars_t3x_size, false, false) && load_picture(TEX_CARS2, cars2_t3x, cars2_t3x_size, false, false);
 #define LOAD(n) place++; ok = ok && load_picture(TEX_PLACE + place, place_##n##_t3x, place_##n##_t3x_size, false, false) && \
                           load_picture(TEX_SKY + place, sky_##n##_t3x, sky_##n##_t3x_size, true, false);
     PLACES(LOAD) /* all at the start, so that nothing stops the game on the road */

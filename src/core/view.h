@@ -63,8 +63,8 @@ typedef enum {
     L_COUNT
 } Layer;
 /* TEX_PLACE + PlaceId: place_*.png, none for Tokyo; TEX_SKY + PlaceId: sky_*.png, four hours one below the other */
-typedef enum { TEX_ATLAS, TEX_ROAD, TEX_MATCAP, TEX_CARS, TEX_LIVERY, TEX_PLACE, TEX_SKY = TEX_PLACE + PL_COUNT, TEX_COUNT = TEX_SKY + PL_COUNT } TexId;
-static inline int view_page(const Mesh *m) { return m->page == 0 ? TEX_ATLAS : m->page == 1 ? TEX_CARS : TEX_PLACE + m->page - 1; }
+typedef enum { TEX_ATLAS, TEX_ROAD, TEX_MATCAP, TEX_CARS, TEX_CARS2, TEX_LIVERY, TEX_PLACE, TEX_SKY = TEX_PLACE + PL_COUNT, TEX_COUNT = TEX_SKY + PL_COUNT } TexId;
+static inline int view_page(const Mesh *m) { return m->page == 0 ? TEX_ATLAS : m->page == 1 ? TEX_CARS : m->page == 2 ? TEX_CARS2 : TEX_PLACE + m->page - 2; }
 typedef struct { s16 x, y, w, h; u8 r, g, b, a; } Rect;
 
 #define MAX_ITEM 320

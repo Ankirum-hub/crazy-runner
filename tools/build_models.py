@@ -63,7 +63,7 @@ def resolve(m, p):
 class Model:
     def __init__(self, name):
         self.name, self.v, self.i, self.o, self.lut, self.page = name, [], [], [], {}, PAGE
-        self.art = [] if PAGE == "cars" else None  # painted faces, kept for a livery (livery_parts.py)
+        self.art = [] if PAGE in ("cars", "cars2") else None  # painted faces, kept for a livery (livery_parts.py)
         self.rnd, self.flush = random.Random(name), ()  # flush: places along z where two parts meet without a line
 
     def vert(self, p, n, nw, rgba, uv):
@@ -350,6 +350,8 @@ def coupe(m, mat, side, police=False):
 PAGE = "cars"
 exec(compile(open(os.path.join(ROOT, "tools", "player_cars.py"), encoding="utf-8").read(), "player_cars.py", "exec"))
 driver.build(model, T, C)
+PAGE = "cars2"
+exec(compile(open(os.path.join(ROOT, "tools", "player_cars2.py"), encoding="utf-8").read(), "player_cars2.py", "exec"))
 PAGE = "atlas"
 
 def coin():
@@ -465,7 +467,7 @@ for PAGE in place_models.PLACE:
     place_models.build(types.SimpleNamespace(**globals()), PAGE, model)
 LAST_SCENE = MODELS[-1].name
 PAGE = "atlas"
-PAGES = ["atlas", "cars"] + list(place_models.PLACE)
+PAGES = ["atlas", "cars", "cars2"] + list(place_models.PLACE)
 
 # --- Export -------------------------------------------------------------------------------
 def reorder(ix, size=16):
