@@ -1,0 +1,41 @@
+; Loose triangles and flat panels: picture, colour, fog or transparency.
+; The console's GPU freezes unless all four components of every output are written exactly once. Emulators
+; do not mind, so always write outputs whole (build.ps1 test checks this).
+; Every instruction runs for each vertex of each eye: keep this short. The .fvec lists of the three shaders are the
+; same on purpose, so that one set of uniform numbers fits all.
+.fvec mvp[4]
+.fvec fogrow          ; dot product with the position = amount of fog
+.fvec light           ; model: colour of the light minus 1. loose: scale of the colour bytes, w = 0 without alpha
+.fvec nx              ; model normal to shading picture, across; w = width of one shading
+.fvec ny              ; the same, upwards
+.fvec inkp            ; x = thickness of the outline
+.constf k(0.0, 1.0, 0.0, 0.0)
+.constf uvs(0.00048828125, -0.00048828125, 0.0, 0.0)
+
+.out outpos position
+.out outclr color
+.out outtc0 texcoord0
+.alias inpos v0
+.alias innrm v1
+.alias inclr v2
+.alias inuv v3
+
+.proc main
+	mov r0.xyz, inpos
+	mov r0.w, k.yyyy
+	dp4 r1.x, mvp[0], r0
+	dp4 r1.y, mvp[1], r0
+	dp4 r1.z, mvp[2], r0
+	dp4 r1.w, mvp[3], r0
+	mov outpos, r1
+
+	mul r2, light, inclr          ; bytes to 0..1
+	dp4 r3.x, fogrow, r0
+	max r3.x, k.xxxx, r3.xxxx
+	add r2.w, r2.wwww, r3.xxxx
+	mov outclr, r2
+
+	mul r4, uvs, inuv
+	add outtc0, k.xyxx, r4        ; v runs down in the picture, up on the console
+	end
+.end

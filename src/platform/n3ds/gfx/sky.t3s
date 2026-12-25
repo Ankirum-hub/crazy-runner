@@ -1,1 +1,1 @@
--f rgb8 ../../../gen/sky.png
+-f etc1 -q high ../../../gen/sky.png

@@ -1,0 +1,34 @@
+; Outlines: the body pushed outwards along its normals, one colour, fog.
+; The console's GPU freezes unless all four components of every output are written exactly once. Emulators
+; do not mind, so always write outputs whole (build.ps1 test checks this).
+; Every instruction runs for each vertex of each eye: keep this short. The .fvec lists of the three shaders are the
+; same on purpose, so that one set of uniform numbers fits all.
+.fvec mvp[4]
+.fvec fogrow          ; dot product with the position = amount of fog
+.fvec light           ; model: colour of the light minus 1. loose: scale of the colour bytes, w = 0 without alpha
+.fvec nx              ; model normal to shading picture, across; w = width of one shading
+.fvec ny              ; the same, upwards
+.fvec inkp            ; x = thickness of the outline
+.constf k(0.0, 1.0, 0.0, 0.0)
+
+.out outpos position
+.out outclr color
+.alias inpos v0
+.alias innrm v1             ; w = line weight
+
+.proc main
+	mul r5, inkp.xxxx, innrm.wwww
+	mul r5.xyz, r5, innrm
+	add r0.xyz, r5, inpos
+	mov r0.w, k.yyyy
+	dp4 r1.x, mvp[0], r0
+	dp4 r1.y, mvp[1], r0
+	dp4 r1.z, mvp[2], r0
+	dp4 r1.w, mvp[3], r0
+	mov outpos, r1
+	mov r4, k.xxxx
+	dp4 r4.w, fogrow, r0
+	max r4.w, k.xxxx, r4.wwww
+	mov outclr, r4
+	end
+.end

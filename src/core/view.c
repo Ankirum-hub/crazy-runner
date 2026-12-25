@@ -5,7 +5,7 @@
 #include <string.h>
 
 /* ---- meshes ------------------------------------------------------------------------ */
-static const struct { u8 src; Rgb paint; } INST[M_COUNT] = {
+static const struct { u8 src; Rgb paint; } INST[M_FAR] = {
     [M_HORIZON] = { SRC_HORIZON, { 0, 0, 0 } },  [M_WHEEL] = { SRC_WHEEL, { 0, 0, 0 } },
     [M_POLICE] = { SRC_POLICE, { 255, 255, 255 } },
     [M_SEDAN0] = { SRC_TAXI, { 238, 160, 44 } },     [M_SEDAN1] = { SRC_SEDAN, { 206, 212, 226 } },
@@ -31,7 +31,16 @@ bool view_paint_step(const Game *g, int dir) {
     view_paint = (view_paint + (dir > 0 ? 1 : PAINT_COUNT - 1)) % PAINT_COUNT;
     return true;
 }
-const Mesh *view_mesh(int id) { return &g_src_meshes[INST[id].src]; }
+static const u8 FAR_SRC[SRC_COUNT] = { /* 0 = none */
+    [SRC_SEDAN] = SRC_SEDAN_FAR, [SRC_TAXI] = SRC_TAXI_FAR, [SRC_HATCH] = SRC_HATCH_FAR, [SRC_TRUCK_A] = SRC_TRUCK_A_FAR,
+    [SRC_TRUCK_B] = SRC_TRUCK_B_FAR, [SRC_TRUCK_C] = SRC_TRUCK_C_FAR, [SRC_RAMP] = SRC_RAMP_FAR, [SRC_PICKUP] = SRC_PICKUP_FAR,
+    [SRC_COIN] = SRC_COIN_FAR, [SRC_LAMP] = SRC_LAMP_FAR, [SRC_SAKURA] = SRC_SAKURA_FAR,
+};
+float view_detail = 1;
+const Mesh *view_mesh(int id) {
+    int near = INST[id % M_FAR].src;
+    return &g_src_meshes[id >= M_FAR && FAR_SRC[near] ? FAR_SRC[near] : near];
+}
 
 /* Same formula as tone() in tools/build_models.py. */
 static Rgb tone_color(Rgb c, int t) {
@@ -45,7 +54,7 @@ void view_mesh_vertices(int id, Vtx *out) {
     for (int i = 0; i < m->nv; i++) {
         out[i] = m->v[i];
         if (out[i].a >= 250 && out[i].a < 255) {
-            Rgb c = tone_color(id == M_HORIZON ? PAINT[view_paint].c : INST[id].paint, out[i].a - 250);
+            Rgb c = tone_color(id == M_HORIZON ? PAINT[view_paint].c : INST[id % M_FAR].paint, out[i].a - 250);
             out[i].r = c.r; out[i].g = c.g; out[i].b = c.b;
         }
         out[i].a = 255;
@@ -181,7 +190,8 @@ static Item *place(int mesh, const Mat34 *m, float s, float radius) {
     float l = lamp_at(s);
     for (int c = 0; c < 3; c++) it->light[c] = bio->amb[c] + bio->warm[c] * l;
     float fine = mesh == M_COIN ? 0.05f : 0.2f; /* about one pixel on the console, less on small things */
-    it->outline = depth > (mesh == M_COIN ? 45 : 75) ? 0 : depth < 5 ? 0.022f : fminf(0.0044f * depth, fine);
+    if (depth > (mesh == M_COIN ? 22 : 34) * view_detail && FAR_SRC[INST[mesh].src]) it->mesh = mesh + M_FAR;
+    it->outline = depth > (mesh == M_COIN ? 30 : 70) * view_detail ? 0 : depth < 5 ? 0.022f : fminf(0.0044f * depth, fine);
     return it;
 }
 static Item *add(int mesh, float s, float x, float y, Pose p) {
@@ -307,6 +317,7 @@ static void build_nodes(const Game *g) {
 }
 
 #define SKY_TURN 1.99f /* angle covered by the sky picture before it repeats */
+/* nothing is drawn under the horizon: the screen is cleared with the same colour (the fog) */
 static void build_sky(const Game *g) {
     enum { CUTS = 10 };
     float base = fmodf(g->heading * 0.25f, SKY_TURN) + SKY_TURN * 2; /* far things turn slowly, arcade style */
@@ -320,8 +331,6 @@ static void build_sky(const Game *g) {
         int u0 = (int)((a0 + base) / SKY_TURN * 2048), u1 = (int)((a1 + base) / SKY_TURN * 2048);
         pic(p[0], p[1], p[2], p[3], (Uv){ (s16)u0, 6, (s16)u1, 2042 }, W, W, 255);
         pic(p[3], p[2], p[4], p[5], (Uv){ 40, 6, 40, 6 }, W, W, 255); /* plain top colour */
-        float q[2][3] = { { p[0][0], -700, p[0][2] }, { p[1][0], -700, p[1][2] } };
-        pic(q[0], q[1], p[1], p[0], (Uv){ 40, 2040, 40, 2040 }, W, W, 255);
     }
 }
 

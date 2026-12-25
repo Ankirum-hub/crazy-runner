@@ -171,7 +171,7 @@ static bool load_picture(int id, const u8 *data, const u8 *end, bool repeat, boo
     return true;
 }
 
-/* ---- shader: same sums as scene.v.pica and the texture stages of the 3DS layer ---- */
+/* ---- shader: same sums as the .v.pica files and the texture stages of the 3DS layer ---- */
 typedef char GLchar_;
 #define GLF(ret, name, ...) typedef ret(APIENTRY *PFN_##name)(__VA_ARGS__); static PFN_##name name
 GLF(GLuint, glCreateShader, GLenum); GLF(void, glShaderSource, GLuint, GLsizei, const GLchar_ *const *, const GLint *);
@@ -389,6 +389,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     if (!open_window(inst, shot)) { MessageBoxA(NULL, "OpenGL is not available.", "Crazy Runner", MB_ICONERROR); return 1; }
     if (!graphics_init()) { MessageBoxA(NULL, "OpenGL 2.0 is not available.", "Crazy Runner", MB_ICONERROR); return 1; }
     pad_init();
+    view_detail = 3; /* large screen */
     for (int i = 0; i < M_COUNT; i++) {
         mesh_v[i] = malloc(sizeof(Vtx) * (size_t)view_mesh(i)->nv);
         view_mesh_vertices(i, mesh_v[i]);

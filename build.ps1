@@ -21,10 +21,12 @@ if ($What -eq "radio") { # songs in music\ and lines in tools\radio\hosts.txt ->
 }
 if ($What -in "test", "all") {
     # the real 3DS freezes when a shader output is written in part or more than once; the emulator does not
-    $sh = Get-Content src\platform\n3ds\scene.v.pica | ForEach-Object { ($_ -split ";")[0].Trim() }
-    foreach ($o in ($sh | Where-Object { $_ -match "^\.out\s+(\w+)" } | ForEach-Object { ($_ -split "\s+")[1] })) {
-        $w = @($sh | Where-Object { $_ -match "^(?!\.)\w+\s+$o\b" })
-        if ($w.Count -ne 1 -or $w[0] -match "^\w+\s+$o\.") { throw "shader output $o must be written whole, exactly once" }
+    foreach ($file in Get-ChildItem src\platform\n3ds\*.v.pica) {
+        $sh = Get-Content $file.FullName | ForEach-Object { ($_ -split ";")[0].Trim() }
+        foreach ($o in ($sh | Where-Object { $_ -match "^\.out\s+(\w+)" } | ForEach-Object { ($_ -split "\s+")[1] })) {
+            $w = @($sh | Where-Object { $_ -match "^(?!\.)\w+\s+$o\b" })
+            if ($w.Count -ne 1 -or $w[0] -match "^\w+\s+$o\.") { throw "$($file.Name): shader output $o must be written whole, exactly once" }
+        }
     }
     "shader outputs OK"
     gcc -std=c11 -O2 -Wall -Wextra tests/test_core.c $core -o build/test_core.exe -lm; Test-Exit "test build"
