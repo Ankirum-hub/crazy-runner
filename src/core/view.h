@@ -43,7 +43,7 @@ typedef enum {
     L_GLOW,                   /* atlas, added light */
     L_COUNT
 } Layer;
-typedef enum { TEX_ATLAS, TEX_SKY, TEX_ROAD, TEX_MATCAP, TEX_COUNT } TexId;
+typedef enum { TEX_ATLAS, TEX_SKY, TEX_ROAD, TEX_MATCAP, TEX_CARS, TEX_COUNT } TexId; /* models use the atlas, or TEX_CARS if Mesh.cars */
 typedef struct { s16 x, y, w, h; u8 r, g, b, a; } Rect;
 
 #define MAX_ITEM 320

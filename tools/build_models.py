@@ -59,8 +59,8 @@ def resolve(m, p):
 
 class Model:
     def __init__(self, name):
-        self.name, self.v, self.i, self.o, self.lut = name, [], [], [], {}
-        self.rnd = random.Random(name)
+        self.name, self.v, self.i, self.o, self.lut, self.page = name, [], [], [], {}, PAGE
+        self.rnd, self.flush = random.Random(name), ()  # flush: places along z where two parts meet without a line
 
     def vert(self, p, n, nw, rgba, uv):
         k = tuple(round(q, 4) for q in p) + tuple(round(q * 127) for q in n) + (int(nw),) + tuple(rgba) + tuple(uv)
@@ -109,9 +109,13 @@ class Model:
                         ns.append(f.normal.copy())
                 n = sum(ns, Vector())
                 n = n.normalized() if n.length > 1e-6 else Vector((0, 0, 1))
+                if any(abs(v.co.y - q) < .001 for q in self.flush):
+                    n = Vector((n.x, 0, n.z)).normalized()
                 far = 1 / max(0.55, min((n.dot(o) for o in ns), default=1))
                 hull[v] = self.vert(g(v.co), g(n), min(127, 62 * far * self.rnd.uniform(0.72, 1.2)), INK + (255,), uv)
             for f in bm.faces:
+                if any(all(abs(v.co.y - q) < .001 for v in f.verts) for q in self.flush):
+                    continue
                 c = [hull[v] for v in f.verts]
                 for k in range(1, len(c) - 1):
                     self.o += [c[0], c[k + 1], c[k]]
@@ -569,7 +573,7 @@ def export():
                 f.write(",".join(map(str, (m.i + m.o)[a:a + 24])) + ",\n")
             f.write("};\n")
         f.write("\nconst Mesh g_src_meshes[SRC_COUNT] = {\n")
-        f.write("".join(f"    {{v_{m.name}, i_{m.name}, {len(m.v)}, {len(m.i)}, {len(m.o)}}},\n" for m in MODELS) + "};\n")
+        f.write("".join(f"    {{v_{m.name}, i_{m.name}, {len(m.v)}, {len(m.i)}, {len(m.o)}, {int(m.page == 'cars')}}},\n" for m in MODELS) + "};\n")
 
 
 export()
