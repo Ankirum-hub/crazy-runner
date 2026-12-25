@@ -30,6 +30,7 @@
 #define JET_TIME 7.0f         /* bonuses, in seconds */
 #define MAGNET_TIME 10.0f
 #define TURBO_TIME 6.0f
+#define TURBO_SPEED 1.4f       /* times the normal speed */
 #define JET_Y 8.0f            /* cruising height of the flying car */
 
 typedef enum { OB_NONE, OB_SEDAN, OB_TRUCK, OB_RAMP, OB_PICKUP } ObType;
@@ -70,7 +71,7 @@ typedef struct Game {
     float high, crowd;        /* for the camera: height of the ground under the car, trucks blocking the view (0..1) */
     /* bonuses: seconds left */
     float jet, magnet, turbo;
-    float boost;              /* 1, up to 2 with the turbo */
+    float boost;              /* 1, up to TURBO_SPEED with the turbo */
     float safe;               /* while positive, vehicles in the way are knocked aside */
     bool glide;               /* coming down softly after the jet */
     int life;                 /* extra life from the turbo: survives one crash */
