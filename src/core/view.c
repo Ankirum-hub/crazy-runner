@@ -1149,7 +1149,8 @@ static void build_top(const Game *g, const char *label) {
         snprintf(s, sizeof s, "COINS %d", garage.coins); text(s, TOP_W - 10, 18, 1, RIGHT, false, YELLOW);
         if (garage.wrenches > 0) { snprintf(s, sizeof s, "WRENCHES %d", garage.wrenches); text(s, TOP_W - 10, 28, 1, RIGHT, false, WHITE); }
         if (g->best > 0) { snprintf(s, sizeof s, "BEST SCORE %d", g->best); text(s, TOP_W / 2, 212, 2, CENTER, false, CYAN); }
-        text("A GAME BY ANKI", TOP_W - 10, 225, 1, RIGHT, false, WHITE);
+        icon(UI_SIGN_BY, TOP_W - 75, 173, INK); icon(UI_SIGN_BY, TOP_W - 76, 172, YELLOW); /* A GAME BY ANKI, in the colours of the logo */
+        icon(UI_SIGN_ANKI, TOP_W - 74, 174, INK); icon(UI_SIGN_ANKI, TOP_W - 76, 172, PINK);
         return;
     }
     rounded(-8, 3, 112, 24, 8, INK, 165); rounded(TOP_W - 82, 3, 90, 24, 8, INK, 165);

@@ -426,5 +426,7 @@ typedef struct { short u, v, size; } UiIcon;
 #define UI_MAGNET12 ((UiIcon){ 13, 396, 12 })
 #define UI_BOLT12 ((UiIcon){ 26, 396, 12 })
 #define UI_NOTE12 ((UiIcon){ 39, 396, 12 })
+#define UI_SIGN_BY ((UiIcon){ 162, 396, 72 })
+#define UI_SIGN_ANKI ((UiIcon){ 235, 396, 72 })
 static const UiIcon UI_CORNER[] = { [2] = { 52, 396, 2 }, [3] = { 56, 396, 3 }, [4] = { 61, 396, 4 }, [6] = { 67, 396, 6 }, [7] = { 75, 396, 7 }, [8] = { 84, 396, 8 }, [9] = { 94, 396, 9 }, [10] = { 105, 396, 10 }, [12] = { 117, 396, 12 }, [13] = { 131, 396, 13 }, [14] = { 146, 396, 14 } }; /* top left quarter of a disc, by radius */
 #endif

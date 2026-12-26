@@ -54,6 +54,10 @@ document.fonts.load('700 40px UI').then(()=>{
   out.glyph[name]=set}
  for(const [name,sizes] of ICONS)for(const z of sizes)out.icon[name+z]=cell(z,z,g=>{g.scale(z/24,z/24);DRAW[name](g)},0.9);
  for(const r of RADII)out.corner[r]=cell(r+1,r+1,g=>{g.beginPath();g.arc(r,r,r,0,TAU);g.fill();g.fillRect(r,0,1,r+1);g.fillRect(0,r,r+1,1)},1); // one more row, so that enlarged corners have no seam
+ // the signature of the title, tilted: one picture per line, both in the same square, so that each has its own colour
+ const sign=(name,words,cap,wide,y)=>{out.icon[name]=cell(72,72,g=>{g.translate(36,36);g.rotate(-10*Math.PI/180);g.font='900 '+cap/0.7273+'px UI';g.textAlign='center';
+   g.transform(1,0,-0.21,1,0,y);g.scale(wide/g.measureText(words).width,1);g.fillText(words,0,0)},0.85)};
+ sign('SIGN_BY','A GAME BY',9,60,-7);sign('SIGN_ANKI','ANKI',19,62,16);
  let b='';for(const v of A)b+=String.fromCharCode(v);out.rows=py+row;out.alpha=btoa(b);document.getElementById('o').textContent='BEGIN'+JSON.stringify(out)+'END';
 }).catch(e=>document.getElementById('o').textContent='ERROR '+e);
 </script>"""
