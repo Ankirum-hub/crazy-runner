@@ -1,6 +1,7 @@
 # The 3D banner of the HOME menu: a night picture in relief, like a page of manga. From back to front: the sky, mount Fuji, Hinata, the cherry trees
 # (art/banner_art.png, cut out by tools/art.py), then the real ANKI Horizon 31 of the game and the title, which come out of the frame.
 #   blender --background --factory-startup --python-exit-code 1 --python tools/banner3d.py -- [logo.png] [--still]
+# --still is what the game uses: nothing moves, and the HOME menu cannot turn the scene away from the player.
 # Reads the car from src/gen/meshes.c. Output: build/banner3d_*.png (pictures) and build/banner3d.glb (model to convert).
 # Everything is unlit: the light is painted into the vertex colours, so the HOME menu's own lamps do not matter.
 import bpy, json, math, os, random, re, struct, sys
@@ -376,7 +377,9 @@ def export(path):
     for name, by in groups.items():
         every = [v.co for l in by.values() for o in l for v in o.data.vertices]
         mid = [(min(c[k] for c in every) + max(c[k] for c in every)) / 2 for k in range(3)]
-        if name == "car":
+        if "--still" in FLAGS:
+            mid = [0, 0, 0]  # a node that always faces the player turns about its own centre: one common centre
+        elif name == "car":
             mid[2] = min(c[2] for c in every)
         prims = []
         for k, l in sorted(by.items()):
