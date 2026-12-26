@@ -129,12 +129,17 @@ bool garage_bank(Game *g) {
             if (garage_add_wrench(1)) g->milestones++;
         }
     }
-    g->can_repair = g->state == ST_DEAD && g->end == END_CRASH && garage.wrenches > 0;
+    g->can_repair = g->state == ST_DEAD && g->end == END_CRASH && (garage.wrenches > 0 || garage.coins >= WRENCH_PRICE);
     return more;
 }
 bool garage_repair(Game *g) {
-    if (!g->can_repair || g->state != ST_DEAD || g->state_time < 0.7f || garage.wrenches <= 0) return false;
-    garage.wrenches--;
+    if (!g->can_repair || g->state != ST_DEAD || g->state_time < 0.7f) return false;
+    if (garage.wrenches > 0) garage.wrenches--;
+    else { /* buys one and uses it at once; asked twice, as in the shop */
+        if (garage.coins < WRENCH_PRICE) return false;
+        if (!g->buy_sure) { g->buy_sure = true; g->ui_events |= EV_FLAT; return false; }
+        garage.coins -= WRENCH_PRICE;
+    }
     game_repair(g);
     return true;
 }

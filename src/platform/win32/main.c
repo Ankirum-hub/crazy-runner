@@ -506,11 +506,12 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
             for (int i = 0; i < atoi(__argv[6]); i++) { bot_drive(&game, &in); game_step(&game, &in); }
         }
         if (getenv("CR_PLACE")) sscanf(getenv("CR_PLACE"), "%d %d", &route_place, &route_time); /* tests: "place hour" */
-        if (getenv("CR_REPAIR")) { /* tests: "wrenches letters", then a crash if the letters are negative */
+        if (getenv("CR_REPAIR")) { /* tests: "wrenches letters coins", then a crash if the letters are negative; buys a wrench at the first press if the coins are negative */
             int w = 0, l = 0;
-            sscanf(getenv("CR_REPAIR"), "%d %d", &w, &l);
-            garage.wrenches = w; game.letters = abs(l);
-            if (l < 0) { game.state = ST_DEAD; game.end = END_CRASH; game.state_time = 1.1f; garage_bank(&game); }
+            int money = garage.coins;
+            sscanf(getenv("CR_REPAIR"), "%d %d %d", &w, &l, &money);
+            garage.coins = abs(money); garage.wrenches = w; game.letters = abs(l);
+            if (l < 0) { game.state = ST_DEAD; game.end = END_CRASH; game.state_time = 1.1f; garage_bank(&game); if (money < 0) garage_repair(&game); }
             else { for (int i = 0; i < MAX_POWER; i++) game.power[i].type = PW_NONE; game.power[0] = (Power){ PW_LETTER, game.t + 14, 0, 1.1f }; game.popup = 1.2f; game.popup_type = PW_LETTER; }
         }
         const char *cars = getenv("CR_GARAGE"); /* tests: "coins car steps" shows the garage */
