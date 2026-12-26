@@ -161,6 +161,8 @@ disc("moon", 1.55, 2.60, 2.05, 1.55, (252, 242, 206))
 R = random.Random(11)
 for k in range(12):  # cherry petals in front and behind: they show the depth
     x, y, z, a = R.uniform(-3.3, 3.3), R.uniform(-2.6, 1.6), R.uniform(.5, 3.2), R.uniform(0, 6.3)
+    if x < 1 and y < 0 and z > 1.2:
+        continue  # it would hide the title
     q = [(.11, 0), (0, .06), (-.10, 0), (0, -.06)]
     mesh("petal%d" % k, [(x + u * math.cos(a) - w * math.sin(a), y, z + u * math.sin(a) + w * math.cos(a)) for u, w in q], [(0, 1, 2, 3)],
          [(255, 170, 204), (255, 208, 226), (255, 170, 204), (236, 130, 178)], material("petal%d" % k, cull=False))

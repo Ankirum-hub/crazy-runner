@@ -1,3 +1,4 @@
+# Flat banner of the first versions, kept in case the 3D one (tools\banner3d.py, tools\banner_cgfx.py) must be taken out.
 # Draws the HOME menu banner (256x128) and the 48x48 icon from docs\preview\horizon_rear.png (tests\models.ps1), plus the silent sound the
 # banner format requires. Output: src\platform\n3ds\cia\banner.png and banner.wav
 $ErrorActionPreference = "Stop"
@@ -79,6 +80,6 @@ public static class Banner {
 }
 '@
 [Banner]::Draw("$root\docs\preview\horizon_rear.png", "$out\banner.png")
-[Banner]::Icon("$root\docs\preview\horizon_rear.png", "$root\src\platform\n3ds\icon.png")
+# the icon now comes from tools\art.py: [Banner]::Icon("$root\docs\preview\horizon_rear.png", "$root\src\platform\n3ds\icon.png")
 [Banner]::Silence("$out\banner.wav")
 "OK $out\banner.png"
