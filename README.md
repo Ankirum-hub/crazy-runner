@@ -127,6 +127,10 @@ Outils : [w64devkit](https://github.com/skeeto/w64devkit) (variable `W64DEVKIT`)
 Pour le `.cia` : [makerom](https://github.com/3DSGuy/Project_CTR) (variable `MAKEROM`) et
 [bannertool](https://github.com/carstene1ns/3ds-bannertool) (variable `BANNERTOOL`).
 
+L'icône, le logo et l'aperçu 3D du menu HOME viennent des images de `art/` : `tools/art.py` (pillow), puis
+`tools/banner3d.py` (Blender) et `tools/banner_cgfx.py` ([pycgfx](https://github.com/skyfloogle/pycgfx)) ; copier le résultat dans
+`src/platform/n3ds/cia/banner.cgfx`. Pour revenir à une bannière plate : `makebanner -i banner.png` dans `build.ps1`.
+
 ## Radio et sons
 
 Pour ajouter un morceau : copier le fichier (wav, flac, ogg ou mp3) dans un dossier `music` à la racine, ajouter une

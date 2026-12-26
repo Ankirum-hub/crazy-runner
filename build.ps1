@@ -86,7 +86,7 @@ if ($What -in "3ds", "release", "all") {
     $makerom = if ($env:MAKEROM) { $env:MAKEROM } else { "$tools\makerom\makerom.exe" }
     $bannertool = if ($env:BANNERTOOL) { $env:BANNERTOOL } else { "$tools\bannertool\bannertool-1.2.3-windows\bannertool.exe" }
     $n = "src\platform\n3ds"
-    & $bannertool makebanner -i $n\cia\banner.png -a $n\cia\banner.wav -o build\banner.bnr | Out-Null; Test-Exit "banner"
+    & $bannertool makebanner -ci $n\cia\banner.cgfx -a $n\cia\banner.wav -o build\banner.bnr | Out-Null; Test-Exit "banner"
     & $bannertool makesmdh -s "Crazy Runner" -l "Endless highway runner" -p "Sacha" -i $n\icon.png -f visible,allow3d,recordusage -o build\icon.icn | Out-Null; Test-Exit "icon"
     & $makerom -f cia -o build\CrazyRunner.cia -elf $n\CrazyRunner.elf -rsf $n\cia\app.rsf -icon build\icon.icn -banner build\banner.bnr -target t -exefslogo; Test-Exit "cia"
     "OK build\CrazyRunner.cia"
