@@ -118,6 +118,7 @@ Sans QR code : copier `CrazyRunner.3dsx` dans le dossier `/3ds/` de la carte SD,
 .\build.ps1 release  # refait les fichiers de 3ds\ que les QR codes téléchargent
 .\build.ps1 models   # refait les modèles avec Blender
 .\build.ps1 liveries # refait les livrées itasha (Chrome ou Edge doit être installé)
+.\build.ps1 ui       # refait les lettres et les icônes de l'interface (Chrome ou Edge, et la police Inter de Blender)
 .\build.ps1 radio    # refait les stations de radio à partir de music\ et de tools\radio
 ```
 

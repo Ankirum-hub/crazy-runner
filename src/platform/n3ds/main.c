@@ -38,6 +38,7 @@
 #include "matcap_t3x.h"
 #include "cars_t3x.h"
 #include "cars2_t3x.h"
+#include "ui_t3x.h"
 #include "livery_kurumi_t3x.h"
 #include "livery_koharu_t3x.h"
 #include "livery_shiori_t3x.h"
@@ -179,7 +180,8 @@ static bool upload(void) {
     int place = 0;
     bool ok = load_picture(TEX_ATLAS, atlas_t3x, atlas_t3x_size, false, false) && load_picture(TEX_SKY, sky_tokyo_t3x, sky_tokyo_t3x_size, true, false) &&
            load_picture(TEX_ROAD, road_t3x, road_t3x_size, true, true) && load_picture(TEX_MATCAP, matcap_t3x, matcap_t3x_size, false, false) &&
-           load_picture(TEX_CARS, cars_t3x, cars_t3x_size, false, false) && load_picture(TEX_CARS2, cars2_t3x, cars2_t3x_size, false, false);
+           load_picture(TEX_CARS, cars_t3x, cars_t3x_size, false, false) && load_picture(TEX_CARS2, cars2_t3x, cars2_t3x_size, false, false) &&
+           load_picture(TEX_UI, ui_t3x, ui_t3x_size, false, false);
 #define LOAD(n) place++; ok = ok && load_picture(TEX_PLACE + place, place_##n##_t3x, place_##n##_t3x_size, false, false) && \
                           load_picture(TEX_SKY + place, sky_##n##_t3x, sky_##n##_t3x_size, true, false);
     PLACES(LOAD) /* all at the start, so that nothing stops the game on the road */
@@ -264,8 +266,9 @@ static int rect_vertices(const Rect *r, int n, Vtx *o) {
     Vtx *s = o;
     for (int i = 0; i < n; i++, r++) {
         float x0 = r->x, y0 = r->y, x1 = x0 + r->w, y1 = y0 + r->h;
-        Vtx a = { x0, y0, 0.5f, 0, 0, 0, 0, r->r, r->g, r->b, r->a, VIEW_WHITE[0], VIEW_WHITE[1] }, b = a, c = a, d = a;
+        Vtx a = { x0, y0, 0.5f, 0, 0, 0, 0, r->r, r->g, r->b, r->a, r->u0, r->v0 }, b = a, c = a, d = a;
         b.x = x1; c.x = x1; c.y = y1; d.y = y1;
+        b.u = c.u = r->u1; c.v = d.v = r->v1;
         *o++ = a; *o++ = b; *o++ = c; *o++ = a; *o++ = c; *o++ = d;
     }
     return (int)(o - s);
@@ -279,7 +282,7 @@ static void draw_panel(const Vtx *v, int n, float w, float h) {
     C3D_CullFace(GPU_CULL_NONE);
     set_mode(D_CLEAR);
     set_fog(NULL);
-    C3D_TexBind(0, &tex[TEX_ATLAS]);
+    C3D_TexBind(0, &tex[TEX_UI]);
     use_buffer(v);
     C3D_DrawArrays(GPU_TRIANGLES, 0, n);
 }
@@ -481,6 +484,7 @@ int main(void) {
 #elif CR_SELFTEST == 8 /* the menus: options over the title, then the pause */
         if (frames == 0) { garage.volume[VOL_VOICE] = 3; bool used; menu_act(&game, MA_BACK, &used); }
         if (frames == 200) { dump(SAVE_DIR "/options.raw", GFX_BOTTOM, GFX_LEFT, 320); menu = (Menu){ 0 }; game_start(&game, 5, false); }
+        if (frames == 292) { dump(SAVE_DIR "/start.raw", GFX_TOP, GFX_LEFT, 400); dump(SAVE_DIR "/dash.raw", GFX_BOTTOM, GFX_LEFT, 320); }
         if (frames == 330) menu.row = PR_OPTIONS;
         if (frames == 300) { in.start = true; } else if (frames > 200) bot_drive(&game, &in);
         if (frames > 300) in.start = in.jump = false;

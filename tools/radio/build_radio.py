@@ -76,6 +76,7 @@ for line in open(os.path.join(ROOT, "tools", "voice", "lines.txt"), encoding="ut
     voice.append(f[0] + "|" + f[3])
     if sys.argv[-1] == "voice": jobs.append((os.path.join(ROOT, "build", "voices", "hinata_" + f[0] + ".wav"), "../voice/" + f[0] + ".ogg", 1, 48, 0.17))
 credit.append("\n## HINATA, THE DRIVER\n\nVoice: VOICEVOX:小夜/SAYO (https://voicevox.hiroshiba.jp, https://316soramegu.wixsite.com/sayo-official/guideline)\n")
+credit.append("\n## LETTERS ON SCREEN\n\nInter, Copyright The Inter Project Authors (https://github.com/rsms/inter), SIL Open Font License 1.1\n")
 for old in os.listdir(VOICE):
     if old.endswith(".ogg") and not any(v.startswith(old[:-4] + "|") for v in voice): os.remove(os.path.join(VOICE, old))
 open(os.path.join(VOICE, "voice.txt"), "w", encoding="ascii", newline="\n").write("\n".join(voice) + "\n")

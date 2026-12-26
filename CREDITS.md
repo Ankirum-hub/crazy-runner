@@ -89,3 +89,7 @@ Host HARU: VOICEVOX:春日部つむぎ (https://voicevox.hiroshiba.jp)
 
 Voice: VOICEVOX:小夜/SAYO (https://voicevox.hiroshiba.jp, https://316soramegu.wixsite.com/sayo-official/guideline)
 
+
+## LETTERS ON SCREEN
+
+Inter, Copyright The Inter Project Authors (https://github.com/rsms/inter), SIL Open Font License 1.1

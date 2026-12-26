@@ -1,4 +1,4 @@
-# Builds Crazy Runner. Usage: .\build.ps1 [win|3ds|release|test|models|liveries|radio|voice|all]
+# Builds Crazy Runner. Usage: .\build.ps1 [win|3ds|release|test|models|liveries|ui|radio|voice|all]
 param([string]$What = "all")
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
@@ -28,6 +28,12 @@ if ($What -eq "liveries") { # tools\liveries -> src\gen\livery_*.png, drawn by a
     $bl = if ($env:BLENDER) { $env:BLENDER } else { "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" }
     $py = Get-ChildItem "$(Split-Path $bl)\*\python\bin\python.exe" | Select-Object -First 1
     & $py.FullName tools/liveries/livery.py; Test-Exit "liveries"
+}
+if ($What -eq "ui") { # letters, icons and round corners of the 2D screens -> src\gen\ui.png, ui_uv.h, drawn by an installed Chrome or Edge
+    $bl = if ($env:BLENDER) { $env:BLENDER } else { "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" }
+    $py = Get-ChildItem "$(Split-Path $bl)\*\python\bin\python.exe" | Select-Object -First 1
+    $env:UI_FONT = (Get-ChildItem "$(Split-Path $bl)\*\datafiles\fonts\Inter.woff2" | Select-Object -First 1).FullName
+    & $py.FullName tools/paint_ui.py; Test-Exit "ui"
 }
 if ($What -in "radio", "voice") { # songs in music\ and lines in tools\radio\hosts.txt -> assets\romfs\radio; Hinata: tools\voice\lines.txt -> assets\romfs\voice
     $bl = if ($env:BLENDER) { $env:BLENDER } else { "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" }

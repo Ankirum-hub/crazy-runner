@@ -177,7 +177,7 @@ static bool open_window(HINSTANCE inst, bool hidden) {
 /* ---- pictures: PNG files placed in the program, read by Windows itself (GDI+) ---- */
 #define EMBED(name, file) __asm__(".section .rdata,\"dr\"\n.balign 16\n.globl " #name "\n" #name ":\n.incbin \"src/gen/" file "\"\n.globl " \
                                   #name "_end\n" #name "_end:\n.byte 0\n.text\n"); extern const u8 name[], name##_end[]
-EMBED(png_atlas, "atlas.png"); EMBED(png_road, "road.png"); EMBED(png_matcap, "matcap.png"); EMBED(png_cars, "cars.png"); EMBED(png_cars2, "cars2.png");
+EMBED(png_atlas, "atlas.png"); EMBED(png_road, "road.png"); EMBED(png_matcap, "matcap.png"); EMBED(png_cars, "cars.png"); EMBED(png_cars2, "cars2.png"); EMBED(png_ui, "ui.png");
 EMBED(png_kurumi, "livery_kurumi.png"); EMBED(png_koharu, "livery_koharu.png"); EMBED(png_shiori, "livery_shiori.png");
 #define PLACE_PNG(X) X(country) X(fuji) X(town) X(hokkaido) X(osaka) X(sea) X(ito) X(kyoto)
 #define E(n) EMBED(png_place_##n, "place_" #n ".png"); EMBED(png_sky_##n, "sky_" #n ".png");
@@ -302,7 +302,8 @@ static bool graphics_init(void) {
     glGenTextures(TEX_COUNT, tex);
     bool ok = load_picture(TEX_ATLAS, png_atlas, png_atlas_end, false, true) && load_picture(TEX_SKY, png_sky_tokyo, png_sky_tokyo_end, true, false) &&
               load_picture(TEX_ROAD, png_road, png_road_end, true, true) && load_picture(TEX_MATCAP, png_matcap, png_matcap_end, false, false) &&
-              load_picture(TEX_CARS, png_cars, png_cars_end, false, true) && load_picture(TEX_CARS2, png_cars2, png_cars2_end, false, true);
+              load_picture(TEX_CARS, png_cars, png_cars_end, false, true) && load_picture(TEX_CARS2, png_cars2, png_cars2_end, false, true) &&
+              load_picture(TEX_UI, png_ui, png_ui_end, false, false);
     int place = 0;
 #define E(n) place++; ok = ok && load_picture(TEX_PLACE + place, png_place_##n, png_place_##n##_end, false, true) && load_picture(TEX_SKY + place, png_sky_##n, png_sky_##n##_end, true, false);
     PLACE_PNG(E)
@@ -373,7 +374,8 @@ static void rects(const Rect *r, int n, float ox, float oy, float k) {
     static Vtx v[MAX_RECT * 6];
     for (int i = 0; i < n; i++, r++) {
         float x0 = ox + r->x * k, y0 = oy + r->y * k, x1 = x0 + r->w * k, y1 = y0 + r->h * k;
-        Vtx a = { x0, y0, 0, 0, 0, 0, 0, r->r, r->g, r->b, r->a, VIEW_WHITE[0], VIEW_WHITE[1] }, b = a, c = a, d = a;
+        Vtx a = { x0, y0, 0, 0, 0, 0, 0, r->r, r->g, r->b, r->a, r->u0, r->v0 }, b = a, c = a, d = a;
+        b.u = c.u = r->u1; c.v = d.v = r->v1;
         b.x = x1; c.x = x1; c.y = y1; d.y = y1;
         v[i * 6] = v[i * 6 + 3] = a; v[i * 6 + 1] = b; v[i * 6 + 2] = v[i * 6 + 4] = c; v[i * 6 + 5] = d;
     }
@@ -414,7 +416,7 @@ static void draw(void) {
     set_mode(false, false, false);
     const float ortho[16] = { 2.0f / (float)win_w, 0, 0, 0, 0, -2.0f / (float)win_h, 0, 0, 0, 0, 1, 0, -1, 1, 0, 1 };
     glUniformMatrix4fv(u_pv, 1, 0, ortho);
-    glBindTexture(GL_TEXTURE_2D, tex[TEX_ATLAS]);
+    glBindTexture(GL_TEXTURE_2D, tex[TEX_UI]);
     float k = fminf((float)win_w / TOP_W, (float)win_h / TOP_H);
     if (!getenv("CR_LOW")) rects(rl.top, rl.n_top, ((float)win_w - TOP_W * k) / 2, ((float)win_h - TOP_H * k) / 2, k);
     rects(rl.bottom, rl.n_bottom, pad, (float)win_h - BOT_H * q - pad, q);
