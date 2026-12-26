@@ -119,9 +119,9 @@ Outils : [w64devkit](https://github.com/skeeto/w64devkit) (variable `W64DEVKIT`)
 Pour le `.cia` : [makerom](https://github.com/3DSGuy/Project_CTR) (variable `MAKEROM`) et
 [bannertool](https://github.com/carstene1ns/3ds-bannertool) (variable `BANNERTOOL`).
 
-The icon, the title and the 3D banner of the HOME menu are made from the pictures in `art/`: `tools/art.py` (pillow), then
-`tools/banner3d.py` (Blender) and `tools/banner_cgfx.py` ([pycgfx](https://github.com/skyfloogle/pycgfx)); copy the result to
-`src/platform/n3ds/cia/banner.cgfx`. For a flat banner instead, `build.ps1` can use `makebanner -i banner.png`.
+L'icône, le logo et l'aperçu 3D du menu HOME viennent des images de `art/` : `tools/art.py` (pillow), puis
+`tools/banner3d.py` (Blender) et `tools/banner_cgfx.py` ([pycgfx](https://github.com/skyfloogle/pycgfx)) ; copier le résultat dans
+`src/platform/n3ds/cia/banner.cgfx`. Pour revenir à une bannière plate : `makebanner -i banner.png` dans `build.ps1`.
 
 ## Radio et sons
 
