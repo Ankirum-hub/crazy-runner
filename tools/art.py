@@ -1,7 +1,7 @@
 # From the pictures Sacha made (art/*_source.png, art/icon_1024.png) to those the game uses. Needs pillow.
 #   art/logo.png: the title with a dark outline, cut out; art/promo.png: the promotional picture with the title; the 48 x 48 icon.
 import os
-from PIL import Image, ImageChops, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 INK = (14, 12, 30)
@@ -38,6 +38,21 @@ box.paste(logo, (0, (box.height - h) // 2))
 box.resize((1024, round(1024 * box.height / w)), Image.LANCZOS).save("art/logo.png")
 
 promo = Image.open("art/promo_source.png").convert("RGBA")
+
+# the badge of the car on its grille, red as in the game, drawn 4 times larger and laid along the slope of the bonnet
+BADGE, SLOPE, LEAN = (1117, 718), -.075, .22
+big = Image.new("L", (800, 400), 0)
+ImageDraw.Draw(big).text((400, 200), "ANKI", 255, ImageFont.truetype("C:/Windows/Fonts/NotoSans-BoldItalic.ttf", 185), "mm", stroke_width=3)
+big = big.transform(big.size, Image.AFFINE, (1, LEAN * .3, -200 * LEAN * .3, -SLOPE, 1, 400 * SLOPE), Image.BICUBIC)
+
+
+def lay(mask, colour):
+    m = mask.resize((200, 100), Image.LANCZOS)
+    promo.paste(colour, (BADGE[0] - 100, BADGE[1] - 50), m)
+
+
+lay(big.filter(ImageFilter.MaxFilter(25)).filter(ImageFilter.GaussianBlur(3)), (10, 9, 20))
+lay(big, (226, 38, 44))
 s = logo.resize((640, round(640 * h / w)), Image.LANCZOS)
 promo.alpha_composite(s, (44, 44))
 promo.convert("RGB").save("art/promo.png")
