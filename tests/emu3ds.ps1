@@ -1,4 +1,4 @@
-# Runs the 3DS self-test build in Azahar and turns the dumped screens into build\3ds_*.png. -Test 1: the bot drives, 2: the garage, 3: the wardrobe, 4: every place (build\3ds_place*.png), 5: the title, 6: the wrenches, 7: every car in the garage and on the road (build\3ds_car*.png), 8: the menus (build\3ds_options.png too)
+# Runs the 3DS self-test build in Azahar and turns the dumped screens into build\3ds_*.png. -Test 1: the bot drives, 2: the garage, 3: the wardrobe, 4: every place (build\3ds_place*.png), 5: the title, 6: the wrenches, 7: every car in the garage and on the road (build\3ds_car*.png), 8: the menus (build\3ds_options.png too), 9: buying a wrench after a crash (build\3ds_buy.png, 3ds_buytop.png too)
 param([int]$Test = 1)
 $root = Split-Path $PSScriptRoot -Parent
 $az = if ($env:AZAHAR) { $env:AZAHAR } else { "$env:USERPROFILE\CrazyRunnerTools\azahar\azahar-windows-msvc-2127.1.1" }
@@ -39,4 +39,5 @@ public static class Fb {
 [Fb]::Save("$out\bottom.raw", 320, "$root\build\3ds_bottom.png")
 if ($Test -eq 8) { [Fb]::Save("$out\options.raw", 320, "$root\build\3ds_options.png"); [Fb]::Save("$out\start.raw", 400, "$root\build\3ds_start.png"); [Fb]::Save("$out\dash.raw", 320, "$root\build\3ds_dash.png") }
 if ($Test -eq 4) { 0..8 | ForEach-Object { if (Test-Path "$out\place$_.raw") { [Fb]::Save("$out\place$_.raw", 400, "$root\build\3ds_place$_.png") } else { "FAILED: no picture of place $_" } } }
+if ($Test -eq 9) { [Fb]::Save("$out\buy.raw", 320, "$root\build\3ds_buy.png"); [Fb]::Save("$out\buytop.raw", 400, "$root\build\3ds_buytop.png") }
 if ($Test -eq 7) { 0..43 | ForEach-Object { if (Test-Path "$out\car$_.raw") { [Fb]::Save("$out\car$_.raw", 400, "$root\build\3ds_car$_.png") } else { "FAILED: no picture $_ of the cars" } } }

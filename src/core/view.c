@@ -916,11 +916,11 @@ static void add_driver(const Mat34 *car, const float *seat, float steer, float t
 typedef struct { u8 mesh, n; float lx, ly; } Look;
 static const Look LOOK[4 + K_COUNT] = {
     [OB_SEDAN] = { M_SEDAN0, M_SEDAN_LAST - M_SEDAN0 + 1, 0.55f, 0.60f }, [OB_TRUCK] = { M_TRUCK0, 3, 0.98f, 0.66f },
-    [OB_RAMP] = { M_RAMP, 1, 1.12f, 0.41f }, [OB_PICKUP] = { M_PICKUP, 1, 1.03f, 1.42f },
+    [OB_RAMP] = { M_RAMP, 1, 1.12f, 0.41f }, [OB_PICKUP] = { M_PICKUP, 1, 1.03f, 1.67f },
     [4 + K_POUET] = { M_POUET0, 3, 0.46f, 0.64f }, [4 + K_ESTATE] = { M_ESTATE0, 2, 0.62f, 0.62f }, [4 + K_BOSO] = { M_BOSO0, 2, 0.55f, 0.60f },
     [4 + K_CRATE] = { M_CRATE, 1, 0, 0 }, [4 + K_DEKO] = { M_DEKO, 1, 0.98f, 0.66f }, [4 + K_CARGO] = { M_CARGO, 1, 0.98f, 0.66f },
     [4 + K_COACH] = { M_COACH, 1, 0.96f, 1.18f }, [4 + K_TANKER] = { M_TANKER, 1, 0.98f, 0.66f }, [4 + K_SWEET] = { M_SWEET, 1, 0.55f, 0.66f },
-    [4 + K_RESCUE] = { M_RESCUE, 1, 0.93f, 0.38f }, [4 + K_LAND] = { M_LAND0, 3, 0.97f, 1.47f },
+    [4 + K_RESCUE] = { M_RESCUE, 1, 0.93f, 0.38f }, [4 + K_LAND] = { M_LAND0, 3, 0.97f, 1.72f },
 };
 static void build_actors(const Game *g, const Biome *b) {
     static const Rgb SHADE = { 12, 10, 28 }, TAIL = { 255, 44, 40 }, HEAD = { 255, 236, 190 }, W = { 255, 255, 255 };
@@ -1240,7 +1240,8 @@ CONSOLE static void build_top(const Game *g, const char *label) {
         else snprintf(s, sizeof s, "NEXT WRENCH: %d POINTS", garage_next_milestone() - garage.total);
         text(s, TOP_W / 2, 193, 1, CENTER, false, wrenches ? POWER_RGB[PW_WRENCH] : CYAN);
         if (g->can_repair) {
-            snprintf(s, sizeof s, label[0] == 'E' ? "R: REPAIR (%d)" : K_Y " REPAIR AND GO ON  (%d)", garage.wrenches);
+            if (garage.wrenches > 0) snprintf(s, sizeof s, label[0] == 'E' ? "R: REPAIR (%d)" : K_Y " REPAIR AND GO ON  (%d)", garage.wrenches);
+            else snprintf(s, sizeof s, g->buy_sure ? "%s SURE? PAY %d COINS" : "%s BUY A WRENCH: %d", label[0] == 'E' ? "R:" : K_Y, WRENCH_PRICE);
             int w = text_w(s, 2), x = (TOP_W - w - 34) / 2;
             wrench_icon(x, 207, 2, POWER_RGB[PW_WRENCH]);
             text(s, x + 34, 214, 2, LEFT, false, WHITE);
@@ -1387,8 +1388,11 @@ CONSOLE static void build_bottom(const Game *g, const char *label) {
     wrench_icon(BOT_W - 85, 126, 1, POWER_RGB[PW_WRENCH]);
     snprintf(s, sizeof s, "X%d", garage.wrenches + g->won - g->banked_won); text(s, BOT_W - 68, 130, 1, LEFT, false, WHITE);
     if (g->state == ST_DEAD && g->can_repair && g->state_time > 0.7f) {
-        snprintf(s, sizeof s, "%s REPAIR (%d)", label[0] == 'E' ? "R" : K_Y, garage.wrenches);
-        button(GB_FIX_X, GB_FIX_Y, GB_FIX_W, GB_FIX_H, s, POWER_RGB[PW_WRENCH], INK);
+        bool buy = garage.wrenches <= 0;
+        if (!buy) snprintf(s, sizeof s, "%s REPAIR (%d)", label[0] == 'E' ? "R" : K_Y, garage.wrenches);
+        else snprintf(s, sizeof s, g->buy_sure ? "%s YES, PAY %d" : "%s REPAIR: %d COINS", label[0] == 'E' ? "R" : K_Y, WRENCH_PRICE);
+        button(GB_FIX_X, GB_FIX_Y, GB_FIX_W, GB_FIX_H, s, buy ? g->buy_sure ? PINK : YELLOW : POWER_RGB[PW_WRENCH], INK);
+        if (buy) { snprintf(s, sizeof s, "YOU HAVE %d COINS", garage.coins); text(s, BOT_W / 2, GB_FIX_Y + GB_FIX_H + 5, 1, CENTER, false, YELLOW); }
     }
     rect(10, 172, 300, 2, RULE, 255);
     build_totals(g, 180);

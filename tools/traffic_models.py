@@ -40,7 +40,7 @@ def build(B, far):
                 a, b = s * (x + w), s * (x - w)
                 m.panel([(a, r + r * v, z + r * u) for u, v in ring], T(cell, "x", z - r, z + r, 0, 2 * r), (s, 0, 0))
                 if far:  # one dark patch instead of the tread
-                    m.panel([(a, 0, z - r), (b, 0, z - r), (b, r, z - r), (a, r, z - r)], "tyre", (0, 0, -1))
+                    m.panel([(a, 0, z - r), (b, 0, z - r), (b, r * 1.2, z - r), (a, r * 1.2, z - r)], "tyre", (0, 0, -1))
                     continue
                 for k in range(n):
                     (u0, v0), (u1, v1) = ring[k], ring[(k + 1) % n]
@@ -157,7 +157,17 @@ def build(B, far):
         mirrors(m, .875, .58, "rubber", .70)
         return m
 
-    # --- TOTOCAT pickup: black, absurdly raised; flatten and pass under (0.88 m clearance) ------------
+    def raised(m, zs):
+        """everything so far goes up on taller wheels: 1.13 m to pass under, as PICKUP_CLEAR in game.h"""
+        m.v = [(k[0], round(k[1] + .25, 4)) + tuple(k[2:]) for k in m.v]
+        m.lut = {}  # what comes next shares nothing with it
+        if not far:
+            for z in zs:
+                for s in (-1, 1):
+                    m.tube([(s * 1.10, .70, z), (s * .92, 1.24, z)], .06, "pipe", 4, 0)
+        wheels(m, 1.24, zs, .70, .20, "WHEEL_TOTOCAT", 14)
+
+    # --- TOTOCAT pickup: black, absurdly raised; flatten and pass under -------------------------------
     def pickup(name):
         m = B.model(name)
         m.box(-1.02, 1.02, .96, 1.16, -2.30, 2.30, "dark", .02)
@@ -182,14 +192,14 @@ def build(B, far):
         for y in (1.10, .97):
             m.tube([(-1.16, y, -2.36), (-1.10, y, -2.58), (1.10, y, -2.58), (1.16, y, -2.36)], .05, "pipe", 5, .016 if y > 1 else 0)
         m.panel([(-.19, .96, -2.64), (.19, .96, -2.64), (.19, 1.12, -2.64), (-.19, 1.12, -2.64)], T("PLATE_ORANGE", "z", -.19, .19, .96, 1.12, cap=UNLIT), (0, 0, -1))
-        m.panel([(-1.02, .885, -2.33), (1.02, .885, -2.33), (1.02, .965, -2.33), (-1.02, .965, -2.33)], T("HAZARD", "z", -1.2, 1.2, .89, 1.07, cap=UNLIT), (0, 0, -1))
+        m.panel([(-1.10, .88, -2.65), (1.10, .88, -2.65), (1.10, .97, -2.65), (-1.10, .97, -2.65)], T("HAZARD", "z", -1.2, 1.2, .89, 1.07, cap=UNLIT), (0, 0, -1))
         for y in (1.07, 1.40):  # bull bar
             m.tube([(-1.06, y, 2.40), (-1.0, y, 2.62), (1.0, y, 2.62), (1.06, y, 2.40)], .045, "pipe", 4, 0)
-        wheels(m, 1.24, (-1.50, 1.50), .62, .20, "WHEEL_TOTOCAT", 14)
         for z in (-1.5, 1.5):  # square arch flares, mud flaps
             m.sym(1.0, 1.42, 1.27, 1.36, z - .56, z + .56, "pipe", .018, top=(0, .10, .10))
             m.sym(1.08, 1.40, .52, 1.27, z - .74, z - .70, "black", .012)
         mirrors(m, 1.76, .72, "pipe", 1.05)
+        raised(m, (-1.50, 1.50))
         return m
 
     # --- TOTOCAT LAND: a tall square 4x4 on the same stilts, four lamps on its roof -----------------------
@@ -218,13 +228,13 @@ def build(B, far):
         for y in (1.10, .97):
             m.tube([(-1.14, y, -2.24), (-1.08, y, -2.46), (1.08, y, -2.46), (1.14, y, -2.24)], .05, "pipe", 5, .016 if y > 1 else 0)
         m.panel([(-.79, .96, -2.52), (-.41, .96, -2.52), (-.41, 1.12, -2.52), (-.79, 1.12, -2.52)], T("PLATE_ORANGE", "z", -.79, -.41, .96, 1.12, cap=UNLIT), (0, 0, -1))
-        m.panel([(-1.02, .885, -2.23), (1.02, .885, -2.23), (1.02, .965, -2.23), (-1.02, .965, -2.23)], T("HAZARD", "z", -1.2, 1.2, .89, 1.07, cap=UNLIT), (0, 0, -1))
+        m.panel([(-1.10, .88, -2.53), (1.10, .88, -2.53), (1.10, .97, -2.53), (-1.10, .97, -2.53)], T("HAZARD", "z", -1.2, 1.2, .89, 1.07, cap=UNLIT), (0, 0, -1))
         m.tube([(-1.10, 1.12, 2.22), (-1.04, 1.12, 2.46), (1.04, 1.12, 2.46), (1.10, 1.12, 2.22)], .07, "pipe", 5, .014)
-        wheels(m, 1.24, (-1.42, 1.46), .62, .20, "WHEEL_TOTOCAT", 14)
         for z in (-1.42, 1.46):
             m.sym(1.0, 1.42, 1.27, 1.36, z - .56, z + .56, "pipe", .018, top=(0, .10, .10))
             m.sym(1.08, 1.40, .52, 1.27, z - .74, z - .70, "black", .012)
         mirrors(m, 1.86, .66, "pipe", 1.08)
+        raised(m, (-1.42, 1.46))
         return m
 
     royal("ROYAL")
