@@ -11,7 +11,7 @@ const Shape *obstacle_shape(const Obstacle *o) {
     static const Shape KIND[K_COUNT] = {
         [K_POUET] = { 1.65f, 0.75f, 1.30f }, [K_ESTATE] = { 1.95f, 0.80f, 1.65f }, [K_BOSO] = { 2.2f, 0.80f, 1.40f }, [K_CRATE] = { 0.45f, 0.45f, 0.85f },
         [K_DEKO] = { 6.0f, 1.2f, TRUCK_H }, [K_CARGO] = { 6.0f, 1.2f, TRUCK_H }, [K_COACH] = { 7.5f, 1.2f, TRUCK_H }, [K_TANKER] = { 6.0f, 1.2f, TRUCK_H },
-        [K_SWEET] = { 1.8f, 0.78f, 2.0f }, [K_RESCUE] = { 3.2f, 1.0f, 1.60f }, [K_LAND] = { 2.35f, 1.2f, 2.5f } };
+        [K_SWEET] = { 1.8f, 0.78f, 2.0f }, [K_RESCUE] = { 3.2f, 1.0f, 1.60f }, [K_LAND] = { 2.35f, 1.2f, 2.75f } };
     return o->kind ? &KIND[o->kind] : &PLAIN[o->type];
 }
 /* the ramp reaches its full height one metre past the middle of the truck */
@@ -264,6 +264,7 @@ static void finish(Game *g, EndReason why) {
     g->state = ST_DEAD;
     g->state_time = 0;
     g->end = why;
+    g->buy_sure = false;
     g->shake = 1;
     g->jet = g->magnet = g->turbo = 0;
     g->events |= why == END_CRASH ? EV_CRASH : EV_BUSTED;
@@ -279,7 +280,7 @@ void game_repair(Game *g) {
     g->state = ST_PLAY;
     g->state_time = 0;
     g->end = END_NONE;
-    g->can_repair = g->new_best = false;
+    g->can_repair = g->buy_sure = g->new_best = false;
     g->repairs++;
     g->y = g->vy = g->vx = g->support = g->spin = g->yaw = g->roll = g->pitch = g->flat = g->flat_v = g->slip = 0;
     g->grounded = true;

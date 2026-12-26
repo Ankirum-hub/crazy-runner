@@ -44,7 +44,7 @@ extern int garage_test_day;   /* tests: the day to believe in, 0 = the clock */
 #define WRENCH_PRICE 3000 /* chosen by Sacha */
 #define WRENCH_MAX 99
 bool garage_add_wrench(int n); /* false when the box is full; save afterwards */
-bool garage_repair(Game *g);  /* after a crash: uses a wrench and the run goes on; true = save */
+bool garage_repair(Game *g);  /* after a crash: uses a wrench, or buys one at the second press, and the run goes on; true = save */
 int garage_milestone(int k);  /* points of all runs together that give wrench number k (0 = the first) */
 int garage_next_milestone(void);
 bool garage_touch_repair(const Game *g, int x, int y);

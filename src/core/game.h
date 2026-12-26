@@ -20,8 +20,8 @@
 #define TRUCK_H 3.2f
 #define RAMP_H 3.0f
 #define SEDAN_H 1.25f
-#define PICKUP_CLEAR 0.88f
-#define PICKUP_H 2.2f
+#define PICKUP_CLEAR 1.13f /* the warning strip under the model: raised() in tools/traffic_models.py */
+#define PICKUP_H 2.45f
 #define PLAYER_HW 0.80f
 #define PLAYER_HL 1.9f
 #define PLAYER_H 1.2f
@@ -100,7 +100,8 @@ typedef struct Game {
     bool word_done;           /* the word was already completed today: no letters. See garage_daily */
     int repairs;              /* wrenches used in this run */
     int milestones;           /* wrenches won with the points of all runs, counted when the run ends */
-    bool can_repair;          /* crashed with a wrench in stock: set by garage_bank */
+    bool can_repair;          /* crashed with a wrench in stock, or the coins to buy one: set by garage_bank */
+    bool buy_sure;            /* no wrench: asked once whether to pay for one */
     /* pursuit */
     float police, police_near; /* seconds left; 0..1 eased, for drawing */
     /* world */

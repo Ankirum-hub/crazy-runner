@@ -219,7 +219,14 @@ int main(void) {
     g.coins += 5; run(0, -1, false, 120); g.ob[4] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 40, g.x, 0, 0, 0, 0 }; run(0, -1, false, 200);
     CHECK(g.state == ST_DEAD && garage_bank(&g) && !garage_bank(&g) && garage.coins == had + 15 && garage.total == g.score, "coins and points are counted once each");
     CHECK(!g.can_repair && !garage_repair(&g), "no wrench left");
-    garage.wrenches = 2; g.end = END_BUSTED; garage_bank(&g);
+    garage.coins = WRENCH_PRICE + 7; garage_bank(&g); g.state_time = 1; /* no wrench, but the coins for one */
+    CHECK(g.can_repair && !garage_repair(&g) && g.buy_sure && garage.coins == WRENCH_PRICE + 7 && g.state == ST_DEAD, "asks before taking 3000 coins");
+    CHECK(garage_repair(&g) && garage.coins == 7 && garage.wrenches == 0 && g.state == ST_PLAY && !g.buy_sure, "bought and used at once");
+    run(0, -1, false, 120); g.ob[5] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 40, g.x, 0, 0, 0, 0 }; g.safe = 0; run(0, -1, false, 200);
+    garage_bank(&g); g.state_time = 1; CHECK(g.state == ST_DEAD && !g.can_repair && !garage_repair(&g) && garage.coins < WRENCH_PRICE, "not enough coins for another");
+    garage.coins = WRENCH_PRICE; garage.wrenches = 1; garage_bank(&g); g.state_time = 1;
+    CHECK(garage_repair(&g) && garage.coins == WRENCH_PRICE && garage.wrenches == 0, "a wrench in stock goes first");
+    g.state = ST_DEAD; garage.wrenches = 2; g.end = END_BUSTED; garage_bank(&g);
     CHECK(!g.can_repair, "a wrench does not help against the police");
     garage.wrenches = 0; garage.total = garage_milestone(0) - 1; game_start(&g, 3, false); g.score = garage_milestone(1); garage_bank(&g);
     CHECK(garage.wrenches == 2 && g.milestones == 2 && garage.total == garage_milestone(0) - 1 + garage_milestone(1), "two milestones in one run: %d", garage.wrenches);

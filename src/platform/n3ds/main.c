@@ -494,6 +494,13 @@ int main(void) {
         bot_drive(&game, &in);
         in.start = in.jump = false;
         if (++frames > 300) {
+#elif CR_SELFTEST == 9 /* a crash with coins and no wrench: asks, then buys one and goes on */
+        if (frames == 0) { garage.coins = 4210; garage.wrenches = 0; game_start(&game, 5, false); }
+        if (frames < 150) bot_drive(&game, &in);
+        if (frames == 150) { game.ob[0] = (Obstacle){ OB_TRUCK, 0, 0, game.t + 9, game.x, 0, 0, 0, 0 }; game.safe = game.invuln = 0; }
+        if (frames > 150 && frames < 330) in = (Input){ 0 };
+        if (frames == 300) { dump(SAVE_DIR "/buy.raw", GFX_BOTTOM, GFX_LEFT, 320); dump(SAVE_DIR "/buytop.raw", GFX_TOP, GFX_LEFT, 400); garage_repair(&game); }
+        if (++frames > 330) {
 #elif CR_SELFTEST == 7 /* every car: 20 pictures on the turntable, then 20 on the road, one saved in each */
         int turn = frames / 20, car = turn % CAR_COUNT;
         if (frames == 0) garage_open(&game);
