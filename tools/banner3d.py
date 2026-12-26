@@ -192,9 +192,9 @@ def word(s, x, y, z, size, col, side):
 
 if ARGS:
     img = bpy.data.images.load(os.path.abspath(ARGS[0]))
-    w = 3.9
+    w = 4.5
     h = w * img.size[1] / img.size[0]
-    x, y, z = -3.35, -2.0, 1.25
+    x, y, z = -3.75, -1.6, 1.42
     mesh("title", [(x, y, z), (x + w, y, z), (x + w, y, z + h), (x, y, z + h)], [(0, 1, 2, 3)], [(255, 255, 255)] * 4,
          material("title", img, True), [(0, 0), (1, 0), (1, 1), (0, 1)])
 else:
