@@ -1,6 +1,7 @@
 /* Nintendo 3DS layer: citro3d, stereoscopic top screen, dashboard on the bottom screen.
  * Controls: circle pad or d-pad, A jump, B or down flatten, START or touch pause.
- * L and R change the radio station. Left and right choose the paint in the pause.
+ * L and R change the radio station. The pause is a menu, and left and right choose the paint there: see menu.h.
+ * B opens the options from the title screen and goes back to it after a run.
  * On the title screen the bottom screen shows the car: left and right change it, up and down its paint, Y its livery.
  * X opens the garage from the title screen or after a run; see garage_input.
  * SELECT shows frame rate and CPU/GPU load; on the title screen L+R quits. */
@@ -311,6 +312,11 @@ static void garage_done(int todo) {
 static bool garage_input(u32 kd) {
     touchPosition t = { 0 };
     if (kd & KEY_TOUCH) hidTouchRead(&t);
+    bool used;
+    int m = kd & KEY_UP ? MA_UP : kd & KEY_DOWN ? MA_DOWN : kd & KEY_LEFT ? MA_LEFT : kd & KEY_RIGHT ? MA_RIGHT : kd & KEY_A ? MA_OK :
+            kd & KEY_B ? MA_BACK : kd & KEY_START ? MA_START : kd & KEY_TOUCH ? menu_touch(&game, t.px, t.py) : MA_NONE;
+    garage_done(menu_act(&game, m, &used)); /* the pause, the options, back to the title screen */
+    if (used) return true;
     if (game.state == ST_TITLE) { /* START and A are for the game */
         int a = kd & KEY_LEFT ? GA_LEFT : kd & KEY_RIGHT ? GA_RIGHT : kd & KEY_UP ? GA_PAINT_PREV : kd & KEY_DOWN ? GA_PAINT_NEXT :
                 kd & KEY_Y ? GA_LIVERY : kd & KEY_X ? GA_OPEN : kd & KEY_TOUCH ? garage_touch_title(t.px, t.py) : GA_NONE;
@@ -455,7 +461,6 @@ int main(void) {
         if (kd & KEY_SELECT) stats = !stats;
         sound_keys(kd, kh);
         if (garage_input(kd)) kd = kh = 0;
-        else if (kd & (KEY_LEFT | KEY_RIGHT)) garage_done(garage_paint_step(&game, kd & KEY_RIGHT ? 1 : -1));
         Input in = { 0 };
         in.steer = c.dx > 20 || c.dx < -20 ? c.dx / 140.0f : 0;
         if (kh & KEY_DLEFT) in.steer -= 1;
@@ -473,8 +478,15 @@ int main(void) {
 #elif CR_SELFTEST == 6 /* the wrenches */
         if (frames == 0) { garage.coins = 9876; garage.letters = 3; garage.total = 48210; game.word_done = false; garage_open(&game); garage_act(&game, GA_SWAP); garage_act(&game, GA_SWAP); for (int i = 0; i < 3; i++) garage_act(&game, GA_OK); }
         if (++frames > 200) {
+#elif CR_SELFTEST == 8 /* the menus: options over the title, then the pause */
+        if (frames == 0) { garage.volume[VOL_VOICE] = 3; bool used; menu_act(&game, MA_BACK, &used); }
+        if (frames == 200) { dump(SAVE_DIR "/options.raw", GFX_BOTTOM, GFX_LEFT, 320); menu = (Menu){ 0 }; game_start(&game, 5, false); }
+        if (frames == 330) menu.row = PR_OPTIONS;
+        if (frames == 300) { in.start = true; } else if (frames > 200) bot_drive(&game, &in);
+        if (frames > 300) in.start = in.jump = false;
+        if (++frames > 400) {
 #elif CR_SELFTEST == 5 /* the title screen, with a car and its livery on the bottom screen */
-        if (frames == 0) { garage.owned |= 1u << CAR_COACH; garage_act(&game, GA_LEFT); garage.livery[game.car] = 1; garage_done(GR_REPAINT); }
+        if (frames == 0) { game.best = 12345; garage.owned |= 1u << CAR_COACH; garage_act(&game, GA_LEFT); garage.livery[game.car] = 1; garage_done(GR_REPAINT); }
         bot_drive(&game, &in);
         in.start = in.jump = false;
         if (++frames > 300) {

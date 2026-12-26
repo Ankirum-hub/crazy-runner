@@ -6,6 +6,7 @@
 #include <dirent.h>
 #include "song.h"
 #include "voice.h"
+#include "menu.h"
 
 #define TAU 6.2831853f
 #define MAX_STATION 8
@@ -271,7 +272,7 @@ static Voice voice[MAX_VOICE];
 #define QUEUE 32
 static struct { u8 id; float rate, vol; } queue[QUEUE];
 static volatile u32 queue_w, queue_r;
-static volatile float to_engine_hz, to_engine_vol, to_engine_load, to_siren_vol, to_wind_vol, to_jet_vol, to_song_vol, to_radio_vol = 0.8f;
+static volatile float to_engine_hz, to_engine_vol, to_engine_load, to_siren_vol, to_wind_vol, to_jet_vol, to_song_vol, to_radio_vol = 0.8f, to_fx_gain = 1, to_voice_gain = 1;
 
 static void play(int id, float rate, float vol) {
     if (queue_w - queue_r >= QUEUE) return;
@@ -295,7 +296,8 @@ void audio_mix(s16 *stereo, int frames) {
     static int hush; /* samples during which the radio stays low: it does not come back between two words */
     if (frames > MIX_MAX) { audio_mix(stereo, MIX_MAX); audio_mix(stereo + MIX_MAX * 2, frames - MIX_MAX); return; }
     int said = voice_mix(hinata, frames);
-    hush = said ? AUDIO_RATE / 4 : hush > frames ? hush - frames : 0;
+    float fx_gain = to_fx_gain, voice_gain = to_voice_gain * 1.25f;
+    hush = said && voice_gain > 0 ? AUDIO_RATE / 4 : hush > frames ? hush - frames : 0;
     static float eng_ph, eng_hz = 60, eng_vol, load, sir_ph, sir_vol, sir_t, wind, wind_vol, jet, jet_vol, radio_vol, song_ph, song_t, song_vol;
     static u32 r = 9;
     while (queue_r != queue_w) {
@@ -361,7 +363,6 @@ void audio_mix(s16 *stereo, int frames) {
             jet += ((float)(s16)(r >> 16) - jet) * 0.30f;
             m += wind * wind_vol + (jet * 0.5f + wind) * jet_vol;
         }
-        if (i < said) m += hinata[i] * 1.25f;
         for (int j = 0; j < MAX_VOICE; j++) {
             Voice *v = &voice[j];
             if (!v->s) continue;
@@ -369,6 +370,8 @@ void audio_mix(s16 *stereo, int frames) {
             v->pos += v->rate;
             if (v->pos >= (float)v->len) v->s = NULL;
         }
+        m *= fx_gain;
+        if (i < said) m += hinata[i] * voice_gain;
         stereo[i * 2] = (s16)soft(l + m);
         stereo[i * 2 + 1] = (s16)soft(rr + m);
     }
@@ -422,7 +425,11 @@ void audio_step(const Game *g) {
         if (g->ob[i].type && g->ob[i].kind == K_SWEET && g->ob[i].fly <= 0) song = fmaxf(song, clampf(1 - fabsf(d - 5) / 130, 0, 1));
     }
     to_song_vol = song * song * 0.30f;
-    to_radio_vol = g->state == ST_PAUSE ? 0.35f : dead ? 0.55f : title ? 0.80f : 0.72f;
+    /* the options; squared, because the ear hears steps of the level and not of the wave */
+    float gain[VOL_COUNT];
+    for (int i = 0; i < VOL_COUNT; i++) { gain[i] = (float)garage.volume[i] / VOL_MAX; gain[i] *= gain[i]; }
+    to_fx_gain = gain[VOL_FX]; to_voice_gain = gain[VOL_VOICE];
+    to_radio_vol = (g->state == ST_PAUSE ? menu_page(g) == MP_OPTIONS ? 0.72f : 0.35f : dead ? 0.55f : title ? 0.80f : 0.72f) * gain[VOL_RADIO];
 }
 
 static float popup;

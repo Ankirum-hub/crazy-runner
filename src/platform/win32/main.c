@@ -78,6 +78,12 @@ static void garage_done(int todo) {
     if (todo & GR_SAVE) { save_dir(p, sizeof p); garage_save(p); }
 }
 static bool garage_input(void) {
+    bool used;
+    int m = hit[VK_UP] ? MA_UP : hit[VK_DOWN] ? MA_DOWN : hit[VK_LEFT] ? MA_LEFT : hit[VK_RIGHT] ? MA_RIGHT : hit[VK_SPACE] ? MA_OK :
+            hit['B'] || hit[VK_BACK] ? MA_BACK : MA_NONE;
+    if (menu_page(&game)) m = hit[VK_RETURN] ? MA_OK : hit[VK_ESCAPE] ? MA_BACK : hit['P'] ? MA_START : m;
+    garage_done(menu_act(&game, m, &used));
+    if (used) return true;
     if (game.state == ST_TITLE) {
         int a = hit[VK_LEFT] ? GA_LEFT : hit[VK_RIGHT] ? GA_RIGHT : hit[VK_UP] ? GA_PAINT_PREV : hit[VK_DOWN] ? GA_PAINT_NEXT :
                 hit['Y'] ? GA_LIVERY : hit['X'] || hit['G'] ? GA_OPEN : GA_NONE;
@@ -533,6 +539,12 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
             Input none = { 0 };
             for (int i = 0; i < run; i++) { game_step(&game, &none); view_build_low(&game, &home); }
         }
+        const char *pages = getenv("CR_MENU"); /* tests: "page row sure" over the title or the paused run, see menu.h */
+        int page, row, sure;
+        if (pages && sscanf(pages, "%d %d %d", &page, &row, &sure) == 3) {
+            if (game.state == ST_PLAY) game.state = ST_PAUSE;
+            menu = (Menu){ (MenuPage)page, row, sure != 0 };
+        }
         load_livery();
         view_build(&game, &rl, getenv("CR_LABEL") ? getenv("CR_LABEL") : "ENTER"); /* tests: START shows the texts of the console */
         view_build_low(&game, &home);
@@ -560,9 +572,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     while (!quit) {
         while (PeekMessageA(&m, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageA(&m); }
         if (hit[VK_F11]) toggle_fullscreen();
-        int turn = (hit[VK_RIGHT] || hit['D'] ? 1 : 0) - (hit[VK_LEFT] || hit['A'] || hit['Q'] ? 1 : 0);
         if (garage_input()) { memset(hit, 0, sizeof hit); in.jump = in.start = false; }
-        else if (turn) garage_done(garage_paint_step(&game, turn));
         QueryPerformanceCounter(&now);
         acc += (double)(now.QuadPart - last.QuadPart) / (double)freq.QuadPart;
         last = now;

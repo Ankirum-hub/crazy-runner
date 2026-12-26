@@ -3,7 +3,7 @@
 #include <string.h>
 #include <time.h>
 
-Garage garage = { .owned = 1, .clothes = 1 };
+Garage garage = { .owned = 1, .clothes = 1, .volume = { VOL_MAX, VOL_MAX, VOL_MAX } };
 #define COINS_MAX 9999999
 #define TOTAL_MAX 2000000000
 
@@ -20,6 +20,7 @@ static int outfit_of(const char *key) {
 static void reset(void) {
     memset(&garage, 0, sizeof garage);
     garage.owned = garage.clothes = 1;
+    for (int i = 0; i < VOL_COUNT; i++) garage.volume[i] = VOL_MAX;
     for (int i = 0; i < CAR_COUNT; i++) garage.paint[i] = CARS[i].paint;
 }
 static bool read_file(const char *path) {
@@ -44,6 +45,10 @@ static bool read_file(const char *path) {
         else if (sscanf(line, "letters %d", &a) == 1) garage.letters = a < 0 || a >= LETTERS_LEN ? 0 : a;
         else if (sscanf(line, "word %d", &a) == 1) garage.word_day = a;
         else if (sscanf(line, "total %d", &a) == 1) garage.total = a < 0 ? 0 : a > TOTAL_MAX ? TOTAL_MAX : a;
+        else if (sscanf(line, "volume %d %d %d", &a, &b, &c) == 3) {
+            int v[VOL_COUNT] = { a, b, c };
+            for (int i = 0; i < VOL_COUNT; i++) if (v[i] >= 0 && v[i] <= VOL_MAX) garage.volume[i] = (u8)v[i];
+        }
         else if (!strncmp(line, "end", 3)) complete = true;
     }
     fclose(f);
@@ -73,6 +78,7 @@ bool garage_save(const char *dir) {
     fprintf(f, "wear %s\n", OUTFITS[garage.outfit].key); /* versions without a wardrobe skip these lines */
     for (int i = 0; i < OUTFIT_COUNT; i++) if (garage_has_outfit(i)) fprintf(f, "outfit %s\n", OUTFITS[i].key);
     fprintf(f, "wrenches %d\nletters %d\nword %d\ntotal %d\n", garage.wrenches, garage.letters, garage.word_day, garage.total);
+    fprintf(f, "volume %d %d %d\n", garage.volume[VOL_RADIO], garage.volume[VOL_FX], garage.volume[VOL_VOICE]);
     fprintf(f, "end\n");
     bool ok = !ferror(f);
     ok = !fclose(f) && ok;

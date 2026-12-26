@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "garage.h"
+#include "menu.h"
 #include "song.h"
 
 #define MAX_LINE 200
@@ -97,6 +97,8 @@ void voice_step(const Game *g) {
     static bool wardrobe;
     static float note_until, quiet, run_time;
     static bool started, best_said;
+    static bool options;
+    static int level;
     static int milestones; /* wrenches won with points that she has announced */
     if (!n_line) return;
     if (!started) { started = true; if (g->state == ST_TITLE) soon("title", 1.0f, false); }
@@ -108,7 +110,7 @@ void voice_step(const Game *g) {
         switch (state) {
         case ST_GARAGE: voice_say("garage"); car = garage.shown; livery = garage.livery[car]; note_until = garage.note_until; wardrobe = false; break;
         case ST_PAUSE: voice_say("pause"); break;
-        case ST_PLAY: voice_say(was == ST_PAUSE ? "resume" : was == ST_DEAD && g->repairs > 0 && g->popup_type == PW_REPAIRED ? "repaired" : "go"); quiet = 4; break;
+        case ST_PLAY: voice_say(was == ST_PAUSE && g->time >= run_time /* not a new run */ ? "resume" : was == ST_DEAD && g->repairs > 0 && g->popup_type == PW_REPAIRED ? "repaired" : "go"); quiet = 4; break;
         case ST_DEAD: soon(g->end == END_BUSTED ? "busted" : "crash", 0.8f, false); best_said = false; break; /* after the noise */
         case ST_TITLE: break;
         }
@@ -160,6 +162,10 @@ void voice_step(const Game *g) {
         milestones = g->milestones;
         soon("wrench", 0.2f, true);
     }
+    bool open = menu_page(g) == MP_OPTIONS;
+    if (open && (!options || garage.volume[VOL_VOICE] != level)) soon("options", options ? 0.3f : 0.1f, false); /* again at the new volume */
+    options = open;
+    level = garage.volume[VOL_VOICE];
     if (g->milestones < milestones) milestones = g->milestones; /* a new run */
     run_time = g->time;
     if (next[0] && (next_in -= STEP) <= 0 && !(patient && speaking())) { voice_say(next); next[0] = 0; }

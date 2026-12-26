@@ -257,6 +257,9 @@ static void sparks(Game *g, float x, float y, float z, int n, Rgb c) {
     }
 }
 
+void game_record(Game *g) {
+    if (!g->demo && g->score > g->best) { g->best = g->score; g->new_best = true; }
+}
 static void finish(Game *g, EndReason why) {
     g->state = ST_DEAD;
     g->state_time = 0;
@@ -268,7 +271,7 @@ static void finish(Game *g, EndReason why) {
         g->vy = 8; g->grounded = false;
         sparks(g, g->x, g->y + 0.6f, 2, 20, (Rgb){ 255, 212, 48 });
     }
-    if (!g->demo && g->score > g->best) { g->best = g->score; g->new_best = true; }
+    game_record(g);
 }
 
 void game_repair(Game *g) {

@@ -5,6 +5,8 @@
 #include "outfits.h"
 
 typedef enum { NOTE_NONE, NOTE_POOR, NOTE_SURE, NOTE_BOUGHT, NOTE_LOCKED } GarageNote;
+enum { VOL_RADIO, VOL_FX, VOL_VOICE, VOL_COUNT }; /* the options: see menu.h */
+#define VOL_MAX 5
 typedef struct {
     int coins;                /* savings */
     u32 owned;                /* one bit per car */
@@ -18,6 +20,7 @@ typedef struct {
     int word_day;             /* day the word was last completed, 20251231 = 31 December 2025; 0 = never */
     int run_day;              /* day the current run started, not saved */
     int total;                /* points of all the runs together, for the milestones */
+    u8 volume[VOL_COUNT];     /* 0 = silent, VOL_MAX = as mixed */
     /* the garage screen */
     bool wardrobe;            /* her clothes instead of the cars */
     bool tools;               /* the page that sells wrenches; never together with wardrobe */
@@ -86,9 +89,9 @@ int garage_paint_step(const Game *g, int dir); /* in the pause */
 #define GB_HOME_H 32
 #define GB_HOME_PAINT_Y 178
 #define GB_HOME_ARROW_Y 62
-#define GB_OPEN_X 80          /* GARAGE button after a run */
+#define GB_OPEN_X 164         /* GARAGE button after a run */
 #define GB_OPEN_Y 214
-#define GB_OPEN_W 160
+#define GB_OPEN_W 146
 #define GB_OPEN_H 24
 #define GB_FIX_X 50           /* REPAIR button after a crash */
 #define GB_FIX_Y 54

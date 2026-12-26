@@ -1083,7 +1083,7 @@ static void build_top(const Game *g, const char *label) {
         if (!blink) text(s, TOP_W / 2, 186, 2, CENTER, false, WHITE);
         snprintf(s, sizeof s, "COINS %d", garage.coins); text(s, TOP_W - 10, 18, 1, RIGHT, false, YELLOW);
         if (garage.wrenches > 0) { snprintf(s, sizeof s, "WRENCHES %d", garage.wrenches); text(s, TOP_W - 10, 28, 1, RIGHT, false, WHITE); }
-        if (g->best > 0) { snprintf(s, sizeof s, "BEST %d", g->best); text(s, TOP_W - 10, 8, 1, RIGHT, false, CYAN); }
+        if (g->best > 0) { snprintf(s, sizeof s, "BEST SCORE %d", g->best); text(s, TOP_W / 2, 212, 2, CENTER, false, CYAN); }
         return;
     }
     rect(0, 3, 104, 24, INK, 150); rect(TOP_W - 82, 3, 82, 24, INK, 150);
@@ -1136,7 +1136,7 @@ static void build_top(const Game *g, const char *label) {
         else { snprintf(s, sizeof s, "BEST %d", g->best); text(s, TOP_W / 2, 146, 1, CENTER, false, CYAN); }
         snprintf(s, sizeof s, "+%d COINS   TOTAL %d", g->coins, garage.coins);
         text(s, TOP_W / 2, 160, 1, CENTER, false, YELLOW);
-        snprintf(s, sizeof s, "%s: DRIVE AGAIN   X: GARAGE", label);
+        snprintf(s, sizeof s, label[0] == 'E' ? "%s: DRIVE AGAIN   G: GARAGE   B: MENU" : "%s: DRIVE AGAIN   X: GARAGE   B: MENU", label);
         if (g->state_time > 1 && !blink) text(s, TOP_W / 2, 173, 1, CENTER, false, WHITE);
         int wrenches = g->won + g->milestones;
         rect(0, 189, TOP_W, g->can_repair ? 46 : 16, INK, 180);
@@ -1183,12 +1183,79 @@ static void build_home(const char *label) {
         glyphs(KEY[k], x + 5, GB_HOME_Y + 4, 1, false, ink);
         glyphs(WHAT[k], x + (GB_HOME_W - text_w(WHAT[k], 2)) / 2, GB_HOME_Y + 13, 2, false, ink);
     }
+    rect(MB_OPTIONS_X, MB_OPTIONS_Y, MB_OPTIONS_W, MB_OPTIONS_H, INK, 170);
+    glyphs("B OPTIONS", MB_OPTIONS_X + 10, MB_OPTIONS_Y + 6, 1, false, CYAN);
     if (view_debug[0]) text(view_debug, 10, 28, 1, LEFT, false, YELLOW);
+}
+/* the pause, the options and the credits, see menu.h */
+static void menu_row(int k, const char *s, bool on, Rgb c, Rgb ink) {
+    int y = MB_ROW_Y + k * MB_ROW_STEP;
+    if (on) rect(MB_ROW_X - 3, y - 3, MB_ROW_W + 6, MB_ROW_H + 6, WHITE, 255);
+    button(MB_ROW_X, y, MB_ROW_W, MB_ROW_H, s, c, ink);
+}
+static void build_menu(const Game *g, MenuPage page, const char *label) {
+    static const Rgb PANEL = { 36, 28, 58 }, HEAD = { 58, 42, 92 }, OFF = { 62, 52, 88 }, RULE = { 82, 66, 120 };
+    static const char *const TITLE[] = { "", "PAUSED", "OPTIONS", "CREDITS" };
+    char s[48];
+    rect(0, 0, BOT_W, BOT_H, PANEL, 255);
+    rect(0, 0, BOT_W, 26, HEAD, 255); rect(0, 26, BOT_W, 2, PINK, 255);
+    text(TITLE[page], 10, 6, 2, LEFT, true, WHITE);
+    if (view_debug[0]) text(view_debug, 50, 28, 1, LEFT, false, YELLOW);
+    if (page == MP_PAUSE) {
+        static const char *const WHAT[PR_COUNT] = { "RESUME", "RESTART", "OPTIONS", "QUIT TO MENU" };
+        snprintf(s, sizeof s, "%s: RESUME", label[0] == 'E' ? "P" : label);
+        text(s, BOT_W - 10, 9, 1, RIGHT, false, CYAN);
+        for (int k = 0; k < PR_COUNT; k++) {
+            bool on = k == menu.row, sure = on && menu.sure;
+            menu_row(k, sure ? k == PR_RESTART ? "SURE? RESTART" : "SURE? QUIT" : WHAT[k], on, sure ? PINK : on ? YELLOW : OFF, on ? INK : WHITE);
+        }
+        rect(10, 189, 300, 2, RULE, 255);
+        text("SCORE", 14, 199, 1, LEFT, false, CYAN);
+        snprintf(s, sizeof s, "%d", g->score); text(s, 14, 213, 2, LEFT, false, WHITE);
+        text("COINS", 138, 199, 1, LEFT, false, YELLOW);
+        snprintf(s, sizeof s, "%d", g->coins); text(s, 138, 213, 2, LEFT, false, WHITE);
+        text("BEST", 218, 199, 1, LEFT, false, PINK);
+        snprintf(s, sizeof s, "%d", g->best); text(s, 218, 213, 2, LEFT, false, WHITE);
+        return;
+    }
+    button(GB_BACK_X, GB_BUTTON_Y, GB_BACK_W, GB_BUTTON_H, "B BACK", OFF, WHITE);
+    if (page == MP_OPTIONS) {
+        static const char *const WHAT[VOL_COUNT] = { "RADIO", "EFFECTS", "HINATA" };
+        for (int k = 0; k < VOL_COUNT; k++) {
+            int y = MB_ROW_Y + k * MB_ROW_STEP;
+            bool on = k == menu.row;
+            if (on) rect(6, y - 2, BOT_W - 12, MB_ROW_H + 4, HEAD, 255);
+            text(WHAT[k], 16, y + 9, 2, LEFT, false, on ? YELLOW : WHITE);
+            for (int i = 0; i < VOL_MAX; i++) {
+                int h = 12 + i * 4, x = MB_LEVEL_X + i * MB_LEVEL_STEP;
+                rect(x, y + MB_ROW_H - 2 - h, MB_LEVEL_W, h, INK, 255);
+                rect(x + 1, y + MB_ROW_H - 1 - h, MB_LEVEL_W - 2, h - 2, i >= garage.volume[k] ? OFF : on ? YELLOW : CYAN, 255);
+            }
+        }
+        menu_row(OR_CREDITS, "CREDITS", menu.row == OR_CREDITS, menu.row == OR_CREDITS ? YELLOW : OFF, menu.row == OR_CREDITS ? INK : WHITE);
+        glyphs("< > VOLUME", GB_BACK_X + GB_BACK_W + 20, GB_BUTTON_Y + 13, 1, false, CYAN);
+        return;
+    }
+    /* the full list with the licences is CREDITS.md. Few letters per page: MAX_RECT */
+    static const char *const LINES[CREDIT_PAGES][12] = {
+        { "+A GAME BY SACHA", "", "+VOICES: VOICEVOX", "HINATA: SAYO", "MIKA: SHIKOKU METAN", "RYO, SHO: AOYAMA RYUSEI", "KEN: KURONO TAKEHIRO", "REIKO: MEIMEI HIMARI", "HARU: KASUKABE TSUMUGI" },
+        { "+MUSIC, CC BY", "FREEVIBEVAULT", "JOHN BARTMANN", "KEVIN MACLEOD (INCOMPETECH.COM)", "KETSA, SYNCOPIKA, COSMAC", "SPRING SPRING, SNABISCH", "CONGUSBONGUS, AMIGA DELUXE", "OF FAR DIFFERENT NATURE" },
+        { "+MUSIC, CC0 AND PUBLIC DOMAIN", "MINTODOG, FUPI, TRICKS & TRAPS", "ISAIAH658, CYNICMUSIC, GICHCO", "ZANE LITTLE, MUSOPEN", "KIMIKO ISHIZAKA, HYDROGENE", "SUPERRICHMIMI, CLEYTON KAUFFMAN", "", "+LICENCES AND LINKS", "GITHUB.COM/ANKIRUM-HUB/CRAZY-RUNNER" } };
+    int at = menu.row % CREDIT_PAGES;
+    for (int k = 0; k < 12 && LINES[at][k]; k++) {
+        const char *t = LINES[at][k];
+        bool head = t[0] == '+';
+        glyphs(t + head, 20, 40 + k * 17, 1, false, head ? PINK : WHITE);
+    }
+    snprintf(s, sizeof s, "%d/%d", at + 1, CREDIT_PAGES); text(s, BOT_W - 10, 6, 2, RIGHT, false, CYAN);
+    button(GB_OK_X, GB_BUTTON_Y, GB_OK_W, GB_BUTTON_H, "NEXT >", CYAN, INK);
 }
 static void build_bottom(const Game *g, const char *label) {
     static const Rgb PANEL = { 36, 28, 58 }, HEAD = { 58, 42, 92 }, OFF = { 62, 52, 88 }, RULE = { 82, 66, 120 }, BLUE = { 40, 90, 240 };
     char s[48];
     panel = out->bottom; panel_n = &out->n_bottom;
+    MenuPage page = menu_page(g);
+    if (page) { build_menu(g, page, label); return; }
     if (g->state == ST_TITLE) { build_home(label); return; }
     rect(0, 0, BOT_W, BOT_H, PANEL, 255);
     rect(0, 0, BOT_W, 26, HEAD, 255);
@@ -1230,7 +1297,10 @@ static void build_bottom(const Game *g, const char *label) {
         bool odd = (int)(g->state_time * 6) & 1;
         rect(odd ? 0 : 160, 224, 160, 16, odd ? RED : BLUE, 255);
     }
-    if (g->state == ST_DEAD && g->state_time > 1) button(GB_OPEN_X, GB_OPEN_Y, GB_OPEN_W, GB_OPEN_H, "X GARAGE", YELLOW, INK);
+    if (g->state == ST_DEAD && g->state_time > 1) {
+        button(MB_MENU_X, GB_OPEN_Y, MB_MENU_W, GB_OPEN_H, "B MENU", CYAN, INK);
+        button(GB_OPEN_X, GB_OPEN_Y, GB_OPEN_W, GB_OPEN_H, label[0] == 'E' ? "G GARAGE" : "X GARAGE", YELLOW, INK);
+    }
 }
 
 /* ---- garage ----------------------------------------------------------------------------------- */
@@ -1560,7 +1630,7 @@ void view_build_low(const Game *g, RenderList *rl) {
     last = g->state_time;
     memset(rl->n, 0, sizeof rl->n);
     rl->n_item = rl->n_top = rl->n_bottom = 0;
-    if (g->state != ST_TITLE) { car = -1; return; }
+    if (g->state != ST_TITLE || menu_page(g)) { car = -1; return; }
     if (d > 0 && d < 0.5f) clock += d;
     if (car != garage.car) { car = garage.car; since = clock; }
     static const Biome INDOORS = { .amb = { 0.98f, 0.98f, 1.06f } }; /* even light of the neon tubes */

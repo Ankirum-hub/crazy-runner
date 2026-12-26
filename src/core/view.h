@@ -4,6 +4,7 @@
 #define CR_VIEW_H
 #include "game.h"
 #include "garage.h"
+#include "menu.h"
 #include "audio.h"
 #include "places.h"
 #include "../gen/meshes.h"

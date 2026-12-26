@@ -14,6 +14,7 @@ title_3|calm|こんばんは。今夜は道がきれいだね。|GOOD EVENING. T
 garage_1|happy|ガレージへようこそ！|WELCOME TO THE GARAGE!
 garage_2|calm|ガレージだよ。どの子にする？|THE GARAGE. WHICH ONE TONIGHT?
 pause_1|calm|ポーズ。ひとやすみだね。|PAUSE. LET'S TAKE A BREAK.
+options_1|calm|オプションだよ。|OPTIONS.
 resume_1|happy|さあ、続き！|AND BACK TO IT!
 go_1|happy|出発！|OFF WE GO!
 go_2|happy|シートベルト、よし！行くよ！|SEAT BELT ON! HERE WE GO!

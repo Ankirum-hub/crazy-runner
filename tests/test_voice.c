@@ -59,7 +59,7 @@ int main(int argc, char **argv) {
     printf("%d lines, %.0f s\n", n, (double)all);
     /* the scene */
     check(audio_init(argv[1], argv[2], NULL, 0, 5), "init");
-    static const char *const NEED[] = { "title", "garage", "pause", "resume", "go", "sure", "bought", "poor", "locked", "choose", "jet", "magnet", "turbo", "saved", "police", "crash", "busted", "best", "wardrobe", "dressed", "letter_last", "wrench", "repaired" };
+    static const char *const NEED[] = { "title", "garage", "pause", "options", "resume", "go", "sure", "bought", "poor", "locked", "choose", "jet", "magnet", "turbo", "saved", "police", "crash", "busted", "best", "wardrobe", "dressed", "letter_last", "wrench", "repaired" };
     for (size_t i = 0; i < sizeof NEED / sizeof *NEED; i++) check(voice_has(NEED[i]), NEED[i]);
     for (int i = 0; i < CAR_COUNT; i++) { snprintf(s, sizeof s, "car_%s", CARS[i].key); if (!voice_has(s)) printf("NOTE no line \"%s\": Hinata does not say this name, see tools/voice/lines.txt\n", s); }
     for (int i = 1; i < LIVERY_COUNT; i++) { snprintf(s, sizeof s, "livery_%s", LIVERIES[i].file); if (!voice_has(s)) printf("NOTE no line \"%s\"\n", s); }

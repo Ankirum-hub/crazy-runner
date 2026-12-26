@@ -1,5 +1,5 @@
 /* Headless checks: rules one by one, then the bot over many seeds. */
-#include "../src/core/garage.h"
+#include "../src/core/menu.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -338,6 +338,43 @@ int main(void) {
     CHECK(g.state == ST_PLAY && g.car == CAR_R12, "title: drive");
     garage.owned = 1; garage.car = g.car = 0; game_start(&g, 3, true); garage_act(&g, GA_RIGHT);
     CHECK(g.state == ST_GARAGE && garage.shown == 1 && garage.car == 0, "title: with one car the arrows show those for sale");
+
+    /* pause, options and credits: menu.c */
+    bool used;
+    game_init(&g, 3, 500); menu = (Menu){ 0 };
+    menu_act(&g, MA_OK, &used);
+    CHECK(!used && g.state == ST_TITLE, "title: A is for the game");
+    menu_act(&g, menu_touch(&g, 20, 158), &used);
+    CHECK(used && menu_page(&g) == MP_OPTIONS && g.state == ST_TITLE, "options over the title");
+    CHECK(garage.volume[VOL_RADIO] == VOL_MAX && menu_act(&g, MA_LEFT, &used) == GR_SAVE && garage.volume[VOL_RADIO] == VOL_MAX - 1, "radio lower");
+    CHECK(menu_act(&g, menu_touch(&g, MB_LEVEL_X + 5, MB_ROW_Y + 2 * MB_ROW_STEP + 5), &used) == GR_SAVE && garage.volume[VOL_VOICE] == 1, "voice by touch");
+    menu_act(&g, menu_touch(&g, MB_LEVEL_X + 5, MB_ROW_Y + 2 * MB_ROW_STEP + 5), &used);
+    CHECK(garage.volume[VOL_VOICE] == 0 && menu_act(&g, MA_LEFT, &used) == 0 && garage.volume[VOL_VOICE] == 0, "down to silence");
+    garage_save("build"); garage.volume[0] = garage.volume[2] = 5; garage_load("build", 0);
+    CHECK(garage.volume[VOL_RADIO] == VOL_MAX - 1 && garage.volume[VOL_FX] == VOL_MAX && garage.volume[VOL_VOICE] == 0, "volumes are saved");
+    menu_act(&g, menu_touch(&g, 160, MB_ROW_Y + OR_CREDITS * MB_ROW_STEP + 5), &used);
+    CHECK(menu_page(&g) == MP_CREDITS, "credits");
+    menu_act(&g, MA_RIGHT, &used); menu_act(&g, MA_BACK, &used); menu_act(&g, MA_BACK, &used);
+    CHECK(menu_page(&g) == MP_NONE && g.state == ST_TITLE, "and back to the title");
+    game_start(&g, 3, false); garage.coins = 100; g.coins = 40; g.score = 900; g.time = 12; g.state = ST_PAUSE;
+    menu_act(&g, MA_NONE, &used);
+    CHECK(used && menu_page(&g) == MP_PAUSE && menu.row == PR_RESUME, "the pause opens on RESUME");
+    menu_act(&g, MA_UP, &used); menu_act(&g, MA_OK, &used);
+    CHECK(g.state == ST_PAUSE && menu.sure, "asks before leaving");
+    menu_act(&g, MA_BACK, &used);
+    CHECK(g.state == ST_PAUSE && !menu.sure, "B cancels");
+    menu_act(&g, MA_BACK, &used);
+    CHECK(g.state == ST_PLAY && g.score == 900 && menu_page(&g) == MP_NONE, "B resumes");
+    g.state = ST_PAUSE; menu_act(&g, MA_ROW + PR_QUIT, &used);
+    CHECK(menu_act(&g, MA_ROW + PR_QUIT, &used) == GR_SAVE && g.state == ST_TITLE && g.demo && g.best == 900 && garage.coins == 140, "quitting keeps the score and the coins");
+    game_start(&g, 3, false); g.coins = 5; g.score = 10; g.state = ST_PAUSE;
+    menu_act(&g, MA_ROW + PR_RESTART, &used); menu_act(&g, MA_ROW + PR_RESTART, &used);
+    CHECK(g.state == ST_PLAY && g.time == 0 && g.best == 900 && garage.coins == 145, "a new run, the better score stays");
+    g.state = ST_DEAD; g.state_time = 0.5f; menu_act(&g, MA_BACK, &used);
+    CHECK(!used && g.state == ST_DEAD, "not in the first second");
+    g.state_time = 1.5f; menu_act(&g, menu_touch(&g, 50, GB_OPEN_Y + 5), &used);
+    CHECK(used && g.state == ST_TITLE && g.best == 900, "from the end of a run to the title");
+    garage_load("no such folder", 0);
 
     /* bot over many seeds */
     double total = 0; float best = 0; int crash = 0, bust = 0, long_runs = 0;

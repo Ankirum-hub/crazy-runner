@@ -125,6 +125,7 @@ typedef struct Game {
 void game_init(Game *g, u32 seed, int best);
 void game_start(Game *g, u32 seed, bool demo);
 void game_step(Game *g, const Input *in);
+void game_record(Game *g); /* the score becomes the best one if it is higher; also for a run given up in the pause */
 void game_repair(Game *g); /* after a crash: the run goes on (garage_repair pays for it) */
 static inline float game_velocity(const Game *g) { return g->speed * g->speed_mul * g->boost; }
 const Shape *obstacle_shape(const Obstacle *o);

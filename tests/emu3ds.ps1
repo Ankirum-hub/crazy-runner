@@ -1,4 +1,4 @@
-# Runs the 3DS self-test build in Azahar and turns the dumped screens into build\3ds_*.png. -Test 1: the bot drives, 2: the garage, 3: the wardrobe, 4: every place (build\3ds_place*.png), 5: the title, 6: the wrenches
+# Runs the 3DS self-test build in Azahar and turns the dumped screens into build\3ds_*.png. -Test 1: the bot drives, 2: the garage, 3: the wardrobe, 4: every place (build\3ds_place*.png), 5: the title, 6: the wrenches, 8: the menus (build\3ds_options.png too)
 param([int]$Test = 1)
 $root = Split-Path $PSScriptRoot -Parent
 $az = if ($env:AZAHAR) { $env:AZAHAR } else { "$env:USERPROFILE\CrazyRunnerTools\azahar\azahar-windows-msvc-2127.1.1" }
@@ -37,4 +37,5 @@ public static class Fb {
 [Fb]::Save("$out\left.raw", 400, "$root\build\3ds_left.png")
 [Fb]::Save("$out\right.raw", 400, "$root\build\3ds_right.png")
 [Fb]::Save("$out\bottom.raw", 320, "$root\build\3ds_bottom.png")
+if ($Test -eq 8) { [Fb]::Save("$out\options.raw", 320, "$root\build\3ds_options.png") }
 if ($Test -eq 4) { 0..8 | ForEach-Object { if (Test-Path "$out\place$_.raw") { [Fb]::Save("$out\place$_.raw", 400, "$root\build\3ds_place$_.png") } else { "FAILED: no picture of place $_" } } }

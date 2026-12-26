@@ -18,7 +18,8 @@ de vingt véhicules, des pièces et la police.
 | Démarrer, pause | Entrée | Start | START ou écran tactile |
 | Changer de radio | | | L et R |
 | Écran titre : voiture, couleur, livrée | Gauche/Droite, Haut/Bas, Y | | les mêmes, ou écran tactile |
-| Couleur de la voiture (pause) | Gauche et Droite | | Gauche et Droite |
+| Menu de pause : ligne, valider, couleur de la voiture | Haut/Bas, Espace, Gauche/Droite | | Haut/Bas, A, Gauche/Droite ou écran tactile |
+| Options (écran titre), retour au menu (fin de partie) | B | | B ou écran tactile |
 | Garage (écran titre et fin de partie) | G | | X ou écran tactile |
 
 Windows : F11 pour le plein écran. 3DS : SELECT affiche les images par seconde et la charge ; L+R sur
@@ -42,6 +43,12 @@ l'écran titre pour quitter.
   et une tous les 100 000 points cumulés. Au garage : 3 000 pièces.
 - **Police** : un premier frottement l'attire ; un second dans les 7 secondes et tu es arrêté. Un choc de
   face termine la partie.
+
+## Menus
+
+La pause permet de reprendre, recommencer, régler les options ou quitter vers l'écran titre ; quitter demande une confirmation, et le
+score et les pièces de la course comptent quand même. Les options règlent le volume de la radio, des bruitages et de la voix de Hinata,
+et mènent aux crédits. Règles dans `src/core/menu.c`, dessin dans `build_menu` (`src/core/view.c`), volumes gardés dans `garage.txt`.
 
 ## Garage
 
