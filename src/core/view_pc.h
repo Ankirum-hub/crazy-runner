@@ -119,8 +119,10 @@ static void pc_result(const Game *g) {
     text(s, W / 2, y + 136, 1, CENTER, false, wrenches ? POWER_RGB[PW_WRENCH] : CYAN);
     int at = y + 156;
     if (g->can_repair) {
-        snprintf(s, sizeof s, K_Y " REPAIR AND GO ON (%d)", garage.wrenches);
-        button(x + 40, at, w - 80, 30, s, POWER_RGB[PW_WRENCH], INK);
+        bool buy = garage.wrenches <= 0; /* a wrench may be bought on the spot, asked twice */
+        if (!buy) snprintf(s, sizeof s, K_Y " REPAIR AND GO ON (%d)", garage.wrenches);
+        else snprintf(s, sizeof s, g->buy_sure ? K_Y " YES, PAY %d COINS" : K_Y " BUY A WRENCH: %d", WRENCH_PRICE);
+        button(x + 40, at, w - 80, 30, s, buy ? g->buy_sure ? PINK : YELLOW : POWER_RGB[PW_WRENCH], INK);
         at += 38;
     }
     if (g->state_time <= 1) return;
