@@ -1,4 +1,4 @@
-# Runs the 3DS self-test build in Azahar and turns the dumped screens into build\3ds_*.png. -Test 1: the bot drives, 2: the garage, 3: the wardrobe, 4: every place (build\3ds_place*.png), 5: the title, 6: the wrenches, 8: the menus (build\3ds_options.png too)
+# Runs the 3DS self-test build in Azahar and turns the dumped screens into build\3ds_*.png. -Test 1: the bot drives, 2: the garage, 3: the wardrobe, 4: every place (build\3ds_place*.png), 5: the title, 6: the wrenches, 7: every car in the garage and on the road (build\3ds_car*.png), 8: the menus (build\3ds_options.png too)
 param([int]$Test = 1)
 $root = Split-Path $PSScriptRoot -Parent
 $az = if ($env:AZAHAR) { $env:AZAHAR } else { "$env:USERPROFILE\CrazyRunnerTools\azahar\azahar-windows-msvc-2127.1.1" }
@@ -8,7 +8,7 @@ Remove-Item "$root\src\platform\n3ds\selftest.3dsx", "$root\src\platform\n3ds\se
 if (-not (Test-Path "$root\src\platform\n3ds\selftest.3dsx")) { "FAILED: the 3DS build"; exit 1 }
 New-Item -ItemType Directory -Force "$az\user" | Out-Null
 $out = "$az\user\sdmc\3ds\CrazyRunner"
-Remove-Item "$out\stats.txt" -ErrorAction SilentlyContinue
+Remove-Item "$out\stats.txt", "$out\car*.raw" -ErrorAction SilentlyContinue
 $p = Start-Process "$az\azahar.exe" -ArgumentList "`"$root\src\platform\n3ds\selftest.3dsx`"" -PassThru -WorkingDirectory $az
 for ($i = 0; $i -lt 40 -and -not (Test-Path "$out\stats.txt"); $i++) { Start-Sleep 1 }
 Start-Sleep 1
@@ -39,3 +39,4 @@ public static class Fb {
 [Fb]::Save("$out\bottom.raw", 320, "$root\build\3ds_bottom.png")
 if ($Test -eq 8) { [Fb]::Save("$out\options.raw", 320, "$root\build\3ds_options.png") }
 if ($Test -eq 4) { 0..8 | ForEach-Object { if (Test-Path "$out\place$_.raw") { [Fb]::Save("$out\place$_.raw", 400, "$root\build\3ds_place$_.png") } else { "FAILED: no picture of place $_" } } }
+if ($Test -eq 7) { 0..43 | ForEach-Object { if (Test-Path "$out\car$_.raw") { [Fb]::Save("$out\car$_.raw", 400, "$root\build\3ds_car$_.png") } else { "FAILED: no picture $_ of the cars" } } }

@@ -490,6 +490,19 @@ int main(void) {
         bot_drive(&game, &in);
         in.start = in.jump = false;
         if (++frames > 300) {
+#elif CR_SELFTEST == 7 /* every car: 20 pictures on the turntable, then 20 on the road, one saved in each */
+        int turn = frames / 20, car = turn % CAR_COUNT;
+        if (frames == 0) garage_open(&game);
+        if (turn >= CAR_COUNT && frames % 20 == 0) { game_start(&game, 5, false); game.car = car; garage.shown = car; garage.livery[car] = (u8)(car % LIVERY_COUNT); garage_done(GR_REPAINT); }
+        else if (frames % 20 == 0) { garage.shown = car; garage.livery[car] = 0; garage_done(GR_REPAINT); }
+        if (frames % 20 == 18) {
+            char name[64];
+            snprintf(name, sizeof name, SAVE_DIR "/car%d.raw", turn);
+            mkdir("sdmc:/3ds", 0777); mkdir(SAVE_DIR, 0777);
+            dump(name, GFX_TOP, GFX_LEFT, 400);
+        }
+        if (turn >= CAR_COUNT) bot_drive(&game, &in);
+        if (++frames >= CAR_COUNT * 40) {
 #elif CR_SELFTEST == 2 /* the garage instead of the road */
         if (frames == 0) { garage.coins = 1234; garage_open(&game); garage_act(&game, GA_RIGHT); garage_act(&game, GA_RIGHT); garage_act(&game, GA_LIVERY); garage_act(&game, GA_OK); garage.livery[CAR_P520] = LIVERY_COUNT - 1; garage_done(GR_REPAINT); }
         if (frames == 200) sound_keys(KEY_R, 0);
