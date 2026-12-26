@@ -25,6 +25,8 @@ def to_txob(im):
 pycgfx.swizzler.to_txob = to_txob
 cgfx = pycgfx.convert_gltf(gltflib.GLTF.load(src, load_file_resources=True))
 model = cgfx.data.models["COMMON"]
+# pycgfx sorts the bones (see-through ones last) but keeps the search tree of the old order, so the console cannot find them by name
+model.skeleton.bones.dict.regenerate()
 for name in model.materials:
     for stage in model.materials[name].fragment_shader.texture_combiners[1:3]:
         stage.src_rgb, stage.src_alpha, stage.combine_rgb, stage.combine_alpha = 0xFFF, 0xFFF, 0, 0  # hand on the stage before
