@@ -1,4 +1,5 @@
-# The 3D banner of the HOME menu: the ANKI Horizon 31 on a piece of night road, the moon and the title.
+# The 3D banner of the HOME menu: a night picture in relief, like a page of manga. From back to front: the sky, mount Fuji, Hinata, the cherry trees
+# (art/banner_art.png, cut out by tools/art.py), then the real ANKI Horizon 31 of the game and the title, which come out of the frame.
 #   blender --background --factory-startup --python-exit-code 1 --python tools/banner3d.py -- [logo.png] [--still]
 # Reads the car from src/gen/meshes.c. Output: build/banner3d_*.png (pictures) and build/banner3d.glb (model to convert).
 # Everything is unlit: the light is painted into the vertex colours, so the HOME menu's own lamps do not matter.
@@ -46,6 +47,7 @@ def material(name, image=None, alpha=False, cull=True):
         sh = ms.outputs[0]
     t.links.new(sh, out.inputs[0])
     m.use_backface_culling = cull
+    m.surface_render_method = "BLENDED" if name in ("glow", "title") else "DITHERED"
     return m
 
 
@@ -87,7 +89,7 @@ LIGHT = Vector((-.45, .75, -.55)).normalized()  # game space, before the car is 
 
 def light(n, turn):
     d = (turn @ n).dot(LIGHT)
-    return (1.42, 1.38, 1.34) if d > .72 else (1.12, 1.10, 1.10) if d > .30 else (.88, .87, .98) if d > -.15 else (.58, .56, .78)
+    return (1.52, 1.50, 1.56) if d > .72 else (1.10, 1.10, 1.24) if d > .30 else (.82, .78, 1.06) if d > -.15 else (.50, .45, .80)
 
 
 def car_part(name, src, place, turn, parent, line=.022):
@@ -124,8 +126,8 @@ for k in range(4):
     m = Matrix.Translation(((-1 if left else 1) * (.76 + .24 * abs(s)), .31, 1.32 if front else -1.30)) @ Matrix.Rotation(s + (math.pi if left else 0), 4, "Y")
     car_part("wheel%d" % k, "WHEEL", m, turn, rig)
 rig.rotation_euler[2] = -YAW  # y and z are swapped in Blender, so the angle changes sign
-rig.location = (.95, -.15, 0)
-rig.scale = (1.22,) * 3
+rig.location = (.75, -.55, 0)
+rig.scale = (1.16,) * 3
 
 
 # ---- the piece of road, the moon, petals
@@ -139,30 +141,67 @@ def box(name, x0, x1, y0, y1, z0, z1, top, side, slant=0):
     return mesh(name, p, f, c, PLAIN)
 
 
-box("road", -3.3, 3.3, -2.6, 2.1, -.30, 0, (58, 56, 92), INK)
+NIGHT = (18, 16, 85)
+box("road", -3.3, 3.3, -2.6, 2.1, -.30, 0, (44, 38, 92), INK)
 box("edge", -3.3, 3.3, -2.42, -2.28, 0, .012, (240, 238, 240), INK)
 for k in range(4):
     box("dash%d" % k, -3.1 + 1.75 * k, -2.2 + 1.75 * k, 1.05, 1.17, 0, .012, (240, 238, 240), INK)
-box("rail_ink", -3.34, 3.34, 1.78, 1.92, .30, .72, INK, INK)
-box("rail", -3.3, 3.3, 1.74, 1.80, .35, .67, (232, 230, 242), (170, 170, 204))
+box("rail_ink", -3.34, 3.34, 1.40, 1.50, .28, .66, INK, INK)
+box("rail", -3.3, 3.3, 1.36, 1.42, .33, .61, (232, 230, 242), (150, 146, 204))
 for k in range(5):
     x = -2.9 + 1.45 * k
-    box("post%d" % k, x - .06, x + .06, 1.82, 1.95, 0, .42, INK, INK)
-    box("mark%d" % k, x - .07, x + .07, 1.70, 1.74, .44, .58, (255, 170, 60), (255, 170, 60))
+    box("post%d" % k, x - .06, x + .06, 1.44, 1.56, 0, .42, INK, INK)
+    box("mark%d" % k, x - .07, x + .07, 1.32, 1.36, .40, .54, (255, 170, 60), (255, 170, 60))
 
 
-def disc(name, x, y, z, r, col, n=40):
-    mesh(name, [(x, y, z)] + [(x + r * math.cos(2 * math.pi * k / n), y, z + r * math.sin(2 * math.pi * k / n)) for k in range(n)],
-         [(0, k + 1, (k + 1) % n + 1) for k in range(n)], [col] * (n + 1), PLAIN)
+def quad(name, x0, x1, y, z0, z1, mat, low, high=None, uv=(0, 0, 1, 1)):
+    """upright, facing the player; uv in the picture, from its bottom left"""
+    high = high or low
+    return mesh(name, [(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)], [(0, 1, 2, 3)], [low, low, high, high], mat,
+                [(uv[0], uv[1]), (uv[2], uv[1]), (uv[2], uv[3]), (uv[0], uv[3])])
 
 
-disc("moon_ink", 1.55, 2.62, 2.05, 1.63, INK)
-disc("moon", 1.55, 2.60, 2.05, 1.55, (252, 242, 206))
+TOP = 3.98
+ART_PNG, GLOW_PNG = os.path.join(ROOT, "art", "banner_art.png"), os.path.join(ROOT, "art", "banner_glow.png")
+ART, GLOW = material("art", bpy.data.images.load(ART_PNG), True), material("glow", bpy.data.images.load(GLOW_PNG), True)
+WHITE = (255, 255, 255)
+
+
+def art(name, x0, x1, y, z0, z1, px, flip=False):
+    """a piece of the sheet, px: left, top, right, bottom"""
+    u0, v1, u1, v0 = px[0] / 256, 1 - px[1] / 256, px[2] / 256, 1 - px[3] / 256
+    return quad(name, x0, x1, y, z0, z1, ART, WHITE, None, (u1, v0, u0, v1) if flip else (u0, v0, u1, v1))
+
+
+quad("sky_low", -3.37, 3.37, 1.9, 0, .95, PLAIN, (120, 44, 128), NIGHT)
+quad("sky", -3.37, 3.37, 1.9, .95, TOP + .07, PLAIN, NIGHT)
+R = random.Random(5)
+for k in range(26):
+    x, z, r = R.uniform(-3.1, 3.1), R.uniform(2.2, TOP - .15), R.choice((.012, .018, .026))
+    mesh("star%d" % k, [(x - r, 1.88, z), (x, 1.88, z - r), (x + r, 1.88, z), (x, 1.88, z + r)], [(0, 1, 2, 3)], [(226, 224, 255)] * 4, PLAIN)
+art("fuji", -3.36, .02, 1.84, .42, 1.90, (0.5, 170.5, 149.5, 235.5))
+art("hinata", -.62, 3.36, 1.72, TOP + .04 - 2.58, TOP + .04, (0.5, 0.5, 255.5, 165.5))
+quad("bust", .3, 2.3, 1.74, .9, 1.62, PLAIN, NIGHT, (34, 32, 96))  # the drawing stops there, behind the car and the trees
+for k, (x0, x1, y, z0, z1, flip) in enumerate(((.95, 3.36, 1.64, .55, 1.90, 0), (-.62, 1.40, 1.66, .42, 1.52, 0), (-3.36, -2.15, 1.62, .50, 1.20, 1))):
+    art("tree%d" % k, x0, x1, y, z0, z1, (154.5, 170.5, 255.5, 223.5), flip)
+T, PINK = .075, (255, 92, 128)  # the frame, in front of the edges of the drawing
+for n, y, g, c in (("ink", 1.58, .05, INK), ("rim", 1.55, 0, PINK)):
+    quad("frame_t_" + n, -3.3 - T - g, 3.3 + T + g, y, TOP - g, TOP + T + g, PLAIN, c if c is INK else (255, 176, 64))
+    for q, x in (("l", -3.3 - T), ("r", 3.3)):
+        quad("frame_%s_%s" % (q, n), x - g, x + T + g, y, 0, TOP + (0 if g else T), PLAIN, c, c if c is INK else (255, 176, 64))
+
+for k, x in enumerate((-.56, .56)):  # the headlights
+    bpy.context.view_layer.update()
+    p = rig.matrix_world @ Vector((x, 2.10, .66))
+    for n, w, h in (("a", .46, .46), ("b", 1.05, .13)):
+        quad("glow%d%s" % (k, n), p.x - w, p.x + w, p.y - .16, p.z - h, p.z + h, GLOW, WHITE)
+
+
 R = random.Random(11)
 for k in range(12):  # cherry petals in front and behind: they show the depth
     x, y, z, a = R.uniform(-3.3, 3.3), R.uniform(-2.6, 1.6), R.uniform(.5, 3.2), R.uniform(0, 6.3)
-    if x < 1 and y < 0 and z > 1.2:
-        continue  # it would hide the title
+    if y < 1.5 and z > 1.2:
+        continue  # it would hide the title or the face
     q = [(.11, 0), (0, .06), (-.10, 0), (0, -.06)]
     mesh("petal%d" % k, [(x + u * math.cos(a) - w * math.sin(a), y, z + u * math.sin(a) + w * math.cos(a)) for u, w in q], [(0, 1, 2, 3)],
          [(255, 170, 204), (255, 208, 226), (255, 170, 204), (236, 130, 178)], material("petal%d" % k, cull=False))
@@ -194,9 +233,9 @@ def word(s, x, y, z, size, col, side):
 
 if ARGS:
     img = bpy.data.images.load(os.path.abspath(ARGS[0]))
-    w = 4.5
+    w = 3.75
     h = w * img.size[1] / img.size[0]
-    x, y, z = -3.75, -1.6, 1.42
+    x, y, z = -3.82, -.9, 1.92
     mesh("title", [(x, y, z), (x + w, y, z), (x + w, y, z + h), (x, y, z + h)], [(0, 1, 2, 3)], [(255, 255, 255)] * 4,
          material("title", img, True), [(0, 0), (1, 0), (1, 1), (0, 1)])
 else:
@@ -235,7 +274,7 @@ for name, x in (("face", 0), ("left", -10), ("right", 10)):
 
 
 # ---- the parts of the car's picture that are used, packed into 256 x 256
-def pack(objs, W=256, scale=.72, pad=2):
+def pack(objs, W=256, H=128, scale=.72, pad=2):
     px = np.empty(1024 * 1024 * 4, dtype=np.float32)
     cars.pixels.foreach_get(px)
     px = px.reshape(1024, 1024, 4)  # bottom row first, like the v of Blender
@@ -266,7 +305,7 @@ def pack(objs, W=256, scale=.72, pad=2):
             w, h = max(4, round((r[2] - r[0]) * scale)), max(4, round((r[3] - r[1]) * scale))
             if x + w + 2 * pad > W:
                 x, y, row = 0, y + row, 0
-            if w + 2 * pad > W or y + h + 2 * pad > W:
+            if w + 2 * pad > W or y + h + 2 * pad > H:
                 ok = False
                 break
             spot.append((r, x + pad, y + pad, w, h))
@@ -274,7 +313,7 @@ def pack(objs, W=256, scale=.72, pad=2):
         if ok:
             break
         scale *= .97
-    out = np.ones((W, W, 4), dtype=np.float32)
+    out = np.ones((H, W, 4), dtype=np.float32)
     for r, x, y, w, h in spot:
         for v in range(-pad, h + pad):
             for u in range(-pad, w + pad):
@@ -284,7 +323,7 @@ def pack(objs, W=256, scale=.72, pad=2):
                 c = px[max(0, int(y0)):min(1024, math.ceil(y1)), max(0, int(x0)):min(1024, math.ceil(x1))].reshape(-1, 4)
                 out[y + v, x + u, :3] = c[:, :3].mean(0)
     print("PICTURE", len(spot), "pieces at %.2f" % scale)
-    im = bpy.data.images.new("bannercar", W, W, alpha=False)
+    im = bpy.data.images.new("bannercar", W, H, alpha=False)
     im.pixels.foreach_set(out.ravel())
     im.filepath_raw, im.file_format = os.path.join(OUT, "banner_car.png"), "PNG"
     im.save()
@@ -293,7 +332,7 @@ def pack(objs, W=256, scale=.72, pad=2):
         U, V = u * 1024, v * 1024
         for r, x, y, w, h in spot:
             if r[0] <= U <= r[2] and r[1] <= V <= r[3]:
-                return (x + (U - r[0]) * w / (r[2] - r[0])) / W, (y + (V - r[1]) * h / (r[3] - r[1])) / W
+                return (x + (U - r[0]) * w / (r[2] - r[0])) / W, (y + (V - r[1]) * h / (r[3] - r[1])) / H
         raise ValueError((U, V))
     return im.filepath_raw, move
 
@@ -311,7 +350,7 @@ def node_of(o):
     n = o.name
     if n.startswith("petal"):
         return "petals%d" % (int(n[5:]) % 3)
-    return "car" if n.startswith(("body", "wheel")) else "title" if n.startswith(("title", "CRAZY", "RUNNER")) else "place"
+    return "car" if n.startswith(("body", "wheel", "glow")) else "title" if n.startswith(("title", "CRAZY", "RUNNER")) else "place"
 
 
 def export(path):
@@ -327,11 +366,11 @@ def export(path):
             acc[-1]["normalized"] = True
         return len(acc) - 1
 
-    mats = [("car", CAR_PNG), ("plain", None)] + ([("title", os.path.abspath(ARGS[0]))] if ARGS else [])
+    mats = [("car", CAR_PNG), ("plain", None), ("art", ART_PNG), ("glow", GLOW_PNG)] + ([("title", os.path.abspath(ARGS[0]))] if ARGS else [])
     groups = {}
     for o in OBJ:
         m = o.data.materials[0]
-        k = 0 if m is CAR else 2 if m.name == "title" else 1
+        k = {"car": 0, "art": 2, "glow": 3, "title": 4}.get(m.name, 1)
         groups.setdefault(node_of(o), {}).setdefault(k, []).append(o)
     total = 0
     for name, by in groups.items():
@@ -409,7 +448,7 @@ def export(path):
          "images": [{"name": n, "mimeType": "image/png", "bufferView": v} for n, v in images], "samplers": [{"magFilter": 9729, "minFilter": 9729, "wrapS": 33071, "wrapT": 33071}],
          "textures": [{"source": k, "sampler": 0} for k in range(len(images))],
          "materials": [dict({"name": n, "pbrMetallicRoughness": dict({"baseColorFactor": [1, 1, 1, 1], "metallicFactor": 0, "roughnessFactor": 1},
-                       **({"baseColorTexture": {"index": tex[n]}} if n in tex else {}))}, **({"alphaMode": "BLEND"} if n == "title" else {})) for n, _ in mats]}
+                       **({"baseColorTexture": {"index": tex[n]}} if n in tex else {}))}, **({"alphaMode": "BLEND"} if n in ("title", "glow") else {"alphaMode": "MASK", "alphaCutoff": .5} if n == "art" else {})) for n, _ in mats]}
     if chan:
         g["animations"] = [{"name": "idle", "channels": chan, "samplers": samp}]
     while len(blob) % 4:

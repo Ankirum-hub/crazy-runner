@@ -13,7 +13,14 @@ from cgfx.txob import TextureFormat
 
 src, dst = sys.argv[1:3] if len(sys.argv) > 2 else (os.path.join(ROOT, "build", "banner3d.glb"), os.path.join(ROOT, "build", "banner.cgfx"))
 plain_txob = pycgfx.swizzler.to_txob
-pycgfx.swizzler.to_txob = lambda im: plain_txob(im, TextureFormat.RGBA4 if im.mode == "RGBA" and im.getextrema()[3][0] < 255 else TextureFormat.RGB565)
+
+
+def to_txob(im):
+    alpha = {v for v, n in enumerate(im.getchannel("A").histogram()) if n} if im.mode == "RGBA" else {255}
+    return plain_txob(im, TextureFormat.RGB565 if alpha == {255} else TextureFormat.RGBA5551 if alpha == {0, 255} else TextureFormat.RGBA4)
+
+
+pycgfx.swizzler.to_txob = to_txob
 cgfx = pycgfx.convert_gltf(gltflib.GLTF.load(src, load_file_resources=True))
 model = cgfx.data.models["COMMON"]
 for name in model.materials:
