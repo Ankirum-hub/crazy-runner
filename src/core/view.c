@@ -1144,11 +1144,12 @@ static void build_top(const Game *g, const char *label) {
         build_radio_popup(148);
         pixels("CRAZY", TOP_W / 2 - 34, 26, 7, YELLOW);
         pixels("RUNNER", TOP_W / 2 + 14, 82, 7, PINK);
-        snprintf(s, sizeof s, "PRESS %s TO START", label);
+        snprintf(s, sizeof s, "PRESS %s TO DRIVE", label); /* DRIVE: the word on the button of the bottom screen */
         if (!blink) text(s, TOP_W / 2, 186, 2, CENTER, false, WHITE);
         snprintf(s, sizeof s, "COINS %d", garage.coins); text(s, TOP_W - 10, 18, 1, RIGHT, false, YELLOW);
         if (garage.wrenches > 0) { snprintf(s, sizeof s, "WRENCHES %d", garage.wrenches); text(s, TOP_W - 10, 28, 1, RIGHT, false, WHITE); }
         if (g->best > 0) { snprintf(s, sizeof s, "BEST SCORE %d", g->best); text(s, TOP_W / 2, 212, 2, CENTER, false, CYAN); }
+        text("A GAME BY ANKI", TOP_W - 10, 225, 1, RIGHT, false, WHITE);
         return;
     }
     rounded(-8, 3, 112, 24, 8, INK, 165); rounded(TOP_W - 82, 3, 90, 24, 8, INK, 165);
