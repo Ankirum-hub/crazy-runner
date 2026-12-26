@@ -135,6 +135,21 @@ static const u8 FAR_SRC[SRC_COUNT] = { /* 0 = none */
     [SRC_COIN] = SRC_COIN_FAR, [SRC_LAMP] = SRC_LAMP_FAR, [SRC_SAKURA] = SRC_SAKURA_FAR,
 };
 float view_detail = 1;
+#ifdef CR_PC
+int view_w = 640, view_keys;
+float view_shift;
+bool view_quit;
+Rect view_logo;
+#define CONSOLE __attribute__((unused)) /* pages this build does not show */
+#define VIEW_SIDE (0.53f * (float)view_w / VIEW_H + fabsf(view_shift)) /* what a wide window shows */
+#define VIEW_ONE 1 /* one screen: the workshop stays behind the options */
+#define VIEW_LINE 0.55f /* finer ink: a large screen needs less */
+#else
+#define CONSOLE
+#define VIEW_SIDE 0.92f
+#define VIEW_ONE 0
+#define VIEW_LINE 1.0f
+#endif
 const Mesh *view_mesh(int id) {
     int near = source(id);
     return &g_src_meshes[id >= M_FAR && FAR_SRC[near] ? FAR_SRC[near] : near];
@@ -298,7 +313,7 @@ static Item *place(int mesh, const Mat34 *m, float s, float radius) {
     const float *R = out->view.m[0], *U = out->view.m[1], *F = out->view.m[2];
     float x = m->m[0][3], y = m->m[1][3], z = m->m[2][3];
     float depth = F[0] * x + F[1] * y + F[2] * z + F[3], side = R[0] * x + R[1] * y + R[2] * z + R[3];
-    if (depth < -radius || fabsf(side) > (depth > 0 ? depth : 0) * 0.92f + radius * 1.4f) return NULL; /* out of sight */
+    if (depth < -radius || fabsf(side) > (depth > 0 ? depth : 0) * VIEW_SIDE + radius * 1.4f) return NULL; /* out of sight */
     Item *it = &out->item[out->n_item++];
     it->mesh = mesh;
     it->m = *m;
@@ -313,7 +328,7 @@ static Item *place(int mesh, const Mat34 *m, float s, float radius) {
     for (int c = 0; c < 3; c++) it->light[c] = tube ? TUBE[c] : bio->amb[c] + bio->warm[c] * l;
     float fine = mesh == M_COIN ? 0.05f : 0.2f; /* about one pixel on the console, less on small things */
     if (depth > (mesh == M_COIN ? 22 : 34) * view_detail && FAR_SRC[source(mesh)]) it->mesh = mesh + M_FAR;
-    it->outline = depth > (mesh == M_COIN ? 30 : 70) * view_detail ? 0 : depth < 5 ? 0.022f : fminf(0.0044f * depth, fine);
+    it->outline = depth > (mesh == M_COIN ? 30 : 70) * view_detail ? 0 : (depth < 5 ? 0.022f : fminf(0.0044f * depth, fine)) * VIEW_LINE;
     return it;
 }
 static Item *add(int mesh, float s, float x, float y, Pose p) {
@@ -402,9 +417,17 @@ char view_debug[64];
 RadioHud view_radio;
 static Rect *panel;
 static int *panel_n;
+#ifdef CR_PC
+static int origin_x, origin_y, fine_x; /* fine_x: quarters, see RECT_UNIT */
+#define UNIT RECT_UNIT /* a page of the console's lower screen, placed in the picture */
+#define CAPS 9 /* codes below this one are buttons */
+#else
+enum { origin_x, origin_y = 0, fine_x = 0, UNIT = 1 };
+#define CAPS 8
+#endif
 #define UT(texel) ((s16)((texel) * 2048 / UI_SIZE))
 static void piece(int x, int y, int w, int h, int u0, int v0, int u1, int v1, Rgb c, int a) { /* part of ui.png, in texels; u1 < u0 mirrors it */
-    if (*panel_n < MAX_RECT) panel[(*panel_n)++] = (Rect){ (s16)x, (s16)y, (s16)w, (s16)h, UT(u0), UT(v0), UT(u1), UT(v1), c.r, c.g, c.b, (u8)a };
+    if (*panel_n < MAX_RECT) panel[(*panel_n)++] = (Rect){ (s16)((x + origin_x) * UNIT + fine_x), (s16)((y + origin_y) * UNIT), (s16)(w * UNIT), (s16)(h * UNIT), UT(u0), UT(v0), UT(u1), UT(v1), c.r, c.g, c.b, (u8)a };
 }
 static void rect(int x, int y, int w, int h, Rgb c, int a) { piece(x, y, w, h, 1, 1, 1, 1, c, a); }
 static const Rgb INK = { 22, 16, 34 }, WHITE = { 255, 252, 240 }, YELLOW = { 255, 212, 48 }, RED = { 240, 48, 60 },
@@ -442,6 +465,9 @@ static const char *start_word = "START";
 static int text_w(const char *s, int k);
 static void letters(const char *s, int x, int y, int font, Rgb c);
 static int font_of(int k, bool slant) { return k <= 1 ? UF_1 : k == 2 ? slant ? UF_2S : UF_2 : k == 3 ? slant ? UF_3S : UF_3 : k == 4 ? UF_4S : k == 5 ? UF_5S : UF_7S; }
+#ifdef CR_PC
+#include "view_pc_keys.h"
+#else
 static int cap_w(char ch, int k) { return ch == 7 ? text_w(start_word, 1) + 10 : (k > 1 ? 18 : 13) + (ch >= 5 ? 3 : 0); }
 /* one button, its middle at height cy */
 static void cap(char ch, int x, int cy, int d, int w) {
@@ -460,7 +486,7 @@ static void cap(char ch, int x, int cy, int d, int w) {
 static int width(const char *s, int k, bool slant) {
     int font = font_of(k, slant), w = 0;
     for (; *s; s++) {
-        if (*s > 0 && *s < 8) w += cap_w(*s, k) + (s[1] ? 1 : 0);
+        if (*s > 0 && *s < CAPS) w += cap_w(*s, k) + (s[1] ? 1 : 0);
         else if (*s > 32 && *s <= 90) w += UI_GLYPH[font][*s - 33].adv;
         else if (*s == '~') w += UI_GLYPH[font][58].adv;
         else w += k <= 1 ? 3 : k * 5 / 2;
@@ -480,11 +506,12 @@ static void letters(const char *s, int x, int y, int font, Rgb c) { /* y: the li
 static void glyphs(const char *s, int x, int y, int k, bool slant, Rgb c) {
     for (; *s; s++) {
         const char one[2] = { *s, 0 };
-        if (*s > 0 && *s < 8) { int w = cap_w(*s, k); cap(*s, x, y + 7 * k / 2, k > 1 ? 18 : 13, w); }
+        if (*s > 0 && *s < CAPS) { int w = cap_w(*s, k); cap(*s, x, y + 7 * k / 2, k > 1 ? 18 : 13, w); }
         else letters(one, x, y + 7 * k, font_of(k, slant), c);
-        x += width(one, k, slant) + (*s > 0 && *s < 8 ? 1 : 0);
+        x += width(one, k, slant) + (*s > 0 && *s < CAPS ? 1 : 0);
     }
 }
+#endif
 /* the logo keeps its large pixels */
 static void pixels(const char *s, int x, int y, int k, Rgb c) {
     x -= ((int)strlen(s) * 6 * k - k) / 2;
@@ -506,7 +533,7 @@ enum { LEFT, CENTER, RIGHT };
 static void text(const char *s, int x, int y, int k, int align, bool slant, Rgb c) {
     if (align) x -= align == CENTER ? width(s, k, slant) / 2 : width(s, k, slant);
     int o = k > 4 ? 3 : k > 2 ? 2 : 1;
-    if (!(*s > 0 && *s < 8)) glyphs(s, x + o, y + o, k, slant, INK); /* a text with buttons stands on a dark band already */
+    if (!(*s > 0 && *s < CAPS)) glyphs(s, x + o, y + o, k, slant, INK); /* a text with buttons stands on a dark band already */
     glyphs(s, x, y, k, slant, c);
 }
 
@@ -1136,7 +1163,7 @@ static void build_paints(int y) { /* one square per paint, the chosen one framed
     snprintf(s, sizeof s, "%s", livery_is_team(garage.livery[garage.car]) ? "TEAM COLOURS" : PAINTS[garage.paint[garage.car]].name);
     text(s, TOP_W / 2, y + 17, 1, CENTER, false, WHITE);
 }
-static void build_top(const Game *g, const char *label) {
+CONSOLE static void build_top(const Game *g, const char *label) {
     char s[48];
     panel = out->top; panel_n = &out->n_top;
     bool blink = (int)(g->state_time * 2.5f) & 1;
@@ -1327,7 +1354,7 @@ static void build_menu(const Game *g, MenuPage page, const char *label) {
     snprintf(s, sizeof s, "%d/%d", at + 1, CREDIT_PAGES); text(s, BOT_W - 10, 6, 2, RIGHT, false, CYAN);
     button(GB_OK_X, GB_BUTTON_Y, GB_OK_W, GB_BUTTON_H, "NEXT >", CYAN, INK);
 }
-static void build_bottom(const Game *g, const char *label) {
+CONSOLE static void build_bottom(const Game *g, const char *label) {
     static const Rgb PANEL = { 36, 28, 58 }, HEAD = { 58, 42, 92 }, OFF = { 62, 52, 88 }, RULE = { 82, 66, 120 }, BLUE = { 40, 90, 240 };
     char s[64];
     panel = out->bottom; panel_n = &out->n_bottom;
@@ -1486,7 +1513,7 @@ static void garage_camera(void) {
     const float eye[3] = { 0.1f, GARAGE_CAM[1], -GARAGE_CAM[0] }, to[3] = { 0.1f, 0.62f, 0 };
     look_at(eye, to);
 }
-static void build_garage_top(const Game *g) {
+CONSOLE static void build_garage_top(const Game *g) {
     char s[64];
     const Car *c = &CARS[garage.shown];
     const Outfit *w = garage.wardrobe ? &OUTFITS[garage.tried] : NULL;
@@ -1527,7 +1554,7 @@ static void garage_title(const char *what, const char *other, int at, int of) { 
     snprintf(s, sizeof s, "%d/%d", at, of);
     text(s, BOT_W - 10, 6, 2, RIGHT, false, CYAN);
 }
-static void build_tools_bottom(const Game *g) {
+CONSOLE static void build_tools_bottom(const Game *g) {
     static const Rgb PANEL = { 36, 28, 58 }, OFF = { 62, 52, 88 };
     char s[64];
     bool sure = garage_note(g) == NOTE_SURE, full = garage.wrenches >= WRENCH_MAX, dim = full || garage.coins < WRENCH_PRICE;
@@ -1554,7 +1581,7 @@ static void build_tools_bottom(const Game *g) {
     snprintf(s, sizeof s, full ? "BOX IS FULL" : sure ? K_A " YES, BUY IT" : K_A " BUY %d", WRENCH_PRICE);
     button(GB_OK_X, GB_BUTTON_Y, GB_OK_W, GB_BUTTON_H, s, dim ? OFF : sure ? PINK : YELLOW, dim ? WHITE : INK);
 }
-static void build_wardrobe_bottom(const Game *g) {
+CONSOLE static void build_wardrobe_bottom(const Game *g) {
     static const Rgb PANEL = { 36, 28, 58 }, HEAD = { 58, 42, 92 }, OFF = { 62, 52, 88 };
     char s[64];
     int o = garage.tried;
@@ -1579,7 +1606,7 @@ static void build_wardrobe_bottom(const Game *g) {
     bool dim = mine ? o == garage.outfit : !rich;
     button(GB_OK_X, GB_BUTTON_Y, GB_OK_W, GB_BUTTON_H, s, dim ? OFF : sure ? PINK : YELLOW, dim ? WHITE : INK);
 }
-static void build_garage_bottom(const Game *g) {
+CONSOLE static void build_garage_bottom(const Game *g) {
     static const Rgb PANEL = { 36, 28, 58 }, HEAD = { 58, 42, 92 }, OFF = { 62, 52, 88 };
     static const char *const WHAT[3] = { "TURN", "JUMP", "COINS" };
     char s[64];
@@ -1645,7 +1672,14 @@ static void choose_place(const Game *g, bool stay) {
     if (tube_from < 0 && tube_to > TUBE_SIGHT) out->clear = out->fog;
 }
 
+#ifdef CR_PC
+#include "view_pc.h"
+#endif
+
 void view_build(const Game *g, RenderList *rl, const char *start_label) {
+#ifdef CR_PC
+    if (pc_title(g, rl)) return;
+#endif
     start_word = start_label;
     out = rl;
     rl->focus = FOCUS;
@@ -1664,8 +1698,12 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
         build_sky(&stage);
         build_road(&stage, b);
         if (garage.wardrobe) build_wardrobe(g); else build_garage(g->state_time - garage.shown_at, g->state_time);
+#ifdef CR_PC
+        pc_garage(g);
+#else
         build_garage_top(g);
         if (garage.wardrobe) build_wardrobe_bottom(g); else if (garage.tools) build_tools_bottom(g); else build_garage_bottom(g);
+#endif
         return;
     }
     drive_dist = g->dist;
@@ -1677,8 +1715,12 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
     build_actors(g, b);
     build_effects(g);
     build_weather(g);
+#ifdef CR_PC
+    pc_hud(g);
+#else
     build_top(g, start_label);
     build_bottom(g, start_label);
+#endif
 }
 
 void view_build_low(const Game *g, RenderList *rl) {
@@ -1688,7 +1730,7 @@ void view_build_low(const Game *g, RenderList *rl) {
     last = g->state_time;
     memset(rl->n, 0, sizeof rl->n);
     rl->n_item = rl->n_top = rl->n_bottom = 0;
-    if (g->state != ST_TITLE || menu_page(g)) { car = -1; return; }
+    if (g->state != ST_TITLE || (menu_page(g) && !VIEW_ONE)) { car = -1; return; }
     if (d > 0 && d < 0.5f) clock += d;
     if (car != garage.car) { car = garage.car; since = clock; }
     static const Biome INDOORS = { .amb = { 0.98f, 0.98f, 1.06f } }; /* even light of the neon tubes */

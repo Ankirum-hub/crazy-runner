@@ -4,6 +4,7 @@
 #include <string.h>
 #include "menu.h"
 #include "song.h"
+#include "pack.h"
 
 #define MAX_LINE 200
 #define RING 32768 /* one second, power of two */
@@ -178,7 +179,7 @@ bool voice_init(const char *voice_dir, u32 seed) {
     if (!voice_dir) return false;
     snprintf(dir, sizeof dir, "%s", voice_dir);
     snprintf(path, sizeof path, "%s/voice.txt", dir);
-    FILE *f = fopen(path, "r");
+    FILE *f = pack_text(path);
     if (!f) return false;
     line = calloc(MAX_LINE, sizeof *line);
     ring = calloc(RING, sizeof *ring);

@@ -6,7 +6,8 @@ Nothing here is copied from a real brand: every company, shop and sign is invent
 import bpy, math, os, random
 import numpy as np
 
-SS = 3  # supersampling
+HD = int(os.environ.get("CR_HD", 1))  # 1: the pictures of the console; 3: the same layout, three times finer, for Windows (paint_hd.py)
+SS = 3 if HD == 1 else 2 * HD  # supersampling
 INK = (14, 12, 30)
 FONT = None
 _glyphs = {}
@@ -154,7 +155,7 @@ class Cell:
                 self.text(ch, x, cy, size, c, bold=bold, a=a, fit=size * 1.05)
 
     def done(self):
-        p = self.px.reshape(self.h, SS, self.w, SS, 4)
+        p = self.px.reshape(self.h * HD, SS // HD, self.w * HD, SS // HD, 4)
         a = p[..., 3:].mean((1, 3))
         rgb = (p[..., :3] * p[..., 3:]).mean((1, 3)) / np.maximum(a, 1e-4)
         rgb = np.where(a > 1e-3, rgb, p[..., :3].mean((1, 3)))
@@ -218,10 +219,10 @@ def pack(page="atlas", W=SIZE, H=SIZE):
         if isinstance(at, dict):
             break
     assert isinstance(at, dict), page + " is full at " + at
-    out = np.zeros((H, W, 4), np.float32)
+    out = np.zeros((H * HD, W * HD, 4), np.float32)
     for name, (x, y) in at.items():
         c = PAGES[page][name]
-        out[y:y + c.h + PAD * 2, x:x + c.w + PAD * 2] = np.pad(c.done(), ((PAD, PAD), (PAD, PAD), (0, 0)), "edge")
+        out[y * HD:(y + c.h + PAD * 2) * HD, x * HD:(x + c.w + PAD * 2) * HD] = np.pad(c.done(), ((PAD * HD, PAD * HD), (PAD * HD, PAD * HD), (0, 0)), "edge")
         UVS[page][name] = tuple(int(round(q * 2048 / k)) for q, k in ((x + PAD + .5, W), (y + PAD + .5, H), (x + PAD + c.w - .5, W), (y + PAD + c.h - .5, H)))
     print("PAGE %s %.1f %% full" % (page, 100 * sum(w * h for _, w, h in boxes) / (W * H)))
     return out
@@ -719,7 +720,7 @@ def paint_road():
 
 def paint_matcap():
     """Shading looked up with the view-space normal. rgb is doubled by the game (128 = plain), alpha = added highlight."""
-    n = 64
+    n = 64 * HD
     out = np.zeros((n, n * 4, 4), np.float32)
     v, u = np.meshgrid((np.arange(n) + .5) / n * 2 - 1, (np.arange(n) + .5) / n * 2 - 1, indexing="ij")
     u, v = u / .94, -v / .94  # v up
@@ -734,15 +735,15 @@ def paint_matcap():
     rim = step(r, .86, .06) * step(u, .25, .2) * step(v, -.45, .2)
     matte = base + np.array((40, 24, 6), np.float32) * rim
     a = np.zeros((n, n), np.float32)
-    out[:, 0:64, :3] = matte
+    out[:, 0:n, :3] = matte
     hl = np.clip(step(d, .90, .03)[..., 0] * 90 + step(d, .975, .02)[..., 0] * 110, 0, 200)
     band = step(v, .30, .03)[..., 0] * (1 - step(v, .42, .03)[..., 0]) * step(z, .3, .1)[..., 0] * 26  # lamp row mirrored in the paint
-    out[:, 64:128, :3] = base * 1.04 + np.array((60, 34, 8), np.float32) * rim
-    out[:, 64:128, 3] = np.clip(hl + band + rim[..., 0] * 46, 0, 255)
+    out[:, n:n * 2, :3] = base * 1.04 + np.array((60, 34, 8), np.float32) * rim
+    out[:, n:n * 2, 3] = np.clip(hl + band + rim[..., 0] * 46, 0, 255)
     m = np.where(v[..., None] > .05, 80 + 90 * np.clip(v, 0, 1)[..., None], 150 + 120 * np.clip(v, -1, 0)[..., None])
-    out[:, 128:192, :3] = m * np.array((.96, .98, 1.08), np.float32)
-    out[:, 128:192, 3] = np.where(np.abs(v - .55) < .1, 130, 0)
-    out[:, 192:256, :3] = 128
+    out[:, n * 2:n * 3, :3] = m * np.array((.96, .98, 1.08), np.float32)
+    out[:, n * 2:n * 3, 3] = np.where(np.abs(v - .55) < .1, 130, 0)
+    out[:, n * 3:, :3] = 128
     out[..., 3] = np.maximum(out[..., 3], 3)  # tex3ds turns fully transparent pixels black
     return np.clip(out, 0, 255)
 
