@@ -90,8 +90,8 @@ if ($What -in "3ds", "release", "all") {
     & $bannertool makebanner -i $n\cia\banner.png -a $n\cia\banner.wav -o build\banner.bnr | Out-Null; Test-Exit "banner"
     & $bannertool makesmdh -s "Crazy Runner" -l "Endless highway runner" -p "Sacha" -i $n\icon.png -f visible,allow3d,recordusage -o build\icon.icn | Out-Null; Test-Exit "icon"
     $version = [int](& "C:\Program Files\Git\cmd\git.exe" -C $PSScriptRoot rev-list --count HEAD) # grows with each commit: the same number twice may leave the old icon in the HOME menu
-    if ($version -lt 1 -or $version -gt 65535) { throw "no version number for the .cia" }
-    & $makerom -f cia -o build\CrazyRunner.cia -ver $version -elf $n\CrazyRunner.elf -rsf $n\cia\app.rsf -icon build\icon.icn -banner build\banner.bnr -target t -exefslogo; Test-Exit "cia"
+    if ($version -lt 1 -or $version -gt 1023) { throw "no version number for the .cia" } # makerom keeps 6 bits of -major and 4 of -micro, and drops -ver above 15
+    & $makerom -f cia -o build\CrazyRunner.cia -major ($version -shr 4) -micro ($version -band 15) -elf $n\CrazyRunner.elf -rsf $n\cia\app.rsf -icon build\icon.icn -banner build\banner.bnr -target t -exefslogo; Test-Exit "cia"
     "OK build\CrazyRunner.cia"
 }
 if ($What -eq "release") {
