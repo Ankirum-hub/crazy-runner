@@ -1,12 +1,14 @@
 # The 3D banner of the HOME menu: the ANKI Horizon 31 on a piece of night road, the moon and the title.
-#   blender --background --factory-startup --python-exit-code 1 --python tools/banner3d.py -- [logo.png]
+#   blender --background --factory-startup --python-exit-code 1 --python tools/banner3d.py -- [logo.png] [--still]
 # Reads the car from src/gen/meshes.c. Output: build/banner3d_*.png (pictures) and build/banner3d.glb (model to convert).
 # Everything is unlit: the light is painted into the vertex colours, so the HOME menu's own lamps do not matter.
-import bpy, math, os, re, sys, random
+import bpy, json, math, os, random, re, struct, sys
+import numpy as np
 from mathutils import Vector, Matrix
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+FLAGS, ARGS = [a for a in ARGS if a.startswith("--")], [a for a in ARGS if not a.startswith("--")]
 OUT = os.path.join(ROOT, "build")
 os.makedirs(OUT, exist_ok=True)
 GREY, INK = (124, 122, 119), (14, 12, 30)
@@ -199,26 +201,224 @@ else:
     word("CRAZY", -3.15, -1.2, 2.45, 1.22, (255, 218, 50), (216, 120, 30))
     word("RUNNER", -3.35, -1.5, 1.58, 1.0, (250, 250, 255), (206, 40, 62))
 
-tris = sum(len(p.vertices) - 2 for o in scene.objects if o.type == "MESH" for p in o.data.polygons)
-print("BANNER", tris, "triangles")
+# ---- into the space of the HOME menu: its camera is level, 44.786 away, so the scene is tilted a little
+HOME = Matrix.Translation((0, 0, -4.9)) @ Matrix.Rotation(math.radians(9), 4, "X") @ Matrix.Scale(3.95, 4)
+bpy.context.view_layer.update()
+OBJ = [o for o in scene.objects if o.type == "MESH"]
+for o in OBJ:
+    m = HOME @ o.matrix_world
+    o.data.transform(m)
+for o in OBJ:
+    o.parent, o.matrix_world = None, Matrix.Identity(4)
+bpy.context.view_layer.update()
+print("BANNER", sum(len(p.vertices) - 2 for o in OBJ for p in o.data.polygons), "triangles")
 
-# ---- pictures, as on the top screen
+# ---- pictures through the camera of the HOME menu
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 scene.collection.objects.link(cam)
 scene.camera = cam
-cam.data.angle = math.radians(38)
+cam.data.sensor_fit, cam.data.angle = "VERTICAL", .523599
+cam.data.clip_start, cam.data.clip_end = 26.5, 1000
 scene.render.engine = "BLENDER_EEVEE"
 scene.view_settings.view_transform = "Standard"
 scene.render.resolution_x, scene.render.resolution_y = 1200, 720
 scene.world = bpy.data.worlds.new("w")
 scene.world.use_nodes = True
 scene.world.node_tree.nodes["Background"].inputs[0].default_value = lin((214, 220, 232)) + (1,)
-for name, a in (("face", 0), ("left", -14), ("right", 14)):
-    a = math.radians(a)
-    cam.location = (12.6 * math.sin(a), -12.6 * math.cos(a), 3.0)
-    cam.rotation_euler = (Vector((0, 0, 1.45)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+for name, x in (("face", 0), ("left", -10), ("right", 10)):
+    cam.location = (x, -44.786, 1)
+    cam.rotation_euler = (Vector((0, 0, 1)) - cam.location).to_track_quat("-Z", "Y").to_euler()
     scene.render.filepath = os.path.join(OUT, "banner3d_%s.png" % name)
     bpy.ops.render.render(write_still=True)
-bpy.data.objects.remove(cam)
-bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "banner3d.glb"), export_format="GLB", export_yup=True)
+
+
+# ---- the parts of the car's picture that are used, packed into 256 x 256
+def pack(objs, W=256, scale=.72, pad=2):
+    px = np.empty(1024 * 1024 * 4, dtype=np.float32)
+    cars.pixels.foreach_get(px)
+    px = px.reshape(1024, 1024, 4)  # bottom row first, like the v of Blender
+    rects = set()
+    for o in objs:
+        uv = o.data.uv_layers[0].data
+        for f in o.data.polygons:
+            q = [uv[l].uv for l in f.loop_indices]
+            r = [min(c[0] for c in q) * 1024, min(c[1] for c in q) * 1024, max(c[0] for c in q) * 1024, max(c[1] for c in q) * 1024]
+            rects.add((math.floor(r[0]) - 1, math.floor(r[1]) - 1, math.ceil(r[2]) + 1, math.ceil(r[3]) + 1))
+    rects = [list(r) for r in sorted(rects)]
+    done = False
+    while not done:  # join what overlaps
+        done = True
+        i = 0
+        while i < len(rects):
+            for j in range(len(rects) - 1, i, -1):
+                a, b = rects[i], rects[j]
+                if a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]:
+                    rects[i] = [min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])]
+                    del rects[j]
+                    done = False
+            i += 1
+    while True:
+        x = y = row = 0
+        spot, ok = [], True
+        for r in sorted(rects, key=lambda r: r[1] - r[3]):
+            w, h = max(4, round((r[2] - r[0]) * scale)), max(4, round((r[3] - r[1]) * scale))
+            if x + w + 2 * pad > W:
+                x, y, row = 0, y + row, 0
+            if w + 2 * pad > W or y + h + 2 * pad > W:
+                ok = False
+                break
+            spot.append((r, x + pad, y + pad, w, h))
+            x, row = x + w + 2 * pad, max(row, h + 2 * pad)
+        if ok:
+            break
+        scale *= .97
+    out = np.ones((W, W, 4), dtype=np.float32)
+    for r, x, y, w, h in spot:
+        for v in range(-pad, h + pad):
+            for u in range(-pad, w + pad):
+                x0 = r[0] + min(max(u, 0), w - 1) * (r[2] - r[0]) / w
+                y0 = r[1] + min(max(v, 0), h - 1) * (r[3] - r[1]) / h
+                x1, y1 = max(x0 + 1, x0 + (r[2] - r[0]) / w), max(y0 + 1, y0 + (r[3] - r[1]) / h)
+                c = px[max(0, int(y0)):min(1024, math.ceil(y1)), max(0, int(x0)):min(1024, math.ceil(x1))].reshape(-1, 4)
+                out[y + v, x + u, :3] = c[:, :3].mean(0)
+    print("PICTURE", len(spot), "pieces at %.2f" % scale)
+    im = bpy.data.images.new("bannercar", W, W, alpha=False)
+    im.pixels.foreach_set(out.ravel())
+    im.filepath_raw, im.file_format = os.path.join(OUT, "banner_car.png"), "PNG"
+    im.save()
+
+    def move(u, v):
+        U, V = u * 1024, v * 1024
+        for r, x, y, w, h in spot:
+            if r[0] <= U <= r[2] and r[1] <= V <= r[3]:
+                return (x + (U - r[0]) * w / (r[2] - r[0])) / W, (y + (V - r[1]) * h / (r[3] - r[1])) / W
+        raise ValueError((U, V))
+    return im.filepath_raw, move
+
+
+CARS = [o for o in OBJ if o.data.materials[0] is CAR]
+CAR_PNG, MOVE = pack(CARS)
+
+
+# ---- the model for the converter: a small glTF file, one node per thing that moves
+def srgb(c):
+    return tuple(min(255, max(0, round(255 * (v * 12.92 if v <= .0031308 else 1.055 * v ** (1 / 2.4) - .055)))) for v in c[:3]) + (255,)
+
+
+def node_of(o):
+    n = o.name
+    if n.startswith("petal"):
+        return "petals%d" % (int(n[5:]) % 3)
+    return "car" if n.startswith(("body", "wheel")) else "title" if n.startswith(("title", "CRAZY", "RUNNER")) else "place"
+
+
+def export(path):
+    blob, views, acc, meshes, nodes = bytearray(), [], [], [], []
+
+    def add(data, kind, comp, count, lo=None, hi=None, target=None):
+        while len(blob) % 4:
+            blob.append(0)
+        views.append(dict({"buffer": 0, "byteOffset": len(blob), "byteLength": len(data)}, **({"target": target} if target else {})))
+        blob.extend(data)
+        acc.append(dict({"bufferView": len(views) - 1, "componentType": comp, "count": count, "type": kind}, **({"min": lo, "max": hi} if lo else {})))
+        if comp == 5121:
+            acc[-1]["normalized"] = True
+        return len(acc) - 1
+
+    mats = [("car", CAR_PNG), ("plain", None)] + ([("title", os.path.abspath(ARGS[0]))] if ARGS else [])
+    groups = {}
+    for o in OBJ:
+        m = o.data.materials[0]
+        k = 0 if m is CAR else 2 if m.name == "title" else 1
+        groups.setdefault(node_of(o), {}).setdefault(k, []).append(o)
+    total = 0
+    for name, by in groups.items():
+        every = [v.co for l in by.values() for o in l for v in o.data.vertices]
+        mid = [(min(c[k] for c in every) + max(c[k] for c in every)) / 2 for k in range(3)]
+        if name == "car":
+            mid[2] = min(c[2] for c in every)
+        prims = []
+        for k, l in sorted(by.items()):
+            lut, ix, P, N, Q, T = {}, [], [], [], [], []
+            for o in l:
+                me = o.data
+                col = me.color_attributes["Col"].data
+                uv = me.uv_layers[0].data if me.uv_layers else None
+                for f in me.polygons:
+                    c = []
+                    for li in f.loop_indices:
+                        vi = me.loops[li].vertex_index
+                        p, n = me.vertices[vi].co, f.normal
+                        t = (0, 0)
+                        if uv:
+                            t = tuple(uv[li].uv)
+                            t = MOVE(*t) if k == 0 else t
+                        e = ((round(p.x - mid[0], 3), round(p.z - mid[2], 3), round(mid[1] - p.y, 3)), srgb(col[vi].color), (round(t[0], 4), round(t[1], 4)))
+                        if e not in lut:
+                            lut[e] = len(P)
+                            P.append(e[0]); N.append((n.x, n.z, -n.y)); Q.append(e[1]); T.append((e[2][0], 1 - e[2][1]))
+                        c.append(lut[e])
+                    for q in range(1, len(c) - 1):
+                        ix += [c[0], c[q], c[q + 1]]
+                        if name.startswith("petals"):
+                            ix += [c[0], c[q + 1], c[q]]
+            assert len(P) < 65536
+            total += len(P)
+            at = {"POSITION": add(b"".join(struct.pack("<3f", *p) for p in P), "VEC3", 5126, len(P), [min(p[q] for p in P) for q in range(3)], [max(p[q] for p in P) for q in range(3)], 34962),
+                  "NORMAL": add(b"".join(struct.pack("<3f", *p) for p in N), "VEC3", 5126, len(P), target=34962),
+                  "COLOR_0": add(b"".join(bytes(q) for q in Q), "VEC4", 5121, len(P), target=34962)}
+            if k != 1:
+                at["TEXCOORD_0"] = add(b"".join(struct.pack("<2f", *t) for t in T), "VEC2", 5126, len(P), target=34962)
+            prims.append({"attributes": at, "indices": add(struct.pack("<%dH" % len(ix), *ix), "SCALAR", 5123, len(ix), target=34963), "material": k})
+        meshes.append({"name": name, "primitives": prims})
+        nodes.append({"name": name, "mesh": len(meshes) - 1, "translation": [mid[0], mid[2], -mid[1]]})
+    # slow, small movements that end where they began, 8 seconds
+    chan, samp = [], []
+    if "--still" not in FLAGS:
+        STEPS = 32
+        times = add(struct.pack("<%df" % (STEPS + 1), *[8 * k / STEPS for k in range(STEPS + 1)]), "SCALAR", 5126, STEPS + 1, [0], [8])
+        for i, n in enumerate(nodes):
+            if n["name"] == "place":
+                continue
+            x, y, z = n["translation"]
+            ph = i * 1.3
+            out = []
+            for k in range(STEPS + 1):
+                a = 2 * math.pi * (k % STEPS) / STEPS
+                if n["name"] == "car":  # the engine: it shivers up and down, by very little
+                    out.append((x, y + .07 * abs(math.sin(4 * a)), z))
+                elif n["name"] == "title":
+                    out.append((x, y + .25 * math.sin(a), z + .35 * math.cos(a)))
+                else:
+                    out.append((x + 1.5 * math.sin(a + ph), y + .9 * math.sin(2 * a + ph), z + .8 * math.cos(a + ph)))
+            samp.append({"input": times, "output": add(b"".join(struct.pack("<3f", *q) for q in out), "VEC3", 5126, STEPS + 1), "interpolation": "LINEAR"})
+            chan.append({"sampler": len(samp) - 1, "target": {"node": i, "path": "translation"}})
+    images = []
+    for name, png in mats:
+        if png:
+            d = open(png, "rb").read()
+            while len(blob) % 4:
+                blob.append(0)
+            views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(d)})
+            blob.extend(d)
+            images.append((name, len(views) - 1))
+    tex = {n: k for k, (n, _) in enumerate(images)}
+    g = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": list(range(len(nodes)))}], "nodes": nodes, "meshes": meshes, "accessors": acc, "bufferViews": views,
+         "images": [{"name": n, "mimeType": "image/png", "bufferView": v} for n, v in images], "samplers": [{"magFilter": 9729, "minFilter": 9729, "wrapS": 33071, "wrapT": 33071}],
+         "textures": [{"source": k, "sampler": 0} for k in range(len(images))],
+         "materials": [dict({"name": n, "pbrMetallicRoughness": dict({"baseColorFactor": [1, 1, 1, 1], "metallicFactor": 0, "roughnessFactor": 1},
+                       **({"baseColorTexture": {"index": tex[n]}} if n in tex else {}))}, **({"alphaMode": "BLEND"} if n == "title" else {})) for n, _ in mats]}
+    if chan:
+        g["animations"] = [{"name": "idle", "channels": chan, "samplers": samp}]
+    while len(blob) % 4:
+        blob.append(0)
+    g["buffers"] = [{"byteLength": len(blob)}]
+    j = json.dumps(g, separators=(",", ":")).encode()
+    j += b" " * (-len(j) % 4)
+    with open(path, "wb") as f:
+        f.write(struct.pack("<4sII", b"glTF", 2, 28 + len(j) + len(blob)) + struct.pack("<I4s", len(j), b"JSON") + j + struct.pack("<I4s", len(blob), b"BIN\0") + blob)
+    print("MODEL", total, "vertices", len(nodes), "nodes")
+
+
+export(os.path.join(OUT, "banner3d.glb"))
 print("DONE")
