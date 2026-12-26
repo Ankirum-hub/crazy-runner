@@ -1,5 +1,5 @@
 /* The cars a player can own, and the paints. To add a car: one id at the end of CarId, one row in cars.c,
- * one row in CAR_LOOK (view.c) for its model. Order in the garage = order here. */
+ * one row in CAR_LOOK (view.c) for its model. The garage shows them from the cheapest to the dearest (car_place). */
 #ifndef CR_CARS_H
 #define CR_CARS_H
 #include "types.h"
@@ -16,6 +16,9 @@ typedef struct {
     u8 paint;                 /* factory paint */
 } Car;
 extern const Car CARS[CAR_COUNT];
+
+int car_place(int car);       /* 0 = the cheapest; same price: the order of CarId */
+int car_step(int car, int dir); /* the next one in the garage (dir 1) or the one before (-1), round and round */
 
 /* what the qualities do; exactly 1 at 3 */
 float car_turn(int car);      /* times the sideways speed */

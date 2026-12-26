@@ -209,13 +209,13 @@ static int tools_act(Game *g, int action) {
 }
 /* The title screen shows the chosen car on the bottom screen: what belongs to the player changes there at once. */
 static int title_act(Game *g, int action) {
-    int c = garage.car, n = c, dir = action == GA_LEFT ? CAR_COUNT - 1 : 1;
+    int c = garage.car, n = c, dir = action == GA_LEFT ? -1 : 1;
     bool colour = action == GA_PAINT_PREV || action == GA_PAINT_NEXT || (action >= GA_PAINT && action < GA_PAINT + PAINT_COUNT);
     if (colour && livery_is_team(garage.livery[c])) return 0; /* the squares are hidden then */
     switch (action) {
     case GA_NONE: return 0;
     case GA_LEFT: case GA_RIGHT:
-        do n = (n + dir) % CAR_COUNT; while (!garage_owns(n));
+        do n = car_step(n, dir); while (!garage_owns(n));
         if (n == c) { garage_open(g); garage_act(g, action); return GR_SAVE; } /* only one car: the garage shows the others */
         garage.car = garage.shown = g->car = n;
         g->ui_events |= EV_FLAT;
@@ -242,8 +242,8 @@ int garage_act(Game *g, int action) {
     switch (action) {
     case GA_NONE: return 0;
     case GA_SWAP: garage.wardrobe = true; try_on(g, garage.outfit); g->ui_events |= EV_FLAT; return 0;
-    case GA_LEFT: show(g, (c + CAR_COUNT - 1) % CAR_COUNT); g->ui_events |= EV_FLAT; return 0;
-    case GA_RIGHT: show(g, (c + 1) % CAR_COUNT); g->ui_events |= EV_FLAT; return 0;
+    case GA_LEFT: show(g, car_step(c, -1)); g->ui_events |= EV_FLAT; return 0;
+    case GA_RIGHT: show(g, car_step(c, 1)); g->ui_events |= EV_FLAT; return 0;
     case GA_PAINT_PREV: garage.paint[c] = (u8)((garage.paint[c] + PAINT_COUNT - 1) % PAINT_COUNT); return GR_REPAINT;
     case GA_PAINT_NEXT: garage.paint[c] = (u8)((garage.paint[c] + 1) % PAINT_COUNT); return GR_REPAINT;
     case GA_LIVERY: garage.livery[c] = (u8)((garage.livery[c] + 1) % LIVERY_COUNT); g->ui_events |= EV_FLAT; return GR_REPAINT;

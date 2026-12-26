@@ -27,6 +27,17 @@ const Car CARS[CAR_COUNT] = {
 };
 _Static_assert(CAR_COUNT <= CAR_MAX, "Garage.owned is too small");
 
+int car_place(int car) {
+    int n = 0;
+    for (int i = 0; i < CAR_COUNT; i++) n += CARS[i].price < CARS[car].price || (CARS[i].price == CARS[car].price && i < car);
+    return n;
+}
+int car_step(int car, int dir) {
+    int want = (car_place(car) + dir + CAR_COUNT) % CAR_COUNT;
+    for (int i = 0; i < CAR_COUNT; i++) if (car_place(i) == want) return i;
+    return car;
+}
+
 static float level(const float *k, int v) { return k[v < 1 ? 0 : v > 5 ? 4 : v - 1]; }
 float car_turn(int car) { return level((const float[5]){ 0.78f, 0.89f, 1, 1.11f, 1.22f }, CARS[car].turn); }
 float car_jump(int car) { return level((const float[5]){ 0.90f, 0.95f, 1, 1.07f, 1.14f }, CARS[car].jump); }

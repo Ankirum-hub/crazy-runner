@@ -249,7 +249,10 @@ int main(void) {
     garage.coins = 620;
     game_init(&g, 3, 777);
     g.state = ST_TITLE;
-    CHECK(garage_open(&g) && garage_act(&g, GA_LEFT) == 0 && garage.shown == CAR_COUNT - 1, "goes round");
+    CHECK(garage_open(&g) && garage_act(&g, GA_LEFT) == 0 && garage.shown == CAR_HORIZON33, "goes round to the dearest");
+    { u32 seen = 0; int c = CAR_HORIZON33, last = -1;
+      for (int i = 0; i < CAR_COUNT; i++) { c = car_step(c, 1); CHECK(CARS[c].price >= last && car_place(c) == i && car_step(car_step(c, 1), -1) == c, "by price: %s", CARS[c].key); last = CARS[c].price; seen |= 1u << c; }
+      CHECK(seen == (1u << CAR_COUNT) - 1, "every car once"); }
     garage_act(&g, GA_OK);
     CHECK(garage.owned == 1 && garage_note(&g) == NOTE_POOR, "not enough coins");
     garage_act(&g, GA_DRIVE);

@@ -1316,7 +1316,7 @@ static void build_menu(const Game *g, MenuPage page, const char *label) {
     }
     /* the full list with the licences is CREDITS.md. Few letters per page: MAX_RECT */
     static const char *const LINES[CREDIT_PAGES][12] = {
-        { "+A GAME BY SACHA", "", "+VOICES: VOICEVOX", "HINATA: SAYO", "MIKA: SHIKOKU METAN", "RYO, SHO: AOYAMA RYUSEI", "KEN: KURONO TAKEHIRO", "REIKO: MEIMEI HIMARI", "HARU: KASUKABE TSUMUGI" },
+        { "+A GAME BY ANKI", "", "+VOICES: VOICEVOX", "HINATA: SAYO", "MIKA: SHIKOKU METAN", "RYO, SHO: AOYAMA RYUSEI", "KEN: KURONO TAKEHIRO", "REIKO: MEIMEI HIMARI", "HARU: KASUKABE TSUMUGI" },
         { "+MUSIC, CC BY", "FREEVIBEVAULT", "JOHN BARTMANN", "KEVIN MACLEOD (INCOMPETECH.COM)", "KETSA, SYNCOPIKA, COSMAC", "SPRING SPRING, SNABISCH", "CONGUSBONGUS, AMIGA DELUXE", "OF FAR DIFFERENT NATURE" },
         { "+MUSIC, CC0 AND PUBLIC DOMAIN", "MINTODOG, FUPI, TRICKS & TRAPS", "ISAIAH658, CYNICMUSIC, GICHCO", "ZANE LITTLE, MUSOPEN", "KIMIKO ISHIZAKA, HYDROGENE", "SUPERRICHMIMI, CLEYTON KAUFFMAN", "+LETTERS: INTER (SIL OPEN FONT LICENSE)", "+LICENCES AND LINKS", "GITHUB.COM/ANKIRUM-HUB/CRAZY-RUNNER" } };
     int at = menu.row % CREDIT_PAGES;
@@ -1593,7 +1593,7 @@ static void build_garage_bottom(const Game *g) {
     bool mine = garage_owns(id), sure = garage_note(g) == NOTE_SURE;
     panel = out->bottom; panel_n = &out->n_bottom;
     rect(0, 0, BOT_W, BOT_H, PANEL, 255);
-    garage_title("GARAGE", K_X " HINATA", id + 1, CAR_COUNT);
+    garage_title("GARAGE", K_X " HINATA", car_place(id) + 1, CAR_COUNT);
     rounded(2, GB_ARROW_Y, GB_ARROW_W - 4, GB_ARROW_H, 8, HEAD, 255); rounded(BOT_W - GB_ARROW_W + 2, GB_ARROW_Y, GB_ARROW_W - 4, GB_ARROW_H, 8, HEAD, 255);
     text("<", GB_ARROW_W / 2, GB_ARROW_Y + 18, 3, CENTER, false, CYAN); text(">", BOT_W - GB_ARROW_W / 2, GB_ARROW_Y + 18, 3, CENTER, false, CYAN);
     text(c->brand, BOT_W / 2, 36, 2, CENTER, false, CYAN);
