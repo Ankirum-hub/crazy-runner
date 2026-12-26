@@ -103,20 +103,15 @@ def raised(m, x0, x1, z0, z1, y0, y1, trim="trim"):
 
 
 def popped(m, hull, x0, x1, z0, z1, up=.225, kind="box"):
-    """pop-up lamps, up, on this body. kind: "box" one lamp, "pair" two side by side, "round" a round one"""
+    """pop-up lamps, up, on this body. kind: "box" one lamp, "pair" two side by side"""
     y = hull.y((x0 + x1) / 2, z1)
     a, b = y - .06, y + up
     f0, f1, xm = b - (b - a) * .66, b - .025, (x0 + x1) / 2
     for s in (-1, 1):
         m.box(*sorted((s * x0, s * x1)), a, b, z0, z1, lambda n, c: PAINT if n.y > .4 or abs(n.x) > .6 else "trim", .022, top=(.012, .14, 0), bevel=.015)
-        r = min(f1 - f0, x1 - x0 - .04) / 2
-        for p, q in {"box": [(x0 + .025, x1 - .025)], "pair": [(x0 + .022, xm - .007), (xm + .007, x1 - .022)], "round": [(xm - r, xm + r)]}[kind]:
+        for p, q in {"box": [(x0 + .025, x1 - .025)], "pair": [(x0 + .022, xm - .007), (xm + .007, x1 - .022)]}[kind]:
             u, v = sorted((s * p, s * q))
-            if kind == "round":
-                pts = [((u + v) / 2 + r * math.cos(k * math.pi / 6), (f0 + f1) / 2 + r * math.sin(k * math.pi / 6)) for k in range(12)]
-                t = T("LAMP_ROUND", "z", u, v, (f0 + f1) / 2 - r, (f0 + f1) / 2 + r, cap=UNLIT)
-            else:
-                pts, t = [(u, f0), (v, f0), (v, f1), (u, f1)], T("LAMP_BOX", "z", u, v, f0, f1, cap=UNLIT)
+            pts, t = [(u, f0), (v, f0), (v, f1), (u, f1)], T("LAMP_BOX", "z", u, v, f0, f1, cap=UNLIT)
             m.panel([(x, y, z1 + .010) for x, y in pts], t, (0, 0, 1))
 
 
@@ -337,10 +332,10 @@ for z in (-1.21, 1.22):
 m.box(-.56, .56, .225, .36, -2.215, -1.8, "trim", .012, bevel=.03)
 m.loft([(1.72, [(.80, .205), (.80, .235)]), (2.00, [(.70, .20), (.70, .232)]), (2.16, [(.50, .20), (.49, .23)])], "trim", .018, .01)  # thin black lip, bent like the nose
 for s in (-1, 1):  # lamps up: rounded lid that falls back to the bonnet, black mask, glass
-    x0, x1, z1, yf = .43, .70, 1.70, fd_at(1.70, .56)
+    x0, x1, z1, yf = .39, .65, 1.93, fd_at(1.93, .52)
     lidm = lambda n, c: "trim" if n.z > .5 else PAINT
     ring = lambda z, y, d: (z, [(s * x, v, z) for x, v in ((x0 + d, yf - .07), (x0 + d, y - .045), (x0 + d + .05, y), (x1 - d - .06, y), (x1 - d, y - .06), (x1 - d, yf - .07))])
-    A = [ring(1.28, fd_at(1.28, .56) + .012, .03), ring(1.50, yf + .195, .008), ring(z1, yf + .205, 0)]
+    A = [ring(1.52, fd_at(1.52, .52) + .012, .03), ring(1.74, yf + .20, .008), ring(z1, yf + .205, 0)]
     n = 6
     m.part([q for _, r in A for q in r], [tuple(range(n)), tuple(range(2 * n, 3 * n))] + [(k * n + q, k * n + (q + 1) % n, k * n + n + (q + 1) % n, k * n + n + q) for k in range(2) for q in range(n)], lidm, .022, .008)
     u, v = sorted((s * (x0 + .035), s * (x1 - .045)))
@@ -390,7 +385,12 @@ for z, w in ((-1.16, .805), (1.17, .80)):
 bumper(m, [(1.60, .77, .26, .56), (1.94, .70, .24, .52), (2.10, .60, .24, .49)], bevel=.04)
 bumper(m, [(-2.14, .60, .34, .52), (-1.70, .75, .30, .52)], bevel=.04)
 face(m, "REAR", "GTO", -2.162, .05); face(m, "CHIN", "GTO", 2.115)
-popped(m, h, .40, .62, 1.52, 1.76, .215, "round")
+for s in (-1, 1):  # round lamps, up: a barrel that sinks into the bonnet behind, chrome ring, glass
+    x, z, rr = .50, 1.88, .098
+    y = h.y(x, z) + .105
+    m.cyl("z", s * x, y - .012, z - .12, rr * .80, .12, PAINT, 14, ink=.02, r2=rr * 1.08)
+    m.cyl("z", s * x, y - .012, z + .010, rr * 1.10, .016, "chrome", 14, ink=.016)
+    m.panel([(s * x + rr * .97 * math.cos(k * math.pi / 8), y - .012 + rr * .97 * math.sin(k * math.pi / 8), z + .034) for k in range(16)], T("LAMP_ROUND", "z", s * x + rr, s * x - rr, y - .012 - rr, y - .012 + rr, cap=UNLIT), (0, 0, 1))
 for s in (-1, 1):  # chrome horns
     m.box(*sorted((s * .20, s * .245)), .31, .49, 2.10, 2.16, "chrome", .009, bevel=.014)
     m.box(*sorted((s * .225, s * .275)), .39, .62, -2.215, -2.15, "chrome", .009, bevel=.014)
