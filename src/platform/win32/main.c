@@ -67,7 +67,7 @@ static void garage_done(int todo) {
     if (todo & GR_SAVE) garage_save(".");
 }
 #define DIRS (PB_UP | PB_DOWN | PB_LEFT | PB_RIGHT)
-#define PB_MORE 4096 /* PK_MORE, which no button of a pad stands for: the challenge of the day on the title screen; free in the garage */
+#define PB_MORE 4096 /* PK_MORE, which no button of a pad stands for: the challenge of the day on the title screen, COMPARE in the garage */
 static Pad pad;
 static u32 pressed(float dt) { /* what was pressed since the last picture, for the menus */
     bool garage_page = game.state == ST_GARAGE, title = game.state == ST_TITLE && !menu_page(&game) && !view_quit, menus = menu_page(&game) || view_quit || garage_page;
@@ -173,7 +173,10 @@ static u32 mouse_input(bool moved) { /* returns the buttons it stands for */
     case Z_CAP: return CAP[v];
     case Z_MENU: garage_done(menu_act(&game, v, &used)); return 0;
     case Z_GARAGE: garage_done(garage_act(&game, v)); return 0;
-    case Z_TAB: for (int n = (v - (garage.wardrobe ? 1 : garage.tools ? 2 : 0) + 3) % 3; n > 0; n--) garage_done(garage_act(&game, GA_SWAP)); return 0;
+    case Z_TAB:
+        if (v == 0 && garage.compare) garage_done(garage_act(&game, GA_BACK));
+        for (int n = (v - (garage.wardrobe ? 1 : garage.tools ? 2 : 0) + 3) % 3; n > 0; n--) garage_done(garage_act(&game, GA_SWAP));
+        return 0;
     case Z_ROW:
         if (v >= OPT_CONTROLS) option_ok(); else if (v == OR_CREDITS) garage_done(menu_act(&game, MA_OK, &used));
         return 0;
@@ -220,7 +223,7 @@ static bool menu_input(u32 b) {
     }
     bool list = garage.wardrobe; /* one column of clothes */
     int a = b & PB_LEFT ? GA_LEFT : b & PB_RIGHT ? GA_RIGHT : b & PB_UP ? list ? GA_LEFT : GA_PAINT_PREV : b & PB_DOWN ? list ? GA_RIGHT : GA_PAINT_NEXT :
-            b & PB_A ? GA_OK : b & PB_B ? GA_BACK : b & PB_X ? GA_SWAP : b & PB_START ? GA_DRIVE : b & PB_Y ? GA_LIVERY : GA_NONE;
+            b & PB_A ? GA_OK : b & PB_B ? GA_BACK : b & PB_X ? GA_SWAP : b & PB_START ? GA_DRIVE : b & PB_Y ? GA_LIVERY : b & (PB_SELECT | PB_MORE) ? GA_COMPARE : GA_NONE;
     garage_done(garage_act(&game, a));
     return true;
 }
@@ -762,6 +765,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
             game.state = ST_TITLE;
             garage_open(&game);
             garage.shown = car % CAR_COUNT;
+            if (getenv("CR_COMPARE")) { garage.car = atoi(getenv("CR_COMPARE")) % CAR_COUNT; garage_act(&game, GA_COMPARE); } /* tests: next to that car */
             Input none = { 0 };
             for (int i = 0; i < wait; i++) { if (i == wait - 30) garage_act(&game, GA_OK); game_step(&game, &none); }
         }
