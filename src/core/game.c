@@ -32,7 +32,6 @@ static Obstacle *add_kind(Game *g, int type, int kind, float s, float x) {
     for (int i = 0; i < MAX_OB; i++)
         if (!g->ob[i].type) {
             g->ob[i] = (Obstacle){ (u8)type, (u8)rng_int(&g->rng, 252), 0, s, x, 0, (u8)kind, 0, 0, 0, 0 };
-            if (type == OB_PICKUP && !g->first_high) g->first_high = s;
             return &g->ob[i];
         }
     return &none;
@@ -43,6 +42,7 @@ static void add_ob(Game *g, int type, float s, int lane) {
     static const u8 HIGH[10] = { K_LAND, K_LAND, K_LAND, K_LAND, K_FARM, K_FARM, K_FARM, K_FARM };
     int r = rng_int(&g->rng, 10);
     add_kind(g, type, type == OB_SEDAN ? CARS_[r] : type == OB_TRUCK ? TRUCKS[r] : type == OB_PICKUP ? HIGH[r] : K_PLAIN, s, lane_x(lane));
+    if (type == OB_PICKUP && !g->first_high) g->first_high = s;
 }
 static void add_coin(Game *g, float s, float x, float y, int value) {
     for (int i = 0; i < MAX_COIN; i++)
