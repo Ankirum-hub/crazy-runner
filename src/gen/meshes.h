@@ -60,6 +60,28 @@ typedef enum {
     SRC_GIRL_RABBIT_ARM,
     SRC_GIRL_RABBIT_SEAT,
     SRC_GIRL_RABBIT_HAT,
+    SRC_RIM_SIX,
+    SRC_RIM_MESH,
+    SRC_RIM_DEEP,
+    SRC_RIM_FAN,
+    SRC_RIM_SAKURA,
+    SRC_WING_DUCK,
+    SRC_WING_GT,
+    SRC_WING_TWIN,
+    SRC_WING_SKY,
+    SRC_CHARM_SAFETY,
+    SRC_CHARM_FORTUNE,
+    SRC_CHARM_VICTORY,
+    SRC_CHARM_BONDS,
+    SRC_CHARM_WIND,
+    SRC_CHARM_LUCK,
+    SRC_MIRROR,
+    SRC_DECOR_2,
+    SRC_DECOR_3,
+    SRC_DECOR_4,
+    SRC_DECOR_5,
+    SRC_DECOR_6,
+    SRC_DECOR_PAW,
     SRC_CAR_H34,
     SRC_WHEEL_H34,
     SRC_CAR_RAVEN,
@@ -421,4 +443,5 @@ typedef enum {
 #define SRC_SCENE_LAST SRC_HM_SIGN
 
 extern const Mesh g_src_meshes[SRC_COUNT];
+extern const u16 g_wing_from[SRC_COUNT]; /* the wing of the factory: from this vertex to the last one; 0 = none */
 #endif

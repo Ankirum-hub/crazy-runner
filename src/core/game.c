@@ -373,16 +373,17 @@ static void spawn_row(Game *g) {
                 g->power[i] = (Power){ (u8)g->last_power, g->next_row - rel * 0.55f, lane_x(rng_int(&g->rng, LANES)), 1.1f };
                 break;
             }
-        g->next_power = g->time + 18 + 9 * rng_float(&g->rng);
+        g->next_power = g->time + (18 + 9 * rng_float(&g->rng)) * (g->charm == CHARM_LUCK ? 0.85f : 1.0f);
     }
 }
 /* ---- life cycle ----------------------------------------------------------------- */
 void game_start(Game *g, u32 seed, bool demo) {
-    int best = g->best, car = g->car, letters = g->letters;
+    int best = g->best, car = g->car, charm = g->charm, letters = g->letters;
     bool word_done = g->word_done;
     memset(g, 0, sizeof *g);
     g->best = best;
     g->car = car;
+    g->charm = charm;
     g->letters = letters;
     g->word_done = word_done;
     g->rng = seed ? seed : 1;
@@ -490,7 +491,7 @@ static void scrape(Game *g, float side) {
     g->shake = 0.6f;
     g->hit_kind = 0;
     if (g->police > 0) { finish(g, END_BUSTED); return; }
-    g->police = POLICE_TIME;
+    g->police = game_police_time(g);
     g->invuln = 0.9f;
     g->speed_mul = 0.84f;
 }
@@ -527,8 +528,8 @@ static void take_power(Game *g, int type) {
         if (++g->letters >= LETTERS_LEN) { g->letters = 0; g->won++; g->popup_type = PW_WRENCH; }
     }
     sparks(g, g->x, g->y + 1, 1.5f, 14, (Rgb){ 255, 255, 255 });
-    if (type == PW_MAGNET) g->magnet = MAGNET_TIME;
-    if (type == PW_TURBO) { g->turbo = TURBO_TIME; g->life = 1; }
+    if (type == PW_MAGNET) g->magnet = game_magnet_time(g);
+    if (type == PW_TURBO) { g->turbo = game_turbo_time(g); g->life = 1; }
 }
 
 /* ---- collisions ------------------------------------------------------------------ */
@@ -703,7 +704,7 @@ static void step_play(Game *g, const Input *in, float dt) {
         else if (fabsf(dz) < 2.3f && fabsf(cx - g->x) < 1.35f && fabsf(c->y - mid) < 1.15f) {
             c->on = false;
             g->picked += c->value;
-            g->coin_part += (float)(c->value * game_coin_rate(g)) * car_coins(g->car) + 0.0001f;
+            g->coin_part += (float)(c->value * game_coin_rate(g)) * car_coins(g->car) * (g->charm == CHARM_FORTUNE ? 1.05f : 1.0f) + 0.0001f;
             g->coins += (int)g->coin_part;
             g->coin_part -= (float)(int)g->coin_part;
             game_earn(g, 10.0f * c->value);

@@ -142,6 +142,7 @@ typedef struct Game {
     int held;                 /* for the tests: steps of vehicles stopped before road works */
     /* result */
     int car;                  /* CarId; stays from one run to the next */
+    int charm;                /* CHARM_ id of the lucky charm, stays too: see game_police_time and the others */
     int coins, picked, score, best; /* coins: what the run earns; picked: before the car's coin quality, for the score */
     float coin_part;          /* fraction of a coin still owed */
     int banked, banked_score, banked_won; /* what garage_bank has already counted: a repaired car goes on earning */
@@ -163,8 +164,12 @@ static inline float game_velocity(const Game *g) { return g->speed * g->speed_mu
 float game_speed(float time);  /* m/s after so many seconds of driving */
 /* The score follows the speed: a metre, a coin or a jump is worth what the speedometer says, 1 at the start of a run,
  * 2 at twice that speed, times the score quality of the car. The turbo triples the score and doubles the coins (chosen by Sacha). */
-static inline float game_rate(const Game *g) { return g->speed * g->speed_mul / SPEED_START * car_score(g->car) * (g->turbo > 0 ? 3.0f : 1.0f); }
+static inline float game_rate(const Game *g) { return g->speed * g->speed_mul / SPEED_START * car_score(g->car) * (g->charm == CHARM_VICTORY ? 1.05f : 1.0f) * (g->turbo > 0 ? 3.0f : 1.0f); }
 static inline int game_coin_rate(const Game *g) { return g->turbo > 0 ? 2 : 1; }
+/* seconds, with what the lucky charm adds */
+static inline float game_police_time(const Game *g) { return g->charm == CHARM_SAFETY ? 5.0f : POLICE_TIME; }
+static inline float game_magnet_time(const Game *g) { return MAGNET_TIME + (g->charm == CHARM_BONDS ? 3.0f : 0); }
+static inline float game_turbo_time(const Game *g) { return TURBO_TIME + (g->charm == CHARM_WIND ? 1.5f : 0); }
 void game_earn(Game *g, float points); /* the only way to score */
 static inline float lane_x(int l) { return ((float)l - (LANES - 1) * 0.5f) * LANE_W; }
 int lane_at(float x);         /* the lane nearest to x */

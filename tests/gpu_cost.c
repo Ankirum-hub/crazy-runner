@@ -1,7 +1,8 @@
 /* What one eye of one picture costs the 3DS graphics chip: vertices, triangles, pixels. No emulator reproduces
  * the console's real speed, so this counts the work instead. Usage: build\gpu_cost.exe [details]
  * In the environment: CR_PLACE="place hour" only that one (see places.h), CR_LIVERY=1 the car wears a livery, CR_CAR and CR_OUTFIT choose the car and Hinata's clothes,
- * CR_TITLE=1 counts the title screen instead of a run, CR_TITLE=2 its bottom screen, which is drawn once in two pictures. */
+ * CR_TITLE=1 counts the title screen instead of a run, CR_TITLE=2 its bottom screen, which is drawn once in two pictures,
+ * CR_TITLE=3 the garage. CR_CARS=n: the first n cars are owned, the garage grows with them; CR_FIT="rims wing neon charm" on the car. */
 #include "../src/core/view.h"
 #include <math.h>
 #include <stdio.h>
@@ -96,9 +97,12 @@ int main(int argc, char **argv) {
         game_init(&g, seed, 0);
         if (getenv("CR_CAR")) g.car = atoi(getenv("CR_CAR")) % CAR_COUNT;
         if (getenv("CR_OUTFIT")) garage.outfit = atoi(getenv("CR_OUTFIT")) % OUTFIT_COUNT;
-        garage.car = g.car;
+        garage.car = garage.shown = g.car;
+        if (getenv("CR_CARS")) garage.owned |= (1u << atoi(getenv("CR_CARS"))) - 1;
+        if (getenv("CR_FIT")) { int a[4] = { 0 }; sscanf(getenv("CR_FIT"), "%d %d %d %d", a, a + 1, a + 2, a + 3); for (int k = 0; k < PART_CHARM; k++) garage.fit[g.car][k] = (u8)a[k]; g.charm = garage.charm = (u8)a[3]; view_mesh_vertices(M_CAR + g.car, mv[M_CAR + g.car]); }
         game_start(&g, seed, title > 0);
-        for (int t = 0; t < 7200 && g.state == (title ? ST_TITLE : ST_PLAY); t++) {
+        if (title == 3) garage_open(&g);
+        for (int t = 0; t < 7200 && g.state == (title == 3 ? ST_GARAGE : title ? ST_TITLE : ST_PLAY); t++) {
             Input in = { 0 }; if (!title) bot_drive(&g, &in);
             game_step(&g, &in);
             if (title == 2) view_build_low(&g, &rl);

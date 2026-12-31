@@ -68,9 +68,11 @@ def wheel_model(name, r, w=.12):
 h = model("HORIZON")
 coupe(h, PAINT, "SIDE_COUPE")
 # one-piece spoiler standing on the boot, its ends running down to the wings
+h.wing = True
 sp = lambda n, c: T("SPOILER", "z", -.78, .78, .93, 1.075, PAINT, GLOSS) if n.z < -.6 else PAINT
 h.loft([(-2.30, [(.755, .955), (.745, 1.075)]), (-2.17, [(.785, .90), (.765, 1.085)]), (-1.98, [(.79, .88), (.765, 1.03)]), (-1.80, [(.78, .87), (.75, .925)])], sp, 0.028, .018)
 h.panel([(-.71, .965, -2.314), (-.47, .965, -2.314), (-.47, 1.05, -2.310), (-.71, 1.05, -2.310)], T("BADGE", "z", -.71, -.47, .965, 1.05, cap=UNLIT), (0, 0, -1))
+h.wing = False
 h.tube([(-.56, 1.27, .10), (-.56, 1.30, .02)], .02, "black", 4, ink=0)
 
 w = model("WHEEL")  # the player's wheels steer and turn: outer face towards +x
@@ -94,11 +96,13 @@ for s in (-1, 1):  # orange corner lamps run round to the sides
 plate(m, "H32", 0, .40, -2.392); m.box(-.24, .24, .30, .50, -2.386, -2.36, "trim", 0)
 m.box(-.79, .79, .255, .275, -2.392, -2.36, "trim", 0)
 mirrors(m, .74, .94, .62, PAINT)
+m.wing = True
 m.box(-.77, .77, 1.165, 1.215, -2.40, -2.04, PAINT, .03, top=(.01, .05, .02), bevel=.02)                      # wing
 m.box(-.74, .74, 1.21, 1.235, -2.40, -2.34, "trim", 0)
 for s in (-1, 1):  # its ends come down into the boot
     a = [(s * .775, .90, -2.12), (s * .66, .90, -2.12), (s * .66, .90, -1.80), (s * .775, .90, -1.80), (s * .775, 1.17, -2.38), (s * .66, 1.17, -2.38), (s * .66, 1.17, -2.06), (s * .775, 1.17, -2.06)]
     m.part(a, BOX, PAINT, .025, .015)
+m.wing = False
 m.cyl("z", -.50, .20, -2.40, .085, .10, "black", 12, ink=.015, side="chrome")
 wheel_model("H32", .325, .125)
 
@@ -158,9 +162,11 @@ m.box(-.825, .825, .40, .42, -2.392, -2.36, "trim", 0)
 for s in (-1, 1):  # side indicators
     m.box(*sorted((s * .84, s * .866)), .60, .65, 1.70, 1.80, "amber", 0)
 mirrors(m, .755, .955, .72, PAINT)
+m.wing = True
 m.box(-.68, .68, 1.085, 1.125, -2.24, -2.03, PAINT, .025, top=(.02, .03, .01), bevel=.012)
 for x in (-.62, -.22, .22, .62):
     m.box(x - .035, x + .035, .95, 1.09, -2.17, -2.08, PAINT, .015)
+m.wing = False
 m.tube([(-.10, 1.38, .10), (-.10, 1.74, -.24)], .008, "black", 3, 0)
 m.cyl("z", -.42, .20, -2.36, .055, .08, "black", 10, ink=.012, side="chrome")
 wheel_model("R12", .315)
@@ -169,7 +175,9 @@ wheel_model("R12", .315)
 m = model("CAR_P520")
 two = body(m, "P520", [(-1.84, .765, .36, .87, .935), (-1.72, .79, .28, .895, .955), (-1.20, .80, .24, .90, .96), (.72, .80, .24, .855, .905), (1.45, .785, .26, .785, .835), (1.76, .745, .32, .73, .775)], (.74, 1.66))
 m.cabin(-1.80, .84, -1.24, -.08, .72, .575, .915, 1.375, PAINT, [(.485, .925), (.265, .455)], rear=(.07, .93, .10, .90), bevel=.05)
+m.wing = True
 m.box(-.56, .56, 1.345, 1.385, -1.36, -1.20, "trim", .012, top=(.02, .02, 0))                                                          # lip above the hatch
+m.wing = False
 for a, b, zz in ((-1.95, -1.56, 1), (1.60, 1.90, -1)):  # bumpers: black band over the painted skirt
     m.box(-.80, .80, .42, .575, a, b, "trim", .025, top=(.015, .015, .015), bevel=.025)
     m.box(-.785, .785, .22, .43, a + .02, b - .02, PAINT, .025, bevel=.03)
@@ -205,7 +213,9 @@ for z in (-1.14, 1.13):
 face(m, "REAR", "BITE", -1.838, .075); nose(m, "BITE", 1.715, .555, .70, 1.51)
 m.panel([(-.49, .20, 1.804), (.49, .20, 1.804), (.49, .40, 1.80), (-.49, .40, 1.80)], T("CHIN_BITE", "z", .62, -.62, .20, .40, cap=UNLIT), (0, 0, 1))
 mirrors(m, .68, .85, .46, PAINT, .17, .10)
+m.wing = True
 m.box(-.52, .52, .845, .875, -1.60, -1.50, PAINT, .015, top=(.02, .02, .02))
+m.wing = False
 m.cyl("z", .34, .22, -1.80, .05, .07, "black", 10, ink=.012, side="chrome")
 wheel_model("BITE", .275, .10)
 
@@ -271,9 +281,11 @@ for s in (-1, 1):
     m.panel([(s * (x + .012), .765, z) for z, x in q] + [(s * (x - .002), .845, z) for z, x in reversed(q)], T("LOGO_H33", "x", q[0][0], q[1][0], .765, .845, cap=UNLIT), (s, 0, 0))
 plate(m, "H33", 0, .40, -2.452); m.box(-.24, .24, .30, .50, -2.446, -2.42, "trim", 0)
 mirrors(m, .755, .93, .70, PAINT)
+m.wing = True
 m.box(-.70, .70, 1.175, 1.215, -2.44, -2.10, "trim", .03, top=(0, .05, .02), bevel=.015)                       # dark blade between
 for s in (-1, 1):                                                                                              # painted ends
     a = [(s * .80, .92, -2.20), (s * .70, .92, -2.20), (s * .70, .92, -1.72), (s * .80, .92, -1.72), (s * .80, 1.26, -2.50), (s * .70, 1.26, -2.50), (s * .70, 1.26, -2.14), (s * .80, 1.26, -2.14)]
     m.part(a, BOX, PAINT, .025, .015)
+m.wing = False
 m.cyl("z", -.54, .20, -2.46, .095, .10, "black", 12, ink=.015, side="chrome")
 wheel_model("H33", .335, .13)

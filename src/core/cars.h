@@ -30,8 +30,35 @@ float car_coins(int car);     /* times the value of a coin */
 typedef struct { const char *file, *name, *tag; Rgb team; } Livery; /* team: paints the whole car in this colour; black = the player's own paint */
 extern const Livery LIVERIES[LIVERY_COUNT];
 
-#define PAINT_COUNT 15
-typedef struct { const char *name; Rgb c; } Paint;
+/* Every colour exists once: the numbers of the old near doubles still stand in the save files, paint_of gives the one that replaced them. */
+#define PAINT_COUNT 16         /* numbers in PAINTS */
+#define PAINT_SHOWN 13         /* colours to choose from, in the order of PAINT_LIST */
+#define PAINT_VIOLET 15
+typedef struct { const char *name; Rgb c; } Paint; /* no name: a double, see paint_of */
 extern const Paint PAINTS[PAINT_COUNT]; /* saved by number: add new ones at the end */
+extern const u8 PAINT_LIST[PAINT_SHOWN];
+int paint_of(int car, int saved); /* the paint for a number of a save file; car: the factory yellow of the HORIZON 33 became violet */
+int paint_step(int paint, int dir); /* the next one of PAINT_LIST, round and round */
 bool livery_is_team(int livery);
+
+/* What the TUNING page of the garage sells. Rims, wings and neons are bought once for all the cars and fitted to each car on
+ * its own; the lucky charm hangs from the mirror of whatever is driven. Number 0 = as the car left the factory, no charm.
+ * To add one: a row at the end of its line in PARTS (cars.c), its models at the same place in MeshId (view.h) and tools/tuning_models.py. */
+typedef enum { PART_RIMS, PART_WING, PART_NEON, PART_CHARM, PART_KINDS } PartKind;
+enum { CHARM_NONE, CHARM_SAFETY, CHARM_FORTUNE, CHARM_VICTORY, CHARM_BONDS, CHARM_WIND, CHARM_LUCK, CHARM_COUNT };
+enum { WING_NONE, WING_DUCK, WING_GT, WING_TWIN, WING_SKY, WING_COUNT };
+#define RIMS_COUNT 6
+#define NEON_COUNT 6
+#define NEON_RAINBOW 5
+#define PART_MAX 8
+typedef struct {
+    const char *key;          /* name in the save file: never change it */
+    const char *name, *what;  /* what: the effect of a charm */
+    int price;
+    Rgb c;                    /* neon: its light; charm: its cloth */
+} Part;
+extern const Part PARTS[PART_KINDS][PART_MAX];
+extern const char *const PART_KIND_NAME[PART_KINDS];
+int part_count(int kind);     /* with number 0 */
+int part_find(int kind, const char *key); /* -1 = unknown */
 #endif

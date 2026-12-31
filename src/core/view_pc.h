@@ -111,6 +111,7 @@ static void pc_dash(const Game *g) { /* the bar and the figures of the console's
     snprintf(s, sizeof s, "%d", (int)kmh);
     text(s, x + 78, y + 32, 4, RIGHT, true, WHITE);
     text("KM/H", x + 85, y + 46, 2, LEFT, true, CYAN);
+    if (g->charm) charm_icon(g->charm, x - 20, y + h - 20); /* the lucky charm on board */
 }
 static bool pc_help(const Game *g) { /* the first seconds of a run: at the foot, clear of the car */
     if (g->time > HELP_TIME || g->state != ST_PLAY) return false;
@@ -192,7 +193,7 @@ static void pc_status(const Game *g) {
     snprintf(s, sizeof s, "BEST %d", g->best); text(s, W - 14, 48, 1, RIGHT, false, PINK);
     if (g->state == ST_DEAD) return;
     const Exit *e = &g->exit;
-    float left[3] = { e->state == EX_ON ? 1 - (g->dist / SEG_LEN - (float)e->from) / (float)e->len : 0, g->magnet / MAGNET_TIME, g->turbo / TURBO_TIME };
+    float left[3] = { e->state == EX_ON ? 1 - (g->dist / SEG_LEN - (float)e->from) / (float)e->len : 0, g->magnet / game_magnet_time(g), g->turbo / game_turbo_time(g) };
     int y = daily.day ? pc_daily_line() : 74;
     if (e->state == EX_AHEAD && g->state == ST_PLAY) y = build_exit_sign(g, y);
     for (int k = 0; k < 3; k++) {
@@ -405,7 +406,7 @@ static void pc_hud(const Game *g) {
         }
         if (g->police > 0) {
             if ((int)(g->state_time * LAMP_RATE) & 1) text("POLICE!", W / 2, 12, 2, CENTER, true, RED);
-            rounded(W / 2 - 61, 31, 122, 6, 3, INK, 255); rounded(W / 2 - 60, 32, (int)(120 * g->police / POLICE_TIME), 4, 2, RED, 255);
+            rounded(W / 2 - 61, 31, 122, 6, 3, INK, 255); rounded(W / 2 - 60, 32, (int)(120 * g->police / game_police_time(g)), 4, 2, RED, 255);
         } else if (g->hold <= 0 && g->time < 1.2f) text("GO!", W / 2, 44, 3, CENTER, true, YELLOW); /* high and small: the first cars stay in sight */
         if (g->hold > 0) { char s[8]; snprintf(s, sizeof s, "%d", (int)ceilf(g->hold / RESUME_BEAT) & 7); text(s, W / 2, 90, 7, CENTER, true, YELLOW); }
         else if (g->stomp_time > 0) { char s[16]; snprintf(s, sizeof s, "+%d", g->stomp); text(s, W / 2 + 90, 180 - (int)((STOMP_TIME - g->stomp_time) * 60), 2, LEFT, true, YELLOW); } /* beside the car */
@@ -453,11 +454,11 @@ static bool pc_title(const Game *g, RenderList *rl) {
     zone(10, top + 5, 24, 27, Z_GARAGE, GA_LEFT); zone(nx - 6, top + 5, 24, 27, Z_GARAGE, GA_RIGHT);
     int l = garage.livery[garage.car];
     if (livery_is_team(l)) glyphs("TEAM COLOURS", 40, top + 39, 1, false, CYAN);
-    else for (int k = 0; k < PAINT_COUNT; k++) {
+    else for (int k = 0; k < PAINT_SHOWN; k++) {
         int x = 40 + k * 17;
-        if (k == garage.paint[garage.car]) rect(x - 2, top + 35, 17, 17, WHITE, 255);
-        rect(x, top + 37, 13, 13, INK, 255); rect(x + 1, top + 38, 11, 11, PAINTS[k].c, 255);
-        zone(x - 2, top + 35, 17, 17, Z_GARAGE, GA_PAINT + k);
+        if (PAINT_LIST[k] == garage.paint[garage.car]) rect(x - 2, top + 35, 17, 17, WHITE, 255);
+        rect(x, top + 37, 13, 13, INK, 255); rect(x + 1, top + 38, 11, 11, PAINTS[PAINT_LIST[k]].c, 255);
+        zone(x - 2, top + 35, 17, 17, Z_GARAGE, GA_PAINT + PAINT_LIST[k]);
     }
     button(bx, top + 11, w, 36, "", YELLOW, INK);
     glyphs(go, bx + 22, top + 22, 2, false, INK);
@@ -492,11 +493,11 @@ static void pc_car(int x, int y, int w) { /* the car shown: its qualities, colou
     const bool team = livery_is_team(l); /* its colours cannot be changed */
     if (team) glyphs("TEAM COLOURS", x + (w - text_w("TEAM COLOURS", 2)) / 2, y + 152, 2, false, CYAN);
     else glyphs(PAINTS[garage.paint[id]].name, x + 14, y + 127, 1, false, WHITE);
-    for (int k = 0; k < PAINT_COUNT && !team; k++) {
+    for (int k = 0; k < PAINT_SHOWN && !team; k++) {
         int px = x + 14 + k % 8 * 23, py = y + 142 + k / 8 * 23;
-        if (k == garage.paint[id]) rect(px - 2, py - 2, 22, 22, WHITE, 255);
-        rect(px, py, 18, 18, INK, 255); rect(px + 1, py + 1, 16, 16, PAINTS[k].c, 255);
-        zone(px - 2, py - 2, 22, 22, Z_GARAGE, GA_PAINT + k);
+        if (PAINT_LIST[k] == garage.paint[id]) rect(px - 2, py - 2, 22, 22, WHITE, 255);
+        rect(px, py, 18, 18, INK, 255); rect(px + 1, py + 1, 16, 16, PAINTS[PAINT_LIST[k]].c, 255);
+        zone(px - 2, py - 2, 22, 22, Z_GARAGE, GA_PAINT + PAINT_LIST[k]);
     }
     snprintf(s, sizeof s, K_Y " %s", LIVERIES[l].name);
     button(x + 12, y + 192, w - 24, 28, s, l ? PINK : PC_OFF, l ? INK : WHITE);
@@ -538,16 +539,16 @@ static void pc_compare(int x, int y, int w) { /* the car shown next to the playe
 static void pc_garage(const Game *g) {
     pc_begin();
     const int W = view_w, w = PC_SIDE - 24, x = W - w - 12, y = 48;
-    static const char *const TAB[3] = { "CARS", "HINATA", "TOOLS" };
+    static const char *const TAB[4] = { "CARS", "HINATA", "TOOLS", "TUNING" };
     char s[64];
-    int page = garage.wardrobe ? 1 : garage.tools ? 2 : 0;
+    int page = garage.wardrobe ? 1 : garage.tools ? 2 : garage.tuning ? 3 : 0;
     GarageNote n = garage_note(g);
     bool sure = n == NOTE_SURE;
     view_shift = -(float)PC_SIDE / (float)W;
     key_y = view_key[PK_LIVERY][0]; key_start = "D"; key_select = view_key[PK_MORE][0];
     rect(0, 0, W, 34, PC_HEAD, 235); rect(0, 34, W, 2, PINK, 255);
     int tx = 14;
-    for (int k = 0; k < 3; k++) {
+    for (int k = 0; k < 4; k++) {
         int tw = text_w(TAB[k], 2) + 22;
         if (k == page) rounded(tx, 5, tw, 24, 6, YELLOW, 255);
         glyphs(TAB[k], tx + 11, 10, 2, false, k == page ? INK : WHITE);
@@ -555,6 +556,8 @@ static void pc_garage(const Game *g) {
         tx += tw + 6;
     }
     glyphs(K_X, tx + 4, 10, 2, false, WHITE);
+    snprintf(s, sizeof s, garage_level() < GARAGE_LEVELS ? "GARAGE LV %d  %d/%d" : "GARAGE LV %d", garage_level(), garage_cars(), GARAGE_AT[garage_level() % GARAGE_LEVELS]);
+    if (tx + 40 + text_w(s, 1) < W - 100) glyphs(s, tx + 40, 14, 1, false, (Rgb){ 190, 180, 224 }); /* no room in a narrow window */
     snprintf(s, sizeof s, "%d", garage.coins); text(s, W - 14, 10, 2, RIGHT, true, YELLOW); coin_icon(W - 14 - width(s, 2, true) - 18, 10);
     rounded(x, y, w, 274, 10, INK, 200);
     int price = 0;
@@ -587,6 +590,26 @@ static void pc_garage(const Game *g) {
         if (!mine && !sure) snprintf(s, sizeof s, K_A " BUY %d", price);
         else snprintf(s, sizeof s, !mine ? K_A " YES, BUY IT" : o == garage.outfit ? "WEARING IT" : K_A " WEAR IT");
         pc_buy(s, mine ? o == garage.outfit : garage.coins < price, sure, x + 12, y + 234, w - 24);
+    } else if (page == 3) {
+        const int k = garage.row, o = garage.trying[k], state = part_state(k, o);
+        price = PARTS[k][o].price;
+        for (int i = 0; i < PART_KINDS; i++) {
+            const int at = y + 10 + i * 45, t = garage.trying[i], st = part_state(i, t);
+            const bool on = i == k;
+            rounded(x + 8, at, w - 16, 41, 6, on ? WHITE : INK, 255); rounded(x + 10, at + 2, w - 20, 37, 4, on ? PC_HEAD : PC_OFF, 255);
+            zone(x + 8, at, w - 16, 41, Z_GARAGE, GA_PART + 3 * i);
+            zone(x + 10, at, 24, 41, Z_GARAGE, GA_PART + 3 * i + 1); zone(x + w - 34, at, 24, 41, Z_GARAGE, GA_PART + 3 * i + 2);
+            glyphs("<", x + 17, at + 14, 2, false, CYAN); glyphs(">", x + w - 27, at + 14, 2, false, CYAN);
+            glyphs(PART_KIND_NAME[i], x + 38, at + 6, 1, false, on ? YELLOW : WHITE);
+            glyphs(PARTS[i][t].name, x + 38, at + 16, 1, false, WHITE);
+            if (st) snprintf(s, sizeof s, st == 2 ? "FITTED" : "YOURS"); else snprintf(s, sizeof s, "%d COINS", PARTS[i][t].price);
+            glyphs(s, x + 38, at + 27, 1, false, st ? CYAN : garage.coins >= PARTS[i][t].price ? YELLOW : DEAR);
+            part_mark(i, t, x + w - 54, at + 14);
+        }
+        const char *const FOR = PARTS[k][o].what[0] ? PARTS[k][o].what : k == PART_CHARM ? "HANGS FROM THE MIRROR" : "BOUGHT ONCE FOR ALL YOUR CARS";
+        glyphs(FOR, x + (w - text_w(FOR, 1)) / 2, y + 196, 1, false, WHITE);
+        snprintf(s, sizeof s, !state && !sure ? K_A " BUY %d" : !state ? K_A " YES, BUY IT" : state == 2 ? "FITTED" : K_A " FIT IT", price);
+        pc_buy(s, state ? state == 2 : garage.coins < price, sure, x + 12, y + 234, w - 24);
     } else {
         static const Rgb EDGE_OFF = { 150, 140, 184 };
         bool full = garage.wrenches >= WRENCH_MAX;
@@ -615,15 +638,15 @@ static void pc_garage(const Game *g) {
     }
     const char *const CARS_HINT[] = { "< > CAR", livery_is_team(garage.livery[garage.shown]) ? "" : "UP DOWN COLOUR", K_Y " LIVERY", garage.shown == garage.car ? "" : K_SELECT " COMPARE", K_X " HINATA", K_B " BACK", K_START " DRIVE", K_L K_R " RADIO" },
                *const CMP_HINT[] = { "< > CAR", K_SELECT " CLOSE", K_START " DRIVE", K_L K_R " RADIO" },
-               *const WEAR_HINT[] = { "UP DOWN OUTFIT", K_X " TOOLS", K_B " BACK", K_START " DRIVE", K_L K_R " RADIO" }, *const TOOL_HINT[] = { K_X " CARS", K_B " BACK", K_START " DRIVE", K_L K_R " RADIO" };
-    const char *const *const hint = garage.compare ? CMP_HINT : page == 0 ? CARS_HINT : page == 1 ? WEAR_HINT : TOOL_HINT;
-    const int hints = garage.compare ? 4 : page == 0 ? 8 : page == 1 ? 5 : 4, high = pc_hint_split(hint, hints) ? 36 : 26;
+               *const WEAR_HINT[] = { "UP DOWN OUTFIT", K_X " TOOLS", K_B " BACK", K_START " DRIVE", K_L K_R " RADIO" }, *const TUNE_HINT[] = { "< > CHOOSE", "UP DOWN ROW", K_X " CARS", K_B " BACK", K_START " DRIVE", K_L K_R " RADIO" }, *const TOOL_HINT[] = { K_X " TUNING", K_B " BACK", K_START " DRIVE", K_L K_R " RADIO" };
+    const char *const *const hint = garage.compare ? CMP_HINT : page == 0 ? CARS_HINT : page == 1 ? WEAR_HINT : page == 3 ? TUNE_HINT : TOOL_HINT;
+    const int hints = garage.compare ? 4 : page == 0 ? 8 : page == 1 ? 5 : page == 3 ? 6 : 4, high = pc_hint_split(hint, hints) ? 36 : 26;
     rect(0, VIEW_H - high, W, high + 60, INK, 215);
     pc_hints(hint, hints, high > 26 ? VIEW_H - 12 : VIEW_H - 17);
     pc_radio(VIEW_H - high - 10, false);
     pc_hover();
     if (n == NOTE_NONE || sure) return;
-    snprintf(s, sizeof s, n == NOTE_POOR ? "%d MORE COINS NEEDED" : n == NOTE_BOUGHT ? "IT IS YOURS!" : "BUY IT FIRST", price - garage.coins);
+    snprintf(s, sizeof s, n == NOTE_POOR ? "%d MORE COINS NEEDED" : n == NOTE_BOUGHT ? garage.grew ? "YOUR GARAGE HAS GROWN!" : "IT IS YOURS!" : "BUY IT FIRST", price - garage.coins);
     int nw = text_w(s, 2) + 32, nx = (W - PC_SIDE - nw) / 2;
     rounded(nx, 48, nw, 28, 8, INK, 215);
     text(s, nx + 16, 55, 2, LEFT, false, n == NOTE_BOUGHT ? CYAN : DEAR);

@@ -417,7 +417,7 @@ int main(int argc, char **argv) {
     CHECK(garage.coins == 120 && garage.owned == was.owned && garage.car == CAR_MINIMO && !memcmp(garage.paint, was.paint, CAR_COUNT) && garage.livery[CAR_MINIMO] == 4, "save file");
     rename("build/garage.txt", "build/garage.new"); garage_load("build", 0);
     CHECK(garage.coins == 120, "power lost while saving");
-    CHECK(garage_touch(5, 50) == GA_LEFT && garage_touch(315, 50) == GA_RIGHT && garage_touch(GB_PAINT_X + 3 * GB_PAINT_STEP + 5, GB_PAINT_Y + 5) == GA_PAINT + 3 &&
+    CHECK(garage_touch(5, 50) == GA_LEFT && garage_touch(315, 50) == GA_RIGHT && garage_touch(GB_PAINT_X + 3 * GB_PAINT_STEP + 5, GB_PAINT_Y + 5) == GA_PAINT + PAINT_LIST[3] &&
           garage_touch(200, 215) == GA_OK && garage_touch(50, 215) == GA_BACK && garage_touch(160, 120) == GA_NONE, "touch");
     garage.shown = CAR_R12; g.state = ST_GARAGE;
     CHECK(garage_touch(160, GB_LIVERY_Y + 5) == GA_LIVERY && garage_act(&g, GA_LIVERY) == GR_REPAINT && garage.livery[CAR_R12] == 1, "livery by touch");
@@ -449,13 +449,13 @@ int main(int argc, char **argv) {
             "pesto", "b112", "dorito", "space", "gto", "b119", "gt45", "coach", "b53", "soul", "xns" };
         FILE *f = fopen("build/garage.txt", "w");
         fputs("coins 4321\ndrive space\n", f);
-        for (int i = 0; i < CAR_COUNT; i++) fprintf(f, "car %s %d %d %d\n", KEYS[i], i % 3 != 1, (i * 4 + 1) % PAINT_COUNT, i % LIVERY_COUNT);
+        for (int i = 0; i < CAR_COUNT; i++) fprintf(f, "car %s %d %d %d\n", KEYS[i], i % 3 != 1, (i * 4 + 1) % 15, i % LIVERY_COUNT);
         fputs("wear uniform\noutfit uniform\nwrenches 3\nletters 2\nword 20261226\ntotal 98765\nvolume 5 4 3\nend\n", f); fclose(f);
         remove("build/garage.new"); memset(&garage, 0, sizeof garage);
         for (int again = 0; again < 2; again++) { /* read, then written by this version and read again */
             garage_load("build", 0);
             CHECK(garage.coins == 4321 && garage.car == CAR_SPACE && garage.wrenches == 3 && garage.total == 98765, "published save");
-            for (int i = 0; i < CAR_COUNT; i++) CHECK(garage_owns(i) == (i % 3 != 1) && garage.paint[i] == (i * 4 + 1) % PAINT_COUNT && garage.livery[i] == i % LIVERY_COUNT, "published save: %s", KEYS[i]);
+            for (int i = 0; i < CAR_COUNT; i++) CHECK(garage_owns(i) == (i % 3 != 1) && garage.paint[i] == paint_of(i, (i * 4 + 1) % 15) && garage.livery[i] == i % LIVERY_COUNT, "published save: %s", KEYS[i]);
             CHECK(garage_save("build"), "saved again");
         }
     }
@@ -511,9 +511,61 @@ int main(int argc, char **argv) {
     CHECK(garage.wrenches == 2 && garage.coins == 7 && garage_note(&g) == NOTE_POOR && (int)garage.owned == owned, "they stack, until the coins run out");
     garage.wrenches = WRENCH_MAX; garage.coins = 9 * WRENCH_PRICE; garage_act(&g, GA_OK); garage_act(&g, GA_OK);
     CHECK(garage.wrenches == WRENCH_MAX && garage.coins == 9 * WRENCH_PRICE, "a full box costs nothing");
-    garage_act(&g, GA_SWAP);
-    CHECK(g.state == ST_GARAGE && !garage.tools && !garage.wardrobe, "back to the cars");
+    CHECK(garage_act(&g, GA_SWAP) == GR_REPAINT && garage.tuning && !garage.tools && !garage.wardrobe, "fourth page");
+    CHECK(garage_act(&g, GA_SWAP) == GR_REPAINT && g.state == ST_GARAGE && !garage.tuning && !garage.tools && !garage.wardrobe, "back to the cars");
     garage.wrenches = 0;
+
+    /* tuning: the fourth page */
+    garage.owned = 1u << CAR_HORIZON31 | 1u << CAR_BITE; garage.car = g.car = CAR_BITE; garage.shown = CAR_XNS; garage.coins = 5000;
+    for (int i = 0; i < 3; i++) garage_act(&g, GA_SWAP);
+    CHECK(garage.tuning && garage.shown == CAR_BITE && garage_touch(20, GB_PART_Y + 5) == GA_PART && garage_touch(100, GB_PART_Y + GB_PART_STEP + 5) == GA_PART + 4 &&
+          garage_touch(305, GB_PART_Y + 3 * GB_PART_STEP + 5) == GA_PART + 11 && garage_touch(200, 215) == GA_OK, "it shows the player's own car; touch");
+    garage_act(&g, GA_LEFT); CHECK(garage.trying[PART_RIMS] == RIMS_COUNT - 1 && garage_part(PART_RIMS, CAR_BITE) == RIMS_COUNT - 1 && garage_part(PART_RIMS, CAR_HORIZON31) == 0, "rims tried on, round and round");
+    garage_act(&g, GA_PAINT_NEXT); CHECK(garage.row == PART_WING && garage_part(PART_RIMS, CAR_BITE) == 0, "what is not bought comes off");
+    CHECK(garage_act(&g, GA_PART + 3 * PART_WING + 2) == GR_REPAINT && garage.trying[PART_WING] == WING_DUCK, "by touch");
+    CHECK(garage_act(&g, GA_OK) == 0 && garage.coins == 5000 && garage_note(&g) == NOTE_SURE, "asks first");
+    CHECK(garage_act(&g, GA_OK) == (GR_REPAINT | GR_SAVE) && garage.coins == 5000 - PARTS[PART_WING][WING_DUCK].price && garage.fit[CAR_BITE][PART_WING] == WING_DUCK && garage.fit[CAR_HORIZON31][PART_WING] == 0, "bought, and fitted to this car alone");
+    CHECK(garage_act(&g, GA_OK) == 0 && garage.coins == 4200, "never paid twice");
+    garage_act(&g, GA_PAINT_NEXT); garage_act(&g, GA_PAINT_NEXT); garage_act(&g, GA_PART + 3 * PART_CHARM + 2); garage_act(&g, GA_OK); garage_act(&g, GA_OK);
+    CHECK(garage.charm == CHARM_SAFETY && g.charm == CHARM_SAFETY && garage.coins == 2200, "a charm");
+    garage_act(&g, GA_RIGHT); garage_act(&g, GA_OK); garage_act(&g, GA_OK);
+    CHECK(garage.charm == CHARM_SAFETY && garage.coins == 2200 && garage_note(&g) == NOTE_POOR, "too dear");
+    CHECK(garage_act(&g, GA_DRIVE) == (GR_REPAINT | GR_SAVE) && !garage.tuning && g.state == ST_PLAY && g.charm == CHARM_SAFETY && garage_part(PART_CHARM, 0) == CHARM_SAFETY, "drives off with it");
+    game_init(&g, 3, 777); garage_open(&g); garage.car = garage.shown = CAR_HORIZON31;
+    for (int i = 0; i < 3; i++) garage_act(&g, GA_SWAP);
+    garage_act(&g, GA_PAINT_NEXT); garage_act(&g, GA_RIGHT);
+    CHECK(garage_act(&g, GA_OK) == (GR_REPAINT | GR_SAVE) && garage.coins == 2200 && garage.fit[CAR_HORIZON31][PART_WING] == WING_DUCK, "bought once for all the cars");
+    garage_act(&g, GA_LEFT); garage_act(&g, GA_OK); CHECK(garage.fit[CAR_HORIZON31][PART_WING] == 0 && garage.fit[CAR_BITE][PART_WING] == WING_DUCK, "back to the factory wing");
+    garage_act(&g, GA_BACK); CHECK(!garage.tuning && g.state == ST_GARAGE, "back to the cars");
+    garage_save("build"); memset(&garage, 0, sizeof garage); garage_load("build", 0);
+    CHECK(garage.charm == CHARM_SAFETY && garage.fit[CAR_BITE][PART_WING] == WING_DUCK && garage_has_part(PART_WING, WING_DUCK) && !garage_has_part(PART_WING, WING_GT) && garage_has_part(PART_CHARM, CHARM_SAFETY) && garage_has_part(PART_NEON, 0), "parts are saved");
+    garage.fit[CAR_BITE][PART_RIMS] = 3; garage_save("build"); garage_load("build", 0); CHECK(garage.fit[CAR_BITE][PART_RIMS] == 0, "a part that is not owned is not fitted");
+    { int had = garage.coins, n = garage_prize_count();
+      CHECK(n == RIMS_COUNT + CHARM_COUNT - 2 && garage_prize_owned(RIMS_COUNT - 1), "capsules");
+      for (int i = 0; i < n; i++) { CHECK(garage_prize_owned(i) == (i == RIMS_COUNT - 1) && garage_prize_name(i)[0] && garage_prize_kind(i)[0], "prize %d", i); }
+      for (int i = 0; i < n; i++) garage_prize_give(i);
+      for (int i = 0; i < n; i++) CHECK(garage_prize_owned(i), "given %d", i);
+      CHECK(garage.coins == had && garage.parts[PART_RIMS] == (1 << RIMS_COUNT) - 1 && garage.parts[PART_CHARM] == (1 << CHARM_COUNT) - 1 && garage.charm == CHARM_SAFETY, "free, and nothing else"); }
+    /* what each charm does, and only that one */
+    { Game a = g; const float P = 7, M = 10, T = 6;
+      for (int c = 0; c < CHARM_COUNT; c++) {
+          a.charm = CHARM_NONE; const float rate = game_rate(&a); a.charm = c;
+          CHECK(game_police_time(&a) == (c == CHARM_SAFETY ? 5 : P) && game_magnet_time(&a) == (c == CHARM_BONDS ? 13 : M) && game_turbo_time(&a) == (c == CHARM_WIND ? 7.5f : T) && fabsf(game_rate(&a) / rate - (c == CHARM_VICTORY ? 1.05f : 1)) < 1e-4f, "charm %d", c);
+          scene(0, 0, 0); g.charm = c; g.next_power = 1e9f; g.car = CAR_HORIZON31;
+          for (int k = 0; k < 20; k++) { for (int i = 0; i < 10; i++) g.coin[i] = (Coin){ .on = true, .value = 1, .s = g.t + 8 + 2 * (float)i, .y = 0.6f }; run(0, -1, false, 90); }
+          CHECK(g.picked >= 80 && abs(g.coins - (int)lroundf((float)g.picked * (c == CHARM_FORTUNE ? 1.05f : 1))) <= 1, "charm %d: %d coins of %d", c, g.coins, g.picked);
+          game_start(&g, 4, false); CHECK(g.charm == c, "a charm stays from one run to the next");
+      }
+      g.charm = 0; }
+    /* the garage grows */
+    { const u32 owned_then = garage.owned; int at = 0;
+      for (int n = 1; n <= CAR_COUNT; n++) { garage.owned = (1u << n) - 1; int l = garage_level(); CHECK(garage_cars() == n && l >= at && l <= at + 1 && l <= GARAGE_LEVELS && n >= GARAGE_AT[l - 1], "level %d with %d cars", l, n); at = l; }
+      CHECK(at == GARAGE_LEVELS, "complete with all the cars"); garage.owned = owned_then; }
+    /* one shade of each colour */
+    CHECK(paint_of(CAR_DORITO, 11) == 9 && paint_of(CAR_HORIZON33, 11) == PAINT_VIOLET && paint_of(CAR_HORIZON33, 9) == 9 && paint_of(0, 8) == 10 && paint_of(0, 14) == 4 && CARS[CAR_HORIZON33].paint == PAINT_VIOLET, "doubles give way to one");
+    for (int c = 0; c < CAR_COUNT; c++) { int p = CARS[c].paint, n = 0; for (int k = 0; k < PAINT_SHOWN; k++) n += PAINT_LIST[k] == p; CHECK(n == 1 && paint_of(c, p) == p && PAINTS[p].name, "%s wears a colour of the list", CARS[c].model); }
+    { int p = 0; for (int k = 0; k < PAINT_SHOWN; k++) { CHECK(paint_step(paint_step(p, 1), -1) == p, "colours"); p = paint_step(p, 1); } CHECK(p == 0, "all of them, round and round"); }
+    game_init(&g, 3, 777);
 
     /* title screen: the chosen car on the bottom screen */
     remove("build/garage.txt"); remove("build/garage.new");
@@ -528,7 +580,7 @@ int main(int argc, char **argv) {
     garage.livery[CAR_R12] = LIVERY_COUNT - 1;
     CHECK(garage_act(&g, GA_PAINT_NEXT) == 0 && garage.paint[CAR_R12] == 6, "title: a team keeps its colours");
     garage.livery[CAR_R12] = 0;
-    CHECK(garage_touch_title(10, 90) == GA_LEFT && garage_touch_title(310, 90) == GA_RIGHT && garage_touch_title(GB_PAINT_X + 2 * GB_PAINT_STEP + 5, GB_HOME_PAINT_Y + 5) == GA_PAINT + 2 &&
+    CHECK(garage_touch_title(10, 90) == GA_LEFT && garage_touch_title(310, 90) == GA_RIGHT && garage_touch_title(GB_PAINT_X + 2 * GB_PAINT_STEP + 5, GB_HOME_PAINT_Y + 5) == GA_PAINT + PAINT_LIST[2] &&
           garage_touch_title(20, 220) == GA_LIVERY && garage_touch_title(120, 220) == GA_OPEN && garage_touch_title(200, 220) == GA_SWAP &&
           garage_touch_title(300, 220) == GA_DRIVE && garage_touch_title(160, 100) == GA_NONE, "title: touch");
     CHECK(garage_act(&g, GA_SWAP) == GR_SAVE && g.state == ST_GARAGE && garage.wardrobe && garage.shown == CAR_R12, "title: straight to the wardrobe");
@@ -581,7 +633,7 @@ int main(int argc, char **argv) {
     { Garage keep = garage; int paint;
       garage.owned = 1; garage.coins = 0; CHECK(garage_goal() == CAR_MINIMO, "next goal");
       garage.coins = 900; CHECK(garage_goal() == CAR_P520, "the first one out of reach"); garage.owned = ~0u; CHECK(garage_goal() == -1, "nothing left to buy");
-      garage.wardrobe = garage.tools = false; g.state = ST_GARAGE; garage.shown = 0;
+      garage.wardrobe = garage.tools = garage.tuning = false; g.state = ST_GARAGE; garage.shown = 0;
       for (int l = 0; l < LIVERY_COUNT; l++) { garage.livery[0] = (u8)l; paint = garage.paint[0]; garage_act(&g, GA_PAINT_NEXT); garage_act(&g, GA_PAINT + 7); CHECK((garage.paint[0] == paint) == livery_is_team(l), "colours locked under team livery %d", l); garage.paint[0] = 0; }
       garage = keep; }
     g.state = ST_DEAD; g.state_time = 0.5f; menu_act(&g, MA_BACK, &used);
