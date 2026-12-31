@@ -4,6 +4,7 @@
  * the wardrobe, CR_LOW=1 only the lower screen, large.
  * segment: how far into the leg of the road (0 to LEG_LEN) the car is put after the bot has driven `steps`. */
 #include "../src/core/view.h"
+#include "../src/core/stamps.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -176,6 +177,7 @@ int main(int argc, char **argv) {
     int steps = atoi(argv[2]);
     u32 seed = (u32)atoi(argv[3]);
     if (argc > 4) sscanf(argv[4], "%d %d", &route_place, &route_time);
+    if (getenv("CR_PASSAGE")) route_passage = atoi(getenv("CR_PASSAGE"));
     view_detail = 3;
     garage_load("build/none", 0);
     for (int i = 0; i < M_COUNT; i++) { mv[i] = malloc(sizeof(Vtx) * (size_t)view_mesh(i)->nv); view_mesh_vertices(i, mv[i]); }
@@ -228,6 +230,12 @@ int main(int argc, char **argv) {
     garage.compare = getenv("CR_COMPARE") != NULL;
     if (getenv("CR_LIVERY")) garage.livery[garage.shown] = (u8)atoi(getenv("CR_LIVERY"));
     if (getenv("CR_PAGE")) { int p = atoi(getenv("CR_PAGE")); garage.wardrobe = p == 1; garage.tools = p == 2; menu.sure = p == 3; menu.row = p == 3 ? PR_QUIT : 0; g.hold = p == 4 ? 1 : 0; if (p == 5) { g.turbo = 4; g.life = 1; } if (p == 6) { g.stomp = 140; g.stomp_time = 0.7f; } }
+    if (getenv("CR_STAMPS")) { /* "count [page [place]]": so many stamps; page 1: the book, 2: one has just been given */
+        int n = 0, p = 0, at = 0; sscanf(getenv("CR_STAMPS"), "%d %d %d", &n, &p, &at);
+        for (int i = 0; i < n; i++) stamps_give(i * 7 % PL_COUNT);
+        if (p == 1) { menu.page = MP_STAMPS; menu.row = at; }
+        if (p == 2) { stamps_give(at); g.travel.stamp = at; g.travel.stamp_at = g.time - 1; }
+    }
     if (getenv("CR_DAILY")) { /* "day done [page]": the challenge of that day, how far it is; page 1: its own page, 2: just reached */
         int day = 0, n = 0, p = 0; sscanf(getenv("CR_DAILY"), "%d %d %d", &day, &n, &p);
         daily_reset(); daily.day = day; daily.kept = n; menu.page = p == 1 ? MP_DAILY : MP_NONE;

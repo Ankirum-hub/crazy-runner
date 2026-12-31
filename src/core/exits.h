@@ -33,6 +33,8 @@ typedef struct {
     float edge;               /* where the car stops on the left, eased */
     float camera;             /* metres the camera still has to catch up after a change of road */
     int taken;
+    int to;                   /* the place it leads to, 0 = back to the same way: see travel.h */
+    int leg;                  /* the leg of the highway it leaves */
 } Exit;
 
 struct Game;

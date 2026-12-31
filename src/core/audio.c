@@ -484,6 +484,7 @@ void audio_step(const Game *g) {
     if (e & EV_CRASH) play(S_CRASH, 1, 0.80f);
     if (e & EV_BUSTED) play(S_BUSTED, 1, 0.55f);
     if (e & EV_POWER) play(S_POWER, 1, 0.45f);
+    if (e & EV_STAMP) { play(S_STOMP, 0.8f, 0.60f); play(S_POWER, 1.25f, 0.30f); } /* pressed on the paper */
     if (e & EV_SMASH) play(S_SMASH, 1.2f, 0.65f);
     if (e & EV_POWER_END) play(S_POWER_END, 1, 0.40f);
 

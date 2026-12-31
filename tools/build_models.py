@@ -17,7 +17,7 @@ GEN = os.path.join(ROOT, "src", "gen")
 PREVIEW = os.path.join(ROOT, "docs", "preview")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 sys.dont_write_bytecode = True
-import paint, paint_places, place_models, driver, livery_parts
+import paint, paint_places, place_models, passage_models, driver, livery_parts
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 
 PAINT = "PAINT"  # recoloured at load time by the game
@@ -493,6 +493,7 @@ for k in range(9):
 # --- The other places ------------------------------------------------------------------------------
 place_models.shared(types.SimpleNamespace(**globals()), model)
 FIRST_SCENE = MODELS[-2].name
+passage_models.build(types.SimpleNamespace(**globals()), model)
 for PAGE in place_models.PLACE:
     place_models.build(types.SimpleNamespace(**globals()), PAGE, model)
 LAST_SCENE = MODELS[-1].name

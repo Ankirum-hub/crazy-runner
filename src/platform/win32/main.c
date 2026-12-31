@@ -17,6 +17,7 @@
 #include <string.h>
 #include <mmsystem.h>
 #include "../../core/view.h"
+#include "../../core/stamps.h"
 #include "pad.h"
 #include "keys.h"
 #include "sound.h"
@@ -81,7 +82,7 @@ static u32 pressed(float dt) { /* what was pressed since the last picture, for t
     if (keys_any(hit, PK_GARAGE)) b |= PB_X;
     if (keys_any(hit, PK_LIVERY) && (title || garage_page)) b |= PB_Y;
     if (keys_any(hit, PK_REPAIR) && game.state == ST_DEAD) b |= PB_Y;
-    if (keys_any(hit, PK_MORE) && (title || garage_page || menu_page(&game) == MP_DAILY)) b |= PB_MORE;
+    if (keys_any(hit, PK_MORE) && (title || garage_page || menu_page(&game) == MP_DAILY || menu_page(&game) == MP_STAMPS)) b |= PB_MORE;
     if (hit['D'] && garage_page) b |= PB_START;
     if (keys_any(hit, PK_RADIO_PREV)) b |= PB_L;
     if (keys_any(hit, PK_RADIO_NEXT)) b |= PB_R;
@@ -456,15 +457,8 @@ static bool graphics_init(void) {
     glGenTextures(TEX_COUNT + 1, tex);
 #define PIC(n, name, rep, levels) { .id = n, .data = png_##name, .end = png_##name##_end, .repeat = rep, .mips = levels }
     /* levels: a picture made smaller must not take colour from its neighbours */
-    enum { COUNTRY = 1, FUJI, TOWN, HOKKAIDO, OSAKA, SEA, ITO, KYOTO }; /* order of PlaceId */
-#define country_id COUNTRY
-#define fuji_id FUJI
-#define town_id TOWN
-#define hokkaido_id HOKKAIDO
-#define osaka_id OSAKA
-#define sea_id SEA
-#define ito_id ITO
-#define kyoto_id KYOTO
+#define ID(n) n##_id,
+    enum { tokyo_id, PLACE_PNG(ID) }; /* order of PlaceId */
 #define E(n) PIC(TEX_PLACE + n##_id, place_##n, false, 4), PIC(TEX_SKY + n##_id, sky_##n, true, 1),
     static Picture all[] = { PLACE_PNG(E) PIC(TEX_ATLAS, atlas, false, 4), PIC(TEX_SKY, sky_tokyo, true, 1), PIC(TEX_ROAD, road, true, 10), PIC(TEX_MATCAP, matcap, false, 0),
         PIC(TEX_CARS, cars, false, 4), PIC(TEX_CARS2, cars2, false, 4), PIC(TEX_UI, ui, false, 2), PIC(TEX_LOGO, logo, false, 3) };
@@ -799,6 +793,12 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
             daily_reset(); daily.day = day; daily.kept = n;
             if (p == 1) menu.page = MP_DAILY;
             daily.given = n >= daily_challenge(day).goal && p != 2; daily.reached = p == 2; daily.reached_at = game.time;
+        }
+        if (getenv("CR_STAMPS")) { /* tests: "count [shown]", so many stamps; shown: this one has just been given */
+            int n = 0, at = -1;
+            sscanf(getenv("CR_STAMPS"), "%d %d", &n, &at);
+            for (int i = 0; i < n; i++) stamps_give(i * 7 % PL_COUNT);
+            if (at >= 0 && at < PL_COUNT) { stamps_give(at); game.travel.stamp = at; game.travel.stamp_at = fmaxf(game.time - 1, 0); }
         }
         load_livery();
         view_build(&game, &rl, getenv("CR_LABEL") ? getenv("CR_LABEL") : "ENTER"); /* tests: START shows the texts of the console */

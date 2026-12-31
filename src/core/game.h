@@ -11,6 +11,7 @@
 #include "road.h"
 #include "cars.h"
 #include "exits.h"
+#include "travel.h"
 
 #define STEP (1.0f / 60.0f)
 #define LANE_W 3.6f
@@ -74,7 +75,7 @@ typedef enum { ST_TITLE, ST_PLAY, ST_PAUSE, ST_DEAD, ST_GARAGE } State;
 typedef enum { END_NONE, END_CRASH, END_BUSTED } EndReason;
 enum { EV_JUMP = 1, EV_COIN = 2, EV_SCRAPE = 4, EV_CRASH = 8, EV_BUSTED = 16, EV_LAND = 32,
        EV_LAUNCH = 64, EV_STOMP = 128, EV_FLAT = 256,
-       EV_POWER = 512 /* bonus picked up */, EV_SMASH = 1024 /* vehicle knocked away */, EV_POWER_END = 2048 }; /* hooks for sound */
+       EV_POWER = 512 /* bonus picked up */, EV_SMASH = 1024 /* vehicle knocked away */, EV_POWER_END = 2048, EV_STAMP = 4096 /* a new place in the stamp book */ }; /* hooks for sound */
 
 #define MAX_OB 96
 #define MAX_COIN 256
@@ -120,6 +121,7 @@ typedef struct Game {
     int bought;               /* wrenches bought after a crash in this run: each one is dearer, see garage_crash_price */
     bool buy_sure;            /* no wrench: asked once whether to pay for one */
     Exit exit;                /* the way out of the highway, ahead or taken: see exits.h */
+    Travel travel;            /* the places to come, and the last stamp: see travel.h */
     u8 hit_type, hit_kind;    /* the obstacle that ended the run: see game_tip */
     float hold;               /* seconds until the road moves again after a pause */
     float top_speed;          /* m/s, for the end of the run */
