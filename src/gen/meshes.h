@@ -248,6 +248,37 @@ typedef enum {
     SRC_HK_MARKET,
     SRC_HK_LAMP,
     SRC_HK_SIGN,
+    SRC_AO_HERO,
+    SRC_AO_DEMON,
+    SRC_AO_DANCERS,
+    SRC_AO_GOLDFISH,
+    SRC_AO_LAMPS,
+    SRC_AO_SHOP,
+    SRC_AO_SHOP2,
+    SRC_AO_DELTA,
+    SRC_AO_FERRY,
+    SRC_AO_SIGN,
+    SRC_SG_HOUSE,
+    SRC_SG_HOUSE2,
+    SRC_SG_HOUSES,
+    SRC_SG_CEDARS,
+    SRC_SG_CEDAR,
+    SRC_SG_LAMPS,
+    SRC_SG_MILL,
+    SRC_SG_TEA,
+    SRC_SG_BRIDGE,
+    SRC_SG_SIGN,
+    SRC_HR_MAPLE,
+    SRC_HR_MAPLES,
+    SRC_HR_CEDARS,
+    SRC_HR_CHEVRON,
+    SRC_HR_HAIRPIN,
+    SRC_HR_FANS,
+    SRC_HR_TOFU,
+    SRC_HR_INN,
+    SRC_HR_STEPS,
+    SRC_HR_SWANS,
+    SRC_HR_SIGN,
     SRC_HORIZON_ART,
     SRC_CAR_H32_ART,
     SRC_CAR_MINIMO_ART,
@@ -275,7 +306,7 @@ typedef enum {
 
 /* the roadside of all places but Tokyo */
 #define SRC_SCENE_FIRST SRC_POLE
-#define SRC_SCENE_LAST SRC_HK_SIGN
+#define SRC_SCENE_LAST SRC_HR_SIGN
 
 extern const Mesh g_src_meshes[SRC_COUNT];
 #endif

@@ -179,7 +179,7 @@ static bool open_window(HINSTANCE inst, bool hidden) {
                                   #name "_end\n" #name "_end:\n.byte 0\n.text\n"); extern const u8 name[], name##_end[]
 EMBED(png_atlas, "atlas.png"); EMBED(png_road, "road.png"); EMBED(png_matcap, "matcap.png"); EMBED(png_cars, "cars.png"); EMBED(png_cars2, "cars2.png"); EMBED(png_ui, "ui.png");
 EMBED(png_kurumi, "livery_kurumi.png"); EMBED(png_koharu, "livery_koharu.png"); EMBED(png_shiori, "livery_shiori.png");
-#define PLACE_PNG(X) X(country) X(fuji) X(town) X(hokkaido) X(osaka) X(sea) X(ito) X(kyoto) X(himeji) X(nagoya) X(morioka) X(hakodate)
+#define PLACE_PNG(X) X(country) X(fuji) X(town) X(hokkaido) X(osaka) X(sea) X(ito) X(kyoto) X(himeji) X(nagoya) X(morioka) X(hakodate) X(aomori) X(shirakawa) X(haruna)
 #define E(n) EMBED(png_place_##n, "place_" #n ".png"); EMBED(png_sky_##n, "sky_" #n ".png");
 EMBED(png_sky_tokyo, "sky_tokyo.png"); PLACE_PNG(E)
 #undef E

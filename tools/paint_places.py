@@ -13,6 +13,7 @@ from paint import Cell, INK, mix, save
 
 PLACES = ["TOKYO", "COUNTRY", "FUJI", "TOWN", "HOKKAIDO", "OSAKA", "SEA", "ITO", "KYOTO"]  # same order as PlaceId in src/core/places.h
 import paint_places_north as north; PLACES += north.PLACES
+import paint_places_peaks as peaks; PLACES += peaks.PLACES
 TIMES = ["NIGHT", "DAWN", "DUSK", "STORM"]
 P = 512
 W = (255, 255, 255)
@@ -700,6 +701,7 @@ def kyoto():
 PAINT = dict(COUNTRY=country, FUJI=fuji, TOWN=town, HOKKAIDO=hokkaido, OSAKA=osaka, SEA=sea, ITO=ito, KYOTO=kyoto)
 
 north.setup(globals()); PAINT.update(north.PAINT)
+peaks.setup(globals()); PAINT.update(peaks.PAINT)
 
 # ---- skies ----------------------------------------------------------------------------------------------
 # from top to horizon; the last colour is also the fog of the place
@@ -719,7 +721,7 @@ HILLS = dict(NIGHT=((56, 66, 120), (38, 46, 94), (24, 30, 66)), DAWN=((150, 160,
 
 
 def stops_of(place, time):
-    cold = place == "HOKKAIDO" and time in SNOWY or time in north.SNOWY.get(place, ())
+    cold = place == "HOKKAIDO" and time in SNOWY or time in {**north.SNOWY, **peaks.SNOWY}.get(place, ())
     return (SNOWY if cold else GRAD)[time]
 
 
@@ -862,7 +864,7 @@ def sky(place, time):
     if place == "HOKKAIDO":
         snowy = dict(NIGHT=(150, 168, 214), DAWN=(226, 222, 234), DUSK=(240, 168, 150), STORM=(136, 148, 178))[time]
         far, mid = mix(far, snowy, .55), mix(mid, snowy, .4)
-    orb(c, time, dict(FUJI=690, SEA=300, ITO=250, OSAKA=560, **north.ORB).get(place, 640), 182 if time == "NIGHT" else 214)
+    orb(c, time, dict(FUJI=690, SEA=300, ITO=250, OSAKA=560, **north.ORB, **peaks.ORB).get(place, 640), 182 if time == "NIGHT" else 214)
     if time == "STORM":
         clouds(c, time, [(90, 60, 380, 70, 1), (420, 40, 420, 76, 2), (780, 70, 420, 72, 3), (250, 130, 400, 54, 4), (640, 124, 420, 56, 5), (960, 140, 360, 50, 6), (480, 178, 360, 34, 7), (60, 184, 300, 32, 8)])
     elif place == "FUJI":
@@ -934,7 +936,9 @@ def sky(place, time):
         sea_marks(c, time)
     elif place in north.PLACES:
         north.sky(c, place, time, R, (far, mid, near))
-    haze(c, place, time, 226 if place not in ("SEA", "ITO") else 238) if place not in north.HAZE else haze(c, place, time, north.HAZE[place])
+    elif place in peaks.PLACES:
+        peaks.sky(c, place, time, R, (far, mid, near))
+    haze(c, place, time, {**dict(SEA=238, ITO=238), **north.HAZE, **peaks.HAZE}.get(place, 226))
     return c.done()
 
 
@@ -1022,6 +1026,6 @@ def load_places(gen):
         paint.UVS[p] = {k: tuple(v) for k, v in json.load(open(os.path.join(os.path.dirname(os.path.dirname(gen)), "build", "uv_%s.json" % p.lower()))).items()}
 
 
-north.setup(globals())
+north.setup(globals()); peaks.setup(globals())
 if __name__ == "__main__":
     paint_one(*sys.argv[sys.argv.index("--") + 1:][:2])

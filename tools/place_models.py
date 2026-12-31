@@ -369,12 +369,13 @@ def kyoto(new):
 
 PLACE = dict(COUNTRY=country, FUJI=fuji, TOWN=town, HOKKAIDO=hokkaido, OSAKA=osaka, SEA=sea, ITO=ito, KYOTO=kyoto)
 import place_models_north as north; north.setup(globals()); PLACE.update(north.PLACE)
+import place_models_peaks as peaks; peaks.setup(globals()); PLACE.update(peaks.PLACE)
 
 
 def build(ns, page, new):
     global _n
     _n = ns
-    north.begin(ns)
+    north.begin(ns); peaks.begin(ns)
     PLACE[page](new)
 
 
