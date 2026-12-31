@@ -45,7 +45,6 @@ static float edge; /* where the ground starts on the side being built, always po
 static float hand; /* -1 left, 1 right */
 static void stand(int mesh, float s, float off, float y) { add(mesh, s, hand * (edge + off), y, PLAIN); }
 
-enum { SEA_BRIDGE_FROM = 96, SEA_BRIDGE_TO = 200, SEA_PYLON_1 = 112, SEA_PYLON_2 = 180 };
 #define PYLON_TOP 44.0f
 static bool on_bridge(int place, int k) { return place == PL_SEA && k >= SEA_BRIDGE_FROM && k < SEA_BRIDGE_TO; }
 static float cable_y(float k) { /* height of the main cables along the bridge, k in segments */

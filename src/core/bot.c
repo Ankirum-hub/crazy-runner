@@ -42,13 +42,18 @@ static float plan_cost(const Game *g, const Near *near, int n, float rel, float 
 
 void bot_drive(const Game *g, Input *in) {
     memset(in, 0, sizeof *in);
+    float side;
+    if (exit_bot(g, &side, &in->jump)) {
+        in->steer = fmaxf(-1, fminf(1, side - g->x));
+        return;
+    }
     float rel = fmaxf(game_velocity(g) - TRAFFIC_SPEED, 8);
     Near near[MAX_OB];
     int n = 0;
     for (int i = 0; i < MAX_OB; i++) {
         const Obstacle *o = &g->ob[i];
         float dz = o->s - g->t;
-        if (!o->type || o->fly > 0 || g->jet > 0.7f || dz < -12 || dz > rel * 2.6f + 12) continue;
+        if (!o->type || o->fly > 0 || dz < -12 || dz > rel * 2.6f + 12) continue;
         const Shape *k = obstacle_shape(o);
         near[n++] = (Near){ dz, o->x, k->hl, k->hw, k->top, o->type, o };
     }
@@ -60,7 +65,7 @@ void bot_drive(const Game *g, Input *in) {
             for (int i = 0; i < MAX_COIN; i++) {
                 const Coin *q = &g->coin[i];
                 float dz = q->s - g->t;
-                if (q->on && dz > 0 && dz < rel * 1.6f && fabsf(q->x - lx) < 1 && fabsf(q->y - g->y) < 2) c -= 0.25f;
+                if (q->on && !q->side && dz > 0 && dz < rel * 1.6f && fabsf(q->x - lx) < 1 && fabsf(q->y - g->y) < 2) c -= 0.25f;
             }
             for (int i = 0; i < MAX_POWER; i++) {
                 float dz = g->power[i].s - g->t;

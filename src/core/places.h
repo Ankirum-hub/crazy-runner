@@ -9,6 +9,7 @@ typedef enum { TM_NIGHT, TM_DAWN, TM_DUSK, TM_STORM /* rain at night, snow in th
 typedef struct { u8 place, time; } Stop;
 
 #define LEG_LEN 280      /* segments of road in a leg, tunnel included; even */
+enum { SEA_BRIDGE_FROM = 96, SEA_BRIDGE_TO = 200, SEA_PYLON_1 = 112, SEA_PYLON_2 = 180 }; /* the great bridge of PL_SEA, in segments of its leg */
 #define TUNNEL_LEN 40    /* the last ones; longer than the eye can see inside */
 
 /* The first leg is always Tokyo at night. Then the other places come in an order drawn for this run, Tokyo again, and so on. */

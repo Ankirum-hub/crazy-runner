@@ -40,9 +40,13 @@ static void add_ob(Game *g, int type, float s, int lane) {
 static void add_coin(Game *g, float s, float x, float y, int value) {
     for (int i = 0; i < MAX_COIN; i++)
         if (!g->coin[i].on) {
-            g->coin[i] = (Coin){ true, (u8)value, s, x, y };
+            g->coin[i] = (Coin){ true, (u8)value, s, x, y, false };
             return;
         }
+}
+float coin_x(const Game *g, const Coin *c) {
+    if (g->exit.state == EX_ON) return c->side ? c->x : 1e3f;
+    return !c->side ? c->x : g->exit.state == EX_AHEAD ? c->x - EXIT_GAP : 1e3f;
 }
 static void coin_line(Game *g, float s, int n, float step, int lane, float y, int value) {
     for (int k = 0; k < n; k++) add_coin(g, s + step * (float)k, lane_x(lane), y, value);
@@ -203,8 +207,10 @@ static void spawn_row(Game *g) {
     if (abs(open - from) > 2) open = from ? from - 2 : 2;
     float p = rng_float(&g->rng);
 
+    bool tight = exit_room(g, s) < rel * 5.5f; /* an exit comes: only what is soon behind */
     if (g->time < 4 && !g->demo) p = p * 0.24f; /* gentle first rows */
-    bool special = (g->time > 6 || g->demo) && chance(g, 0.24f);
+    if (tight) p = p < 0.4f ? p * 0.32f : 0.42f + (p - 0.4f) * 0.6f;
+    bool special = !tight && (g->time > 6 || g->demo) && chance(g, 0.24f);
     if (!special && p >= 0.79f) open = from < LANES / 2 ? 0 : LANES - 1; /* the convoy takes the other half of the road */
     other_lanes(g, open, o);
     spawn_between(g, s, rel, hard, from, open);
@@ -269,11 +275,11 @@ static void spawn_row(Game *g) {
     } else if (g->time >= g->next_power) { /* a bonus in the space before the next row */
         for (int i = 0; i < MAX_POWER; i++)
             if (!g->power[i].type) {
-                g->last_power = (g->last_power + rng_int(&g->rng, 2)) % 3 + 1; /* never the same twice in a row */
+                g->last_power = chance(g, 0.75f) ? PW_MAGNET + PW_TURBO - g->last_power : g->last_power; /* seldom the same twice in a row */
                 g->power[i] = (Power){ (u8)g->last_power, g->next_row - rel * 0.55f, lane_x(rng_int(&g->rng, LANES)), 1.1f };
                 break;
             }
-        g->next_power = g->time + 14 + 7 * rng_float(&g->rng);
+        g->next_power = g->time + 18 + 9 * rng_float(&g->rng);
     }
 }
 /* ---- life cycle ----------------------------------------------------------------- */
@@ -297,7 +303,8 @@ void game_start(Game *g, u32 seed, bool demo) {
     g->next_row = 70;
     g->last_open = 1;
     g->x = lane_x(1);
-    g->last_power = 1 + rng_int(&g->rng, 3);
+    g->last_power = PW_MAGNET + rng_int(&g->rng, 2);
+    exit_begin(g);
     road_init(&g->road, seed);
     road_ensure(&g->road, 60);
 }
@@ -324,7 +331,7 @@ static void finish(Game *g, EndReason why) {
     g->end = why;
     g->buy_sure = false;
     g->shake = 1;
-    g->jet = g->magnet = g->turbo = 0;
+    g->magnet = g->turbo = 0;
     g->events |= why == END_CRASH ? EV_CRASH : EV_BUSTED;
     if (why == END_CRASH) {
         g->vy = 8; g->grounded = false;
@@ -342,7 +349,7 @@ void game_repair(Game *g) {
     g->repairs++;
     g->y = g->vy = g->vx = g->support = g->spin = g->yaw = g->roll = g->pitch = g->flat = g->flat_v = g->slip = 0;
     g->grounded = true;
-    g->on_ramp = g->under = g->glide = false;
+    g->on_ramp = g->under = false;
     g->duck_time = g->jump_buffer = g->police = 0;
     g->speed_mul = 0.6f;                 /* picks up speed again */
     g->safe = g->invuln = 3.0f;          /* what stands in the way is knocked aside */
@@ -396,23 +403,13 @@ static void take_power(Game *g, int type) {
     sparks(g, g->x, g->y + 1, 1.5f, 14, (Rgb){ 255, 255, 255 });
     if (type == PW_MAGNET) g->magnet = MAGNET_TIME;
     if (type == PW_TURBO) { g->turbo = TURBO_TIME; g->life = 1; }
-    if (type == PW_JET) {
-        float rel = game_velocity(g) - TRAFFIC_SPEED, phase = rng_float(&g->rng) * 6.28f;
-        g->jet = JET_TIME;
-        g->glide = false;
-        g->safe = fmaxf(g->safe, 1.0f); /* nothing can stop the take-off */
-        for (int k = 0; k < 44; k++) { /* a winding trail of coins in the sky */
-            float t = 1.1f + 0.125f * (float)k;
-            add_coin(g, g->t + rel * t, sinf(phase + t * 1.9f) * LANE_W, JET_Y + 0.6f, 1);
-        }
-    }
 }
 
 /* ---- collisions ------------------------------------------------------------------ */
 static void collide(Game *g, float moved) {
     float support = 0, lip = RAMP_H, slip = 0;
     bool on_ramp = false, under = false;
-    for (int i = 0; i < MAX_OB && g->state != ST_DEAD; i++) {
+    for (int i = 0; i < MAX_OB && g->state != ST_DEAD && g->exit.state != EX_ON; i++) { /* the traffic stays on the highway */
         Obstacle *o = &g->ob[i];
         if (!o->type || o->fly > 0) continue;
         const Shape *shape = obstacle_shape(o);
@@ -436,7 +433,7 @@ static void collide(Game *g, float moved) {
             if (g->y >= top - slack) {
                 if (o->type == OB_SEDAN) {
                     if (g->vy <= 0 && g->y <= top + 0.05f) { /* bounce off the roof */
-                        g->vy = 8.2f; g->y = top; g->grounded = g->glide = false;
+                        g->vy = 8.2f; g->y = top; g->grounded = false;
                         if (!o->bumped) { g->bonus += 50; o->bumped = 1; }
                         g->events |= EV_STOMP;
                     }
@@ -493,24 +490,27 @@ static void step_play(Game *g, const Input *in) {
     float base = g->speed * g->speed_mul, v = game_velocity(g), moved = (v - TRAFFIC_SPEED) * dt;
     g->dist += v * dt;
     g->t += moved;
-    road_ensure(&g->road, (int)(g->dist / SEG_LEN) + 60);
+    exit_step(g, dt);
+    road_ensure(&g->road, exit_reach(g));
 
     /* steering: free, with a push towards the outside of bends */
-    const Seg *sg = road_seg(&g->road, (int)(g->dist / SEG_LEN));
-    float grip = g->grounded ? (g->slip != 0 ? 0.5f : 1.0f) : g->jet > 0 ? 0.8f : 0.55f, turn = car_turn(g->car), target = in->steer * 10.5f * turn;
+    const Seg seg = path_seg(g, (int)(g->dist / SEG_LEN)), *sg = &seg;
+    float grip = g->grounded ? (g->slip != 0 ? 0.5f : 1.0f) : 0.55f, turn = car_turn(g->car), target = in->steer * 10.5f * turn;
     g->vx += (target - g->vx) * clampf(11.0f * turn * grip * dt, 0, 1);
     g->heading += sg->curve * v * dt;
     if (g->grounded && g->slip != 0) g->vx += g->slip * 16.0f * dt; /* round and slippery: it carries the car to the side */
     float push = g->grounded ? -sg->curve * base * base * 0.16f : 0; /* the turbo does not make bends harder */
     g->x += (g->vx + push) * dt;
-    if (fabsf(g->x) > ROAD_HALF) {
-        if (fabsf(g->vx) > 5 && g->grounded) sparks(g, g->x, g->y + 0.4f, 0, 2, (Rgb){ 255, 220, 120 });
-        g->x = clampf(g->x, -ROAD_HALF, ROAD_HALF);
+    float left, right;
+    exit_edges(g, &left, &right, dt);
+    if (g->x < left || g->x > right) {
+        if (fabsf(g->vx) > 5 && g->grounded && g->exit.state != EX_ON) sparks(g, g->x, g->y + 0.4f, 0, 2, (Rgb){ 255, 220, 120 });
+        g->x = clampf(g->x, left, right);
         g->vx = 0;
     }
 
     /* flatten: spring, so it squashes and wobbles back */
-    bool duck = in->duck && g->jet <= 0;
+    bool duck = in->duck;
     if (duck) g->duck_time = fmaxf(g->duck_time, 0.30f);
     else g->duck_time -= dt;
     bool want_flat = duck || g->duck_time > 0 || g->under;
@@ -525,19 +525,12 @@ static void step_play(Game *g, const Input *in) {
         g->vy = JUMP_V * car_jump(g->car); g->grounded = g->on_ramp = false; g->jump_buffer = 0; g->duck_time = 0;
         g->events |= EV_JUMP;
     }
-    if (g->jet > 0) {
-        g->grounded = g->on_ramp = false;
-        g->vy += (clampf((JET_Y - g->y) * 3, -6, 11) - g->vy) * 0.2f;
-        g->y += g->vy * dt;
-        g->jet -= dt;
-        if (g->jet <= 0) { g->jet = 0; g->glide = true; g->events |= EV_POWER_END; }
-    } else if (!g->grounded) {
-        g->vy -= (duck ? GRAVITY * 2.6f : g->glide ? GRAVITY * 0.4f : GRAVITY) * dt;
+    if (!g->grounded) {
+        g->vy -= (duck ? GRAVITY * 2.6f : GRAVITY) * dt;
         g->y += g->vy * dt;
     }
     if (g->invuln > 0) g->invuln -= dt;
     if (g->safe > 0) g->safe -= dt;
-    if (g->glide) g->safe = fmaxf(g->safe, 0.1f); /* the landing spot cannot be chosen, so it is forgiven */
     collide(g, moved);
     if (g->state == ST_DEAD) return;
     if (g->grounded) {
@@ -546,7 +539,6 @@ static void step_play(Game *g, const Input *in) {
     } else if (g->vy <= 0 && g->y <= g->support) {
         if (g->vy < -7) { g->flat_v += 7; g->events |= EV_LAND; }
         g->y = g->support; g->vy = 0; g->grounded = true;
-        if (g->glide) { g->glide = false; g->safe = 1.0f; }
     }
     if (g->magnet > 0 && (g->magnet -= dt) <= 0) { g->magnet = 0; g->events |= EV_POWER_END; }
     if (g->turbo > 0 && (g->turbo -= dt) <= 0) { g->turbo = 0; g->life = 0; g->events |= EV_POWER_END; }
@@ -558,12 +550,13 @@ static void step_play(Game *g, const Input *in) {
         Coin *c = &g->coin[i];
         if (!c->on) continue;
         float dz = c->s - g->t;
-        if (g->magnet > 0 && dz > -4 && dz < 26 * g->boost) {
+        float cx = coin_x(g, c);
+        if (g->magnet > 0 && dz > -4 && dz < 26 * g->boost && fabsf(cx) < 100) {
             float k = clampf((dz < 14 * g->boost ? 12.0f : 5.0f) * g->boost * dt, 0, 1);
-            c->x += (g->x - c->x) * k; c->y += (mid - c->y) * k;
+            c->x += (g->x - cx) * k; cx += (g->x - cx) * k; c->y += (mid - c->y) * k;
         }
         if (dz < -12) c->on = false;
-        else if (fabsf(dz) < 2.3f && fabsf(c->x - g->x) < 1.35f && fabsf(c->y - mid) < 1.15f) {
+        else if (fabsf(dz) < 2.3f && fabsf(cx - g->x) < 1.35f && fabsf(c->y - mid) < 1.15f) {
             c->on = false;
             g->picked += c->value;
             g->coin_part += (float)c->value * car_coins(g->car) + 0.0001f;
@@ -571,13 +564,13 @@ static void step_play(Game *g, const Input *in) {
             g->coin_part -= (float)(int)g->coin_part;
             if (g->turbo > 0) g->bonus += 20.0f * c->value;
             g->events |= EV_COIN;
-            sparks(g, c->x, c->y, 1.5f, 2, (Rgb){ 255, 230, 90 });
+            sparks(g, cx, c->y, 1.5f, 2, (Rgb){ 255, 230, 90 });
         }
     }
     for (int i = 0; i < MAX_POWER; i++) {
         Power *p = &g->power[i];
         float dz = p->s - g->t;
-        if (!p->type) continue;
+        if (!p->type || g->exit.state == EX_ON) continue;
         if (dz < -12) p->type = PW_NONE;
         else if (fabsf(dz) < 2.6f && fabsf(p->x - g->x) < 1.7f && fabsf(p->y - mid) < 1.9f) {
             int type = p->type;
@@ -591,7 +584,7 @@ static void step_play(Game *g, const Input *in) {
         if (o->fly > 0) { o->fly += dt; o->s += moved * 0.8f + 12 * dt; } /* thrown ahead */
         if (o->type && (o->s - g->t < -22 || o->fly > 1.4f)) o->type = OB_NONE;
     }
-    while (g->next_row - g->t < SPAWN_AHEAD) spawn_row(g);
+    while (!exit_row(g) && g->next_row - g->t < SPAWN_AHEAD) spawn_row(g);
 
     if (g->police > 0) g->police -= dt;
     if (g->turbo > 0) g->bonus += 2 * v * dt; /* score x3 */
@@ -627,7 +620,8 @@ void game_step(Game *g, const Input *in) {
         g->boost = approach(g->boost, 1, STEP * 2);
         g->dist += game_velocity(g) * STEP;
         g->t += (game_velocity(g) - TRAFFIC_SPEED) * STEP;
-        road_ensure(&g->road, (int)(g->dist / SEG_LEN) + 60);
+        exit_step(g, STEP);
+        road_ensure(&g->road, exit_reach(g));
         if (g->end == END_CRASH && !g->grounded) {
             g->vy -= GRAVITY * 0.7f * STEP;
             g->y += g->vy * STEP;
