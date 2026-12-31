@@ -10,5 +10,6 @@ const Outfit OUTFITS[OUTFIT_COUNT] = {
     [OUT_DESIGNER] = { "designer", "DESIGNER",       10000 },
     [OUT_PRINCESS] = { "princess", "PRINCESS",       20000 },
     [OUT_KIMONO]   = { "kimono",   "KIMONO",         15000 },
+    [OUT_RABBIT]   = { "rabbit",   "BUNNY GIRL",     25000 },
 };
 _Static_assert(OUTFIT_COUNT <= OUTFIT_MAX, "Garage.clothes is too small");

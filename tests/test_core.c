@@ -312,12 +312,12 @@ int main(void) {
     CHECK(g.state == ST_PLAY && g.car == CAR_BITE && garage_outfit() == OUT_UNIFORM, "drives off in the owned outfit and car");
     garage.outfit = OUT_MAID; garage_save("build"); memset(&garage, 0, sizeof garage); garage_load("build", 0);
     CHECK(garage.coins == 600 && garage.clothes == (1u << OUT_UNIFORM | 1u << OUT_MAID) && garage.outfit == OUT_MAID && garage_owns(CAR_BITE) && garage.livery[CAR_BITE] == 3, "clothes are saved with the cars");
-    garage.clothes |= 1u << OUT_KIMONO; garage.outfit = OUT_KIMONO; garage_save("build"); memset(&garage, 0, sizeof garage); garage_load("build", 0);
-    CHECK(garage.clothes == (1u << OUT_UNIFORM | 1u << OUT_MAID | 1u << OUT_KIMONO) && garage.outfit == OUT_KIMONO, "the kimono is saved");
-    garage.clothes &= ~(1u << OUT_KIMONO); garage.outfit = OUT_MAID;
+    garage.clothes |= 1u << OUT_KIMONO | 1u << OUT_RABBIT; garage.outfit = OUT_RABBIT; garage_save("build"); memset(&garage, 0, sizeof garage); garage_load("build", 0);
+    CHECK(garage.clothes == (1u << OUT_UNIFORM | 1u << OUT_MAID | 1u << OUT_KIMONO | 1u << OUT_RABBIT) && garage.outfit == OUT_RABBIT, "kimono and bunny girl are saved");
+    garage.clothes &= ~(1u << OUT_KIMONO | 1u << OUT_RABBIT); garage.outfit = OUT_MAID;
     CHECK(garage_touch(GB_SWAP_X + 5, 10) == GA_SWAP && garage_touch(160, GB_LIVERY_Y + 5) == GA_LIVERY, "touch, cars");
     garage.wardrobe = true;
-    CHECK(garage_touch(20, 45) == GA_OUTFIT && garage_touch(300, 150) == GA_OUTFIT + OUT_PRINCESS && garage_touch(20, 180) == GA_OUTFIT + OUT_KIMONO && garage_touch(200, 215) == GA_OK, "touch, clothes");
+    CHECK(garage_touch(20, 45) == GA_OUTFIT && garage_touch(300, 150) == GA_OUTFIT + OUT_PRINCESS && garage_touch(20, 180) == GA_OUTFIT + OUT_KIMONO && garage_touch(300, 180) == GA_OUTFIT + OUT_RABBIT && garage_touch(200, 215) == GA_OK, "touch, clothes");
     garage.wardrobe = false;
 
     /* wrenches for sale: the third page */
