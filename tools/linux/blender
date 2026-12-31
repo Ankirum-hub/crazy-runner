@@ -1,0 +1,6 @@
+#!/bin/bash
+# Stands in for the Blender program on a Linux machine without one: `pip install bpy pillow` in a venv, then
+#   PYTHON=/path/to/venv/bin/python tools/linux/blender --python tools/build_models.py -- [notex] [places=NAME,NAME]
+self="$(readlink -f "$0")"; s=""
+while [ $# -gt 0 ]; do case "$1" in --python) s="$2"; shift 2;; --) shift; break;; --python-exit-code) shift 2;; *) shift;; esac; done
+BLENDER_SELF="$self" exec "${PYTHON:-python3}" -B -c 'import os,sys,runpy,bpy; bpy.app.binary_path=os.environ["BLENDER_SELF"]; f=sys.argv[1]; sys.argv=[f,"--"]+sys.argv[2:]; runpy.run_path(f, run_name="__main__")' "$s" "$@"
