@@ -48,7 +48,7 @@ gardées dans `controls.txt`, testées par `tests/test_keys.c`.
   saute les trous ; les deux autres voies restent ouvertes au sol.
 - **Radio** : six stations (city pop, eurobeat, jungle, jazz, classique, J-pop) et leurs animateurs japonais, une station « MY MUSIC » pour tes propres morceaux, et la position « off ». La station choisie est gardée.
 - **Bonus** : le jet fait voler la voiture 7 s, l'aimant au bout d'un bras articulé sur le toit attire les
-  pièces 10 s, le turbo va 1,4 fois plus vite et double les pièces 6 s, avec une vie supplémentaire tant qu'il dure.
+  pièces 10 s, le turbo va 1,4 fois plus vite, triple le score et double les pièces 6 s, avec une vie supplémentaire tant qu'il dure.
 - **Clé à molette** : après un accident, elle répare la voiture et la course continue (Y ou l'écran tactile, R sous Windows). Les clés s'accumulent.
   On en gagne une avec les six lettres R E P A I R trouvées sur la route (une fois par jour, à la date de la console ; les lettres restent d'une course à l'autre),
   et une tous les 300 000 points cumulés. Au garage : 3 000 pièces. Juste après un accident : 3 000, puis 6 000, 12 000… dans la même course (`garage_crash_price`).
@@ -88,18 +88,18 @@ Haut et Bas sa couleur, A achète (avec confirmation) ou choisit, START démarre
 | NATSUMI Dorito | 4 | 4 | 2 | 4 000 |
 | ANKI Prettylady 30 | 3 | 3 | 4 | 5 000 |
 | BORSCHT 119 | 5 | 2 | 4 | 6 000 |
-| NATSUMI Space | 3 | 4 | 3 | 8 000 |
-| ANKI Horizon 34 | 4 | 4 | 3 | 10 000 |
-| TANAKA XNS | 5 | 3 | 3 | 12 000 |
-| TOTOCAT 1000 GTO | 3 | 3 | 5 | 15 000 |
-| BORSCHT Dark Raven | 5 | 4 | 2 | 18 000 |
-| ROLI-POLI Gold Soul | 2 | 4 | 5 | 20 000 |
-| FIORINNA Pestorosso | 4 | 4 | 4 | 25 000 |
-| TORINO Coach | 3 | 5 | 4 | 30 000 |
-| BURITTO 112 | 5 | 4 | 3 | 40 000 |
-| FIORINNA GT45 | 5 | 5 | 2 | 50 000 |
-| BURITTO 53 | 2 | 5 | 5 | 75 000 |
-| ANKI Horizon 33 500L | 5 | 5 | 5 | 100 000 |
+| NATSUMI Space | 3 | 4 | 3 | 6 500 |
+| ANKI Horizon 34 | 4 | 4 | 3 | 8 000 |
+| TANAKA XNS | 5 | 3 | 3 | 9 500 |
+| TOTOCAT 1000 GTO | 3 | 3 | 5 | 12 000 |
+| BORSCHT Dark Raven | 5 | 4 | 2 | 14 500 |
+| ROLI-POLI Gold Soul | 2 | 4 | 5 | 16 000 |
+| FIORINNA Pestorosso | 4 | 4 | 4 | 20 000 |
+| TORINO Coach | 3 | 5 | 4 | 24 000 |
+| BURITTO 112 | 5 | 4 | 3 | 32 000 |
+| FIORINNA GT45 | 5 | 5 | 2 | 40 000 |
+| BURITTO 53 | 2 | 5 | 5 | 60 000 |
+| ANKI Horizon 33 500L | 5 | 5 | 5 | 80 000 |
 
 3 est la conduite de l'Horizon 31. Le robot gagne environ 200 pièces en 1 minute et 520 en 2 minutes (`tests/earnings.c`).
 « Score » multiplie tous les points de la course et « Pièces » la valeur des pièces, avec la même échelle : x0,6, x0,8, x1, x1,25 et x1,5.

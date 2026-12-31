@@ -131,7 +131,7 @@ int main(int argc, char **argv) {
     float v0 = g.speed * g.speed_mul, d0 = g.dist; double s0 = g.points;
     CHECK((e & EV_POWER) && g.turbo > 0 && g.life == 1 && fabsf(game_velocity(&g) - TURBO_SPEED * v0) < 0.1f, "turbo speed");
     run(0, -1, false, 60);
-    CHECK(fabs((g.points - s0) / (g.dist - d0) / (v0 / SPEED_START) - 1) < 0.05, "the turbo leaves the score as it is, got x%.2f", (g.points - s0) / (g.dist - d0) / (v0 / SPEED_START));
+    CHECK(fabs((g.points - s0) / (g.dist - d0) / (v0 / SPEED_START) - 3) < 0.05, "turbo triples the score, got x%.2f", (g.points - s0) / (g.dist - d0) / (v0 / SPEED_START));
     g.ob[0] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 30, 0, 0, 0, 0, 0 }; g.ob[1] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 43, 0, 0, 0, 0, 0 };
     e = run(0, -1, false, 120);
     CHECK(g.state == ST_PLAY && (e & EV_SMASH) && !g.life && g.turbo <= 0, "extra life survives a crash");

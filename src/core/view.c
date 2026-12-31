@@ -1255,7 +1255,7 @@ CONSOLE static void build_top(const Game *g, const char *label) {
     text(s, 8, 8, 2, LEFT, true, WHITE);
     int rate = (int)(game_rate(g) * 10 + 0.5f); /* what a metre is worth: it climbs with the speed */
     snprintf(s, sizeof s, "X%d.%d", rate / 10, rate % 10);
-    text(s, 133, 12, 1, RIGHT, false, CYAN);
+    text(s, 133, 12, 1, RIGHT, false, g->turbo > 0 ? POWER_RGB[PW_TURBO] : CYAN);
     snprintf(s, sizeof s, "%d", g->coins);
     text(s, TOP_W - 10, 8, 2, RIGHT, true, YELLOW);
     int cx = TOP_W - 10 - text_w(s, 2) - 16;
