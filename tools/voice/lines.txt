@@ -92,3 +92,63 @@ crash_1|sad|いたたた…。|OW, OW, OW...
 crash_2|sad|ぶつかっちゃった…。|WE CRASHED...
 busted_1|sad|ごめんなさーい！|I'M SO SORRY, OFFICER!
 best_1|happy|新記録だよ！すごい！|A NEW RECORD! AMAZING!
+best_2|happy|やったね！自己ベスト、更新！|WE DID IT! A NEW RECORD!
+best_3|happy|すごいすごい！いちばんいい記録だよ！|WOW, WOW! OUR BEST RECORD EVER!
+best_big_1|happy|うそでしょ！？とんでもない新記録だよ！|NO WAY! AN INCREDIBLE NEW RECORD!
+best_big_2|happy|こんなに走れるなんて！もう、伝説だね！|TO DRIVE THAT FAR! YOU ARE A LEGEND!
+almost_1|sad|惜しい！あと少しで新記録だったのに。|SO CLOSE! ALMOST A NEW RECORD.
+almost_2|calm|もうちょっとだったね。次は、きっと超えられるよ！|NEARLY! NEXT TIME WE WILL BEAT IT!
+near_1|quick|もうすぐ、新記録だよ！|ALMOST A NEW RECORD!
+near_2|quick|記録まで、あとちょっと！|JUST A LITTLE MORE FOR THE RECORD!
+record_1|quick|新記録！このまま行こう！|NEW RECORD! KEEP GOING!
+record_2|quick|記録、超えたよ！どこまで行けるかな？|RECORD BEATEN! HOW FAR CAN WE GO?
+
+# out of the tunnel, in a new place: "place_<key in places.c>". True at any hour and in any weather.
+place_tokyo_1|happy|東京だ！ネオンが、きれい！|TOKYO! LOOK AT THE NEON!
+place_tokyo_2|calm|東京に、帰ってきたよ。|WE ARE BACK IN TOKYO.
+place_country_1|calm|田んぼだ。カエルの声が、聞こえそう。|RICE FIELDS. I CAN ALMOST HEAR THE FROGS.
+place_country_2|happy|空気がおいしい！窓、開けちゃおう！|SUCH FRESH AIR! LET'S OPEN THE WINDOWS!
+place_fuji_1|happy|富士山だ！おっきいねー！|MOUNT FUJI! IT'S SO BIG!
+place_fuji_2|calm|富士山を見ると、いいことありそう。|SEEING MOUNT FUJI BRINGS GOOD LUCK.
+place_town_1|calm|静かな町だね。|WHAT A QUIET TOWN.
+place_town_2|happy|こういう町、なんだか落ち着くなあ。|A TOWN LIKE THIS FEELS LIKE HOME.
+place_hokkaido_1|happy|北海道だよ！ひろーい！|HOKKAIDO! IT'S SO WIDE!
+place_hokkaido_2|calm|さむーい！ヒーター、つけるね。|BRR! I'LL TURN THE HEATER ON.
+place_osaka_1|happy|大阪だ！たこ焼き、食べたーい！|OSAKA! I WANT TAKOYAKI!
+place_osaka_2|happy|大阪、来たで！えへへ、似てる？|OSAKA, HERE WE ARE! HOW'S MY ACCENT?
+place_sea_1|calm|瀬戸内海だよ。しおの香りがするね。|THE INLAND SEA. I CAN SMELL THE SALT.
+place_sea_2|happy|海だー！|THE SEA!
+place_ito_1|calm|伊東だよ。温泉、入りたいなあ。|ITO. I WANT A HOT SPRING BATH.
+place_ito_2|happy|カピバラさんも、お風呂に入ってるかな？|ARE THE CAPYBARAS IN THE BATH TOO?
+place_kyoto_1|calm|京都だね。背筋が、伸びちゃう。|KYOTO. IT MAKES ME SIT UP STRAIGHT.
+place_kyoto_2|happy|京都だ！やつはし、買って帰ろう！|KYOTO! LET'S BRING YATSUHASHI HOME!
+place_himeji_1|happy|姫路城だ！まっしろで、きれい！|HIMEJI CASTLE! SO WHITE, SO LOVELY!
+place_himeji_2|calm|姫路だよ。お城が、しらさぎみたい。|HIMEJI. THE CASTLE LOOKS LIKE AN EGRET.
+place_nagoya_1|happy|名古屋だ！手羽先、食べよう！|NAGOYA! LET'S EAT CHICKEN WINGS!
+place_nagoya_2|happy|名古屋だよ！きんのしゃちほこ、見えるかな？|NAGOYA! CAN WE SEE THE GOLDEN FISH?
+place_morioka_1|happy|盛岡だ！わんこそば、何杯いける？|MORIOKA! HOW MANY BOWLS OF SOBA?
+place_morioka_2|calm|盛岡だよ。いわてさんが、かっこいいね。|MORIOKA. MOUNT IWATE LOOKS GREAT.
+place_hakodate_1|happy|函館だ！坂の向こうに、海が見えるよ！|HAKODATE! THE SEA, BEYOND THE SLOPE!
+place_hakodate_2|happy|函館といえば、イカだよね！|HAKODATE MEANS SQUID!
+place_shikoku_1|happy|四国だ！うどん、食べていこう！|SHIKOKU! LET'S STOP FOR UDON!
+place_shikoku_2|calm|四国だよ。お遍路さん、がんばってね。|SHIKOKU. GOOD LUCK, PILGRIMS.
+place_fukuoka_1|happy|福岡だ！屋台のラーメン、行こう！|FUKUOKA! RAMEN AT A STREET STALL!
+place_fukuoka_2|happy|福岡だよ！明太子、大好き！|FUKUOKA! I LOVE SPICY COD ROE!
+place_nagasaki_1|calm|長崎だね。坂道が、いっぱい。|NAGASAKI. SO MANY SLOPES.
+place_nagasaki_2|happy|長崎だ！おみやげは、カステラだね！|NAGASAKI! CASTELLA CAKE TO TAKE HOME!
+place_kagoshima_1|happy|さくらじまだ！もくもくしてる！|SAKURAJIMA! LOOK AT THE SMOKE!
+place_kagoshima_2|calm|鹿児島だよ。火山灰に、気をつけて。|KAGOSHIMA. MIND THE VOLCANIC ASH.
+place_okinawa_1|happy|沖縄だ！めんそーれ！|OKINAWA! MENSORE!
+place_okinawa_2|calm|沖縄だよ。風が、あったかいね。|OKINAWA. THE WIND IS SO WARM.
+place_aomori_1|happy|青森だ！りんご、買っていこう！|AOMORI! LET'S BUY APPLES!
+place_aomori_2|happy|青森だよ！ねぶた祭り、らっせーらー！|AOMORI! NEBUTA FESTIVAL! RASSERA!
+place_shirakawa_1|calm|白川郷だ。屋根が、三角だね。|SHIRAKAWA-GO. LOOK AT THE STEEP ROOFS.
+place_shirakawa_2|calm|昔話の村みたい。すてきだね。|LIKE A VILLAGE IN A FOLK TALE. LOVELY.
+place_haruna_1|quick|はるなさんだ！峠なら、負けないよ！|MOUNT HARUNA! NO ONE BEATS US HERE!
+place_haruna_2|calm|はるなの峠だね。なんだか、ドキドキする。|HARUNA PASS. MY HEART IS POUNDING.
+place_yokohama_1|happy|横浜だ！観覧車、乗りたいな！|YOKOHAMA! I WANT TO RIDE THE WHEEL!
+place_yokohama_2|happy|横浜だよ！中華街で、肉まん食べよう！|YOKOHAMA! PORK BUNS IN CHINATOWN!
+place_wangan_1|quick|湾岸線だ！アクセル、全開！|THE WANGAN! FULL THROTTLE!
+place_wangan_2|happy|だいこく、寄っていく？すごい車がいっぱいだよ！|SHALL WE STOP AT DAIKOKU? GREAT CARS!
+place_hamamatsu_1|happy|浜松だ！うなぎ、食べたーい！|HAMAMATSU! I WANT EEL!
+place_hamamatsu_2|happy|浜松だよ！ぎょうざも、有名なんだって！|HAMAMATSU! FAMOUS FOR GYOZA TOO!
