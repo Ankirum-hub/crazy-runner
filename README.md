@@ -73,8 +73,8 @@ Haut et Bas sa couleur, A achète (avec confirmation) ou choisit, START démarre
 | ANKI Horizon 32 | 4 | 3 | 3 | 3 000 |
 | NATSUMI Dorito | 4 | 4 | 2 | 4 000 |
 | ANKI Prettylady 30 | 3 | 3 | 4 | 5 000 |
-| BORSCHT 119 | 5 | 2 | 3 | 6 000 |
-| NATSUMI Space | 3 | 5 | 3 | 8 000 |
+| BORSCHT 119 | 5 | 2 | 4 | 6 000 |
+| NATSUMI Space | 3 | 4 | 3 | 8 000 |
 | ANKI Horizon 34 | 4 | 4 | 3 | 10 000 |
 | TANAKA XNS | 5 | 3 | 3 | 12 000 |
 | TOTOCAT 1000 GTO | 3 | 3 | 5 | 15 000 |
