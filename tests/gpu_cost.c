@@ -102,6 +102,7 @@ int main(int argc, char **argv) {
             Input in = { 0 }; if (!title) bot_drive(&g, &in);
             game_step(&g, &in);
             if (title == 2) view_build_low(&g, &rl);
+            if (getenv("CR_SHOW")) { g.show.force = (u8)atoi(getenv("CR_SHOW")); if (!g.show.kind) { g.show.next = 0; continue; } } /* only while that meeting of shows.h is on */
             if (t % 150) continue;
             if (title != 2) view_build(&g, &rl, "START");
             memset(zb, 0, sizeof zb);

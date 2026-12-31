@@ -20,6 +20,8 @@ typedef struct {
     int word_day;             /* day the word was last completed, 20251231 = 31 December 2025; 0 = never */
     int run_day;              /* day the current run started, not saved */
     int total;                /* points of all the runs together, for the milestones */
+    int rivals, bosses;       /* rivals beaten and dekotora climbed in all runs */
+    u32 rival_places;         /* one bit per PlaceId: where a rival was beaten. RIVAL_HOME gives the secret car */
     u8 volume[VOL_COUNT];     /* 0 = silent, VOL_MAX = as mixed */
     /* the garage screen */
     bool wardrobe;            /* her clothes instead of the cars */
@@ -108,6 +110,8 @@ GarageNote garage_note(const Game *g); /* what to tell the player now */
 #define GB_FIX_Y 54
 #define GB_FIX_W 220
 #define GB_FIX_H 40
+/* a rival was beaten at that place (PlaceId), in this run once banked or in any before; RIVAL_HOME: the secret car is won */
+static inline bool garage_beat_rival(int place) { return garage.rival_places >> place & 1; }
 int garage_touch(int x, int y);           /* an action */
 int garage_touch_title(int x, int y);     /* the same on the title screen */
 bool garage_touch_open(const Game *g, int x, int y);

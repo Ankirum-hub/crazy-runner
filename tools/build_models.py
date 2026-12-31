@@ -384,7 +384,7 @@ def roadside():
             k.panel([(x - r, y - r, z), (x + r, y - r, z), (x + r, y + r, z), (x - r, y + r, z)], T("LEAVES", "z", x - r, x + r, y - r, y + r, (236, 228, 240)), tw)
 
 
-import types, traffic_models, works_models
+import types, traffic_models, works_models, show_models
 for FAR in (False, True):
     coin()
     traffic_models.build(types.SimpleNamespace(**globals()), FAR)
@@ -397,6 +397,10 @@ for FAR in (False, True):
 for FAR in (False, True):
     PAGE = "cars"
     works_models.build(types.SimpleNamespace(**globals()), FAR)
+    first = len(MODELS)
+    show_models.build(types.SimpleNamespace(**globals()), FAR)
+    for m in MODELS[first:]:
+        m.art = None  # not cars of the player: no livery
 PAGE, FAR = "atlas", False
 
 # --- Scenery (Tokyo elevated expressway) -------------------------------------------------

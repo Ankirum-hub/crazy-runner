@@ -11,7 +11,7 @@ typedef struct { float s, x, hl, hw, top; int type; const Obstacle *o; float rel
 
 static float plan_cost(const Game *g, const Near *near, int n, float target, float delay) {
     float turn = car_turn(g->car), start = lane_x(lane_at(g->x)), x = g->x, vx = g->vx, cost = 0, air = 0;
-    bool roof = g->y > TRUCK_H - 0.6f;
+    bool roof = g->y > TRUCK_H - 0.6f, attic = g->y > BOSS_DECK_H - 0.6f;
     for (int k = 1; k <= PLAN_STEPS; k++) {
         float t = (float)k * PLAN_DT, d = (t <= delay ? start : target) - x;
         float steer = d > 1 ? 1 : d < -1 ? -1 : d;
@@ -22,6 +22,14 @@ static float plan_cost(const Game *g, const Near *near, int n, float target, flo
             const Near *o = &near[i];
             float dz = o->s - o->rel * t, dx = fabsf(obstacle_x(o->o, g->time + t) - x);
             if (dx > o->hw + PLAYER_HW + 0.12f || fabsf(dz) > o->hl + PLAYER_HL + 0.8f) continue;
+            const float base = obstacle_shape(o->o)->base;
+            if (base > 0) { /* on the roof of the boss: seen only from up there */
+                if (!roof || attic) carried |= attic && o->type == OB_TRUCK;
+                else if (o->type == OB_RAMP && dx < 1 && dz > o->hl - 2) cost -= 0.1f;
+                else if (o->type == OB_SEDAN) busy = true;
+                else solid = true;
+                continue;
+            }
             if (o->type == OB_TRUCK) { if (!roof) solid = true; else if (o->top > TRUCK_H - 0.1f) carried = true; }
             else if (o->type == OB_RAMP) {
                 if (!roof && dx < 0.9f && dz > o->hl - 2) return cost - 2; /* take off */
@@ -78,8 +86,12 @@ void bot_drive(const Game *g, Input *in) {
     float support_end = -1;
     for (int i = 0; i < n; i++) {
         const Near *o = &near[i];
-        if (fabsf(o->x - g->x) > 1.9f && o->o->kind != K_LOG) continue;
+        if (fabsf(o->x - g->x) > fmaxf(1.9f, o->hw + 0.7f) && o->o->kind != K_LOG) continue;
         float rear = o->s - o->hl - PLAYER_HL, front = o->s + o->hl;
+        if (obstacle_shape(o->o)->base > 0) {
+            if (o->type == OB_SEDAN && g->grounded && g->y > TRUCK_H - 0.2f && g->y < TRUCK_H + 0.3f && rear > -1 && rear < o->rel * 0.17f + 0.6f) in->jump = true;
+            continue;
+        }
         if (o->o->kind == K_LOG && o->o->color & 1) { /* one trunk in two from below */
             if (rear < o->rel * 0.30f && front > -3 && g->y < 1.5f) in->duck = true;
             continue;
@@ -91,7 +103,7 @@ void bot_drive(const Game *g, Input *in) {
     for (int k = 0; k < 3 && support_end > 0; k++) /* bumper to bumper trucks make one long roof */
         for (int i = 0; i < n; i++) {
             const Near *o = &near[i];
-            if (o->type == OB_TRUCK && fabsf(o->x - g->x) < 1.9f && o->s > support_end && o->s - o->hl < support_end + 2) support_end = o->s + o->hl;
+            if (o->type == OB_TRUCK && fabsf(o->x - g->x) < fmaxf(1.9f, o->hw + 0.7f) && o->s > support_end && o->s - o->hl < support_end + 2) support_end = o->s + o->hl;
         }
     if (g->grounded && support_end > 0 && support_end < rel * 0.06f + 1.0f) in->jump = true;
 }

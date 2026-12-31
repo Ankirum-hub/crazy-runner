@@ -665,6 +665,7 @@ static const Game *between(const Game *a, const Game *b, float k) {
     g = *b;
 #define MID(f) g.f = a->f + (b->f - a->f) * k
     MID(time); MID(state_time); MID(dist); MID(t); MID(heading); MID(x); MID(y); MID(slip); MID(flat); MID(yaw); MID(roll); MID(pitch); MID(high); MID(crowd);
+    if (a->show.kind == b->show.kind && fabsf(b->show.gap - a->show.gap) < 5) { MID(show.gap); MID(show.x); MID(show.y); }
     MID(boost); MID(police_near); MID(shake);
     if (fabsf(b->spin - a->spin) < 1) MID(spin);
     for (int i = 0; i < MAX_SPARK; i++) if (b->spark[i].life < a->spark[i].life) { MID(spark[i].x); MID(spark[i].y); MID(spark[i].z); }

@@ -28,6 +28,7 @@ static bool read_file(const char *path) {
     char line[96], key[32];
     bool complete = false;
     int a, b, c;
+    unsigned places;
     FILE *f = fopen(path, "r");
     if (!f) return false;
     reset();
@@ -50,6 +51,7 @@ static bool read_file(const char *path) {
             int v[VOL_COUNT] = { a, b, c };
             for (int i = 0; i < VOL_COUNT; i++) if (v[i] >= 0 && v[i] <= VOL_MAX) garage.volume[i] = (u8)v[i];
         }
+        else if (sscanf(line, "rivals %d %d %u", &a, &b, &places) == 3) { garage.rivals = a < 0 ? 0 : a; garage.bosses = b < 0 ? 0 : b; garage.rival_places = places; }
         else if (daily_read(line)) continue;
         else if (!strncmp(line, "end", 3)) complete = true;
     }
@@ -81,6 +83,7 @@ bool garage_save(const char *dir) {
     for (int i = 0; i < OUTFIT_COUNT; i++) if (garage_has_outfit(i)) fprintf(f, "outfit %s\n", OUTFITS[i].key);
     fprintf(f, "wrenches %d\nletters %d\nword %d\ntotal %d\n", garage.wrenches, garage.letters, garage.word_day, garage.total);
     fprintf(f, "volume %d %d %d\n", garage.volume[VOL_RADIO], garage.volume[VOL_FX], garage.volume[VOL_VOICE]);
+    fprintf(f, "rivals %d %d %u\n", garage.rivals, garage.bosses, (unsigned)garage.rival_places); /* PlaceId: new places go at the end */
     daily_write(f);
     fprintf(f, "end\n");
     bool ok = !ferror(f);
@@ -118,9 +121,12 @@ void garage_daily(Game *g) {
 bool garage_bank(Game *g) {
     if (g->demo) return false;
     int coins = g->coins - g->banked, points = g->score - g->banked_score, won = g->won - g->banked_won;
-    bool more = coins > 0 || points > 0 || won > 0 || garage.letters != g->letters;
+    int rivals = g->rivals - g->banked_rivals, bosses = g->bosses - g->banked_bosses;
+    bool more = coins > 0 || points > 0 || won > 0 || rivals > 0 || bosses > 0 || garage.letters != g->letters;
     if (more) {
         g->banked = g->coins; g->banked_score = g->score; g->banked_won = g->won;
+        g->banked_rivals = g->rivals; g->banked_bosses = g->bosses;
+        garage.rivals += rivals; garage.bosses += bosses; garage.rival_places |= g->rival_places;
         garage.coins += coins;
         if (garage.coins > COINS_MAX) garage.coins = COINS_MAX;
         garage.letters = g->letters;

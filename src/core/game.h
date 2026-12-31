@@ -11,6 +11,7 @@
 #include "road.h"
 #include "cars.h"
 #include "exits.h"
+#include "places.h"
 
 #define STEP (1.0f / 60.0f)
 #define LANE_W 3.6f
@@ -42,6 +43,11 @@
 #define LOG_R 0.32f
 #define TAXI_TURN 0.6f        /* seconds a taxi takes to change lane */
 #define STOMP_TIME 0.8f
+#define BOSS_DECK_H 5.4f      /* roof of its second floor */
+#define RIVAL_TIME 60.0f      /* seconds of a duel */
+#define RIVAL_PAY 150         /* coins; the quality of the car does not count */
+#define BOSS_PAY 100
+#define GANG_PAY 40
 #define LETTERS "REPAIR"         /* letters found on the road, in this order; the whole word gives a wrench */
 #define LETTERS_LEN 6
 
@@ -53,13 +59,14 @@ typedef enum { K_PLAIN, K_POUET, K_ESTATE, K_BOSO /* weaves */, K_CRATE /* falle
                K_TAXI /* OB_SEDAN, changes lane without warning */, K_FARM /* OB_PICKUP, crop sprayer on tall wheels */,
                K_LOGS /* OB_TRUCK, loses its load: */, K_LOG /* OB_SEDAN, a trunk across the whole road: jump, or flatten under it */,
                K_WORKS /* closed lane, OB_TRUCK */, K_TRENCH /* jump, OB_SEDAN */, K_PIPE /* pass under, OB_PICKUP */, /* road works: they stand still */
-               K_COUNT } Kind;
-typedef struct { float hl, hw, top; } Shape; /* half length, half width, height of the roof */
+               K_BIKE /* OB_SEDAN of the gang, winds */, K_LANTERN /* OB_SEDAN on the roof of the boss */,
+               K_BOSS_BOX, K_BOSS_CAB, K_BOSS_DECK /* second floor */, /* OB_TRUCK */ K_BOSS_RAMP, K_BOSS_STEP /* from the first roof to the second */, /* OB_RAMP */ K_COUNT } Kind;
+typedef struct { float hl, hw, top, base; } Shape; /* half length, half width, height of the roof; base: what it stands on, 0 = the road */
 typedef struct {
     u8 type, color, bumped;
     float s, x, fly;          /* fly: seconds since it was knocked away, 0 = driving */
     u8 kind;
-    float from_s, from_x;     /* K_CRATE, K_LOG: where it falls from; K_BOSO: from_x = middle of its path; K_TAXI: from_x = lane it leaves; K_WORKS: where its arrow points, -1 left, 1 right, 0 both */
+    float from_s, from_x;     /* K_CRATE, K_LOG: where it falls from; K_BOSO, K_BIKE: from_x = middle of its path, from_s = place in the wave; K_TAXI: from_x = lane it leaves; K_WORKS: where its arrow points, -1 left, 1 right, 0 both */
     float to_x, turn_at;      /* K_TAXI: the lane it takes, and Game.time when it starts; 0 = not decided yet, -1 = stays */
 } Obstacle;
 typedef enum { PW_NONE, PW_MAGNET, PW_TURBO, PW_SAVED /* only a message: the extra life was used */,
@@ -75,6 +82,26 @@ typedef enum { END_NONE, END_CRASH, END_BUSTED } EndReason;
 enum { EV_JUMP = 1, EV_COIN = 2, EV_SCRAPE = 4, EV_CRASH = 8, EV_BUSTED = 16, EV_LAND = 32,
        EV_LAUNCH = 64, EV_STOMP = 128, EV_FLAT = 256,
        EV_POWER = 512 /* bonus picked up */, EV_SMASH = 1024 /* vehicle knocked away */, EV_POWER_END = 2048 }; /* hooks for sound */
+
+/* The meetings of the road: see shows.h */
+typedef enum { SH_NONE, SH_RIVAL, SH_BOSS, SH_GANG } ShowKind;
+typedef enum { SAY_NONE, SAY_RIVAL, SAY_WON, SAY_LOST, SAY_BOSS, SAY_CLIMBED, SAY_GANG, SAY_PASSED, SAY_COUNT } ShowSay;
+typedef struct {
+    u8 kind, last;            /* ShowKind: the one going on, and the one before */
+    u8 force;                 /* ShowKind: only this one, for the tests and the pictures */
+    u8 say, place;            /* ShowSay: message on the screen; place: where the duel began */
+    bool told, clean, won;    /* gang: announced, passed without a scratch; rival: beaten */
+    int pay, taken;           /* coins of the message; coins picked up that already counted in the duel */
+    float next, say_time;     /* Game.time of the next one; seconds left of the message */
+    float from, to, ride;     /* boss, gang: where they are in the traffic frame; metres done on the roof */
+    /* the rival */
+    float left, gone;         /* seconds left of the duel; since it ended */
+    float gap, speed, kick;   /* metres ahead of the player (negative: beaten so far), how fast that changes */
+    float wake;               /* 0..1, the player drives in its wake */
+    float x, vx, y, vy, flat;
+    int lane;
+    u32 seen;                 /* the visit to its home where it already showed up */
+} Show;
 
 #define MAX_OB 96
 #define MAX_COIN 256
@@ -134,6 +161,9 @@ typedef struct Game {
     float next_row;
     int last_open;            /* the lane that leads out of the last row: the next one can be reached from it */
     int last_special;
+    Show show;
+    int rivals, bosses;       /* rivals beaten and bosses climbed in this run; garage_bank adds them up */
+    u32 rival_places;         /* one bit per PlaceId: where a rival was beaten in this run */
     double points;            /* the score before it is rounded: see game_earn */
     float first_high;         /* place (Obstacle.s) of the first vehicle of the run to pass under, 0 = none yet: view.c shows how */
     Site site[MAX_SITE];      /* road works: see works.h */
@@ -144,7 +174,7 @@ typedef struct Game {
     int car;                  /* CarId; stays from one run to the next */
     int coins, picked, score, best; /* coins: what the run earns; picked: before the car's coin quality, for the score */
     float coin_part;          /* fraction of a coin still owed */
-    int banked, banked_score, banked_won; /* what garage_bank has already counted: a repaired car goes on earning */
+    int banked, banked_score, banked_won, banked_rivals, banked_bosses; /* what garage_bank has already counted: a repaired car goes on earning */
     bool new_best;
     float shake;
     u32 events, ui_events;    /* ui_events: from the garage, heard at the next step */

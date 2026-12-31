@@ -392,6 +392,8 @@ static void pc_hud(const Game *g) {
     if (g->state != ST_DEAD) pc_dash(g);
     pc_radio(VIEW_H - (pc_help(g) ? 44 : 12), true);
     if (g->state == ST_PLAY) {
+        show_panel(g, W, 74);
+        show_message(g, W / 2, g->popup > 0 ? 74 : 44);
         if (g->popup > 0) {
             if (g->popup_type == PW_LETTER) word_tiles(W / 2 - 59, 44, 2, g->letters, g->popup > 1.4f && ((int)(g->popup * 5) & 1));
             else text(SAY[g->popup_type], W / 2, 44, 3, CENTER, true, POWER_RGB[g->popup_type]);

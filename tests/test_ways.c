@@ -44,6 +44,7 @@ static float search(u32 seed, float start, bool wall, float *lanes, float *kmh) 
     memset(&g, 0, sizeof g);
     game_start(&g, seed, false);
     g.time = start; g.next_letter = 1e9f; g.next_power = 1e9f;
+    g.show.next = start + 5; g.show.last = seed & 1 ? SH_RIVAL : SH_NONE; /* the boss or the gang early in the run: see shows.h */
     n_seen = n_works = 0;
     static Obstacle was[MAX_OB];
     static int at[MAX_OB];

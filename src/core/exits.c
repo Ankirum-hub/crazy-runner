@@ -71,6 +71,7 @@ static bool fits(int place, const Exit *e, int at, int back) {
     return at + e->seen <= SEA_BRIDGE_FROM && (back + e->merge + 2 <= SEA_BRIDGE_FROM || back >= SEA_BRIDGE_TO + 7);
 }
 static bool plan(Game *g) {
+    if (g->show.kind) return false; /* a meeting of shows.h stays on the highway */
     Exit e = g->exit;
     float v = game_velocity(g), base = g->speed * fmaxf(g->speed_mul, 1);
     e.lane = (int)ceilf(fmaxf(v * 1.9f, 96) / SEG_LEN);

@@ -14,16 +14,19 @@ const Shape *obstacle_shape(const Obstacle *o) {
         [K_DEKO] = { 6.0f, 1.2f, TRUCK_H }, [K_CARGO] = { 6.0f, 1.2f, TRUCK_H }, [K_COACH] = { 7.5f, 1.2f, TRUCK_H }, [K_TANKER] = { 6.0f, 1.2f, TRUCK_H },
         [K_SWEET] = { 1.8f, 0.78f, 2.0f }, [K_RESCUE] = { 3.2f, 1.0f, 1.60f }, [K_LAND] = { 2.35f, 1.2f, 2.75f },
         [K_TAXI] = { 2.0f, 0.80f, SEDAN_H }, [K_FARM] = { 2.1f, 1.2f, 2.9f }, [K_LOGS] = { 6.0f, 1.2f, TRUCK_H }, [K_LOG] = { LOG_R, 20.0f, LOG_CLEAR + 2 * LOG_R },
-        [K_WORKS] = { 2.95f, 1.2f, 3.0f }, [K_TRENCH] = { 2.3f, 1.2f, 0.80f }, [K_PIPE] = { 0.9f, 1.2f, 2.68f } };
+        [K_WORKS] = { 2.95f, 1.2f, 3.0f }, [K_TRENCH] = { 2.3f, 1.2f, 0.80f }, [K_PIPE] = { 0.9f, 1.2f, 2.68f },
+        [K_BIKE] = { 1.1f, 0.42f, 1.30f }, [K_LANTERN] = { 0.5f, 1.35f, TRUCK_H + 1.0f, TRUCK_H }, [K_BOSS_BOX] = { 8.0f, 2.9f, TRUCK_H }, [K_BOSS_CAB] = { 8.0f, 2.9f, TRUCK_H },
+        [K_BOSS_DECK] = { 8.0f, 1.3f, BOSS_DECK_H, TRUCK_H }, [K_BOSS_RAMP] = { 7.0f, 2.9f, RAMP_H }, [K_BOSS_STEP] = { 5.0f, 1.3f, BOSS_DECK_H - 0.2f, TRUCK_H } };
     return o->kind ? &KIND[o->kind] : &PLAIN[o->type];
 }
 /* the ramp reaches its full height one metre past the middle of the truck */
-float ramp_height(const Shape *k, float local) { return 0.14f + (k->top - 0.14f) * clampf((local + k->hl) / (k->hl + 1), 0, 1); }
+float ramp_height(const Shape *k, float local) { return k->base + 0.14f + (k->top - k->base - 0.14f) * clampf((local + k->hl) / (k->hl + 1), 0, 1); }
 float obstacle_x(const Obstacle *o, float time) {
     if (o->kind == K_TAXI && o->fly <= 0 && o->turn_at > 0) {
         float t = clampf((time - o->turn_at) / TAXI_TURN, 0, 1);
         return o->from_x + (o->to_x - o->from_x) * t * t * (3 - 2 * t);
     }
+    if (o->kind == K_BIKE && o->fly <= 0) return o->from_x + LANE_W * sinf(time * 1.9f - o->from_s);
     return o->kind == K_BOSO && o->fly <= 0 ? o->from_x + 0.5f * LANE_W * sinf(time * 1.9f + (float)o->color) : o->x;
 }
 
@@ -269,6 +272,7 @@ static float spawn_special(Game *g, float s, float rel, float hard, int open) {
 }
 
 #include "works.h"
+#include "shows.h"
 
 /* What happens in the free space before a row. The lanes between the way out of the last row and the way into this one
  * stay empty, so whoever comes from there can always reach it; the others may hold one or two more vehicles. */
@@ -301,6 +305,7 @@ static void spawn_row(Game *g) {
 
     if (g->time >= g->next_works && !works_blocked(g, s, rel)) { g->next_row = s + spawn_works(g, s, rel, hard); return; }
     bool tight = exit_room(g, s) < rel * 5.5f; /* an exit comes: only what is soon behind */
+    if ((len = spawn_show(g, s, rel, hard, from)) > 0) { g->next_row = s + len + rel * (1.42f - 0.42f * hard) * breath(rel); return; }
     if (g->time < 4 && !g->demo) p = p * 0.24f; /* gentle first rows */
     if (tight) p = p < 0.4f ? p * 0.32f : 0.42f + (p - 0.4f) * 0.6f;
     bool special = !tight && (g->time > 6 || g->demo) && chance(g, 0.34f);
@@ -394,6 +399,7 @@ void game_start(Game *g, u32 seed, bool demo) {
     g->next_power = 6;
     g->next_letter = 9;
     g->next_works = demo ? 7 : 12;
+    g->show.next = 34 + 12 * rng_float(&g->rng);
     g->grounded = true;
     g->next_row = 70;
     g->last_open = 1;
@@ -471,6 +477,9 @@ const char *game_tip(const Game *g) {
     case K_WORKS: return "ROAD WORKS: THE ARROWS SHOW THE WAY THROUGH";
     case K_TRENCH: return "ROAD WORKS: JUMP OVER THE TRENCH";
     case K_PIPE: return "ROAD WORKS: FLATTEN TO PASS UNDER THE PIPE";
+    case K_BIKE: return "THE GANG WINDS: KEEP TO THE FREE EDGE, OR JUMP";
+    case K_LANTERN: return "JUMP OVER THE LANTERNS ON THE ROOF";
+    case K_BOSS_BOX: case K_BOSS_CAB: case K_BOSS_DECK: case K_BOSS_RAMP: case K_BOSS_STEP: return "CLIMB THE DEKOTORA BY ITS RAMP, OR PASS BESIDE IT";
     default: break;
     }
     switch (g->hit_type) {
@@ -546,6 +555,7 @@ static void collide(Game *g, float moved, float dt) {
         bool entered = fabsf(dz + moved + (obstacle_still(o) ? TRAFFIC_SPEED * dt : 0)) >= reach; /* was still ahead one step ago */
         float height = g->flat > 0.6f ? PLAYER_FLAT_H : PLAYER_H;
 
+        if (g->y + height <= shape->base) continue; /* passes below */
         if (o->type == OB_PICKUP) {
             if (g->y + height <= PICKUP_CLEAR && fabsf(dx) < 1.45f) {
                 under = true;
@@ -729,6 +739,7 @@ static void step_play(Game *g, const Input *in, float dt) {
         if (o->fly > 0) { o->fly += dt; o->s += moved * 0.8f + 12 * dt; } /* thrown ahead */
         if (o->type && (o->s - g->t < -22 || o->fly > 1.4f)) o->type = OB_NONE;
     }
+    show_step(g, dt);
     while (!exit_row(g) && g->next_row - g->t < spawn_ahead(g)) spawn_row(g);
 
     if (g->police > 0) g->police -= dt;

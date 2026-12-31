@@ -184,6 +184,25 @@ int main(int argc, char **argv) {
     game_start(&g, seed, false);
     if (getenv("CR_TIME")) { g.time = (float)atof(getenv("CR_TIME")); g.speed = game_speed(g.time); g.next_row = 2 * g.speed; } /* as after so many seconds of driving */
     for (int i = 0; i < steps; i++) { Input in = { 0 }; bot_drive(&g, &in); game_step(&g, &in); }
+    if (getenv("CR_SHOW")) { /* "KIND SECONDS": a meeting of shows.h (1 rival, 2 boss, 3 gang), so long after it begins (the rival) or is met; below 0: metres before */
+        int k = 0; float t = 0, met = 0;
+        sscanf(getenv("CR_SHOW"), "%d %f", &k, &t);
+        g.exit.next = 1e9f; g.next_works = 1e9f; g.show.next = 1e9f;
+        for (int i = 0; i < 4000; i++) { Input in = { 0 }; bot_drive(&g, &in); g.invuln = 1; g.police = 0; game_step(&g, &in); if (!g.show.kind && g.exit.state == EX_NONE) { g.show.next = 0; g.show.force = (u8)k; } if (g.show.kind == k) break; }
+        for (int i = 0; i < 20000 && (t < 0 ? g.show.from - g.t > -t : met < t); i++) {
+            Input in = { 0 };
+            bot_drive(&g, &in); g.invuln = 1; g.police = 0;
+            if (k == 2 && getenv("CR_CLIMB") && g.show.from - g.t < 32) for (int j = 0; j < MAX_OB; j++) if (g.ob[j].type && g.ob[j].kind >= K_BOSS_BOX) { /* up the ramp, on lane -1 or 1 of the roof */
+                in.steer = fmaxf(-1, fminf(1, (lane_x(lane_at(g.ob[j].x + 1.7f * (float)atoi(getenv("CR_CLIMB")))) - g.x) * 0.6f)); if (g.ob[j].kind == K_BOSS_RAMP || g.ob[j].kind == K_BOSS_BOX) break;
+            }
+            game_step(&g, &in);
+            if (g.state != ST_PLAY) { fprintf(stderr, "crashed on the way\n"); for (int j = 0; j < MAX_OB; j++) if (g.ob[j].type && fabsf(g.ob[j].s - g.t) < 25) fprintf(stderr, "kind %d s %.1f x %.1f (car x %.1f y %.1f)\n", g.ob[j].kind, g.ob[j].s - g.t, g.ob[j].x, g.x, g.y); return 1; }
+            if (k == 1 || g.t > g.show.from) met += 1.0f / 60;
+        }
+        g.invuln = 0;
+        if (getenv("CR_GAP")) sscanf(getenv("CR_GAP"), "%f %f", &g.show.gap, &g.show.x); /* the rival, posed there */
+        fprintf(stderr, "show %d, gap %.1f, place %d, height %.1f\n", g.show.kind, g.show.gap, g.show.place, g.y);
+    }
     if (getenv("CR_OUTFIT")) garage.outfit = garage.tried = atoi(getenv("CR_OUTFIT")) % OUTFIT_COUNT;
     if (getenv("CR_CAR")) g.car = garage.car = atoi(getenv("CR_CAR")) % CAR_COUNT;
     if (argc > 5) { /* moves the car along its leg; the road itself has no memory of where it starts */

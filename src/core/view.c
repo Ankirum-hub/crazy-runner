@@ -27,6 +27,10 @@ static const struct { u16 src; Rgb paint; } INST[M_FAR] = {
     [M_SWEET] = { SRC_SWEET, { 0, 0, 0 } },          [M_CRATE] = { SRC_CRATE, { 0, 0, 0 } },
     [M_LAND0] = { SRC_LAND, { 206, 178, 126 } },     [M_LAND1] = { SRC_LAND, { 62, 104, 84 } },   [M_LAND2] = { SRC_LAND, { 176, 52, 46 } },
     [M_TAXI] = { SRC_TAXI, { 40, 150, 92 } },        [M_FARM0] = { SRC_FARM, { 214, 74, 40 } },    [M_FARM1] = { SRC_FARM, { 48, 104, 172 } },
+    [M_BIKE0] = { SRC_BIKE, { 122, 52, 168 } },      [M_BIKE1] = { SRC_BIKE, { 226, 60, 110 } },    [M_BIKE_CHIEF] = { SRC_BIKE_FLAG, { 246, 190, 52 } },
+    [M_BOSS_A] = { SRC_BOSS_A, { 0, 0, 0 } },        [M_BOSS_B] = { SRC_BOSS_B, { 0, 0, 0 } },      [M_BOSS_CAB] = { SRC_BOSS_CAB, { 0, 0, 0 } },
+    [M_BOSS_RAMP] = { SRC_BOSS_RAMP, { 0, 0, 0 } },  [M_BOSS_STEP] = { SRC_BOSS_STEP, { 0, 0, 0 } }, [M_BOSS_DECK] = { SRC_BOSS_DECK, { 0, 0, 0 } },
+    [M_LANTERN] = { SRC_LANTERN, { 0, 0, 0 } },
     [M_LOGS] = { SRC_LOGS, { 46, 112, 92 } },        [M_LOG] = { SRC_LOG, { 0, 0, 0 } },
     [M_WORKS0] = { SRC_WORKS_DIG, { 0, 0, 0 } },     [M_WORKS1] = { SRC_WORKS_LAMP, { 0, 0, 0 } }, [M_TRENCH] = { SRC_WORKS_DITCH, { 0, 0, 0 } },
     [M_PIPE] = { SRC_WORKS_PIPE, { 0, 0, 0 } },      [M_WORKS_SIGN] = { SRC_WORKS_SIGN, { 0, 0, 0 } },
@@ -148,6 +152,8 @@ static const u16 FAR_SRC[SRC_COUNT] = { /* 0 = none */
     [SRC_COACH] = SRC_COACH_FAR, [SRC_TANKER] = SRC_TANKER_FAR, [SRC_RESCUE] = SRC_RESCUE_FAR, [SRC_SWEET] = SRC_SWEET_FAR,
     [SRC_TAXI] = SRC_TAXI_FAR, [SRC_FARM] = SRC_FARM_FAR, [SRC_LOGS] = SRC_LOGS_FAR, [SRC_LOG] = SRC_LOG_FAR,
     [SRC_WORKS_DIG] = SRC_WORKS_DIG_FAR, [SRC_WORKS_LAMP] = SRC_WORKS_LAMP_FAR, [SRC_WORKS_DITCH] = SRC_WORKS_DITCH_FAR, [SRC_WORKS_PIPE] = SRC_WORKS_PIPE_FAR,
+    [SRC_BIKE] = SRC_BIKE_FAR, [SRC_BIKE_FLAG] = SRC_BIKE_FLAG_FAR, [SRC_BOSS_A] = SRC_BOSS_A_FAR, [SRC_BOSS_B] = SRC_BOSS_B_FAR, [SRC_BOSS_CAB] = SRC_BOSS_CAB_FAR,
+    [SRC_BOSS_RAMP] = SRC_BOSS_RAMP_FAR, [SRC_BOSS_STEP] = SRC_BOSS_STEP_FAR, [SRC_BOSS_DECK] = SRC_BOSS_DECK_FAR, [SRC_LANTERN] = SRC_LANTERN_FAR,
     [SRC_COIN] = SRC_COIN_FAR, [SRC_LAMP] = SRC_LAMP_FAR, [SRC_SAKURA] = SRC_SAKURA_FAR,
 };
 float view_detail = 1;
@@ -369,7 +375,7 @@ static Item *add(int mesh, float s, float x, float y, Pose p) {
     }
     if (south_radius(mesh) > 0) return place(mesh, &m, s, south_radius(mesh));
     if (bay_radius(mesh) > 0) return place(mesh, &m, s, bay_radius(mesh));
-    return place(mesh, &m, s, mesh == SC(PORTAL) ? 120 : mesh == M_OVERPASS || mesh == SC(SE_PYLON) || mesh == SC(HI_KEEP) || mesh == SC(AO_DELTA) || mesh == SC(SG_BRIDGE) || mesh == SC(NA_TOWER) ? 47 : mesh > M_SCENE && mesh <= M_SCENE_LAST ? 18 : mesh == M_SIGN || mesh == M_SIGN2 || mesh == M_EXIT_SIGN ? 14 : 9);
+    return place(mesh, &m, s, mesh == SC(PORTAL) ? 120 : mesh == M_OVERPASS || mesh == SC(SE_PYLON) || mesh == SC(HI_KEEP) || mesh == SC(AO_DELTA) || mesh == SC(SG_BRIDGE) || mesh == SC(NA_TOWER) ? 47 : mesh > M_SCENE && mesh <= M_SCENE_LAST ? 18 : mesh == M_SIGN || mesh == M_SIGN2 || mesh == M_EXIT_SIGN || (mesh >= M_BOSS_A && mesh <= M_BOSS_DECK) ? 14 : 9);
 }
 static void on_model(const Mat34 *m, float x, float y, float z, float *p) {
     for (int k = 0; k < 3; k++) p[k] = m->m[k][0] * x + m->m[k][1] * y + m->m[k][2] * z + m->m[k][3];
@@ -964,8 +970,12 @@ static const Look LOOK[4 + K_COUNT] = {
     [4 + K_RESCUE] = { M_RESCUE, 1, 0.93f, 0.38f }, [4 + K_LAND] = { M_LAND0, 3, 0.97f, 1.72f },
     [4 + K_TAXI] = { M_TAXI, 1, 0.55f, 0.64f }, [4 + K_FARM] = { M_FARM0, 2, 0.96f, 1.51f }, [4 + K_LOGS] = { M_LOGS, 1, 0.98f, 0.66f }, [4 + K_LOG] = { M_LOG, 1, 0, 0 },
     [4 + K_WORKS] = { M_WORKS0, 2, 0, 0 }, [4 + K_TRENCH] = { M_TRENCH, 1, 0, 0 }, [4 + K_PIPE] = { M_PIPE, 1, 0, 0 }, /* lights: works_lights */
+    [4 + K_BIKE] = { M_BIKE0, 3, 0.03f, 0.68f }, [4 + K_LANTERN] = { M_LANTERN, 1, 0, 0 }, [4 + K_BOSS_BOX] = { M_BOSS_A, 2, 0, 0 }, [4 + K_BOSS_CAB] = { M_BOSS_CAB, 1, 0, 0 },
+    [4 + K_BOSS_DECK] = { M_BOSS_DECK, 1, 0, 0 }, [4 + K_BOSS_RAMP] = { M_BOSS_RAMP, 1, 0, 0 }, [4 + K_BOSS_STEP] = { M_BOSS_STEP, 1, 0, 0 }, /* lights: boss_lights */
 };
 #include "works_view.h"
+#define LAMP_RATE 5 /* changes a second of everything that flashes: always less than three flashes */
+#include "show_view.h"
 /* The first vehicle of the run that can be passed under: arrows run on the road into the gap between its wheels, and the gap shines. */
 static const Obstacle *first_high(const Game *g) {
     if (g->state != ST_PLAY || !g->first_high) return NULL;
@@ -1041,6 +1051,8 @@ static void build_actors(const Game *g, const Biome *b) {
             p.yaw = dir * f * 5; p.roll = dir * f * 7; p.pitch = f * 3;
         }
         if (o->kind == K_BOSO && o->fly <= 0) p.yaw = 0.22f * cosf(g->time * 1.9f + (float)o->color);
+        if (o->kind == K_BIKE && o->fly <= 0) { float c = cosf(g->time * 1.9f - o->from_s); p.yaw = 0.20f * c; p.roll = -0.34f * c; } /* leans into the wave */
+        if (o->kind >= K_LANTERN) { p.sy = 1; up += shape->base; }
         if (o->kind == K_TAXI && o->fly <= 0) { /* leans into its new lane */
             float side = (obstacle_x(o, g->time + 0.05f) - obstacle_x(o, g->time - 0.05f)) * 10;
             p.yaw = side * 0.05f; p.roll = side * 0.012f;
@@ -1080,7 +1092,8 @@ static void build_actors(const Game *g, const Biome *b) {
         const Item *it = add(mesh, s, x, up, p);
         if (o->fly > 0) continue;
         if (obstacle_still(o) && it) works_lights(g, o, s, &it->m);
-        if (s < 150 && o->kind != K_TRENCH) shadow(s, x, 0.035f, shape->hw + 0.15f, hl + 0.15f, SHADE);
+        if (o->kind >= K_LANTERN) boss_lights(g, o, s);
+        if (s < 150 && o->kind != K_TRENCH && shape->base <= 0) shadow(s, x, 0.035f, shape->hw + 0.15f, hl + 0.15f, SHADE);
         if (s - hl < 1 || !look->lx) continue;
         /* tail lamps: the way to read the traffic at night */
         float lx = look->lx, ly = look->ly;
@@ -1129,6 +1142,7 @@ static void build_actors(const Game *g, const Biome *b) {
         if (g->power[i].type && s < 190 && s > -4 && stands_on(g, s, false, &x)) draw_power(g, &g->power[i]);
     }
     node = path;
+    draw_rival(g);
     /* the player */
     float f = g->flat < -0.35f ? -0.35f : g->flat > 1.15f ? 1.15f : g->flat;
     Pose p = { g->yaw + g->spin, g->pitch, g->roll + g->spin * 0.6f, 1 + 0.30f * f, 1 - 0.62f * f, 1 + 0.12f * f };
@@ -1270,7 +1284,6 @@ static void word_tiles(int x, int y, int size, int found, bool flash) {
         glyphs(s, x + (w - text_w(s, size) + 1) / 2, y + 3, size, false, on ? INK : EDGE_OFF);
     }
 }
-#define LAMP_RATE 5 /* changes a second of everything that flashes: always less than three flashes */
 #define HELP_TIME 5.0f /* seconds at the start of every run */
 /* what the thumbs do, large: the button as it looks on the console, then the word and which way the car goes */
 static void build_help(const Game *g, bool pc) {
@@ -1425,6 +1438,8 @@ CONSOLE static void build_top(const Game *g, const char *label) {
     }
     build_radio_popup(radio_y);
     if (g->state == ST_PLAY) {
+        show_panel(g, TOP_W, 47);
+        show_message(g, TOP_W / 2, g->popup > 0 ? 58 : 33);
         if (g->popup > 0) {
             static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!" };
             if (g->popup_type == PW_LETTER) word_tiles(TOP_W / 2 - 53, 33, 2, g->letters, g->popup > 1.4f && ((int)(g->popup * 5) & 1));

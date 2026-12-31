@@ -13,6 +13,7 @@ typedef enum { PL_TOKYO, PL_COUNTRY, PL_FUJI, PL_TOWN, PL_HOKKAIDO, PL_OSAKA, PL
 typedef enum { TM_NIGHT, TM_DAWN, TM_DUSK, TM_STORM /* rain at night, snow in the north */, TM_COUNT } TimeId;
 typedef struct { u8 place, time; } Stop;
 
+#define RIVAL_HOME PL_HARUNA /* where the rival always comes: see shows.h */
 #define LEG_LEN 280      /* segments of road in a leg, tunnel included; even */
 enum { SEA_BRIDGE_FROM = 96, SEA_BRIDGE_TO = 200, SEA_PYLON_1 = 112, SEA_PYLON_2 = 180 }; /* the great bridge of PL_SEA, in segments of its leg */
 #define TUNNEL_LEN 40    /* the last ones; longer than the eye can see inside */

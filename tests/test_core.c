@@ -18,6 +18,7 @@ static void scene(int type, float x, float ahead) {
     game_start(&g, 7, false);
     g.x = 0; /* between two lanes: what the scenes below are built around */
     g.next_row = 1e9f;
+    g.show.next = 1e9f; g.show.seen = ~0u; /* no meeting: tests/test_shows.c */
     g.time = 60;
     if (type) g.ob[0] = (Obstacle){ (u8)type, 0, 0, ahead, x, 0, 0, 0, 0, 0, 0 };
 }
