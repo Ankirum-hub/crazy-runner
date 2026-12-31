@@ -1,7 +1,7 @@
 # Crazy Runner
 
 Course sans fin sur une autoroute japonaise des années 90, en cel-shading, pour New 3DS et Windows
-(portage PSP envisagé). Huit voitures à collectionner, une route générée à l'infini, un trafic
+(portage PSP envisagé). Vingt-deux voitures à collectionner, une route générée à l'infini, un trafic
 de vingt véhicules, des pièces et la police.
 
 ![Tokyo de nuit](docs/preview/night.png)
@@ -65,7 +65,7 @@ Dans le garage, X passe des voitures à la garde-robe puis aux outils, où les c
 Les pièces de chaque partie s'ajoutent aux économies, qui servent à acheter les voitures. Gauche et Droite changent de voiture,
 Haut et Bas sa couleur, A achète (avec confirmation) ou choisit, START démarre avec elle, B revient. Tout marche aussi au stylet.
 
-| Voiture | Virage | Saut | Pièces | Prix |
+| Voiture | Virage | Score | Pièces | Prix |
 | --- | --- | --- | --- | --- |
 | ANKI Horizon 31 | 3 | 3 | 3 | offerte |
 | TANAKA Minimo | 2 | 3 | 4 | 500 |
@@ -74,24 +74,25 @@ Haut et Bas sa couleur, A achète (avec confirmation) ou choisit, START démarre
 | TANAKA Bite | 5 | 2 | 2 | 1 500 |
 | NATSUMI Matata | 5 | 3 | 2 | 2 000 |
 | ANKI Horizon 32 | 4 | 3 | 3 | 3 000 |
-| ANKI Horizon 33 500L | 5 | 5 | 5 | 100 000 |
-| ANKI Horizon 34 | 4 | 4 | 3 | 10 000 |
-| BORSCHT Dark Raven | 5 | 4 | 2 | 18 000 |
-| ANKI Prettylady 30 | 3 | 3 | 4 | 5 000 |
-| FIORINNA Pestorosso | 4 | 4 | 4 | 25 000 |
-| BURITTO 112 | 5 | 4 | 3 | 40 000 |
 | NATSUMI Dorito | 4 | 4 | 2 | 4 000 |
-| NATSUMI Space | 3 | 5 | 3 | 8 000 |
-| TOTOCAT 1000 GTO | 3 | 3 | 5 | 15 000 |
-| BORSCHT 119 | 5 | 2 | 3 | 6 000 |
-| FIORINNA GT45 | 5 | 5 | 2 | 50 000 |
-| TORINO Coach | 3 | 5 | 4 | 30 000 |
-| BURITTO 53 | 2 | 5 | 5 | 75 000 |
-| ROLI-POLI Gold Soul | 2 | 4 | 5 | 20 000 |
+| ANKI Prettylady 30 | 3 | 3 | 4 | 5 000 |
+| BORSCHT 119 | 5 | 2 | 4 | 6 000 |
+| NATSUMI Space | 3 | 4 | 3 | 8 000 |
+| ANKI Horizon 34 | 4 | 4 | 3 | 10 000 |
 | TANAKA XNS | 5 | 3 | 3 | 12 000 |
+| TOTOCAT 1000 GTO | 3 | 3 | 5 | 15 000 |
+| BORSCHT Dark Raven | 5 | 4 | 2 | 18 000 |
+| ROLI-POLI Gold Soul | 2 | 4 | 5 | 20 000 |
+| FIORINNA Pestorosso | 4 | 4 | 4 | 25 000 |
+| TORINO Coach | 3 | 5 | 4 | 30 000 |
+| BURITTO 112 | 5 | 4 | 3 | 40 000 |
+| FIORINNA GT45 | 5 | 5 | 2 | 50 000 |
+| BURITTO 53 | 2 | 5 | 5 | 75 000 |
+| ANKI Horizon 33 500L | 5 | 5 | 5 | 100 000 |
 
 3 est la conduite de l'Horizon 31. Le robot gagne environ 200 pièces en 1 minute et 520 en 2 minutes (`tests/earnings.c`).
-Le score ne dépend pas de la qualité « pièces ». Ajouter une voiture : un nom dans `CarId`, une ligne dans `src/core/cars.c` et une ligne
+« Score » multiplie tous les points de la course et « Pièces » la valeur des pièces, avec la même échelle : x0,6, x0,8, x1, x1,25 et x1,5.
+L'une ne change rien à l'autre, et toutes les voitures sautent aussi haut. Le garage les montre par prix croissant (`car_place`). Ajouter une voiture : un nom dans `CarId`, une ligne dans `src/core/cars.c` et une ligne
 dans `CAR_LOOK` (`src/core/view.c`). Sauvegarde : `garage.txt`, à côté de `best.txt`.
 
 ![Garde-robe](docs/preview/wardrobe.png)

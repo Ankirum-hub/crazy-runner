@@ -597,6 +597,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
         SwapBuffers(dc);
         if (IsIconic(win)) Sleep(30);
     }
+    game_record(&game); /* the score and the coins of a run that is left count too */
+    if (game.best != saved) save_best(game.best);
     garage_bank(&game); garage_done(GR_SAVE);
     return 0;
 }

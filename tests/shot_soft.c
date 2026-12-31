@@ -188,8 +188,14 @@ int main(int argc, char **argv) {
         while (g.dist < (float)want * SEG_LEN) { Input in = { 0 }; bot_drive(&g, &in); g.invuln = 1; game_step(&g, &in); if (g.state != ST_PLAY) { fprintf(stderr, "crashed on the way\n"); return 1; } }
         g.invuln = 0;
     }
+    if (getenv("CR_COINS")) { garage.coins = atoi(getenv("CR_COINS")); garage.total = 63500; garage.letters = g.letters = 3; }
     if (getenv("CR_STATE")) { g.state = (State)atoi(getenv("CR_STATE")); garage.shown = garage.car; } /* 2 the pause, 4 the garage */
-    view_build(&g, &rl, "ENTER");
+    if (g.state == ST_DEAD && g.end == END_NONE) { g.end = END_CRASH; g.hit_type = OB_TRUCK; g.state_time = 1.5f; g.score = 41250; garage_bank(&g); }
+    if (getenv("CR_CAR")) garage.shown = atoi(getenv("CR_CAR"));
+    if (getenv("CR_LIVERY")) garage.livery[garage.shown] = (u8)atoi(getenv("CR_LIVERY"));
+    if (getenv("CR_PAGE")) { int p = atoi(getenv("CR_PAGE")); garage.wardrobe = p == 1; garage.tools = p == 2; menu.sure = p == 3; menu.row = p == 3 ? PR_QUIT : 0; g.hold = p == 4 ? 1 : 0; if (p == 5) { g.turbo = 4; g.life = 1; } if (p == 6) { g.stomp = 140; g.stomp_time = 0.7f; } }
+    const bool console = getenv("CR_CONSOLE") != NULL; /* the two screens of the 3DS side by side */
+    view_build(&g, &rl, console ? "START" : "ENTER");
     load(TEX_ATLAS, "atlas", true); load(TEX_ROAD, "road", true); load(TEX_MATCAP, "matcap", false); load(TEX_CARS, "cars", true); load(TEX_CARS2, "cars2", true); load(TEX_UI, "ui", false);
     char name[64];
     for (int i = 0; i <= rl.n_item; i++) { /* a place may use the models of another */
@@ -205,7 +211,21 @@ int main(int argc, char **argv) {
     if (!getenv("CR_NOHUD")) {
         float k = 3, q = H * .27f / BOT_H, pad = H * .02f;
         rects(rl.top, rl.n_top, (W - TOP_W * k) / 2, 0, k);
-        rects(rl.bottom, rl.n_bottom, pad, H - BOT_H * q - pad, q);
+        if (!console) rects(rl.bottom, rl.n_bottom, pad, H - BOT_H * q - pad, q);
+    }
+    if (console) { /* top: 760 x 456 on the left; bottom: 460 x 345 on the right */
+        static float top[PH][PW][3];
+        memcpy(top, fb, sizeof fb); memset(fb, 0, sizeof fb);
+        rects(rl.bottom, rl.n_bottom, 0, 0, 3);
+        static float low[PH][PW][3];
+        memcpy(low, fb, sizeof fb);
+        for (int y = 0; y < PH; y++) for (int x = 0; x < PW; x++) {
+            const int X = x / SS, Y = y / SS, bx = X - 790, by = Y - 135, ty = Y - 100;
+            const float *p = NULL;
+            if (X < 780 && ty >= 0 && ty < 468) p = top[(int)((float)ty * 720 / 468) * SS + y % SS][40 * SS + (int)((float)X * 1200 / 780) * SS + x % SS];
+            else if (bx >= 0 && by >= 0 && bx < 480 && by < 360) p = low[by * 2 * SS + y % SS][bx * 2 * SS + x % SS];
+            for (int c = 0; c < 3; c++) fb[y][x][c] = p ? p[c] : 0.09f;
+        }
     }
     FILE *f = fopen(argv[1], "wb");
     if (!f) return 1;

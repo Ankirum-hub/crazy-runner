@@ -129,16 +129,25 @@ bool garage_bank(Game *g) {
             if (garage_add_wrench(1)) g->milestones++;
         }
     }
-    g->can_repair = g->state == ST_DEAD && g->end == END_CRASH && (garage.wrenches > 0 || garage.coins >= WRENCH_PRICE);
+    g->can_repair = g->state == ST_DEAD && g->end == END_CRASH && (garage.wrenches > 0 || garage.coins >= garage_crash_price(g));
     return more;
+}
+int garage_crash_price(const Game *g) { return WRENCH_PRICE << (g->bought < 8 ? g->bought : 8); }
+int garage_goal(void) {
+    int best = -1;
+    for (int c = 0; c < CAR_COUNT; c++)
+        if (!garage_owns(c) && CARS[c].price > garage.coins && (best < 0 || car_place(c) < car_place(best))) best = c;
+    return best;
 }
 bool garage_repair(Game *g) {
     if (!g->can_repair || g->state != ST_DEAD || g->state_time < 0.7f) return false;
     if (garage.wrenches > 0) garage.wrenches--;
     else { /* buys one and uses it at once; asked twice, as in the shop */
-        if (garage.coins < WRENCH_PRICE) return false;
+        int price = garage_crash_price(g);
+        if (garage.coins < price) return false;
         if (!g->buy_sure) { g->buy_sure = true; g->ui_events |= EV_FLAT; return false; }
-        garage.coins -= WRENCH_PRICE;
+        garage.coins -= price;
+        g->bought++;
     }
     game_repair(g);
     return true;
@@ -239,6 +248,8 @@ int garage_act(Game *g, int action) {
     if (action != GA_NONE && action != GA_OK && garage.note == NOTE_SURE) garage.note = NOTE_NONE; /* no accidental purchase */
     if (garage.wardrobe && action != GA_DRIVE) return wardrobe_act(g, action);
     if (garage.tools && action != GA_DRIVE) return tools_act(g, action);
+    bool colour = action == GA_PAINT_PREV || action == GA_PAINT_NEXT || (action >= GA_PAINT && action < GA_PAINT + PAINT_COUNT);
+    if (colour && livery_is_team(garage.livery[c])) return 0; /* the squares are hidden, as on the title screen */
     switch (action) {
     case GA_NONE: return 0;
     case GA_SWAP: garage.wardrobe = true; try_on(g, garage.outfit); g->ui_events |= EV_FLAT; return 0;
@@ -273,12 +284,6 @@ int garage_act(Game *g, int action) {
         if (action >= GA_PAINT && action < GA_PAINT + PAINT_COUNT) { garage.paint[c] = (u8)(action - GA_PAINT); return GR_REPAINT; }
         return 0;
     }
-}
-int garage_paint_step(const Game *g, int dir) {
-    if (g->state != ST_PAUSE) return 0;
-    u8 *p = &garage.paint[garage.car];
-    *p = (u8)((*p + (dir > 0 ? 1 : PAINT_COUNT - 1)) % PAINT_COUNT);
-    return GR_REPAINT | GR_SAVE;
 }
 
 static bool in(int x, int y, int x0, int y0, int w, int h) { return x >= x0 && x < x0 + w && y >= y0 && y < y0 + h; }
