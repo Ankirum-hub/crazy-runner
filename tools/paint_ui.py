@@ -11,7 +11,7 @@ DIGITS = "0123456789"
 # name: height of a capital in pixels, slanted, characters, weight, width, space between letters
 SETS = [("1", 8, 0, ALL, 640, .84, .9), ("2", 14, 0, ALL, 700, .80, 1.2), ("2S", 14, 1, ALL, 800, .80, 1.2), ("3", 21, 0, ALL, 750, .78, 1.6), ("3S", 21, 1, ALL, 850, .78, 1.6),
         ("4S", 28, 1, DIGITS, 850, .80, 2), ("5S", 35, 1, "ABCDEGHOPRSTU!", 900, .82, 2), ("7S", 49, 1, DIGITS, 900, .80, 3), ("KEY", 11, 0, ALL, 750, .88, 1)]
-ICONS = [("WRENCH", (14, 28, 80)), ("COIN", (14,)), ("STICK", (26,)), ("UP", (14,)), ("DOWN", (14,)), ("FLAG", (12,)), ("CUP", (12,)), ("JET", (12,)), ("MAGNET", (12,)), ("BOLT", (12,)), ("NOTE", (12,))]
+ICONS = [("WRENCH", (14, 28, 80)), ("COIN", (14,)), ("STICK", (26,)), ("UP", (14,)), ("DOWN", (14,)), ("FLAG", (12,)), ("CUP", (12,)), ("EXIT", (12, 24)), ("DEGUCHI", (36,)), ("MAGNET", (12,)), ("BOLT", (12,)), ("NOTE", (12,))]
 RADII = (2, 3, 4, 6, 7, 8, 9, 10, 12, 13, 14)
 PAGE = r"""<meta charset="utf-8"><style>@font-face{font-family:UI;src:url(data:font/woff2;base64,%FONT%);font-weight:100 900}</style><pre id="o"></pre><script>
 const N=%SIZE%,S=8,SETS=%SETS%,ICONS=%ICONS%,RADII=%RADII%,A=new Uint8Array(N*N),out={glyph:{},icon:{},corner:{}};
@@ -35,7 +35,10 @@ const DRAW={ // in a square of 24
  DOWN(g){poly(g,[12,17,22,7.5,15.5,7.5,15.5,1,8.5,1,8.5,7.5,2,7.5]);g.fillRect(2,19.5,20,3)},
  FLAG(g){g.fillRect(3,1,3,22);poly(g,[6,2,22,2,17.5,8,22,14,6,14])},
  CUP(g){g.beginPath();g.moveTo(6,1.5);g.lineTo(18,1.5);g.lineTo(18,8);g.arc(12,8,6,0,Math.PI);g.closePath();g.fill();g.lineWidth=2.2;g.beginPath();g.arc(6,6,3.6,.5,TAU-1.2,false);g.stroke();g.beginPath();g.arc(18,6,3.6,-2,2.6,false);g.stroke();g.fillRect(10.4,13,3.2,6);g.fillRect(6,19,12,3.5)},
- JET(g){poly(g,[12,0.5,15,8,23,16,23,19,15,16.5,14.5,20,18,23,6,23,9.5,20,9,16.5,1,19,1,16,9,8])},
+ EXIT(g){g.fillRect(16.5,1,4.6,22);g.lineWidth=4.6;g.beginPath();g.moveTo(18.8,20);g.lineTo(8,9.2);g.stroke();poly(g,[2,3.2,14,3.2,2,15.2])}, // the lane that leaves to the left
+ DEGUCHI(g){const r=(x,y,w,h)=>g.fillRect(x/3*2,2.3+y/3*2,w/3*2,h/3*2); // "exit" in Japanese, in 36ths: two letters of 17
+   r(7,0,3,17);r(2,2,2.6,6);r(12.4,2,2.6,6);r(2,6,13,2.6);r(0.6,10,2.6,7);r(13.8,10,2.6,7);r(0.6,14.6,15.8,2.6);
+   r(20,2,2.8,15);r(32,2,2.8,15);r(20,2,14.8,2.6);r(20,12.6,14.8,2.6)},
  MAGNET(g){g.lineWidth=6;g.beginPath();g.moveTo(5,23);g.lineTo(5,11);g.arc(12,11,7,Math.PI,0);g.lineTo(19,23);g.stroke();g.globalCompositeOperation='destination-out';g.fillRect(0,16,24,2.2)},
  BOLT(g){poly(g,[14.5,0.5,3.5,13.5,11,13.5,8.5,23.5,20.5,9.5,13,9.5])},
  NOTE(g){g.beginPath();g.ellipse(7,19,5,4,-.3,0,TAU);g.fill();g.fillRect(9.4,2,2.6,17);poly(g,[9.4,1,20,4.5,20,10,9.4,6.5])}};

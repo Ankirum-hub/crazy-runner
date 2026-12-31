@@ -11,7 +11,7 @@ WINCC="${WINCC:-$T/llvm-mingw/bin/x86_64-w64-mingw32-gcc}"
 BLENDER="${BLENDER:-$T/Blender.app/Contents/MacOS/Blender}"
 MAKEROM="${MAKEROM:-$T/bin/makerom}"
 BANNERTOOL="${BANNERTOOL:-$T/bin/bannertool}"
-CORE="src/core/game.c src/core/road.c src/core/bot.c src/core/cars.c src/core/garage.c src/core/menu.c src/core/outfits.c src/core/places.c"
+CORE="src/core/game.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/garage.c src/core/menu.c src/core/outfits.c src/core/places.c"
 N=src/platform/n3ds
 mkdir -p build
 fail() { echo "FAILED: $*" >&2; exit 1; }
@@ -38,7 +38,10 @@ if is test all; then
     $G -c src/core/decoders.c -o build/decoders.o & a=$!
     $HOSTCC -std=c11 -O2 -Wall -Wextra tests/test_core.c $CORE -o build/test_core -lm & b=$!
     wait $a || fail "decoder build"; wait $b || fail "test build"
-    $G -Wextra tests/test_ways.c src/core/game.c src/core/road.c src/core/bot.c src/core/cars.c -o build/test_ways -lm || fail "ways test build"
+    $G -Wextra tests/test_ways.c src/core/game.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/places.c -o build/test_ways -lm & a=$!
+    $G -Wextra tests/test_works.c ${CORE#src/core/game.c} -o build/test_works -lm & b=$! # it includes game.c itself
+    wait $a || fail "ways test build"; wait $b || fail "works test build"
+    $G -Wextra tests/test_room.c src/core/view.c src/gen/meshes.c $CORE -o build/test_room -lm || fail "room test build"
     $G -Wextra tests/test_audio.c src/core/audio.c $DEC $CORE -o build/test_audio -lm & a=$!
     $G -Wextra tests/test_songs.c build/decoders.o -o build/test_songs -lm & b=$!
     wait $a || fail "audio test build"; wait $b || fail "song test build"
@@ -63,6 +66,7 @@ if is test all; then
     # the two long ones, shared between the processors
     n=$(sysctl -n hw.ncpu 2>/dev/null || nproc)
     for k in $(seq 0 $((n - 1))); do start test_core "$k" "$n"; done; finish
+    start test_works; for k in $(seq 1 $((n - 1))); do start test_room "$((k - 1))" "$((n - 1))"; done; finish
     for k in $(seq 0 $((n - 1))); do start test_ways "$k" "$n"; done; finish
     [ -z "$bad" ] || fail "$bad"
 fi

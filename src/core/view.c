@@ -36,6 +36,7 @@ static const struct { u16 src; Rgb paint; } INST[M_FAR] = {
     [M_TOWER_D] = { SRC_TOWER_D, { 0, 0, 0 } },      [M_TOWER_E] = { SRC_TOWER_E, { 0, 0, 0 } },
     [M_TOWER_F] = { SRC_TOWER_F, { 0, 0, 0 } },      [M_LAMP] = { SRC_LAMP, { 0, 0, 0 } },
     [M_SIGN] = { SRC_SIGN, { 0, 0, 0 } },            [M_SIGN2] = { SRC_SIGN2, { 0, 0, 0 } },
+    [M_EXIT_SIGN] = { SRC_EXIT_SIGN, { 0, 0, 0 } },  [M_EXIT_GORE] = { SRC_EXIT_GORE, { 0, 0, 0 } },
     [M_OVERPASS] = { SRC_OVERPASS, { 0, 0, 0 } },    [M_SAKURA] = { SRC_SAKURA, { 0, 0, 0 } },
     [M_GIRL] = { SRC_GIRL, { 0, 0, 0 } },            [M_GIRL_HEAD] = { SRC_GIRL_HEAD, { 0, 0, 0 } },
     [M_GIRL_ARM] = { SRC_GIRL_ARM, { 0, 0, 0 } },    [M_GIRL_LIDS] = { SRC_GIRL_LIDS, { 0, 0, 0 } },
@@ -206,11 +207,11 @@ static const Rgb FOOT[PL_COUNT][TM_COUNT] = PLACE_FOOT;
 #define AHEAD 41
 #define NODES (BACK + AHEAD + 1)
 typedef struct { float x, y, z, h, p; } Node;
-static Node node[NODES];
+static Node *node; /* the road being built: see exit_view.h */
 static float node0; /* distance from the player to node[0] */
 static RenderList *out;
 
-const int LAYER_AT[L_COUNT + 1] = { 0, 240, 600, 3200, 9600, 10900, 12100, 13500, MAX_DYN };
+const int LAYER_AT[L_COUNT + 1] = { 0, 240, 960, 3860, 10260, 11560, 12760, 14160, MAX_DYN };
 const s16 VIEW_WHITE[2] = { (UV_WHITE_U0 + UV_WHITE_U1) / 2, (UV_WHITE_V0 + UV_WHITE_V1) / 2 };
 typedef struct { s16 u0, v0, u1, v1; } Uv;
 #define UV(name) ((Uv){ UV_##name })
@@ -345,7 +346,7 @@ static Item *add(int mesh, float s, float x, float y, Pose p) {
         m.m[k][2] = F[k] * p.sz;
         m.m[k][3] = o[k];
     }
-    return place(mesh, &m, s, mesh == SC(PORTAL) ? 120 : mesh == M_OVERPASS || mesh == SC(SE_PYLON) || mesh == SC(HI_KEEP) || mesh == SC(NA_TOWER) ? 47 : mesh > M_SCENE && mesh <= M_SCENE_LAST ? 18 : mesh == M_SIGN || mesh == M_SIGN2 ? 14 : 9);
+    return place(mesh, &m, s, mesh == SC(PORTAL) ? 120 : mesh == M_OVERPASS || mesh == SC(SE_PYLON) || mesh == SC(HI_KEEP) || mesh == SC(NA_TOWER) ? 47 : mesh > M_SCENE && mesh <= M_SCENE_LAST ? 18 : mesh == M_SIGN || mesh == M_SIGN2 || mesh == M_EXIT_SIGN ? 14 : 9);
 }
 static void on_model(const Mat34 *m, float x, float y, float z, float *p) {
     for (int k = 0; k < 3; k++) p[k] = m->m[k][0] * x + m->m[k][1] * y + m->m[k][2] * z + m->m[k][3];
@@ -536,14 +537,16 @@ static void button(int x, int y, int w, int h, const char *s, Rgb c, Rgb ink) { 
 }
 
 /* ---- world -------------------------------------------------------------------------------- */
+static Node path[]; static void build_exit(const Game *g, int first);
 static void build_nodes(const Game *g) {
     int base = (int)floorf(g->dist / SEG_LEN);
     float frac = g->dist - (float)base * SEG_LEN;
     node0 = -(float)BACK * SEG_LEN - frac;
     /* walk from node 0, then move the player's point to the origin with heading 0 */
     float x = 0, y = 0, z = 0, h = 0;
+    node = path;
     for (int i = 0; i < NODES; i++) {
-        const Seg *s = road_seg(&g->road, base - BACK + i);
+        const Seg seg = path_seg(g, base - BACK + i), *s = &seg;
         node[i] = (Node){ x, y, z, h, s->grade };
         float hm = h + s->curve * SEG_LEN * 0.5f;
         x += sinf(hm) * SEG_LEN; z += cosf(hm) * SEG_LEN; y += s->grade * SEG_LEN;
@@ -556,6 +559,7 @@ static void build_nodes(const Game *g) {
         node[i].x = dx * c - dz * s; node[i].z = dx * s + dz * c;
         node[i].y -= o.y; node[i].h -= o.h;
     }
+    build_exit(g, base - BACK);
 }
 
 static bool is_north(int place);
@@ -580,14 +584,22 @@ static void build_sky(const Game *g) {
     }
 }
 
+static bool lane_here(int i);
+static bool side_of_highway(int i, int side);
+static bool left_side(int i);
+static bool clear_of_exit(int i);
+static bool alike(int i);
 /* paint on the road: the two edges, and dashes between the lanes. Far away `reach` is 2 and only even segments come here */
 static void lane_lines(int i, int id, Rgb c) {
-    strip(i, -LINE - 0.18f, 0.02f, -LINE, 0.02f, c); strip(i, LINE, 0.02f, LINE + 0.18f, 0.02f, c);
+    if (!lane_here(i)) strip(i, -LINE - 0.18f, 0.02f, -LINE, 0.02f, c);
+    else if (!(id & 1)) strip(i, -LINE - 0.30f, 0.02f, -LINE, 0.02f, c); /* broad dashes: an exit */
+    strip(i, LINE, 0.02f, LINE + 0.18f, 0.02f, c);
     for (int l = 1; l < LANES && !(id & 1); l++) { float x = lane_x(l) - LANE_W / 2; strip(i, x - 0.08f, 0.02f, x + 0.08f, 0.02f, c); }
 }
 static bool is_park(int id) { return (hash_u32((u32)(id / 22)) & 3) == 0; } /* stretches lined with cherry trees */
 
 #include "scenery.h" /* the rest of the country, tunnels, weather */
+#include "exit_view.h" /* the small roads of the exits */
 
 static void build_road(const Game *g, const Biome *b) {
     static const Rgb TUBE_TINT = { 236, 198, 176 };
@@ -596,11 +608,15 @@ static void build_road(const Game *g, const Biome *b) {
     int base = (int)floorf(g->dist / SEG_LEN) - BACK;
     for (int i = 0; i < NODES; i++) {
         float s = node0 + (float)i * SEG_LEN;
-        glow_tint[i] = now_leg >= 0 && route_tunnel(base + i) ? TUBE_TINT : mix(b->shade, b->lamp, lamp_at(s));
+        glow_tint[i] = now_leg >= 0 && highway_at[i] != EXIT_NO && route_tunnel(highway_at[i]) ? TUBE_TINT : mix(b->shade, b->lamp, lamp_at(s));
     }
     for (int i = NODES - 2; i >= 0; i--) {
-        int id = base + i;
-        float curve = road_seg(&g->road, id)->curve, s = node0 + (float)i * SEG_LEN;
+        int id = highway_at[i];
+        float s = node0 + (float)i * SEG_LEN;
+        if (small_at[i] >= 0 && !(closed && s > TUBE_SIGHT)) build_small_road(g, i, base + i, s, b);
+        if (id == EXIT_NO) continue;
+        node = highway;
+        float curve = road_seg(&g->road, id)->curve;
         bool osaka = now.place == PL_OSAKA, near = i < 26, park = !osaka && is_park(id), tunnel = now_leg >= 0 && route_tunnel(id);
         if (closed && s > TUBE_SIGHT) continue;
         int k = now_leg >= 0 ? route_at(id) : 0;
@@ -615,6 +631,7 @@ static void build_road(const Game *g, const Biome *b) {
             o[0] = o[3] = vtx(p[0], k0, 255, U, v1); o[1] = vtx(p[1], k0, 255, 2048 - U, v1);
             o[2] = o[4] = vtx(p[2], k1, 255, 2048 - U, v0); o[5] = vtx(p[3], k1, 255, U, v0);
         }
+        if (lane_here(i) && small_at[i] < 0) { build_exit_lane(i, id, b); node = highway; }
         if (tunnel) {
             build_tube(i, id, s);
             if (k == LEG_LEN - TUNNEL_LEN) build_mouth(s);
@@ -628,25 +645,28 @@ static void build_road(const Game *g, const Biome *b) {
         }
         layer = L_WORLD;
         /* far away, one piece of wall and ground covers two segments: the even one draws, the odd one has nothing to do */
-        bool pair = i - (id & 1) >= BACK + 16;
+        bool pair = i - (id & 1) >= BACK + 16 && alike(i - (id & 1));
         reach = pair && i + 2 < NODES ? 2 : 1;
         if (!pair || !(id & 1)) {
         lane_lines(i, id, b->line);
         for (int side = -1; side <= 1; side += 2) {
             float f = (float)side;
+            if (!side_of_highway(i, side) && between[i] < 0.6f) continue;
             bool bend = fabsf(curve) > 0.0012f && curve * f < 0; /* outside of a bend: arrows */
             panel_strip(i, f * EDGE, 0, 0.98f, bend && !(id & 1) ? UV(WALL_BEND) : UV(WALL));
             strip(i, f * EDGE, 0.98f, f * (EDGE + 0.4f), 0.98f, b->wall_top);
             if (near) strip(i, f * (EDGE - 0.02f), 0.93f, f * (EDGE - 0.02f), 1.0f, INK);
         }
-        if (osaka) canal(i, id);
-        if (!park && (hash_u32((u32)(id / 16) + 99) & 1)) panel_strip(i, -EDGE - 0.25f, 0.98f, 2.5f, UV(FENCE));
+        bool left = left_side(i);
+        if (left && !park && (hash_u32((u32)(id / 16) + 99) & 1)) panel_strip(i, -EDGE - 0.25f, 0.98f, 2.5f, UV(FENCE));
+        float gy = park ? -0.7f : -7;
+        if (osaka) canal(i, id, left);
+        if (left) strip(i, osaka ? -EDGE - 22.8f : -EDGE - 0.4f, gy, -170, gy, park ? b->park : b->ground);
+        node = highway;
         strip(i, EDGE + 0.4f, 0.0f, OTHER, 0.0f, (Rgb){ 56, 56, 86 }); /* the other carriageway */
         if (!(id & 1)) strip(i, EDGE + 4.35f, 0.02f, EDGE + 4.5f, 0.02f, b->line);
         panel_strip(i, OTHER, 0, 0.98f, UV(WALL));
         strip(i, OTHER, 0.98f, OTHER + 0.4f, 0.98f, b->wall_top);
-        float gy = park ? -0.7f : -7;
-        strip(i, osaka ? -EDGE - 22.8f : -EDGE - 0.4f, gy, -170, gy, park ? b->park : b->ground);
         strip(i, osaka ? OTHER + 22.2f : OTHER + 0.4f, gy, 180, gy, park ? b->park : b->ground);
         }
         reach = 1;
@@ -656,11 +676,12 @@ static void build_road(const Game *g, const Biome *b) {
         u32 q = hash_u32((u32)id * 2654435761u);
         if (!(id % 6)) street_lamps(i, s, 0.9f, EDGE + 0.2f, b);
         if (now_leg >= 0 && k > LEG_LEN - TUNNEL_LEN - 6) continue; /* the hill of the tunnel */
-        if (osaka && k == 24) add(SC(OS_SIGN), s, -EDGE - 2.8f, 0, PLAIN);
-        if (id % 47 == 20) add(id % 94 == 20 ? M_SIGN : M_SIGN2, s, 0, 0, PLAIN);
-        if (id % 83 == 60) add(M_OVERPASS, s, 0, 0, PLAIN);
+        if (osaka && k == 24 && clear_of_exit(i)) add(SC(OS_SIGN), s, -EDGE - 2.8f, 0, PLAIN);
+        if (id % 47 == 20 && clear_of_exit(i)) add(id % 94 == 20 ? M_SIGN : M_SIGN2, s, 0, 0, PLAIN);
+        if (id % 83 == 60 && clear_of_exit(i)) add(M_OVERPASS, s, 0, 0, PLAIN);
         for (int side = -1; side <= 1; side += 2) {
             u32 k = side < 0 ? q : q >> 12; /* dice */
+            if (!side_of_highway(i, side)) continue;
             float off = side > 0 ? OTHER + 0.4f : EDGE;
             if (park) {
                 Pose t = PLAIN;
@@ -679,6 +700,7 @@ static void build_road(const Game *g, const Biome *b) {
         Pose p = PLAIN;
         p.yaw = 3.1415927f;
         float x = EDGE + (k & 1 ? 2.5f : 6.5f), e[3];
+        if (!stands_on(g, s, false, &x)) continue;
         static const u16 OTHER_WAY[6] = { M_SEDAN0, M_POUET1, M_SEDAN0 + 2, M_DEKO, M_SEDAN0 + 4, M_ESTATE0 };
         int mesh = OTHER_WAY[k];
         float hl = k == 3 ? 6.1f : 2.1f;
@@ -691,12 +713,15 @@ static void build_road(const Game *g, const Biome *b) {
         }
     }
     (void)W;
+    build_exit_signs(&g->exit, base);
+    node = highway_at[NODES - 2] != EXIT_NO ? highway : path;
     build_tube_end();
+    node = path;
 }
 
 /* small things drawn by hand on top of the models */
 static float cam_eye[3];
-static const Rgb POWER_RGB[PW_COUNT] = { { 0, 0, 0 }, { 40, 170, 250 }, { 240, 50, 90 }, { 255, 140, 20 }, { 90, 220, 120 }, { 255, 212, 48 }, { 90, 220, 120 }, { 90, 220, 120 } };
+static const Rgb POWER_RGB[PW_COUNT] = { { 0, 0, 0 }, { 240, 50, 90 }, { 255, 140, 20 }, { 90, 220, 120 }, { 255, 212, 48 }, { 90, 220, 120 }, { 90, 220, 120 }, { 255, 212, 48 } };
 static void local(const Mat34 *m, float x, float y, float z, float *p) {
     for (int k = 0; k < 3; k++) p[k] = m->m[k][0] * x + m->m[k][1] * y + m->m[k][2] * z + m->m[k][3];
 }
@@ -741,8 +766,6 @@ static void draw_power(const Game *g, const Power *p) {
     static const float UP1[8] = { -0.55f, -0.40f, 0, 0.10f, 0, 0.42f, -0.55f, -0.08f }, UP2[8] = { 0.55f, -0.40f, 0, 0.10f, 0, 0.42f, 0.55f, -0.08f };
     static const float LEG[8] = { -0.55f, -0.05f, -0.20f, -0.05f, -0.20f, 0.30f, -0.55f, 0.30f }, TIP[8] = { -0.55f, 0.30f, -0.20f, 0.30f, -0.20f, 0.55f, -0.55f, 0.55f };
     static const float BOW[8] = { -0.55f, -0.05f, -0.32f, -0.52f, 0.32f, -0.52f, 0.55f, -0.05f }, HOLE[8] = { -0.20f, 0.0f, -0.12f, -0.17f, 0.12f, -0.17f, 0.20f, 0.0f };
-    static const float BODY[8] = { -0.17f, -0.30f, 0.17f, -0.30f, 0.17f, 0.25f, -0.17f, 0.25f }, NOSE[8] = { -0.17f, 0.25f, 0.17f, 0.25f, 0, 0.62f, 0, 0.62f };
-    static const float WING[8] = { -0.60f, -0.28f, 0.60f, -0.28f, 0.10f, 0.18f, -0.10f, 0.18f }, FIRE[8] = { -0.14f, -0.34f, 0.14f, -0.34f, 0, -0.68f, 0, -0.68f };
     float s = p->s - g->t, c[3], uv[8];
     layer = L_WORLD;
     Node n = sample(s);
@@ -784,10 +807,6 @@ static void draw_power(const Game *g, const Power *p) {
                 flat_quad(c, d, q, INK);
                 r = e;
             }
-    }
-    if (p->type == PW_JET) {
-        flat_quad(c, d, WING, WHITE); flat_quad(c, d + 0.02f, BODY, WHITE); flat_quad(c, d + 0.02f, NOSE, INK);
-        flat_quad(c, d, FIRE, YELLOW);
     }
 }
 static void flame(const Mat34 *m, float x, float y, float z, float w, float len, Rgb outer, Rgb inner) {
@@ -838,22 +857,6 @@ static void draw_gear(const Game *g, const Mat34 *m) {
     if (g->magnet > 0) { /* the arm was drawn for the roof of the Horizon 31 */
         Mat34 roof = hinge(m, 0, look->top - 1.285f, look->mz + 0.32f, 0, 0);
         draw_magnet_arm(g, &roof);
-    }
-    if (g->jet > 0 || g->glide) { /* glowing discs under the four wheels, and two jets */
-        for (int k = 0; k < 4; k++) {
-            float x = (track(look, k & 2) + 0.10f) * (k & 1 ? 1.0f : -1.0f), z = k & 2 ? look->zf : look->zr;
-            for (int ring = 0; ring < 3; ring++) {
-                float r = ring == 0 ? 0.52f : ring == 1 ? 0.45f : 0.24f * flick, c[3], a[3], b[3];
-                float y = -0.04f + 0.03f * (float)ring;
-                local(m, x, y, z, c); local(m, x + r, y, z, a);
-                for (int i = 1; i <= 8; i++) {
-                    local(m, x + r * cosf((float)i * 0.7854f), y, z + r * sinf((float)i * 0.7854f), b);
-                    tri(c, a, b, ring == 0 ? INK : ring == 1 ? CYAN : WHITE);
-                    memcpy(a, b, sizeof a);
-                }
-            }
-        }
-        if (g->jet > 0) for (int s = -1; s <= 1; s += 2) flame(m, (float)s * 0.45f, 0.45f, look->rear + 0.12f, 0.20f, 1.9f * flick, CYAN, WHITE);
     }
     if (g->boost > 1.05f)
         for (int s = -1; s <= 1; s += 2) flame(m, (float)s * 0.52f, 0.28f, look->rear + 0.07f, 0.24f, 2.6f * flick * (g->boost - 1) / (TURBO_SPEED - 1), (Rgb){ 255, 110, 20 }, YELLOW);
@@ -981,13 +984,14 @@ static void build_actors(const Game *g, const Biome *b) {
     for (int i = 0; i < MAX_OB; i++) {
         const Obstacle *o = &g->ob[i];
         float s = o->s - g->t;
-        if (!o->type || s > 226 || s < -16) continue;
+        float x = o->x;
+        if (!o->type || s > 226 || s < -16 || !stands_on(g, s, false, &x)) continue;
         const Shape *shape = obstacle_shape(o);
         const Look *look = &LOOK[o->kind ? o->kind + 4 : o->type];
         float hl = shape->hl;
         Pose p = PLAIN;
         if (!obstacle_still(o)) p.sy = 1 + 0.015f * sinf(g->state_time * 17 + (float)i * 2); /* the engine shakes it */
-        float up = 0, x = o->x;
+        float up = 0;
         if (o->fly > 0) { /* knocked away: tumbles off to the side */
             float f = o->fly, dir = o->bumped == 1 ? -1.0f : 1.0f;
             up = 13 * f - 11 * f * f; x += dir * 9 * f;
@@ -1061,24 +1065,27 @@ static void build_actors(const Game *g, const Biome *b) {
     for (int i = 0; i < MAX_COIN; i++) {
         const Coin *c = &g->coin[i];
         float s = c->s - g->t;
-        if (!c->on || s > 140 || s < -5) continue;
+        float x = c->x;
+        if (!c->on || s > 140 || s < -5 || !stands_on(g, s, c->side, &x)) continue;
         Pose p = PLAIN;
         p.yaw = g->state_time * 4 + c->s * 0.35f;
         if (c->value > 1) p.sx = p.sy = p.sz = 1.3f;
-        add(M_COIN, s, c->x, c->y, p);
+        add(M_COIN, s, x, c->y, p);
         float w = sinf(g->state_time * 5 + c->s * 0.9f); /* a glint runs along the line */
         if (s < 70 && w > 0.75f) {
             Node n = sample(s - 0.2f);
             float e[3], r = (w - 0.75f) * 2.6f;
-            at(&n, c->x + 0.18f, c->y + 0.2f, e);
+            at(&n, x + 0.18f, c->y + 0.2f, e);
             layer = L_GLOW;
             sprite(e, r, r, g->state_time, UV(STAR), (Rgb){ 255, 246, 200 }, 255);
         }
     }
     for (int i = 0; i < MAX_POWER; i++) {
         float s = g->power[i].s - g->t;
-        if (g->power[i].type && s < 190 && s > -4) draw_power(g, &g->power[i]);
+        float x = 0;
+        if (g->power[i].type && s < 190 && s > -4 && stands_on(g, s, false, &x)) draw_power(g, &g->power[i]);
     }
+    node = path;
     /* the player */
     float f = g->flat < -0.35f ? -0.35f : g->flat > 1.15f ? 1.15f : g->flat;
     Pose p = { g->yaw + g->spin, g->pitch, g->roll + g->spin * 0.6f, 1 + 0.30f * f, 1 - 0.62f * f, 1 + 0.12f * f };
@@ -1110,7 +1117,7 @@ static void build_actors(const Game *g, const Biome *b) {
     }
     if (g->police_near > 0.01f) {
         float s = -20 + 14.4f * g->police_near;
-        float x = g->x * 0.8f + sinf(g->state_time * 2.3f) * 0.5f;
+        float x = g->x * 0.8f + g->exit.camera * 0.2f + sinf(g->state_time * 2.3f) * 0.5f;
         Pose q = PLAIN;
         q.yaw = cosf(g->state_time * 2.3f) * 0.05f + g->yaw * 0.5f;
         shadow(s, x, 0.04f, 0.95f, 2.2f, SHADE);
@@ -1148,8 +1155,8 @@ static void build_effects(const Game *g) {
         at(&n, g->x + side * (1 + 0.6f * t) - g->yaw * 2, g->y + 0.18f + r * 0.7f, e);
         sprite(e, k & 2 ? r : -r, r * 0.86f, (float)k * 0.7f, UV(PUFF), (Rgb){ 214, 214, 240 }, (int)(230 * drift * (1 - t * t)));
     }
-    int here = (int)floorf(g->dist / SEG_LEN);
-    if (now.place == PL_TOKYO && !in_tube(8) && is_park(here + 3)) for (int k = 0; k < 18; k++) {
+    int here = exit_highway(&g->exit, (int)floorf(g->dist / SEG_LEN) + 3), street = small_road == path ? small_at[BACK + 3] : -1;
+    if (now.place == PL_TOKYO && !in_tube(8) && (street >= 0 ? exit_sunk(&g->exit, (float)street) > 4 : here != EXIT_NO && is_park(here))) for (int k = 0; k < 18; k++) {
         u32 q = hash_u32((u32)k + 500);
         float s = fmodf((float)(q % 400) * 0.1f + 40 * 4000 - g->dist, 40) - 4, a = g->state_time * (1.5f + (float)(k & 3) * 0.5f) + (float)k;
         Node n = sample(s);
@@ -1161,7 +1168,7 @@ static void build_effects(const Game *g) {
     if (fast > 0 && g->state == ST_PLAY) for (int k = 0; k < 16; k++) { /* thin lines at the edges of the view */
         u32 q = hash_u32((u32)k + 900);
         float s = fmodf((float)(q % 600) * 0.1f + 60 * 6000 - g->dist * 1.4f, 60) - 6, len = 3 + 6 * fast;
-        float x = (k & 1 ? 1.0f : -1.0f) * (EDGE - 1.0f + (float)(q >> 8 & 15) * 0.12f), y = g->high + 1.4f + (float)(q >> 13 & 31) * 0.16f, p[4][3];
+        float x = (k & 1 ? 1.0f : -1.0f) * ((small_road == path ? SIDE_WIDE + 0.6f : EDGE - 1.0f) + (float)(q >> 8 & 15) * 0.12f), y = g->high + 1.4f + (float)(q >> 13 & 31) * 0.16f, p[4][3];
         Node a = sample(s), b = sample(s + len);
         at(&a, x, y, p[0]); at(&a, x, y + 0.05f, p[1]); at(&b, x, y + 0.05f, p[2]); at(&b, x, y, p[3]);
         layer = L_GLOW;
@@ -1189,8 +1196,8 @@ static void build_camera(const Game *g) {
     Node n = sample(-back), m = sample(7.5f);
     float j = g->shake * 0.22f, jx = sinf(g->state_time * 71) * j, jy = cosf(g->state_time * 83) * j;
     float eye[3], look[3];
-    at(&n, g->x * 0.80f + jx, up + 0.9f * g->police_near + hop + jy, eye);
-    at(&m, g->x * 0.88f, 0.9f + hop, look);
+    at(&n, g->x * 0.80f + g->exit.camera * 0.20f + jx, up + 0.9f * g->police_near + hop + jy, eye);
+    at(&m, g->x * 0.88f + g->exit.camera * 0.12f, 0.9f + hop, look);
     look_at(eye, look);
 }
 
@@ -1252,6 +1259,22 @@ static void build_paints(int y) { /* one square per paint, the chosen one framed
     snprintf(s, sizeof s, "%s", livery_is_team(garage.livery[garage.car]) ? "TEAM COLOURS" : PAINTS[garage.paint[garage.car]].name);
     text(s, TOP_W / 2, y + 17, 1, CENTER, false, WHITE);
 }
+/* the green sign of the next exit with the metres that are left, whatever can be seen of the road; returns the row below it */
+static const Rgb SIGN_GREEN = { 40, 196, 140 };
+static int build_exit_sign(const Game *g, int y) {
+    static const Rgb BOARD = { 12, 104, 84 };
+    float to = (float)g->exit.from * SEG_LEN - g->dist, t = to / game_velocity(g);
+    char s[16];
+    if (t > EXIT_NOTICE || to < 0) return y;
+    bool now_ = to < (float)g->exit.lane * SEG_LEN * 0.8f, blink = now_ && ((int)(g->state_time * 6) & 1);
+    rounded(4, y, 108, 36, 5, INK, 255); rounded(5, y + 1, 106, 34, 4, WHITE, 255); rounded(7, y + 3, 102, 30, 3, BOARD, 255);
+    icon(UI_DEGUCHI36, 36, y + 3, WHITE);
+    icon(UI_EXIT24, 9, y + 6, blink ? YELLOW : WHITE);
+    text("EXIT", 105, y + 8, 1, RIGHT, false, WHITE);
+    snprintf(s, sizeof s, "%dM", ((int)to + 9) / 10 * 10);
+    text(s, 105, y + 20, 1, RIGHT, false, YELLOW);
+    return y + 39;
+}
 static void build_top(const Game *g, const char *label) {
     char s[48];
     panel = out->top; panel_n = &out->n_top;
@@ -1281,17 +1304,20 @@ static void build_top(const Game *g, const char *label) {
     coin_icon(cx, 8);
     int radio_y = g->state == ST_PAUSE ? 172 : g->state == ST_DEAD ? 192 : 31; /* clear of the panels, high on the road */
     if (g->state != ST_DEAD) { /* what is running, and for how long */
-        static const char *const NAME[4] = { "", "JET", "MAGNET", "TURBO X3" };
-        float left[4] = { 0, g->jet / JET_TIME, g->magnet / MAGNET_TIME, g->turbo / TURBO_TIME };
+        static const char *const NAME[4] = { "SIDE ROAD", "MAGNET", "TURBO X3" };
+        const Exit *e = &g->exit;
+        float left[3] = { e->state == EX_ON ? 1 - (g->dist / SEG_LEN - (float)e->from) / (float)e->len : 0, g->magnet / MAGNET_TIME, g->turbo / TURBO_TIME };
         int y = 31;
-        for (int k = 1; k < 4; k++) {
+        if (e->state == EX_AHEAD && g->state == ST_PLAY) y = build_exit_sign(g, y);
+        for (int k = 0; k < 3; k++) {
             if (left[k] <= 0) continue;
-            const UiIcon what = k == 1 ? UI_JET12 : k == 2 ? UI_MAGNET12 : UI_BOLT12;
+            const UiIcon what = k == 0 ? UI_EXIT12 : k == 1 ? UI_MAGNET12 : UI_BOLT12;
+            const Rgb hue = k ? POWER_RGB[k] : SIGN_GREEN;
             rounded(-8, y, 112, 19, 6, INK, 165);
-            icon(what, 5, y + 3, POWER_RGB[k]);
+            icon(what, 5, y + 3, hue);
             text(NAME[k], 21, y + 3, 1, LEFT, false, WHITE);
             rounded(21, y + 12, 77, 4, 2, INK, 255);
-            rounded(21, y + 12, (int)(77 * left[k]), 4, 2, POWER_RGB[k], 255);
+            rounded(21, y + 12, (int)(77 * left[k]), 4, 2, hue, 255);
             y += 21;
         }
         if (g->state == ST_PLAY) radio_y = g->popup > 0 && y < 58 ? 58 : y;
@@ -1300,7 +1326,7 @@ static void build_top(const Game *g, const char *label) {
     build_radio_popup(radio_y);
     if (g->state == ST_PLAY) {
         if (g->popup > 0) {
-            static const char *const SAY[PW_COUNT] = { "", "JET!", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!" };
+            static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!" };
             if (g->popup_type == PW_LETTER) word_tiles(TOP_W / 2 - 53, 33, 2, g->letters, g->popup > 1.4f && ((int)(g->popup * 10) & 1));
             else text(SAY[g->popup_type], TOP_W / 2, 33, 3, CENTER, true, POWER_RGB[g->popup_type]); /* small and high: the road stays visible */
         }
@@ -1750,10 +1776,12 @@ static void choose_place(const Game *g, bool stay) {
     now_leg = -1;
     tube_from = tube_to = 1e6f;
     if (!stay) {
-        int seg = (int)floorf(g->dist / SEG_LEN), leg = route_leg(seg);
-        float end = (float)((leg + 1) * LEG_LEN) * SEG_LEN - g->dist;
+        const Exit *e = &g->exit;
+        float dist = g->dist - (float)(e->shift + (e->state == EX_ON ? e->len - e->skip : 0)) * SEG_LEN; /* along the highway; from the small road, as if it had always led where it will */
+        int seg = (int)floorf(dist / SEG_LEN), leg = route_leg(e->state == EX_ON ? e->from - e->shift : seg);
+        float end = (float)((leg + 1) * LEG_LEN) * SEG_LEN - dist;
         tube_to = end; tube_from = end - TUNNEL_LEN * SEG_LEN;
-        now_leg = leg + (route_at(seg) >= LEG_LEN - 35); /* the exit still lies beyond what can be seen */
+        now_leg = leg + (e->state != EX_ON && route_at(seg) >= LEG_LEN - 35); /* the exit still lies beyond what can be seen */
         now = route_stop(g->route, now_leg);
     }
     static Biome b;

@@ -37,7 +37,7 @@ static int works_line(Game *g, float s, bool first, float v, int from, int reach
         }
         int what = how == 3 ? 1 + ((l + turn) & 1) : how;
         if (what == 1) {
-            float up = JUMP_V * car_jump(g->car), half = up / GRAVITY;
+            float up = JUMP_V, half = up / GRAVITY;
             add_kind(g, OB_SEDAN, K_TRENCH, s, x);
             for (int k = -2; k <= 2; k++) {
                 float t = (float)k * half * 0.42f;
@@ -52,6 +52,11 @@ static int works_line(Game *g, float s, bool first, float v, int from, int reach
     for (int i = 0; i < MAX_SITE; i++) if (!g->site[i].on) { g->site[i] = (Site){ true, first, (u8)free, s }; break; }
     while (!(way >> g->last_open & 1)) g->last_open = rng_int(&g->rng, LANES);
     return way;
+}
+/* Is an exit too close to the place where works of this row would stand, with their second line and the coins behind them? */
+static bool works_blocked(const Game *g, float s, float rel) {
+    float v = game_velocity(g), at = s + rel * 0.45f * 1.3f;
+    return exit_near(g, v * ((at - g->t) / fmaxf(rel, 1) + 3.2f) + 70);
 }
 /* Road works come towards the traffic. The player gets there at `at` (traffic frame), after `t` seconds, so they start
  * 10 * t metres further. The vehicles before them are overtaken by then; those after them start beyond the place where the

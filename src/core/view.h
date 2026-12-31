@@ -16,7 +16,7 @@ typedef enum {
     M_PICKUP, M_POUET0, M_POUET1, M_POUET2, M_ESTATE0, M_ESTATE1, M_BOSO0, M_BOSO1, M_DEKO, M_CARGO, M_COACH, M_TANKER, M_RESCUE, M_SWEET, M_CRATE, M_LAND0, M_LAND1, M_LAND2, M_ITASHA0, M_ITASHA1,
     M_TAXI, M_FARM0, M_FARM1, M_LOGS, M_LOG,
     M_COIN, M_TOWER_A, M_TOWER_B, M_TOWER_C, M_TOWER_D, M_TOWER_E, M_TOWER_F,
-    M_LAMP, M_SIGN, M_SIGN2, M_OVERPASS, M_SAKURA,
+    M_LAMP, M_SIGN, M_SIGN2, M_OVERPASS, M_EXIT_SIGN, M_EXIT_GORE, M_SAKURA,
     M_GIRL, M_GIRL_HEAD, M_GIRL_ARM, M_GIRL_LIDS, /* the driver standing: see add_girl in view.c */
     M_GIRL_SEAT, M_GIRL_SEAT_HEAD,               /* the driver at the wheel of an open car, very light */
     M_GIRL_OFFICE, M_GIRL_OFFICE_ARM, M_GIRL_OFFICE_SEAT, M_GIRL_RACER, M_GIRL_RACER_ARM, M_GIRL_RACER_SEAT,
@@ -73,7 +73,7 @@ typedef struct { s16 x, y, w, h, u0, v0, u1, v1; u8 r, g, b, a; } Rect; /* a pie
 
 #define MAX_ITEM 320
 #define MAX_RECT 3400
-#define MAX_DYN 16100
+#define MAX_DYN 16760
 #define NEAR_Z 0.6f
 #define FAR_Z 1200.0f
 #define FOV_Y 0.96f       /* radians */

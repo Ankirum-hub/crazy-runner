@@ -46,7 +46,7 @@ int main(void) {
       CHECK(worst < 0.05f, "works stand still on the road: moved %.3f m", worst); }
 
     /* whole runs of the bot: no vehicle inside or stopped before works while the run goes on */
-    int through = 0, sites = 0, held = 0, lines[4] = { 0 };
+    int through = 0, sites = 0, held = 0, clash = 0, exits = 0, lines[4] = { 0 };
     for (int s = 1; s <= 40; s++) {
         static const float V[5] = { 28, 36, 48, 60, 68 };
         test_speed = V[s % 5];
@@ -57,6 +57,7 @@ int main(void) {
             for (int k = 0; k < MAX_SITE; k++) {
                 if (!g.site[k].on) { seen[k] = 0; continue; }
                 float d = g.site[k].s - g.t;
+                if (d > 0 && (g.exit.state == EX_ON || (g.exit.state == EX_AHEAD && g.dist + d > (float)(g.exit.from - g.exit.lane) * SEG_LEN))) clash++;
                 if (!seen[k]) { seen[k] = 1; sites++;
                     bool t = false, p = false;
                     for (int j = 0; j < MAX_OB; j++) if (g.ob[j].type && g.ob[j].s == g.site[k].s) { t |= g.ob[j].kind == K_TRENCH; p |= g.ob[j].kind == K_PIPE; }
@@ -68,9 +69,11 @@ int main(void) {
                 }
             }
         }
-        held += g.held;
+        held += g.held; exits += g.exit.taken;
     }
     printf("%d lines of works (free %d, jump %d, under %d, both %d), %d steps with a vehicle in them, %d stopped before them\n", sites, lines[0], lines[1], lines[2], lines[3], through, held);
+    printf("%d exits taken in these runs, %d steps with works on or beyond the way out\n", exits, clash);
+    CHECK(exits > 20 && !clash, "works and exits meet");
     CHECK(sites > 100 && !through && !held, "vehicles and works meet");
 
     /* after a crash: the traffic queues up, and a repaired car finds the way clear */
@@ -107,7 +110,7 @@ int main(void) {
         int done = 0, crash = 0, scrape_n = 0, walls = 0;
         test_speed = V[v];
         for (u32 seed = 1; seed <= 6; seed++) {
-            memset(&g, 0, sizeof g); g.car = CARS_[c]; game_start(&g, seed * 31, false); g.time = 100;
+            memset(&g, 0, sizeof g); g.car = CARS_[c]; game_start(&g, seed * 31, false); g.time = 100; g.exit.next = 1e9f;
             float aware = 0; int lane = -1, passed = 0; u32 dice = seed;
             for (int i = 0; i < 60 * 40 && g.state == ST_PLAY; i++) {
                 bool any = false;

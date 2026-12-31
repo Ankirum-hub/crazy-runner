@@ -52,7 +52,7 @@ static float search(u32 seed, float start, bool wall, float *lanes, float *kmh) 
         push[i] = 0;
         for (int k = 0; k < TICK; k++) { /* flies above it all, so that nothing is touched */
             Input in = { 0 };
-            g.jet = 5; g.y = JET_Y; g.x = 0; g.grounded = false;
+            g.exit.next = 1e9f; g.y = 40; g.vy = 1; g.x = 0; g.grounded = false; /* the exits: see test_core.c */
             game_step(&g, &in);
             const Seg *sg = road_seg(&g.road, (int)(g.dist / SEG_LEN));
             float v = fminf(g.speed, SPEED_TAMED);

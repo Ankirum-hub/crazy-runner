@@ -140,6 +140,8 @@ typedef enum {
     SRC_TOWER_F,
     SRC_SIGN,
     SRC_SIGN2,
+    SRC_EXIT_SIGN,
+    SRC_EXIT_GORE,
     SRC_OVERPASS,
     SRC_POLE,
     SRC_PORTAL,

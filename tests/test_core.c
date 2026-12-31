@@ -2,6 +2,7 @@
  * test_core            everything, about a minute
  * test_core K N        share K (0 to N-1) of the long runs; the rules with share 0. Start them side by side: tests/test_core.sh */
 #include "../src/core/menu.h"
+#include "../src/core/places.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -150,19 +151,62 @@ int main(int argc, char **argv) {
 
 
     scene(0, 0, 0); g.next_power = 1e9f; GIVE(PW_MAGNET); e = run(0, -1, false, 40);
-    for (int k = 0; k < 10; k++) g.coin[k] = (Coin){ true, 1, g.t + 40 + 3 * (float)k, k & 1 ? 3.6f : -3.6f, 0.6f, false };
+    for (int k = 0; k < 10; k++) g.coin[k] = (Coin){ true, 1, g.t + 40 + 3 * (float)k, k & 1 ? 3.6f : -3.6f, 0.6f, false, false };
     g.coins = 0; run(0, -1, false, 180);
     CHECK((e & EV_POWER) && g.coins == 10, "magnet brings every coin, got %d", g.coins);
 
-    int landed = 0;
-    for (int k = 0; k < 40; k++) { /* flies over a road full of trucks and always lands alive */
-        scene(0, 0, 0); g.next_power = 1e9f; GIVE(PW_JET);
-        for (int n = 0; n < 40; n++) g.ob[n] = (Obstacle){ (u8)(1 + (n + k) % 4), 0, 0, 34 + (float)k + 16.0f * (float)n, (float)((n + k) % 3 - 1) * 3.6f, 0, 0, 0, 0, 0, 0 };
-        float high = 0;
-        for (int i = 0; i < 60 * 12 && !(high > 7 && g.grounded); i++) { run(0, -1, false, 1); high = fmaxf(high, g.y); if (g.state != ST_PLAY) break; }
-        landed += g.state == ST_PLAY && high > 7 && g.grounded;
+    /* exits of the highway: in every place where one fits, from slow to absurdly fast */
+    {
+        static const float SPEED[6] = { 28, 45, 68, 95, 150, 240 };
+        int none = 0;
+        for (int k = 0; k < PL_COUNT * 6 * 2 && !share; k++) {
+            int in = k & 1, fast = k / 2 % 6; /* in: takes it; otherwise stays in the lane beside it */
+            route_place = k / 12;
+            scene(0, 0, 0); g.next_power = 1e9f; g.next_letter = 1e9f; g.exit.next = 0;
+            float signs = -1, seen_x = 0, jump = 0; int coins = 0, got = 0; ExitState was = EX_NONE; bool back = false;
+            for (int i = 0; i < 60 * 200 && !(was != EX_NONE && g.exit.state == EX_NONE); i++) {
+                was = g.exit.state;
+                g.time = 60; /* keeps the speed steady */
+                g.next_row = 1e9f; g.exit.rows = true;
+                Input a = { 0 }; bool j = false; float x = lane_x(0); int state = g.exit.state;
+                if (in && state != EX_NONE) { if (!exit_bot(&g, &x, &j)) x = g.exit.from * SEG_LEN - g.dist < g.exit.lane * SEG_LEN * 0.8f ? -EXIT_GAP : lane_x(0); }
+                a.steer = fmaxf(-1, fminf(1, x - g.x)); a.jump = j;
+                float had = g.x; int n = g.picked;
+                g.speed_mul = SPEED[fast] / game_speed(60);
+                game_step(&g, &a);
+                if (signs < 0 && g.exit.state == EX_AHEAD) { signs = (g.exit.from * SEG_LEN - g.dist) / SPEED[fast]; }
+                if (g.exit.state == EX_ON && !coins) for (int c = 0; c < MAX_COIN; c++) coins += g.coin[c].on && g.coin[c].side;
+                if (g.exit.state == EX_ON) { got += g.picked > n; seen_x = fmaxf(seen_x, fabsf(g.x)); }
+                float gap = (g.exit.state == EX_ON && state == EX_AHEAD) ? -EXIT_GAP : g.exit.state == EX_BACK && state == EX_ON ? EXIT_GAP : 0;
+                if (fabsf(g.x + gap - had) > jump) jump = fabsf(g.x + gap - had);
+                back |= g.exit.state == EX_BACK;
+                CHECK((g.exit.state != EX_AHEAD && g.exit.state != EX_ON) || (!route_tunnel(exit_highway(&g.exit, g.exit.from)) && !route_tunnel(exit_highway(&g.exit, g.exit.from + g.exit.len) + g.exit.merge)), "exit in a tunnel");
+            }
+            if (signs < 0) { none++; printf("no exit fits: place %d at %.0f m/s\n", k / 12, SPEED[fast]); continue; }
+            CHECK(g.state == ST_PLAY, "nobody crashes in an exit");
+            CHECK(signs >= EXIT_NOTICE, "place %d, %.0f m/s: announced only %.1f s before", k / 12, SPEED[fast], signs);
+            CHECK(back == (bool)in, "place %d, %.0f m/s: %s", k / 12, SPEED[fast], in ? "must be taken and lead back" : "must not take whoever stays in the left lane");
+            CHECK(jump < 0.4f, "the car moves aside by %.2f m at once", jump);
+            if (in) CHECK(seen_x <= SIDE_X + 0.01f && got > coins * 3 / 4, "place %d, %.0f m/s: %d coins of %d", k / 12, SPEED[fast], got, coins);
+            if (in && k / 12 == 1) printf("exit at %.0f m/s: %d m, %.1f s, %d of %d coins, signposted %.1f s before\n", SPEED[fast], g.exit.len * 6, g.exit.len * 6 / SPEED[fast], got, coins, signs);
+        }
+        route_place = -1;
+        CHECK(none <= 6, "too many places without exits: %d", none);
+        /* whole runs: the way back is never into something */
+        int taken = 0, hurt = 0;
+        for (int s = 1 + share; s <= 120; s += shares) {
+            memset(&g, 0, sizeof g); game_start(&g, (u32)s * 104729u, false);
+            float since = 99;
+            for (int i = 0; i < 60 * 150 && g.state == ST_PLAY; i++) {
+                Input a; int state = g.exit.state; bot_drive(&g, &a); game_step(&g, &a);
+                since += STEP;
+                if (state == EX_ON && g.exit.state == EX_BACK) { since = 0; taken++; }
+                if (since < 2.2f && g.state == ST_DEAD) hurt++;
+            }
+        }
+        printf("exits taken: %d, crashes within 2.2 s of the way back: %d\n", taken, hurt);
+        CHECK(taken > 150 / shares && hurt == 0, "the way back must be free: %d of %d", hurt, taken);
     }
-    CHECK(landed == 40, "safe landings after the jet: %d/40", landed);
 
     /* the unusual vehicles */
     #define ONE(type_, kind_, ahead) do { scene(type_, 0, ahead); g.next_power = 1e9f; g.ob[0].kind = kind_; } while (0)
@@ -237,13 +281,13 @@ int main(int argc, char **argv) {
         for (int j = 0; j < 90; j++) { CAR_SCENE(OB_SEDAN, 40); g.ob[0].kind = K_LOG; g.ob[0].color = 0; log_over += !(run(0, j, false, 150) & EV_SCRAPE); }
         CHECK(log_over >= 8, "%s must be able to jump a trunk, window %d steps", CARS[c].model, log_over);
         CAR_SCENE(0, 0); g.next_power = 1e9f;
-        for (int k = 0; k < 100; k++) g.coin[k] = (Coin){ true, 1, g.t + 20 + (float)k, 0, 0.6f, false };
+        for (int k = 0; k < 100; k++) g.coin[k] = (Coin){ true, 1, g.t + 20 + (float)k, 0, 0.6f, false, false };
         run(0, -1, false, 400);
         CHECK(g.picked == 100 && abs(g.coins - (int)lroundf(100 * car_coins(c))) <= 1, "%s coins %d of %d", CARS[c].model, g.coins, g.picked);
         double points = g.points; /* the same drive with the first car, whose score quality is 1: speed and coins counted, the factor once */
         CHECK(g.score == (int)points, "%s score %d", CARS[c].model, g.score);
         scene(0, 0, 0); g.car = CAR_HORIZON31; g.next_power = 1e9f;
-        for (int k = 0; k < 100; k++) g.coin[k] = (Coin){ true, 1, g.t + 20 + (float)k, 0, 0.6f };
+        for (int k = 0; k < 100; k++) g.coin[k] = (Coin){ true, 1, g.t + 20 + (float)k, 0, 0.6f, false, false };
         run(0, -1, false, 400);
         CHECK(g.points > 1000 && fabs(points / g.points - car_score(c)) < 0.001, "%s scores x%.3f", CARS[c].model, points / g.points);
         if (c == share) first_high = high;

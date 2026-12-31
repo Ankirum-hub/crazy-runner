@@ -373,6 +373,21 @@ def signs():
         c.rect(0, k * 3, 192, k * 3 + .8, (16, 14, 26))
 
 
+def exit_signs():
+    """Signs of the exits (exits.h). On the page of the cars: the atlas is full"""
+    G, W, Y = (12, 104, 84), (240, 248, 240), (255, 206, 64)
+
+    def arrow(c, x, y, s, col):  # the lane that leaves to the left
+        c.poly([(x + s * .52, y + s), (x + s * .84, y + s), (x + s * .84, y + s * .50), (x + s * .44, y + s * .16), (x + s * .58, y), (x, y), (x, y + s * .58), (x + s * .20, y + s * .40), (x + s * .52, y + s * .66)], col)
+    c = cell("EXIT_A", 176, 112, G)
+    c.frame(3, 3, 173, 109, 2.4, W)
+    c.text("出口", 112, 42, 46, W, bold=.02, fit=104); c.text("EXIT", 112, 86, 25, Y, fit=92)
+    arrow(c, 12, 32, 52, W)
+    c = cell("EXIT_B", 96, 72, G)
+    c.frame(2, 2, 94, 70, 2, W)
+    c.text("出口", 60, 36, 27, W, bold=.02, fit=56); arrow(c, 8, 20, 30, Y)
+
+
 def road_things():
     R = random.Random(3)
     for name, bend in (("WALL", 0), ("WALL_BEND", 1)):
@@ -753,7 +768,7 @@ def paint_all(gen):
     global CELLS
     import paint_cars
     CELLS = PAGES["cars"]
-    paint_cars.draw()
+    paint_cars.draw(); exit_signs()
     import paint_cars2
     CELLS = PAGES["cars2"]
     paint_cars2.draw()

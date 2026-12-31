@@ -272,7 +272,7 @@ static Voice voice[MAX_VOICE];
 #define QUEUE 32
 static struct { u8 id; float rate, vol; } queue[QUEUE];
 static volatile u32 queue_w, queue_r;
-static volatile float to_engine_hz, to_engine_vol, to_engine_load, to_siren_vol, to_wind_vol, to_jet_vol, to_song_vol, to_radio_vol = 0.8f, to_fx_gain = 1, to_voice_gain = 1;
+static volatile float to_engine_hz, to_engine_vol, to_engine_load, to_siren_vol, to_wind_vol, to_song_vol, to_radio_vol = 0.8f, to_fx_gain = 1, to_voice_gain = 1;
 
 static void play(int id, float rate, float vol) {
     if (queue_w - queue_r >= QUEUE) return;
@@ -298,7 +298,7 @@ void audio_mix(s16 *stereo, int frames) {
     int said = voice_mix(hinata, frames);
     float fx_gain = to_fx_gain, voice_gain = to_voice_gain * 1.25f;
     hush = said && voice_gain > 0 ? AUDIO_RATE / 4 : hush > frames ? hush - frames : 0;
-    static float eng_ph, eng_hz = 60, eng_vol, load, sir_ph, sir_vol, sir_t, wind, wind_vol, jet, jet_vol, radio_vol, song_ph, song_t, song_vol;
+    static float eng_ph, eng_hz = 60, eng_vol, load, sir_ph, sir_vol, sir_t, wind, wind_vol, radio_vol, song_ph, song_t, song_vol;
     static u32 r = 9;
     while (queue_r != queue_w) {
         barrier();
@@ -315,14 +315,14 @@ void audio_mix(s16 *stereo, int frames) {
     u32 skip = ring_skip, w = ring_w, rd = ring_r;
     barrier();
     if ((int32_t)(skip - rd) > 0) rd = skip;
-    float hz1 = to_engine_hz, ev1 = to_engine_vol, ld1 = to_engine_load, sv1 = to_siren_vol, wv1 = to_wind_vol, jv1 = to_jet_vol, rv1 = to_radio_vol * (hush ? 0.35f : 1.0f), gv1 = to_song_vol;
+    float hz1 = to_engine_hz, ev1 = to_engine_vol, ld1 = to_engine_load, sv1 = to_siren_vol, wv1 = to_wind_vol, rv1 = to_radio_vol * (hush ? 0.35f : 1.0f), gv1 = to_song_vol;
     /* Japanese patrol cars sweep slowly between about 430 and 870 Hz */
     float sweep = 0.5f - 0.5f * cosf(sir_t * TAU / 4.0f), sir_inc = (430 + 440 * sweep) * WAVE / AUDIO_RATE;
     sir_t += (float)frames / AUDIO_RATE;
     if (sir_t > 4) sir_t -= 4;
     float ease = 1.0f - expf(-(float)frames / (AUDIO_RATE * 0.05f)), k = ease / (float)frames;
     float d_hz = (hz1 - eng_hz) * k, d_ev = (ev1 - eng_vol) * k, d_ld = (ld1 - load) * k, d_sv = (sv1 - sir_vol) * k,
-          d_wv = (wv1 - wind_vol) * k, d_jv = (jv1 - jet_vol) * k, d_rv = (rv1 - radio_vol) * k, d_gv = (gv1 - song_vol) * k;
+          d_wv = (wv1 - wind_vol) * k, d_rv = (rv1 - radio_vol) * k, d_gv = (gv1 - song_vol) * k;
     /* the sweet potato van: a slow tune of our own on a tinny loudspeaker, one note every 0.42 s (0 = hold) */
     static const float SONG[16] = { 440, 0, 523.3f, 587.3f, 523.3f, 0, 440, 392, 440, 0, 0, 329.6f, 392, 440, 0, 0 };
     if (song_vol < 0.001f && gv1 <= 0) song_t = 0; /* each van starts its tune at the beginning */
@@ -333,7 +333,7 @@ void audio_mix(s16 *stereo, int frames) {
     song_t += (float)frames / AUDIO_RATE;
     for (int i = 0; i < frames; i++) {
         float m = 0, l = 0, rr = 0;
-        eng_hz += d_hz; eng_vol += d_ev; load += d_ld; sir_vol += d_sv; wind_vol += d_wv; jet_vol += d_jv; radio_vol += d_rv; song_vol += d_gv;
+        eng_hz += d_hz; eng_vol += d_ev; load += d_ld; sir_vol += d_sv; wind_vol += d_wv; radio_vol += d_rv; song_vol += d_gv;
         if (rd != w) {
             l = ring[rd & (RING - 1)][0] * radio_vol; rr = ring[rd & (RING - 1)][1] * radio_vol;
             rd++;
@@ -357,11 +357,10 @@ void audio_mix(s16 *stereo, int frames) {
             while (song_ph >= WAVE) song_ph -= WAVE;
             m += siren_wave[(int)song_ph] * song_vol * song_env;
         }
-        if (wind_vol > 0.001f || jet_vol > 0.001f) {
+        if (wind_vol > 0.001f) {
             r = r * 1664525u + 1013904223u;
             wind += ((float)(s16)(r >> 16) - wind) * 0.06f;
-            jet += ((float)(s16)(r >> 16) - jet) * 0.30f;
-            m += wind * wind_vol + (jet * 0.5f + wind) * jet_vol;
+            m += wind * wind_vol;
         }
         for (int j = 0; j < MAX_VOICE; j++) {
             Voice *v = &voice[j];
@@ -414,9 +413,7 @@ void audio_step(const Game *g) {
     rpm += (want - rpm) * 0.16f;
     to_engine_hz = 14 + 46 * rpm; /* wave = two crank turns: 1700 to 7200 rpm */
     to_engine_load = drive ? clampf(rpm * 1.1f, 0, 1) : 0.1f;
-    bool fly = drive && g->jet > 0;
-    to_jet_vol = fly ? 0.45f * clampf(g->jet * 3, 0, 1) : 0;
-    to_engine_vol = fly ? 0.05f : drive ? 0.15f + 0.05f * rpm : dead && g->end == END_BUSTED ? 0.10f : 0;
+    to_engine_vol = drive ? 0.15f + 0.05f * rpm : dead && g->end == END_BUSTED ? 0.10f : 0;
     to_wind_vol = drive ? clampf((v - 25) / 60, 0, 1) * 0.35f : 0;
     to_siren_vol = drive || dead ? g->police_near * 0.17f : 0;
     float song = 0;

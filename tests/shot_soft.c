@@ -193,6 +193,26 @@ int main(int argc, char **argv) {
         g.invuln = 0;
     }
     if (getenv("CR_STATE")) { g.state = (State)atoi(getenv("CR_STATE")); garage.shown = garage.car; } /* 2 the pause, 4 the garage */
+    if (getenv("CR_EXIT")) { /* "METRES [MPS]": beside an exit that is taken: metres from where it leaves, or from where it is over if it begins with e; its speed */
+        const char *at = getenv("CR_EXIT");
+        bool past = *at == 'e';
+        float m = 0, mps = 0, to = -1e9f;
+        sscanf(at + past, "%f %f", &m, &mps);
+        g.exit.next = 0;
+        while (to < m) {
+            Input in = { 0 }; bool jump;
+            float x = lane_x(1);
+            bot_drive(&g, &in);
+            if (g.exit.state != EX_NONE && !getenv("CR_STAY") && !exit_bot(&g, &x, &jump) && (float)g.exit.from * SEG_LEN - g.dist < (float)g.exit.lane * SEG_LEN * 0.75f) x = -EXIT_GAP;
+            if (g.exit.state == EX_AHEAD && (float)g.exit.from * SEG_LEN - g.dist < (float)g.exit.lane * SEG_LEN) { in.steer = (x - g.x) * 0.6f; if (in.steer < -1) in.steer = -1; }
+            if (mps > 0) g.speed_mul = mps / g.speed;
+            g.invuln = 1; g.police = 0;
+            game_step(&g, &in);
+            if (g.state != ST_PLAY) { fprintf(stderr, "crashed on the way\n"); return 1; }
+            if (g.exit.state != EX_NONE) to = g.dist - (float)(past ? exit_end(&g.exit) : g.exit.from) * SEG_LEN;
+        }
+        g.invuln = 0;
+    }
     int a[4]; float at[2];
     if (getenv("CR_WARDROBE") && sscanf(getenv("CR_WARDROBE"), "%d %d %d %d", a, a + 1, a + 2, a + 3) == 4) {
         Input none = { 0 };
