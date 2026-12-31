@@ -7,30 +7,37 @@ typedef struct {
 } Passage;
 static const Passage PASS[PS_COUNT] = {
     [PS_TUNNEL] = { { 74, 48, 44 }, { 236, 198, 176 }, { 1.02f, 0.84f, 0.76f }, { 128, 118, 128 }, { { 128, 118, 128 }, { 112, 102, 116 }, { 92, 84, 104 }, { 76, 70, 94 }, { 66, 62, 86 } } },
-    [PS_SAKURA] = { { 92, 54, 88 }, { 246, 218, 234 }, { 1.0f, 0.90f, 0.98f }, { 62, 42, 74 }, { { 176, 150, 206 }, { 206, 182, 226 }, { 232, 210, 240 }, { 248, 228, 250 }, { 255, 240, 255 } } },
-    [PS_TORII] = { { 46, 30, 52 }, { 228, 184, 178 }, { 1.0f, 0.82f, 0.78f }, { 40, 42, 62 }, { { 36, 40, 62 }, { 32, 36, 60 }, { 28, 32, 56 }, { 24, 28, 52 }, { 22, 24, 48 } } },
+    [PS_SAKURA] = { { 92, 54, 88 }, { 246, 218, 234 }, { 1.0f, 0.90f, 0.98f }, { 150, 124, 190 }, { { 176, 150, 206 }, { 206, 182, 226 }, { 232, 210, 240 }, { 248, 228, 250 }, { 255, 240, 255 } } },
+    [PS_TORII] = { { 84, 52, 44 }, { 250, 208, 168 }, { 1.12f, 0.92f, 0.78f }, { 112, 190, 80 }, { { 84, 176, 88 }, { 62, 146, 90 }, { 46, 116, 88 }, { 34, 90, 84 }, { 26, 70, 80 } } },
     [PS_MIST] = { { 124, 128, 166 }, { 196, 200, 232 }, { 0.90f, 0.92f, 1.06f }, { 0 }, { { 0 } } },
     [PS_SEA] = { { 24, 66, 112 }, { 164, 206, 234 }, { 0.76f, 0.94f, 1.08f }, { 34, 92, 140 }, { { 32, 88, 140 }, { 38, 104, 156 }, { 50, 124, 174 }, { 66, 148, 194 }, { 84, 170, 210 } } },
 };
 static int pass_kind; /* of the next one, or of the one the car is in */
 static bool open_air(void) { return pass_kind == PS_MIST; } /* no walls: the mist hides the rest */
+static bool wooded(void) { return pass_kind == PS_SAKURA || pass_kind == PS_TORII; } /* wider than a tunnel */
 static float mist; /* 0..1: how thick it is now */
 
-static void vault(int i, bool blossom) { /* the shell; `blossom`: covered with flowers */
-    static const float SHAPE[6][2] = { { TUBE_HW, 4.4f }, { TUBE_HW, 6.6f }, { TUBE_HW * 0.924f, 9.33f }, { TUBE_HW * 0.707f, 11.64f }, { TUBE_HW * 0.383f, 13.19f }, { 0, 13.73f } };
+/* half the outline of the glass tunnel, then the one of the two wooded ways: wide enough for whole trees and whole torii */
+static const float SHELL[2][7][2] = {
+    { { TUBE_HW, 0.98f }, { TUBE_HW, 4.4f }, { TUBE_HW, 6.6f }, { TUBE_HW * 0.924f, 9.33f }, { TUBE_HW * 0.707f, 11.64f }, { TUBE_HW * 0.383f, 13.19f }, { 0, 13.73f } },
+    { { 12.8f, 0.98f }, { 12.8f, 5 }, { 12.8f, 10.2f }, { 12.4f, 15 }, { 9.6f, 17 }, { 5, 18 }, { 0, 18.3f } } };
+static void foliage(int i, float x0, float y0, float x1, float y1, Rgb c, bool turn) {
+    float a[3], b[3], d[3], e[3];
+    Uv t = UV(BLOSSOM);
+    if (turn) { s16 u = t.u0; t.u0 = t.u1; t.u1 = u; }
+    at(&node[i], x0, y0, a); at(&node[i + reach], x0, y0, b); at(&node[i + reach], x1, y1, d); at(&node[i], x1, y1, e);
+    pic(a, b, d, e, t, tint(c, glow_tint[i]), tint(c, glow_tint[i + reach]), 255);
+}
+static void vault(int i, bool wood) { /* the shell; `wood`: covered with flowers, or with leaves: the same picture under a green light */
     const Passage *q = &PASS[pass_kind];
+    const float (*o)[2] = SHELL[wood];
     for (int side = -1; side <= 1; side += 2) {
         float f = (float)side;
-        strip(i, f * TUBE_HW, 0.98f, f * TUBE_HW, 4.4f, q->wall);
-        for (int k = 0; k < 5; k++) {
-            if (!blossom) { strip(i, f * SHAPE[k][0], SHAPE[k][1], f * SHAPE[k + 1][0], SHAPE[k + 1][1], q->band[k]); continue; }
-            float a[3], b[3], c[3], d[3];
-            Uv t = UV(BLOSSOM);
-            if (k & 1) { s16 u = t.u0; t.u0 = t.u1; t.u1 = u; }
-            at(&node[i], f * SHAPE[k][0], SHAPE[k][1], a); at(&node[i + reach], f * SHAPE[k][0], SHAPE[k][1], b);
-            at(&node[i + reach], f * SHAPE[k + 1][0], SHAPE[k + 1][1], c); at(&node[i], f * SHAPE[k + 1][0], SHAPE[k + 1][1], d);
-            pic(a, b, c, d, t, tint(q->band[k], glow_tint[i]), tint(q->band[k], glow_tint[i + reach]), 255);
+        for (int k = 0; k < 6; k++) {
+            Rgb c = k ? q->band[k - 1] : q->wall;
+            if (wood) foliage(i, f * o[k][0], o[k][1], f * o[k + 1][0], o[k + 1][1], c, k & 1); else strip(i, f * o[k][0], o[k][1], f * o[k + 1][0], o[k + 1][1], c);
         }
+        if (wood) foliage(i, f * TUBE_HW, 0.98f, f * o[0][0], 0.98f, shade(q->wall, 0.7f), side > 0); /* the ground under the trees */
     }
 }
 #define TOWER_1 12 /* segments of the passage where the two towers of the bridge stand */
@@ -92,7 +99,7 @@ static void build_passage(int i, int id, int k, float s) { /* k: segment of the 
     if (draw) {
         lane_lines(i, id, bio->line);
         for (int side = -1; side <= 1; side += 2) { panel_strip(i, (float)side * EDGE, 0, 0.98f, UV(WALL)); strip(i, (float)side * EDGE, 0.98f, (float)side * TUBE_HW, 0.98f, bio->wall_top); }
-        vault(i, pass_kind == PS_SAKURA);
+        vault(i, pass_kind != PS_SEA);
     }
     reach = 1;
     if (s < -8) return;
@@ -102,12 +109,17 @@ static void build_passage(int i, int id, int k, float s) { /* k: segment of the 
         if (!(id & 1) && (s < 100 || !(id & 2))) add(SC(PS_CHERRY), s, 0, 0, PLAIN); /* far away the flowers of the vault are enough */
         if (id % 4 == 1) {
             add(SC(PS_LANTERNS), s, 0, 0, PLAIN);
-            if (s > 3 && s < 120) for (int d = -1; d <= 1; d++) { at(&node[i], (float)d * 4.6f, 7.9f, e); glow(e, 1.5f, LAMP, 120); }
+            if (s > 3 && s < 120) for (int d = -1; d <= 1; d++) { at(&node[i], (float)d * 4.6f, 11.0f, e); glow(e, 1.5f, LAMP, 120); }
         }
         break;
     case PS_TORII:
-        if (k > 0) add(SC(PS_GATE), s, 0, 0, PLAIN);
-        if (!(id & 1) && s > 3 && s < 130) for (int d = -1; d <= 1; d += 2) { at(&node[i], (float)d * (TUBE_HW - 0.5f), 1.5f, e); glow(e, 1.4f, LAMP, 170); } /* small lamps at their feet */
+        if (k > 0 && (s < 100 || !(id & 1))) add(s < 45 ? SC(PS_GATE) : SC(PS_GATE_FAR), s, 0, 0, PLAIN);
+        if (k > 0 && id % 4 == 2 && s < 130) add(SC(PS_ROPE), s, 0, 0, PLAIN);
+        if (id & 1 && s < 130) {
+            if (s < 80) add(SC(PS_TORO), s + SEG_LEN / 2, 0, 0, PLAIN); /* between two gates */
+            Node n = sample(s + SEG_LEN / 2);
+            if (s > 1) for (int d = -1; d <= 1; d += 2) { at(&n, (float)d * (TUBE_HW - 0.45f), 2.25f, e); glow(e, 2.3f, LAMP, 190); } /* the lanterns light the leaves */
+        }
         break;
     case PS_SEA:
         if (!(id & 1)) add(SC(PS_RIB), s, 0, 0, PLAIN);
@@ -120,7 +132,8 @@ static void build_passage(int i, int id, int k, float s) { /* k: segment of the 
 static void build_front(float s) { /* the way in: instead of build_mouth */
     if (s < -4 || open_air()) return;
     add(pass_kind == PS_SAKURA ? SC(PS_GROVE) : pass_kind == PS_TORII ? SC(PS_SHRINE) : SC(PORTAL), s, 0, 0, PLAIN);
-    Node n = sample(s + 1.5f);
+    bool wood = pass_kind != PS_SEA;
+    Node n = sample(s + (wood ? 0.05f : 1.5f)); /* nothing of the shell shows in the other opening */
     float p[4][3];
     at(&n, TUBE_HW + 0.15f, -1, p[0]); at(&n, OTHER + 1.7f, -1, p[1]); at(&n, OTHER + 1.7f, 11.5f, p[2]); at(&n, TUBE_HW + 0.15f, 11.5f, p[3]);
     layer = L_WORLD;
@@ -157,6 +170,14 @@ static void build_mist(void) {
     }
 }
 static void build_petals(const Game *g) { /* falling between the cherry trees */
+    if (pass_kind == PS_TORII) for (int k = 0; k < 12; k++) { /* fireflies */
+        u32 q = hash_u32((u32)k + 900);
+        float s = fmodf((float)(q % 600) * 0.1f + 60 * 4000 - g->dist * 0.98f, 60) + 4, t = clock_now * 0.5f + (float)k * 1.7f, e[3];
+        if (!in_tube(s)) continue;
+        Node n = sample(s);
+        at(&n, (k & 1 ? 1.0f : -1.0f) * (6.2f + (float)(q >> 9 & 15) * 0.16f) + sinf(t), 2.4f + (float)(q >> 13 & 15) * 0.3f + 0.6f * sinf(t * 1.6f), e);
+        glow(e, 0.42f, (Rgb){ 214, 255, 120 }, (int)(130 + 110 * sinf(t * 3)));
+    }
     if (pass_kind != PS_SAKURA) return;
     for (int k = 0; k < 26; k++) {
         u32 q = hash_u32((u32)k + 500);

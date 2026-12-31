@@ -1,7 +1,7 @@
 /* Part of view.c: what stands along the road outside Tokyo, the tunnels between places, the weather. */
 
 static Node *highway; /* see exit_view.h */
-static bool open_air(void); /* see passages.h */
+static bool open_air(void), wooded(void); /* see passages.h */
 static float between[];
 /* ---- the places other than the two cities ------------------------------------------------------------ */
 #define ZONE_LEN 20 /* segments of one kind of roadside */
@@ -373,7 +373,8 @@ static void build_tube_end(void) {
     float a = closed ? 1 : (tube_to - 50) / (TUBE_SIGHT - 50), p[4][3];
     if (a <= 0) return;
     Node n = sample(closed ? TUBE_SIGHT : tube_to);
-    at(&n, -TUBE_HW - 1, -1, p[0]); at(&n, TUBE_HW + 1, -1, p[1]); at(&n, TUBE_HW + 1, 15, p[2]); at(&n, -TUBE_HW - 1, 15, p[3]);
+    float w = TUBE_HW + (wooded() ? 4 : 1), h = wooded() ? 19 : 15;
+    at(&n, -w, -1, p[0]); at(&n, w, -1, p[1]); at(&n, w, h, p[2]); at(&n, -w, h, p[3]);
     layer = closed ? L_WORLD : L_SHADOW;
     Rgb f = out->fog;
     if (closed) quad(p[0], p[1], p[2], p[3], f);
