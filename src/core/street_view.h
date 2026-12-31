@@ -166,6 +166,7 @@ static void build_crash(const Game *g, const Mat34 *car) {
 }
 
 /* ---- on the screen: the lanes of the toll gate, seen before the gate can be read -------------------- */
+static bool toll_ahead(const Game *g) { for (int i = 0; i < MAX_SITE; i++) if (g->site[i].on && g->site[i].what == SITE_TOLL && g->site[i].told && !g->site[i].passed) return true; return false; }
 static void build_toll_panel(const Game *g, int cx, int y) {
     for (int i = 0; i < MAX_SITE; i++) {
         const Site *w = &g->site[i];

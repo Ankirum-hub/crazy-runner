@@ -14,7 +14,7 @@ for f in glob.glob("src/gen/*.png"):
         open(o, "wb").write(struct.pack("<ii", *im.size) + im.tobytes())
 P
 FILES="$(sed -n 's/^#define PLACE_PNG(X) //p' src/platform/win32/main.c | tr -d ' ' | sed 's/X(\([a-z]*\))/"\1",/g; s/^\("[a-z]*",\)\{8\}//')"
-core="src/core/game.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/garage.c src/core/menu.c src/core/outfits.c src/core/places.c src/core/daily.c"
+core="src/core/game.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/garage.c src/core/menu.c src/core/outfits.c src/core/places.c src/core/daily.c src/core/career.c"
 make -s -f - build/meshes.o <<'M' || exit 1
 build/meshes.o: src/gen/meshes.c src/gen/meshes.h
 	gcc -O1 -c src/gen/meshes.c -o build/meshes.o

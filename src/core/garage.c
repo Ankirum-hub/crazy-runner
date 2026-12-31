@@ -1,5 +1,6 @@
 #include "garage.h"
 #include "daily.h"
+#include "career.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -21,6 +22,7 @@ static int outfit_of(const char *key) {
 static void reset(void) {
     memset(&garage, 0, sizeof garage);
     daily_reset();
+    career_reset();
     garage.owned = garage.clothes = 1;
     for (int i = 0; i < VOL_COUNT; i++) garage.volume[i] = VOL_MAX;
     for (int i = 0; i < CAR_COUNT; i++) garage.paint[i] = CARS[i].paint;
@@ -52,7 +54,7 @@ static bool read_file(const char *path) {
             int v[VOL_COUNT] = { a, b, c };
             for (int i = 0; i < VOL_COUNT; i++) if (v[i] >= 0 && v[i] <= VOL_MAX) garage.volume[i] = (u8)v[i];
         }
-        else if (daily_read(line)) continue;
+        else if (daily_read(line) || career_read(line)) continue;
         else if (!strncmp(line, "end", 3)) complete = true;
     }
     fclose(f);
@@ -85,6 +87,7 @@ bool garage_save(const char *dir) {
     fprintf(f, "shaken %d\n", garage.shaken);
     fprintf(f, "volume %d %d %d\n", garage.volume[VOL_RADIO], garage.volume[VOL_FX], garage.volume[VOL_VOICE]);
     daily_write(f);
+    career_write(f);
     fprintf(f, "end\n");
     bool ok = !ferror(f);
     ok = !fclose(f) && ok;
@@ -140,6 +143,7 @@ bool garage_bank(Game *g) {
         }
     }
     more |= daily_bank(g);
+    more |= career_bank();
     g->can_repair = g->state == ST_DEAD && g->end == END_CRASH && (garage.wrenches > 0 || garage.coins >= garage_crash_price(g));
     return more;
 }

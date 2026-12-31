@@ -213,7 +213,7 @@ static void step_ram(Game *g, float dt) {
         } else if (g->ram_t <= 0 || fabsf(g->ram_x) > ROAD_HALF) { /* missed */
             g->ram = RAM_OUT; g->ram_t = 1.3f;
             sparks(g, g->ram_x, 0.5f, g->ram_s, 16, (Rgb){ 255, 220, 120 });
-            g->events |= EV_SCRAPE;
+            g->events |= EV_RAIL; /* not EV_SCRAPE: the player has touched nothing */
             game_earn(g, 100); g->shaken++;
             say(g, PW_DODGED, 1.4f);
         }

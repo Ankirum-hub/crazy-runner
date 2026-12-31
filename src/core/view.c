@@ -229,6 +229,9 @@ static const Rgb FOOT[PL_COUNT][TM_COUNT] = PLACE_FOOT;
 #define AHEAD 41
 #define NODES (BACK + AHEAD + 1)
 typedef struct { float x, y, z, h, p; } Node;
+static float cam_eye[3];
+static float zoom;  /* see moods.h: < 1 while the view is widened */
+static int in_season(int mesh);
 static Node *node; /* the road being built: see exit_view.h */
 static float node0; /* distance from the player to node[0] */
 static RenderList *out;
@@ -277,7 +280,7 @@ static void sprite(const float *p, float rx, float ry, float rot, Uv t, Rgb c, i
     const float *R = out->view.m[0], *U = out->view.m[1];
     static const s8 S[4][2] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } };
     for (int k = 0; k < 4; k++) {
-        float x = (float)S[k][0] * rx, y = (float)S[k][1] * ry, X = x * co - y * si, Y = x * si + y * co;
+        float x = (float)S[k][0] * rx / zoom, y = (float)S[k][1] * ry / zoom, X = x * co - y * si, Y = x * si + y * co;
         for (int j = 0; j < 3; j++) q[k][j] = p[j] + R[j] * X + U[j] * Y;
     }
     pic(q[0], q[1], q[2], q[3], t, c, c, alpha);
@@ -343,7 +346,7 @@ static Item *place(int mesh, const Mat34 *m, float s, float radius) {
     it->mesh = mesh;
     it->m = *m;
     for (int c = 0; c < 3; c++) {
-        float len = sqrtf(m->m[0][c] * m->m[0][c] + m->m[1][c] * m->m[1][c] + m->m[2][c] * m->m[2][c]);
+        float len = sqrtf(m->m[0][c] * m->m[0][c] + m->m[1][c] * m->m[1][c] + m->m[2][c] * m->m[2][c]) * zoom;
         it->nx[c] = (R[0] * m->m[0][c] + R[1] * m->m[1][c] + R[2] * m->m[2][c]) / len;
         it->ny[c] = (U[0] * m->m[0][c] + U[1] * m->m[1][c] + U[2] * m->m[2][c]) / len;
     }
@@ -357,6 +360,7 @@ static Item *place(int mesh, const Mat34 *m, float s, float radius) {
     return it;
 }
 static Item *add(int mesh, float s, float x, float y, Pose p) {
+    mesh = in_season(mesh);
     Node n = sample(s);
     float h = n.h + p.yaw, t = atanf(n.p) + p.pitch;
     float ch = cosf(h), sh = sinf(h), ct = cosf(t), st = sinf(t), cr = cosf(p.roll), sr = sinf(p.roll), o[3];
@@ -565,6 +569,7 @@ static void text(const char *s, int x, int y, int k, int align, bool slant, Rgb 
 }
 
 /* prices out of reach: a red that can be read on violet, and a padlock (9 x 11) */
+static const Rgb LESS = { 150, 140, 180 }; /* the figure that loses */
 static const Rgb DEAR = { 255, 138, 138 };
 static void padlock(int x, int y, Rgb c) {
     rect(x + 2, y, 5, 1, c, 255); rect(x + 1, y + 1, 2, 4, c, 255); rect(x + 6, y + 1, 2, 4, c, 255);
@@ -645,6 +650,8 @@ static bool is_park(int id) { return (hash_u32((u32)(id / 22)) & 3) == 0; } /* s
 
 #include "scenery.h" /* the rest of the country, tunnels, weather */
 #include "exit_view.h" /* the small roads of the exits */
+#include "streak_view.h" /* the combo, the fever, the panel of the best score */
+#include "moods.h" /* seasons, storms, mist, high speed */
 
 static void build_road(const Game *g, const Biome *b) {
     static const Rgb TUBE_TINT = { 236, 198, 176 };
@@ -655,6 +662,7 @@ static void build_road(const Game *g, const Biome *b) {
         float s = node0 + (float)i * SEG_LEN;
         glow_tint[i] = now_leg >= 0 && highway_at[i] != EXIT_NO && route_tunnel(highway_at[i]) ? TUBE_TINT : mix(b->shade, b->lamp, lamp_at(s));
     }
+    fever_road(g);
     for (int i = NODES - 2; i >= 0; i--) {
         int id = highway_at[i];
         float s = node0 + (float)i * SEG_LEN;
@@ -662,7 +670,7 @@ static void build_road(const Game *g, const Biome *b) {
         if (id == EXIT_NO) continue;
         node = highway;
         float curve = road_seg(&g->road, id)->curve;
-        bool osaka = now.place == PL_OSAKA, near = i < 26, park = !osaka && is_park(id), tunnel = now_leg >= 0 && route_tunnel(id);
+        bool osaka = now.place == PL_OSAKA, near = i < 26, park = !osaka && (is_park(id) || in_bloom(id)), tunnel = now_leg >= 0 && route_tunnel(id);
         if (closed && s > TUBE_SIGHT) continue;
         int k = now_leg >= 0 ? route_at(id) : 0;
         float p[4][3];
@@ -685,6 +693,7 @@ static void build_road(const Game *g, const Biome *b) {
         if (now_leg >= 0 && route_leg(id) != now_leg) continue; /* behind, before the tunnel */
         if (!city()) {
             build_country(i, id, s, now.place, k, curve, b);
+            if (s > -10) plant(i, id, s, now.place, k);
             if (s > -10 && !(id % 12)) street_lamps(i, s, 1.0f, EDGE + 0.2f, b);
             continue;
         }
@@ -731,7 +740,7 @@ static void build_road(const Game *g, const Biome *b) {
             if (park) {
                 Pose t = PLAIN;
                 t.yaw = (float)(k & 15) * 0.4f; t.sx = t.sy = t.sz = 0.9f + 0.05f * (float)(k >> 4 & 7);
-                if ((id + (side > 0)) & 1) add(M_SAKURA, s, (float)side * (3.4f + off + (float)(k & 3)), -0.6f, t);
+                if (is_park(id) ? (id + (side > 0)) & 1 : (id + (side > 0 ? 2 : 0)) % 4 == 0) add(M_SAKURA, s, (float)side * (3.4f + off + (float)(k & 3)), -0.6f, t);
             } else if ((id + (side > 0 ? 2 : 0)) % 3 == 0) {
                 add(osaka ? SC(OS_BLOCK) + (int)(k % 5) : M_TOWER_A + (int)(k % 6), s, (float)side * (9.8f + off + (float)(k >> 3 & 7) * 1.3f), 0, PLAIN);
             }
@@ -766,7 +775,7 @@ static void build_road(const Game *g, const Biome *b) {
 
 /* small things drawn by hand on top of the models */
 static float cam_eye[3];
-static const Rgb POWER_RGB[PW_COUNT] = { { 0, 0, 0 }, { 240, 50, 90 }, { 255, 140, 20 }, { 90, 220, 120 }, { 255, 212, 48 }, { 90, 220, 120 }, { 90, 220, 120 }, { 255, 212, 48 }, { 90, 220, 120 }, { 255, 212, 48 }, { 255, 70, 60 } };
+static const Rgb POWER_RGB[PW_COUNT] = { { 0, 0, 0 }, { 240, 50, 90 }, { 255, 140, 20 }, { 90, 220, 120 }, { 255, 212, 48 }, { 90, 220, 120 }, { 90, 220, 120 }, { 255, 212, 48 }, { 255, 90, 200 }, { 255, 90, 170 }, { 30, 130, 96 }, { 90, 220, 120 }, { 255, 212, 48 }, { 255, 70, 60 } };
 static void local(const Mat34 *m, float x, float y, float z, float *p) {
     for (int k = 0; k < 3; k++) p[k] = m->m[k][0] * x + m->m[k][1] * y + m->m[k][2] * z + m->m[k][3];
 }
@@ -791,7 +800,7 @@ static void ink_box(const Mat34 *m, const float *lo, const float *hi, float ink,
 }
 /* flat drawing facing the camera: (u, v) in metres around c, d metres towards the camera */
 static void flat_point(const float *c, float u, float v, float d, float *p) {
-    for (int k = 0; k < 3; k++) p[k] = c[k] + out->view.m[0][k] * u + out->view.m[1][k] * v - out->view.m[2][k] * d;
+    for (int k = 0; k < 3; k++) p[k] = c[k] + (out->view.m[0][k] * u + out->view.m[1][k] * v) / zoom - out->view.m[2][k] * d;
 }
 static void flat_quad(const float *c, float d, const float *uv, Rgb k) {
     float p[4][3];
@@ -852,6 +861,10 @@ static void draw_power(const Game *g, const Power *p) {
                 flat_quad(c, d, q, INK);
                 r = e;
             }
+    }
+    if (p->type == PW_BANK) { /* a coin */
+        static const float SLOT[8] = { -0.07f, -0.28f, 0.07f, -0.28f, 0.07f, 0.28f, -0.07f, 0.28f };
+        flat_disc(c, 0.62f, d, INK); flat_disc(c, 0.54f, d + 0.03f, YELLOW); flat_quad(c, d + 0.06f, SLOT, INK);
     }
 }
 static void flame(const Mat34 *m, float x, float y, float z, float w, float len, Rgb outer, Rgb inner) {
@@ -1026,6 +1039,7 @@ static void build_gap_sign(const Game *g, bool pc) {
     text(say, x + kw + 8, y + 4, 3, LEFT, false, WHITE);
     icon(UI_DOWN14, x + w - 14, y + 8 + (lit ? 2 : 0), YELLOW);
 }
+#include "bank_view.h" /* the coin rain */
 static void build_actors(const Game *g, const Biome *b) {
     static const Rgb SHADE = { 12, 10, 28 }, TAIL = { 255, 44, 40 }, HEAD = { 255, 236, 190 }, W = { 255, 255, 255 };
     (void)b;
@@ -1123,7 +1137,7 @@ static void build_actors(const Game *g, const Biome *b) {
         Pose p = PLAIN;
         p.yaw = g->state_time * 4 + c->s * 0.35f;
         if (c->value > 1) p.sx = p.sy = p.sz = 1.3f;
-        add(M_COIN, s, x, c->y, p);
+        add(M_COIN, s, x, c->y + rain_height(g, c), p);
         float w = sinf(g->state_time * 5 + c->s * 0.9f); /* a glint runs along the line */
         if (s < 70 && w > 0.75f) {
             Node n = sample(s - 0.2f);
@@ -1138,6 +1152,7 @@ static void build_actors(const Game *g, const Biome *b) {
         float x = 0;
         if (g->power[i].type && s < 190 && s > -4 && stands_on(g, s, false, &x)) draw_power(g, &g->power[i]);
     }
+    draw_bank(g);
     node = path;
     /* the player */
     float f = g->flat < -0.35f ? -0.35f : g->flat > 1.15f ? 1.15f : g->flat;
@@ -1158,10 +1173,10 @@ static void build_actors(const Game *g, const Biome *b) {
         fast = fast < 0 ? 0 : fast > 1 ? 1 : fast;
         for (int k = 0; k < 4; k++) {
             float lx = look->lx[k == 0 || k == 3] * (k < 2 ? -1.0f : 1.0f);
-            float e[3], q[4][3], back = 1.0f + 2.6f * fast, sway = -g->vx * 0.05f;
+            float e[3], q[4][3], back = 1.0f + 2.6f * fast + 0.8f * fminf(1, rush), sway = -g->vx * 0.05f;
             on_model(&m, lx, look->ly, look->lz - 0.08f, e);
             glow(e, 0.36f, TAIL, 170);
-            if (k == 1 || k == 2 || g->state == ST_DEAD) continue;
+            if (((k == 1 || k == 2) && rush < 0.1f) || g->state == ST_DEAD) continue;
             layer = L_GLOW; /* light trails */
             on_model(&m, lx - 0.10f, look->ly, look->lz, q[0]); on_model(&m, lx + 0.10f, look->ly, look->lz, q[1]);
             on_model(&m, lx + 0.05f + sway, look->ly - 0.057f, look->lz - back, q[2]); on_model(&m, lx - 0.05f + sway, look->ly - 0.057f, look->lz - back, q[3]);
@@ -1197,14 +1212,7 @@ static void build_effects(const Game *g) {
         sprite(e, k & 2 ? r : -r, r * 0.86f, (float)k * 0.7f, UV(PUFF), (Rgb){ 214, 214, 240 }, (int)(230 * drift * (1 - t * t)));
     }
     int here = exit_highway(&g->exit, (int)floorf(g->dist / SEG_LEN) + 3), street = small_road == path ? small_at[BACK + 3] : -1;
-    if (now.place == PL_TOKYO && !in_tube(8) && (street >= 0 ? exit_sunk(&g->exit, (float)street) > 4 : here != EXIT_NO && is_park(here))) for (int k = 0; k < 18; k++) {
-        u32 q = hash_u32((u32)k + 500);
-        float s = fmodf((float)(q % 400) * 0.1f + 40 * 4000 - g->dist, 40) - 4, a = g->state_time * (1.5f + (float)(k & 3) * 0.5f) + (float)k;
-        Node n = sample(s);
-        float e[3];
-        at(&n, (float)(q >> 9 & 127) * 0.15f - 9.4f + sinf(a) * 0.5f, 0.6f + (float)(q >> 17 & 63) * 0.09f + cosf(a * 0.7f) * 0.3f, e);
-        sprite(e, 0.10f, 0.10f * (0.4f + 0.6f * fabsf(cosf(a))), a, UV(PETAL), (Rgb){ 255, 236, 244 }, 255);
-    }
+    petals(g, here, now.place == PL_TOKYO && (street >= 0 ? exit_sunk(&g->exit, (float)street) > 4 : here != EXIT_NO && is_park(here)), street >= 0);
     float fast = (game_velocity(g) - 40) / 26;
     if (fast > 0 && g->state == ST_PLAY) for (int k = 0; k < 16; k++) { /* thin lines at the edges of the view */
         u32 q = hash_u32((u32)k + 900);
@@ -1220,6 +1228,7 @@ static void build_effects(const Game *g) {
 static void look_at(const float *eye, const float *to) {
     float f[3], len = 0;
     memcpy(cam_eye, eye, sizeof cam_eye);
+    zoom = 1;
     for (int k = 0; k < 3; k++) { f[k] = to[k] - eye[k]; len += f[k] * f[k]; }
     len = sqrtf(len);
     for (int k = 0; k < 3; k++) f[k] /= len;
@@ -1236,10 +1245,15 @@ static void build_camera(const Game *g) {
     float back = 7.3f + 5.0f * g->police_near + 1.5f * g->crowd + 1.4f * (g->boost - 1) / (TURBO_SPEED - 1), hop = g->high + (g->y - g->high) * 0.45f, up = 3.5f + 1.7f * g->crowd;
     Node n = sample(-back), m = sample(7.5f);
     float j = g->shake * 0.22f, jx = sinf(g->state_time * 71) * j, jy = cosf(g->state_time * 83) * j;
-    float eye[3], look[3];
+    float eye[3], look[3], wide;
+    rush_camera(g, &back, &jx, &jy);
+    n = sample(-back);
     at(&n, g->x * 0.80f + g->exit.camera * 0.20f + jx, up + 0.9f * g->police_near + hop + jy, eye);
     at(&m, g->x * 0.88f + g->exit.camera * 0.12f, 0.9f + hop, look);
+    wide = zoom;
     look_at(eye, look);
+    zoom = wide;
+    widen();
 }
 
 /* ---- HUD ------------------------------------------------------------------------------------ */
@@ -1372,8 +1386,78 @@ static int build_exit_sign(const Game *g, int y) {
     text(s, 105, y + 20, 1, RIGHT, false, YELLOW);
     return y + 39;
 }
-CONSOLE static void build_top(const Game *g, const char *label) {
+/* ---- missions, rank and the nearest goals, see career.h ---- */
+static void mission_line(const Mission *m, bool run, int x, int y, int w) { /* one line: what to do, how far it is */
+    char s[48], n[24];
+    mission_text(m, s, sizeof s); glyphs(s, x, y, 1, false, WHITE);
+    mission_count(m, run, n, sizeof n); glyphs(n, x + w - text_w(n, 1), y, 1, false, CYAN);
+}
+static void rank_gift(const Rank *r, char *s, size_t n) {
+    if (r->wrenches) snprintf(s, n, "+%d WRENCH%s", r->wrenches, r->wrenches > 1 ? "ES" : ""); else snprintf(s, n, "+%d COINS", r->coins);
+}
+static void build_missions_page(void) { /* menu.h: MP_MISSIONS */
+    static const Rgb HEAD = { 58, 42, 92 };
+    static const Rgb HARD[3] = { { 120, 226, 150 }, { 255, 212, 48 }, { 255, 92, 150 } };
+    char s[64];
+    const Rank *r = &RANK[career.rank], *next = career.rank + 1 < RANKS ? r + 1 : NULL;
+    rounded(8, 33, BOT_W - 16, 56, 8, INK, 255); rounded(10, 35, BOT_W - 20, 52, 6, HEAD, 255);
+    snprintf(s, sizeof s, "RANK %d", career.rank + 1); glyphs(s, 20, 44, 1, false, PINK);
+    text(r->name, 28 + text_w(s, 1), 40, 2, LEFT, true, YELLOW);
+    if (next) {
+        daily_bar(20, 58, BOT_W - 40, 10, (float)(career.stars - r->stars) / (float)(next->stars - r->stars), YELLOW);
+        snprintf(s, sizeof s, "%d STAR%s TO %s", next->stars - career.stars, next->stars - career.stars == 1 ? "" : "S", next->name); glyphs(s, 20, 73, 1, false, WHITE);
+        rank_gift(next, s, sizeof s); glyphs(s, BOT_W - 20 - text_w(s, 1), 73, 1, false, next->wrenches ? POWER_RGB[PW_WRENCH] : YELLOW);
+    } else { snprintf(s, sizeof s, "THE HIGHEST RANK! %d MISSIONS DONE", career.done); glyphs(s, 20, 66, 1, false, CYAN); }
+    for (int i = 0; i < MISSIONS; i++) {
+        const Mission *m = &career.m[i];
+        const int y = 93 + i * 35;
+        rounded(8, y, BOT_W - 16, 32, 6, INK, 255); rounded(8, y, 5, 32, 2, HARD[m->level], 255);
+        mission_text(m, s, sizeof s); glyphs(s, 20, y + 6, 1, false, WHITE);
+        snprintf(s, sizeof s, "+%d", mission_coins(m->level)); text(s, BOT_W - 16, y + 3, 2, RIGHT, false, YELLOW); coin_icon(BOT_W - 34 - text_w(s, 2), y + 3);
+        daily_bar(20, y + 19, 150, 8, mission_part(m, false), CYAN);
+        mission_count(m, false, s, sizeof s); glyphs(s, 176, y + 19, 1, false, CYAN);
+        snprintf(s, sizeof s, "+%d STAR%s", mission_stars(m->level), m->level ? "S" : ""); glyphs(s, BOT_W - 16 - text_w(s, 1), y + 21, 1, false, HARD[m->level]);
+    }
+}
+static void career_message(int cx, int y) { /* on the road: small and high */
+    const CareerNews *n = career_news();
     char s[48];
+    if (!n) return;
+    rounded(cx - 100, y - 2, 200, 38, 8, INK, 190);
+    if (n->rank) {
+        text(RANK[n->at].name, cx, y + 2, 2, CENTER, true, YELLOW);
+        char gift[24]; rank_gift(&RANK[n->at], gift, sizeof gift);
+        snprintf(s, sizeof s, "NEW RANK!   %s", gift);
+        glyphs(s, cx - text_w(s, 1) / 2, y + 22, 1, false, WHITE);
+        return;
+    }
+    snprintf(s, sizeof s, "MISSION DONE! +%d", mission_coins(n->m.level));
+    text(s, cx, y + 2, 2, CENTER, true, CYAN);
+    mission_text(&n->m, s, sizeof s); glyphs(s, cx - text_w(s, 1) / 2, y + 22, 1, false, WHITE);
+}
+static void goal_line(const Goal *q, int cx, int y, int w) { /* the nearest one, large when it was close */
+    char s[88];
+    bool near = q->part >= GOAL_NEAR;
+    snprintf(s, sizeof s, near ? "SO CLOSE! %s" : "%s", q->text);
+    if (near && text_w(s, 2) > w) snprintf(s, sizeof s, "%s", q->text); /* the colour says it */
+    int k = text_w(s, 2) > w ? 1 : 2;
+    text(s, cx, k > 1 ? y : y + 4, k, CENTER, false, near ? YELLOW : WHITE);
+}
+static bool new_rank_line(int cx, int y) { /* after a run, in place of the advice */
+    char s[72], gift[24];
+    if (!career.run_rank) return false;
+    rank_gift(&RANK[career.run_rank], gift, sizeof gift);
+    snprintf(s, sizeof s, "NEW RANK: %s!  %s", RANK[career.run_rank].name, gift);
+    text(s, cx, y, 1, CENTER, false, YELLOW);
+    return true;
+}
+static void earned_line(const Game *g, char *s, size_t n) {
+    char more[32] = "";
+    if (career.run_done) snprintf(more, sizeof more, "     MISSION%s +%d", career.run_done == 1 ? "" : "S", career.run_coins);
+    snprintf(s, n, "+%d COIN%s%s     TOTAL %d", g->coins, g->coins == 1 ? "" : "S", more, garage.coins);
+}
+CONSOLE static void build_top(const Game *g, const char *label) {
+    char s[96];
     panel = out->top; panel_n = &out->n_top;
     bool blink = (int)(g->state_time * 2.5f) & 1;
     if (g->state == ST_TITLE) {
@@ -1384,6 +1468,7 @@ CONSOLE static void build_top(const Game *g, const char *label) {
         if (!blink) text(s, TOP_W / 2, 186, 2, CENTER, false, WHITE);
         snprintf(s, sizeof s, "COINS %d", garage.coins); text(s, TOP_W - 10, 18, 1, RIGHT, false, YELLOW);
         if (garage.wrenches > 0) { snprintf(s, sizeof s, "WRENCHES %d", garage.wrenches); text(s, TOP_W - 10, 28, 1, RIGHT, false, WHITE); }
+        snprintf(s, sizeof s, "RANK %d", career.rank + 1); text(s, 10, 5, 1, LEFT, false, WHITE); text(RANK[career.rank].name, 10, 15, 1, LEFT, false, YELLOW);
         if (g->best > 0) { snprintf(s, sizeof s, "BEST SCORE %d", g->best); text(s, TOP_W / 2, 212, 2, CENTER, false, CYAN); }
         icon(UI_SIGN_BY, TOP_W - 75, 173, INK); icon(UI_SIGN_BY, TOP_W - 76, 172, YELLOW); /* A GAME BY ANKI, in the colours of the logo */
         icon(UI_SIGN_ANKI, TOP_W - 74, 174, INK); icon(UI_SIGN_ANKI, TOP_W - 76, 172, PINK);
@@ -1391,7 +1476,7 @@ CONSOLE static void build_top(const Game *g, const char *label) {
     }
     rounded(-8, 3, 146, 24, 8, INK, 165); rounded(TOP_W - 82, 3, 90, 24, 8, INK, 165);
     snprintf(s, sizeof s, "%07d", g->score);
-    text(s, 8, 8, 2, LEFT, true, WHITE);
+    text(s, 8, 8, 2, LEFT, true, score_color(g));
     int rate = (int)(game_rate(g) * 10 + 0.5f); /* what a metre is worth: it climbs with the speed */
     snprintf(s, sizeof s, "X%d.%d", rate / 10, rate % 10);
     text(s, 133, 12, 1, RIGHT, false, g->turbo > 0 ? POWER_RGB[PW_TURBO] : CYAN);
@@ -1400,13 +1485,26 @@ CONSOLE static void build_top(const Game *g, const char *label) {
     int cx = TOP_W - 10 - text_w(s, 2) - 16;
     coin_icon(cx, 8);
     if (g->turbo > 0 && g->state != ST_DEAD) { rounded(TOP_W - 112, 5, 27, 20, 6, INK, 165); text("X2", TOP_W - 98, 8, 2, CENTER, false, POWER_RGB[PW_TURBO]); }
-    int radio_y = g->state == ST_PAUSE ? 172 : g->state == ST_DEAD ? 192 : 31; /* clear of the panels, high on the road */
+    int radio_y = g->state == ST_PAUSE ? 206 : g->state == ST_DEAD ? 192 : 31; /* clear of the panels, high on the road */
     if (g->state != ST_DEAD) { /* what is running, and for how long */
         static const char *const NAME[4] = { "SIDE ROAD", "MAGNET", "TURBO" };
         const Exit *e = &g->exit;
         float left[3] = { e->state == EX_ON ? 1 - (g->dist / SEG_LEN - (float)e->from) / (float)e->len : 0, g->magnet / MAGNET_TIME, g->turbo / TURBO_TIME };
         int y = 31;
         if (e->state == EX_AHEAD && g->state == ST_PLAY) y = build_exit_sign(g, y);
+        if (best_close(g)) { rounded(-8, y, 112, 13, 6, INK, 165); snprintf(s, sizeof s, "%d TO BEST", g->mark + 1 - g->score); text(s, 5, y + 3, 1, LEFT, false, PINK); y += 15; }
+        if (g->fever > 0) {
+            rounded(-8, y, 112, 19, 6, INK, 165);
+            icon(UI_BOLT12, 5, y + 3, PINK); text("FEVER", 21, y + 3, 1, LEFT, false, WHITE);
+            rounded(21, y + 12, 77, 4, 2, INK, 255); rounded(21, y + 12, (int)(77 * g->fever / FEVER_TIME), 4, 2, PINK, 255);
+            y += 21;
+        }
+        if (g->bank > 0) {
+            rounded(-8, y, 112, 19, 6, INK, 165);
+            icon(UI_COIN14, 4, y + 2, YELLOW); text("COIN RAIN", 21, y + 3, 1, LEFT, false, YELLOW);
+            rounded(21, y + 12, 77, 4, 2, INK, 255); rounded(21, y + 12, (int)(77 * g->bank / BANK_TIME), 4, 2, YELLOW, 255);
+            y += 21;
+        }
         for (int k = 0; k < 3; k++) {
             if (left[k] <= 0) continue;
             const UiIcon what = k == 0 ? UI_EXIT12 : k == 1 ? UI_MAGNET12 : UI_BOLT12;
@@ -1420,21 +1518,22 @@ CONSOLE static void build_top(const Game *g, const char *label) {
         }
         if (g->state == ST_PLAY) radio_y = g->popup > 0 && y < 58 ? 58 : y;
         if (g->life) { rounded(TOP_W - 82, 31, 90, 13, 6, INK, 165); text("EXTRA LIFE", TOP_W - 10, 34, 1, RIGHT, false, POWER_RGB[PW_SAVED]); }
+        build_combo(g, TOP_W, g->life ? 46 : 31);
     }
     build_radio_popup(radio_y);
     if (g->state == ST_PLAY) {
         if (g->popup > 0) {
-            static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!", "LOST THEM!", "DODGED!", "ROAD BLOCK!" };
+            static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!", "FEVER!", "NEW BEST!", "COIN RAIN!", "LOST THEM!", "DODGED!", "ROAD BLOCK!" };
             if (g->popup_type == PW_LETTER) word_tiles(TOP_W / 2 - 53, 33, 2, g->letters, g->popup > 1.4f && ((int)(g->popup * 5) & 1));
-            else text(SAY[g->popup_type], TOP_W / 2, 33, 3, CENTER, true, POWER_RGB[g->popup_type]); /* small and high: the road stays visible */
+            else text(SAY[g->popup_type], TOP_W / 2, 33, 3, CENTER, true, g->popup_type == PW_BANK ? YELLOW : POWER_RGB[g->popup_type]); /* small and high: the road stays visible */
         }
         if (daily.reached && g->time < daily.reached_at + 3) { /* the goal of the day: what it pays */
             Challenge c = daily_challenge(daily.day);
-            int y = g->popup > 0 ? 58 : 33;
+            int y = g->popup > 0 ? 58 : toll_ahead(g) ? 74 : 33;
             rounded(TOP_W / 2 - 92, y - 2, 184, 38, 8, INK, 190);
             text("CHALLENGE DONE!", TOP_W / 2, y + 2, 2, CENTER, true, POWER_RGB[PW_SAVED]);
             daily_reward(&c, TOP_W / 2 + (c.wrenches ? 22 : 30), y + 19);
-        }
+        } else if (g->popup > 0 || !toll_ahead(g)) career_message(TOP_W / 2, g->popup > 0 ? 58 : 33);
         if (g->police > 0) {
             if ((int)(g->state_time * LAMP_RATE) & 1) text("POLICE!", TOP_W / 2, 8, 2, CENTER, true, RED);
             rounded(TOP_W / 2 - 51, 25, 102, 6, 3, INK, 255);
@@ -1448,34 +1547,34 @@ CONSOLE static void build_top(const Game *g, const char *label) {
     } else if (g->state == ST_PAUSE) {
         rect(0, 74, TOP_W, 56, INK, 170);
         text("PAUSED", TOP_W / 2, 84, 5, CENTER, true, WHITE);
+        rect(0, 132, TOP_W, 70, INK, 170);
+        for (int i = 0; i < MISSIONS; i++) { mission_line(&career.m[i], true, 70, 138 + i * 21, TOP_W - 140); daily_bar(70, 148 + i * 21, TOP_W - 140, 7, mission_part(&career.m[i], true), CYAN); }
     } else if (g->state_time > result_at(g)) {
         bool crash = g->end == END_CRASH;
         rect(0, 30, TOP_W, 158, INK, 180);
         const char *what = crash_title(g);
         int big = what[strspn(what, "ABCDEGHOPRSTU!")] ? 3 : 5; /* the largest letters: only these are drawn, see tools/paint_ui.py */
         text(what, TOP_W / 2, big == 5 ? 30 : 41, big, CENTER, true, crash ? YELLOW : RED);
-        text(game_tip(g), TOP_W / 2, 71, 1, CENTER, false, CYAN);
+        if (!new_rank_line(TOP_W / 2, 71)) text(game_tip(g), TOP_W / 2, 71, 1, CENTER, false, CYAN);
         snprintf(s, sizeof s, "SCORE %d", g->score);
         text(s, TOP_W / 2, 83, 3, CENTER, false, WHITE);
         if (g->new_best) text("NEW BEST!", TOP_W / 2, 107, 2, CENTER, true, PINK);
         else { snprintf(s, sizeof s, "BEST %d", g->best); text(s, TOP_W / 2, 110, 1, CENTER, false, CYAN); }
         snprintf(s, sizeof s, "%.1f KM     %d:%02d     TOP SPEED %d KM/H", g->dist / 1000, (int)g->time / 60, (int)g->time % 60, (int)(g->top_speed * 3.6f));
-        text(s, TOP_W / 2, 125, 1, CENTER, false, WHITE);
-        snprintf(s, sizeof s, "+%d COIN%s     TOTAL %d", g->coins, g->coins == 1 ? "" : "S", garage.coins);
-        text(s, TOP_W / 2, 138, 1, CENTER, false, YELLOW);
-        int goal = garage_goal();
-        if (goal >= 0) {
-            snprintf(s, sizeof s, "%d MORE COINS FOR THE %s %s", CARS[goal].price - garage.coins, CARS[goal].brand, CARS[goal].model);
-            text(s, TOP_W / 2, 151, 1, CENTER, false, WHITE);
-        }
+        text(s, TOP_W / 2, 122, 1, CENTER, false, WHITE);
+        earned_line(g, s, sizeof s);
+        text(s, TOP_W / 2, 133, 1, CENTER, false, YELLOW);
+        Goal goal[2];
+        int goals = career_goals(g, goal, 2);
+        if (goals > 0) goal_line(&goal[0], TOP_W / 2, 144, TOP_W - 12); /* what is nearest comes first */
         if (g->state_time > 1) button(TOP_W / 2 - 100, 163, 200, 23, K_START " DRIVE AGAIN", YELLOW, INK); /* always there, never blinking */
         int wrenches = g->won + g->milestones;
         rect(0, 190, TOP_W, g->can_repair ? 46 : 16, INK, 180);
         if (wrenches) snprintf(s, sizeof s, "+%d WRENCH%s THIS RUN!", wrenches, wrenches > 1 ? "ES" : "");
-        else snprintf(s, sizeof s, "NEXT WRENCH IN %d POINTS", garage_next_milestone() - garage.total);
+        else snprintf(s, sizeof s, "%.70s", goals > 1 ? goal[1].text : "");
         if (daily.reached) {
             Challenge c = daily_challenge(daily.day);
-            char won[48];
+            char won[96];
             snprintf(won, sizeof won, "%s", s);
             snprintf(s, sizeof s, "CHALLENGE DONE: +%d %s", c.wrenches ? c.wrenches : c.coins, c.wrenches ? "WRENCH" : "COINS");
             if (wrenches) { text(s, TOP_W / 2 - 10, 194, 1, RIGHT, false, YELLOW); text(won, TOP_W / 2 + 10, 194, 1, LEFT, false, POWER_RGB[PW_WRENCH]); }
@@ -1528,6 +1627,8 @@ static void build_home(void) {
     rounded(MB_OPTIONS_X - 8, MB_OPTIONS_Y, MB_OPTIONS_W + 8, MB_OPTIONS_H, 8, INK, 170);
     glyphs(K_B " OPTIONS", MB_OPTIONS_X + 6, MB_OPTIONS_Y + 6, 1, false, CYAN);
     if (daily.day) build_daily_band();
+    rounded(BOT_W - MB_MISSIONS_W, MB_OPTIONS_Y, MB_MISSIONS_W + 8, MB_OPTIONS_H, 8, INK, 170);
+    glyphs("MISSIONS >", BOT_W - 8 - text_w("MISSIONS >", 1), MB_OPTIONS_Y + 6, 1, false, YELLOW);
     if (view_debug[0]) text(view_debug, 10, 60, 1, LEFT, false, YELLOW);
 }
 /* the pause, the options and the credits, see menu.h */
@@ -1550,7 +1651,7 @@ static void build_totals(const Game *g, int y) { /* score, coins and best score 
 }
 static void build_menu(const Game *g, MenuPage page, const char *label) {
     static const Rgb PANEL = { 36, 28, 58 }, HEAD = { 58, 42, 92 }, OFF = { 62, 52, 88 }, RULE = { 82, 66, 120 };
-    static const char *const TITLE[] = { "", "PAUSED", "OPTIONS", "CREDITS", "DAILY CHALLENGE" };
+    static const char *const TITLE[] = { "", "PAUSED", "OPTIONS", "CREDITS", "DAILY CHALLENGE", "MISSIONS" };
     char s[48];
     rect(0, 0, BOT_W, BOT_H, PANEL, 255);
     rect(0, 0, BOT_W, 26, HEAD, 255); rect(0, 26, BOT_W, 2, PINK, 255);
@@ -1569,7 +1670,13 @@ static void build_menu(const Game *g, MenuPage page, const char *label) {
         return;
     }
     button(GB_BACK_X, GB_BUTTON_Y, GB_BACK_W, GB_BUTTON_H, K_B " BACK", OFF, WHITE);
-    if (page == MP_DAILY) { build_daily_page(); button(GB_OK_X, GB_BUTTON_Y, GB_OK_W, GB_BUTTON_H, K_START " DRIVE", YELLOW, INK); return; }
+    if (page == MP_DAILY || page == MP_MISSIONS) {
+        const char *const other = page == MP_DAILY ? "MISSIONS >" : "< TODAY";
+        rounded(MB_TAB_X + 4, 3, BOT_W - MB_TAB_X - 10, 20, 5, CYAN, 255); glyphs(other, (MB_TAB_X + 4 + BOT_W - 6 - text_w(other, 1)) / 2, 9, 1, false, INK);
+        if (page == MP_DAILY) build_daily_page(); else build_missions_page();
+        button(GB_OK_X, GB_BUTTON_Y, GB_OK_W, GB_BUTTON_H, K_START " DRIVE", YELLOW, INK);
+        return;
+    }
     if (page == MP_OPTIONS) {
         static const char *const WHAT[VOL_COUNT] = { "RADIO", "EFFECTS", "HINATA" };
         for (int k = 0; k < VOL_COUNT; k++) {
@@ -1627,9 +1734,13 @@ CONSOLE static void build_bottom(const Game *g, const char *label) {
         rounded(16 + k * 12, 100 - h, 9, h, 3, c, 255);
         if (k < lit) rect(18 + k * 12, 103 - h, 2, h - 6, WHITE, 120); /* a shine along the side */
     }
-    snprintf(s, sizeof s, "%3d", (int)kmh);
-    text(s, 196, 112, 7, RIGHT, true, WHITE);
-    text("KM/H", 208, 147, 2, LEFT, true, CYAN);
+    if (g->state == ST_DEAD && g->state_time > 0.7f) /* the car stands still: the missions instead of its speed */
+        for (int i = 0; i < MISSIONS; i++) { mission_line(&career.m[i], true, 12, 111 + i * 20, 212); daily_bar(12, 121 + i * 20, 212, 7, mission_part(&career.m[i], true), CYAN); }
+    else {
+        snprintf(s, sizeof s, "%3d", (int)kmh);
+        text(s, 196, 112, 7, RIGHT, true, WHITE);
+        text("KM/H", 208, 147, 2, LEFT, true, CYAN);
+    }
     word_tiles(BOT_W - 85, 108, 1, g->won || g->word_done ? LETTERS_LEN : g->letters, false); /* the word, and the wrenches in stock */
     wrench_icon(BOT_W - 85, 126, 1, POWER_RGB[PW_WRENCH]);
     snprintf(s, sizeof s, "X%d", garage.wrenches + g->won - g->banked_won); text(s, BOT_W - 68, 130, 1, LEFT, false, WHITE);
@@ -1638,11 +1749,14 @@ CONSOLE static void build_bottom(const Game *g, const char *label) {
         if (!buy) snprintf(s, sizeof s, "%s REPAIR: %d LEFT", label[0] == 'E' ? "R" : K_Y, garage.wrenches);
         else snprintf(s, sizeof s, g->buy_sure ? "%s YES, PAY %d" : "%s REPAIR: %d COINS", label[0] == 'E' ? "R" : K_Y, garage_crash_price(g));
         button(GB_FIX_X, GB_FIX_Y, GB_FIX_W, GB_FIX_H, s, buy ? g->buy_sure ? PINK : YELLOW : POWER_RGB[PW_WRENCH], INK);
-        if (buy) { snprintf(s, sizeof s, "YOU HAVE %d COINS", garage.coins); text(s, BOT_W / 2, GB_FIX_Y + GB_FIX_H + 5, 1, CENTER, false, YELLOW); }
+        if (buy) { snprintf(s, sizeof s, "YOU HAVE %d COINS", garage.coins); text(s, BOT_W / 2, GB_FIX_Y + GB_FIX_H + 3, 1, CENTER, false, YELLOW); }
     } else if (g->state == ST_DEAD && g->state_time > 1) button(GB_FIX_X, GB_FIX_Y, GB_FIX_W, GB_FIX_H, K_START " DRIVE AGAIN", YELLOW, INK); /* a touch anywhere does it */
     rect(10, 172, 300, 2, RULE, 255);
     build_totals(g, 180);
-    if (daily.day && g->state == ST_PLAY && g->police <= 0) build_daily_line();
+    if (g->state == ST_PLAY && g->police <= 0) { /* the challenge of the day and the missions in turn */
+        int turn = career_turn(g);
+        if (turn < 0) build_daily_line(); else mission_line(&career.m[turn], true, 12, 223, BOT_W - 24);
+    }
     if (view_debug[0]) text(view_debug, 12, 160, 1, LEFT, false, YELLOW);
     if (g->police > 0) {
         bool odd = (int)(g->state_time * LAMP_RATE) & 1;
@@ -1865,7 +1979,6 @@ CONSOLE static void build_wardrobe_bottom(const Game *g) {
 /* the comparison: the qualities of a car in figures, 100 = the first car */
 static int quality(int car, int k) { return (int)lroundf((k == 0 ? car_turn(car) : k == 1 ? car_score(car) : car_coins(car)) * 100); }
 static int quality_bars(int car, int k) { return k == 0 ? CARS[car].turn : k == 1 ? CARS[car].score : CARS[car].coins; }
-static const Rgb LESS = { 150, 140, 180 }; /* the figure that loses */
 static void text_fit(const char *s, int x, int y, int w, int k, bool slant, Rgb c) { /* in the middle of w, smaller if it is too long */
     while (k > 1 && width(s, k, slant) > w) k--;
     text(s, x + w / 2, k == 1 ? y + 3 : y, k, CENTER, slant, c);
@@ -1983,6 +2096,7 @@ static void choose_place(const Game *g, bool stay) {
         b.fog = out->clear = FOOT[now.place][now.time];
         b.park = mix(b.ground, (Rgb){ 90, 120, 100 }, 0.3f);
     }
+    choose_mood(g, stay, &b);
     bio = &b;
     out->place = now.place;
     /* the air turns brown on the way in, and clears towards the exit */
@@ -2008,6 +2122,7 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
     clock_now = g->state_time;
     const Biome *b = bio;
     rl->fog_near = now.time == TM_STORM ? 25 : 45; rl->fog_far = 236;
+    mood_fog(g, rl);
     if (g->state == ST_GARAGE) {
         open_stage();
         drive_dist = stage.dist;
@@ -2029,12 +2144,16 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
     oncoming = g->dist * 1.55f;
     build_nodes(g);
     build_camera(g);
-    if (tube_from > 0 || tube_to < TUBE_SIGHT) build_sky(g);
+    if (tube_from > 0 || tube_to < TUBE_SIGHT) { build_sky(g); build_mood_sky(g); }
     build_road(g, b);
+    build_best(g);
     build_actors(g, b);
+    fever_glow(g);
     build_effects(g);
     build_weather(g);
     build_ash(g);
+    build_mist(g);
+    build_rush(g);
 #ifdef CR_PC
     pc_hud(g);
 #else

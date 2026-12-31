@@ -2,4 +2,4 @@
 # Toll gates, police, horns and accidents (test_street.c) on a Linux machine. Usage: tests/test_street.sh
 cd "$(dirname "$0")/.." || exit 1
 mkdir -p build
-gcc -std=c11 -O2 -Wall -Wextra tests/test_street.c src/core/{road,exits,bot,cars,garage,menu,outfits,places,daily}.c -o build/test_street -lm && ./build/test_street
+gcc -std=c11 -O2 -Wall -Wextra tests/test_street.c src/core/{road,exits,bot,cars,garage,menu,outfits,places,daily,career}.c -o build/test_street -lm && ./build/test_street
