@@ -341,6 +341,24 @@ int main(int argc, char **argv) {
     CHECK(garage_touch(160, GB_LIVERY_Y + 5) == GA_LIVERY && garage_act(&g, GA_LIVERY) == GR_REPAINT && garage.livery[CAR_R12] == 1, "livery by touch");
     for (int i = 1; i < LIVERY_COUNT; i++) garage_act(&g, GA_LIVERY);
     CHECK(garage.livery[CAR_R12] == 0 && garage.livery[CAR_MINIMO] == 4, "liveries go round, one per car");
+    { Garage keep = garage; /* the comparison */
+      garage.owned = 1u << CAR_HORIZON31 | 1u << CAR_MINIMO; garage.car = garage.shown = CAR_HORIZON31; g.state = ST_GARAGE; garage.coins = 800;
+      CHECK(garage_touch(GB_CMP_X + 5, GB_CMP_Y + 5) == GA_NONE && !garage_act(&g, GA_COMPARE) && !garage.compare, "a car is not compared with itself");
+      garage_act(&g, GA_LEFT);
+      CHECK(garage_touch(GB_CMP_X + 5, GB_CMP_Y + 5) == GA_COMPARE && !garage_act(&g, GA_COMPARE) && garage.compare, "opens");
+      garage_act(&g, GA_RIGHT); CHECK(garage.shown == CAR_MINIMO, "the player's own car is passed over");
+      garage_act(&g, GA_LEFT); CHECK(garage.shown == CAR_HORIZON33 && garage.compare, "both ways");
+      CHECK(garage_touch(10, 50) == GA_LEFT && garage_touch(150, 50) == GA_RIGHT && garage_touch(200, 215) == GA_OK && garage_touch(50, 215) == GA_BACK && garage_touch(160, GB_LIVERY_Y + 5) == GA_NONE && garage_touch(180, 5) == GA_NONE, "touch");
+      int paint = garage.paint[CAR_HORIZON33], livery = garage.livery[CAR_HORIZON33];
+      garage_act(&g, GA_PAINT_NEXT); garage_act(&g, GA_LIVERY); CHECK(garage.paint[CAR_HORIZON33] == paint && garage.livery[CAR_HORIZON33] == livery, "no colours there");
+      CHECK(!garage_act(&g, GA_DRIVE) && garage.compare && garage_note(&g) == NOTE_LOCKED, "not without buying it");
+      garage_act(&g, GA_RIGHT); garage_act(&g, GA_RIGHT); CHECK(garage.shown == CAR_R12 && !garage_act(&g, GA_OK) && garage.compare && garage_note(&g) == NOTE_SURE, "asks first");
+      CHECK(garage_act(&g, GA_OK) == GR_SAVE && garage.car == CAR_R12 && garage.coins == 0 && !garage.compare, "bought, and back to the garage");
+      garage_act(&g, GA_LEFT); garage_act(&g, GA_COMPARE); CHECK(garage_act(&g, GA_OK) == GR_SAVE && garage.car == CAR_MINIMO && !garage.compare, "selected");
+      garage_act(&g, GA_RIGHT); garage_act(&g, GA_COMPARE); garage_act(&g, GA_BACK); CHECK(!garage.compare && g.state == ST_GARAGE, "back to the garage, not to the title");
+      garage_act(&g, GA_COMPARE); garage_act(&g, GA_SWAP); CHECK(!garage.compare && garage.wardrobe, "next page"); garage_act(&g, GA_BACK);
+      garage_act(&g, GA_COMPARE); CHECK(garage_act(&g, GA_DRIVE) == GR_SAVE && !garage.compare && g.state == ST_PLAY, "drives it");
+      garage = keep; g.car = garage.car; g.state = ST_GARAGE; }
     garage.livery[CAR_BITE] = 200; garage_save("build"); garage_load("build", 0);
     CHECK(garage.livery[CAR_BITE] == 0, "a livery this version does not know is left out");
 

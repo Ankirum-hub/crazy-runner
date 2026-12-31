@@ -3,10 +3,11 @@
 #include "view_pc_api.h"
 char view_key[PK_COUNT][PK_SLOTS][8] = { { "<" }, { ">" }, { "SPACE" }, { "DOWN" }, { "P" }, { "1" }, { "2" }, { "TAB" }, { "L" }, { "R" } };
 #define K_SELECT "\10"
-static const char *key_b = "ESC", *key_y = "L", *key_start = "ENTER"; /* these two keys depend on the page */
+static const char *key_b = "ESC", *key_y = "L", *key_start = "ENTER", *key_select = "ESC"; /* these keys depend on the page */
 static const char *cap_name(char ch) {
     static const char *const NAME[4][9] = { { "", "ENTER", "ESC", view_key[PK_GARAGE][0], "", view_key[PK_RADIO_PREV][0], view_key[PK_RADIO_NEXT][0], "", "ESC" }, { "", "A", "B", "X", "Y", "LB", "RB", "START", "VIEW" },
         { "", "A", "B", "X", "Y", "L", "R", "+", "-" }, { "", "", "", "", "", "L1", "R1", "OPTIONS", "SHARE" } };
+    if (!view_keys && ch == 8) return key_select;
     if (!view_keys && (ch == 2 || ch == 4 || ch == 7)) return ch == 2 ? key_b : ch == 4 ? key_y : key_start;
     return NAME[view_keys][(int)ch];
 }

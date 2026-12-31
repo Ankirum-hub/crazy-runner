@@ -22,10 +22,11 @@ de vingt véhicules, des pièces et la police.
 | Menu de pause : ligne, valider | Haut/Bas, Entrée | Haut/Bas, A | Haut/Bas, A ou écran tactile |
 | Options (écran titre), retour au menu (fin de partie) | O, puis Échap | B | B ou écran tactile |
 | Garage (écran titre et fin de partie), page suivante | Tab ou G | X | X ou écran tactile |
+| Garage : comparer la voiture montrée à la sienne | C | Select | SELECT ou écran tactile |
 
 Windows : le jeu s'ouvre en plein écran, F11 ou Alt+Entrée pour une fenêtre (le choix est gardé), F3 pour les images par seconde.
 Les manettes Xbox, Switch Pro, PS4 et PS5 marchent sans réglage, et l'écran montre leurs boutons ; A confirme et B annule là où ils
-sont écrits. Partie, garage et réglages sont dans `%APPDATA%\CrazyRunner`, « MY MUSIC » lit le dossier `Musique\Crazy Runner`. 3DS : SELECT affiche les images par seconde et la charge ; L+R sur
+sont écrits. Partie, garage et réglages sont dans `%APPDATA%\CrazyRunner`, « MY MUSIC » lit le dossier `Musique\Crazy Runner`. 3DS : SELECT, hors du garage, affiche les images par seconde et la charge ; L+R sur
 l'écran titre pour quitter.
 
 Sous Windows, la souris marche dans tous les menus : ce qui peut être cliqué est noté pendant le dessin (`zone` dans `view_pc.h`).
@@ -66,6 +67,7 @@ et mènent aux crédits. Règles dans `src/core/menu.c`, dessin dans `build_menu
 Dès le lancement, l'écran du bas montre la voiture choisie et Hinata dans leur atelier (`view_build_low`) : on y change de voiture
 parmi celles déjà achetées, de couleur et de livrée. Avec une seule voiture, les flèches ouvrent le garage sur les suivantes.
 Dans le garage, X passe des voitures à la garde-robe puis aux outils, où les clefs à molette se vendent (`WRENCH_PRICE`).
+COMPARE met la voiture montrée à côté de la sienne, qualité par qualité (100 % = HORIZON 31) ; la meilleure valeur est encadrée. Dessin : `build_compare_bottom` et `pc_compare`.
 
 ![Garage](docs/preview/garage.png)
 ![Écran titre](docs/preview/title.png)

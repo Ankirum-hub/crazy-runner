@@ -1556,7 +1556,7 @@ CONSOLE static void build_garage_top(const Game *g) {
     text(s, TOP_W - 8, 26, 2, RIGHT, true, YELLOW);
     coin_icon(TOP_W - 8 - text_w(s, 2) - 17, 26);
     rect(0, TOP_H - 17, TOP_W, 17, INK, 190);
-    snprintf(s, sizeof s, "%s", tools ? K_A " BUY     " K_X " CARS     " K_B " BACK     " K_START " DRIVE" : w ? "< > OUTFIT     " K_A " WEAR     " K_X " TOOLS     " K_START " DRIVE" : livery_is_team(garage.livery[garage.shown]) ? "< > CAR    " K_Y " LIVERY    " K_X " HINATA    " K_START " DRIVE" : "< > CAR    UP DOWN COLOUR    " K_Y " LIVERY    " K_X " HINATA    " K_START " DRIVE");
+    snprintf(s, sizeof s, "%s", tools ? K_A " BUY     " K_X " CARS     " K_B " BACK     " K_START " DRIVE" : w ? "< > OUTFIT     " K_A " WEAR     " K_X " TOOLS     " K_START " DRIVE" : garage.compare ? "< > CAR          " K_B " BACK          " K_START " DRIVE" : livery_is_team(garage.livery[garage.shown]) ? "< > CAR    " K_Y " LIVERY    " K_X " HINATA    " K_START " DRIVE" : "< > CAR    UP DOWN COLOUR    " K_Y " LIVERY    " K_X " HINATA    " K_START " DRIVE");
     glyphs(s, (TOP_W - text_w(s, 1)) / 2, TOP_H - 12, 1, false, WHITE);
     build_radio_popup(50);
     GarageNote n = garage_note(g);
@@ -1633,6 +1633,55 @@ CONSOLE static void build_wardrobe_bottom(const Game *g) {
     bool dim = mine ? o == garage.outfit : !rich;
     button(GB_OK_X, GB_BUTTON_Y, GB_OK_W, GB_BUTTON_H, s, dim ? OFF : sure ? PINK : YELLOW, dim ? WHITE : INK);
 }
+/* the comparison: the qualities of a car in figures, 100 = the first car */
+static int quality(int car, int k) { return (int)lroundf((k == 0 ? car_turn(car) : k == 1 ? car_score(car) : car_coins(car)) * 100); }
+static int quality_bars(int car, int k) { return k == 0 ? CARS[car].turn : k == 1 ? CARS[car].score : CARS[car].coins; }
+static const Rgb LESS = { 150, 140, 180 }; /* the figure that loses */
+static void text_fit(const char *s, int x, int y, int w, int k, bool slant, Rgb c) { /* in the middle of w, smaller if it is too long */
+    while (k > 1 && width(s, k, slant) > w) k--;
+    text(s, x + w / 2, k == 1 ? y + 3 : y, k, CENTER, slant, c);
+}
+CONSOLE static void build_compare_bottom(const Game *g) {
+    static const Rgb PANEL = { 36, 28, 58 }, HEAD = { 58, 42, 92 }, OFF = { 62, 52, 88 };
+    static const char *const WHAT[3] = { "TURN", "SCORE", "COINS" };
+    char s[64];
+    const int id[2] = { garage.shown, garage.car };
+    const Car *c = &CARS[id[0]], *own = &CARS[id[1]];
+    bool mine = garage_owns(id[0]), sure = garage_note(g) == NOTE_SURE;
+    panel = out->bottom; panel_n = &out->n_bottom;
+    rect(0, 0, BOT_W, BOT_H, PANEL, 255);
+    rect(0, 0, BOT_W, 26, HEAD, 255); rect(0, 26, BOT_W, 2, PINK, 255);
+    text("COMPARE", 10, 6, 2, LEFT, true, WHITE);
+    snprintf(s, sizeof s, "%d/%d", car_place(id[0]) + 1, CAR_COUNT); text(s, BOT_W - 10, 6, 2, RIGHT, false, CYAN);
+    rounded(GB_CARD_X, GB_CARD_Y, GB_CARD_W, GB_CARD_H, 7, YELLOW, 255); rounded(GB_CARD_X + 2, GB_CARD_Y + 2, GB_CARD_W - 4, GB_CARD_H - 4, 5, HEAD, 255);
+    text("<", 16, 48, 3, CENTER, false, CYAN); text(">", 145, 48, 3, CENTER, false, CYAN);
+    text_fit(c->brand, 27, 37, 108, 1, false, CYAN);
+    text_fit(c->model, 27, 57, 108, 3, true, WHITE);
+    rounded(163, GB_CARD_Y, GB_CARD_W, GB_CARD_H, 7, INK, 255);
+    rounded(204, 35, 72, 13, 4, CYAN, 255); glyphs("YOUR CAR", 240 - text_w("YOUR CAR", 1) / 2, 38, 1, false, INK);
+    text_fit(own->brand, 167, 48, 145, 1, false, CYAN);
+    text_fit(own->model, 167, 62, 145, 2, true, WHITE);
+    for (int k = 0; k < 3; k++) {
+        const int y = 90 + k * 35, v[2] = { quality(id[0], k), quality(id[1], k) };
+        const Rgb col = k == 2 ? YELLOW : k ? PINK : CYAN;
+        for (int i = 0; i < 2; i++) {
+            int x = i ? 199 : 4;
+            bool best = v[i] > v[!i];
+            rounded(x, y, 117, 31, 5, best ? col : INK, 255);
+            if (best) rounded(x + 2, y + 2, 113, 27, 4, HEAD, 255);
+            for (int b = 0; b < 5; b++) rounded(x + 7 + b * 11, y + 9, 9, 13, 3, b < quality_bars(id[i], k) ? col : OFF, 255);
+            snprintf(s, sizeof s, "%d%%", v[i]);
+            text(s, x + 112, y + 9, 2, RIGHT, false, v[i] < v[!i] ? LESS : WHITE);
+        }
+        text(WHAT[k], 160, y + 9, 2, CENTER, false, k == 2 ? YELLOW : WHITE);
+    }
+    if (view_debug[0]) text(view_debug, 50, 28, 1, LEFT, false, YELLOW);
+    button(GB_BACK_X, GB_BUTTON_Y, GB_BACK_W, GB_BUTTON_H, K_B " BACK", OFF, WHITE);
+    if (!mine && !sure) snprintf(s, sizeof s, K_A " BUY %d", c->price);
+    else snprintf(s, sizeof s, mine ? K_A " SELECT" : K_A " YES, BUY IT");
+    bool dim = !mine && garage.coins < c->price;
+    button(GB_OK_X, GB_BUTTON_Y, GB_OK_W, GB_BUTTON_H, s, dim ? OFF : sure ? PINK : YELLOW, dim ? WHITE : INK);
+}
 CONSOLE static void build_garage_bottom(const Game *g) {
     static const Rgb PANEL = { 36, 28, 58 }, HEAD = { 58, 42, 92 }, OFF = { 62, 52, 88 };
     static const char *const WHAT[3] = { "TURN", "SCORE", "COINS" };
@@ -1656,6 +1705,13 @@ CONSOLE static void build_garage_bottom(const Game *g) {
         for (int i = 0; i < 5; i++) rounded(150 + i * 20, y, 17, 13, 3, i < level[k] ? (k == 2 ? YELLOW : k ? PINK : CYAN) : OFF, 255);
         snprintf(s, sizeof s, "%+d%%", (int)lroundf((gain[k] - 1) * 100));
         if (level[k] != 3) glyphs(s, 253, y + 3, 1, false, k == 2 ? YELLOW : k ? PINK : CYAN); /* what the bars are worth */
+    }
+    if (id != garage.car) { /* its key is written out: K_START holds another word */
+        const int mid = GB_CMP_X + GB_CMP_W / 2, w = text_w("SELECT", 1) + 10;
+        rounded(GB_CMP_X, GB_CMP_Y, GB_CMP_W, GB_CMP_H, 6, INK, 255); rounded(GB_CMP_X + 1, GB_CMP_Y + 1, GB_CMP_W - 2, GB_CMP_H - 3, 5, CYAN, 255);
+        rounded(mid - w / 2, GB_CMP_Y + 3, w, 13, 6, INK, 255); rounded(mid - w / 2 + 1, GB_CMP_Y + 4, w - 2, 11, 5, (Rgb){ 236, 234, 244 }, 255);
+        glyphs("SELECT", mid - w / 2 + 5, GB_CMP_Y + 6, 1, false, INK);
+        glyphs("COMPARE", mid - text_w("COMPARE", 1) / 2, GB_CMP_Y + 20, 1, false, INK);
     }
     bool team = livery_is_team(garage.livery[id]); /* its colours cannot be changed */
     if (team) glyphs("TEAM COLOURS", (BOT_W - text_w("TEAM COLOURS", 2)) / 2, GB_PAINT_Y - 2, 2, false, CYAN);
@@ -1734,7 +1790,7 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
         pc_garage(g);
 #else
         build_garage_top(g);
-        if (garage.wardrobe) build_wardrobe_bottom(g); else if (garage.tools) build_tools_bottom(g); else build_garage_bottom(g);
+        if (garage.wardrobe) build_wardrobe_bottom(g); else if (garage.tools) build_tools_bottom(g); else if (garage.compare) build_compare_bottom(g); else build_garage_bottom(g);
 #endif
         return;
     }

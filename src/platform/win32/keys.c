@@ -56,7 +56,7 @@ bool keys_any(const bool set[256], int a) {
 static bool allowed(int a, int vk) {
     if (vk <= 7 || vk > 255 || vk == BACK || vk == ENTER || vk == ESC || vk == ALT || vk == F3 || vk == F1 + 9 || vk == F11 || vk == 91 || vk == 92 || vk == 93) return false;
     /* these also work in the menus, where some keys have a job already */
-    return a < PK_PAUSE || !(vk == SPACE || (vk >= LEFT && vk <= DOWN) || vk == 'O' || vk == 'D');
+    return a < PK_PAUSE || !(vk == SPACE || (vk >= LEFT && vk <= DOWN) || vk == 'O' || vk == 'D' || vk == 'C');
 }
 static int count(int a) {
     int n = 0;

@@ -24,6 +24,7 @@ typedef struct {
     /* the garage screen */
     bool wardrobe;            /* her clothes instead of the cars */
     bool tools;               /* the page that sells wrenches; never together with wardrobe */
+    bool compare;             /* the page that puts the car shown next to the player's own; never together with these two */
     int tried;                /* the outfit she tries on there, owned or not */
     int shown;                /* the car on the turntable, owned or not */
     float shown_at, note_until; /* on the clock Game.state_time */
@@ -51,7 +52,7 @@ int garage_milestone(int k);  /* points of all runs together that give wrench nu
 int garage_next_milestone(void);
 bool garage_touch_repair(const Game *g, int x, int y);
 
-typedef enum { GA_NONE, GA_LEFT, GA_RIGHT, GA_PAINT_PREV, GA_PAINT_NEXT, GA_OK, GA_BACK, GA_DRIVE, GA_LIVERY, GA_SWAP /* next page: cars, wardrobe, tools */, GA_OPEN /* title: the garage */,
+typedef enum { GA_NONE, GA_LEFT, GA_RIGHT, GA_PAINT_PREV, GA_PAINT_NEXT, GA_OK, GA_BACK, GA_DRIVE, GA_LIVERY, GA_SWAP /* next page: cars, wardrobe, tools */, GA_OPEN /* title: the garage */, GA_COMPARE /* opens and closes the comparison */,
                GA_PAINT = 100, GA_OUTFIT = 200 } GarageAction; /* GA_PAINT + n: that paint, GA_OUTFIT + n: that outfit */
 enum { GR_REPAINT = 1, GR_SAVE = 2 }; /* what the platform has to do: copy the shown car's vertices again, save */
 bool garage_open(Game *g);    /* from the title or after a run */
@@ -70,6 +71,14 @@ GarageNote garage_note(const Game *g); /* what to tell the player now */
 #define GB_LIVERY_Y 169
 #define GB_LIVERY_W 286
 #define GB_LIVERY_H 25
+#define GB_CMP_X 5             /* COMPARE, under the left arrow */
+#define GB_CMP_Y 95
+#define GB_CMP_W 66
+#define GB_CMP_H 34
+#define GB_CARD_X 4            /* the comparison: the car shown, an arrow at each end */
+#define GB_CARD_Y 33
+#define GB_CARD_W 153
+#define GB_CARD_H 50
 #define GB_SWAP_X 122         /* in the title bar: to the next page */
 #define GB_SWAP_W 124
 #define GB_SWAP_H 26
