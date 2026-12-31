@@ -18,7 +18,7 @@ de vingt véhicules, des pièces et la police.
 | Démarrer, pause | Entrée | Start | START ou écran tactile |
 | Changer de radio | | | L et R |
 | Écran titre : voiture, couleur, livrée | Gauche/Droite, Haut/Bas, Y | | les mêmes, ou écran tactile |
-| Menu de pause : ligne, valider, couleur de la voiture | Haut/Bas, Espace, Gauche/Droite | | Haut/Bas, A, Gauche/Droite ou écran tactile |
+| Menu de pause : ligne, valider | Haut/Bas, Espace | | Haut/Bas, A ou écran tactile |
 | Options (écran titre), retour au menu (fin de partie) | B | | B ou écran tactile |
 | Garage (écran titre et fin de partie) | G | | X ou écran tactile |
 
@@ -27,9 +27,9 @@ l'écran titre pour quitter.
 
 - **Quatre voies** : il reste toujours un passage, et souvent deux ou trois, dont un qui rapporte plus (`tests/test_ways.c` le vérifie à toutes les vitesses).
 - **Vitesse** : elle monte sans fin, d'environ 10 km/h par minute après les premières minutes (`game_speed`). Au-delà de 370 km/h les rangées s'espacent, pour garder le temps de lire la route.
-- **Score** : un mètre, une pièce ou un saut valent d'autant plus que la voiture va vite. Le multiplicateur est à côté du score : X1 à 100 km/h, X2 à 200, X3 à 300.
+- **Score** : un mètre, une pièce ou un saut valent d'autant plus que la voiture va vite. Le multiplicateur est à côté du score : X1 à 100 km/h, X2 à 200, X3 à 300, puis la qualité « Score » de la voiture. La barre de vitesse est pleine à 300 km/h, le chiffre continue.
 - **Camion** : à éviter, ou à prendre par le toit.
-- **Voiture** : saute par-dessus. Retomber sur son toit fait rebondir (+50). L'ARROW violette ou rose des bosozoku zigzague entre deux voies.
+- **Voiture** : saute par-dessus. Retomber sur son toit fait rebondir (50 points fois le multiplicateur, affichés à côté de la voiture). L'ARROW violette ou rose des bosozoku zigzague entre deux voies.
 - **Camion à rampe** : roule dessus pour décoller et passer de toit en toit. Les pièces y valent double.
 - **Dépanneuse TANAKA RESCUE** : un petit tremplin, juste assez haut pour atteindre le toit du camion suivant.
 - **Pick-up et 4x4 TOTOCAT** : aplatis-toi pour passer dessous.
@@ -40,16 +40,16 @@ l'écran titre pour quitter.
   saute les trous ; les deux autres voies restent ouvertes au sol.
 - **Radio** : six stations (city pop, eurobeat, jungle, jazz, classique, J-pop) et leurs animateurs japonais, une station « MY MUSIC » pour tes propres morceaux, et la position « off ». La station choisie est gardée.
 - **Bonus** : le jet fait voler la voiture 7 s, l'aimant au bout d'un bras articulé sur le toit attire les
-  pièces 10 s, le turbo va 1,4 fois plus vite et triple le score 6 s, avec une vie supplémentaire tant qu'il dure.
+  pièces 10 s, le turbo va 1,4 fois plus vite et double les pièces 6 s, avec une vie supplémentaire tant qu'il dure.
 - **Clé à molette** : après un accident, elle répare la voiture et la course continue (Y ou l'écran tactile, R sous Windows). Les clés s'accumulent.
   On en gagne une avec les six lettres R E P A I R trouvées sur la route (une fois par jour, à la date de la console ; les lettres restent d'une course à l'autre),
-  et une tous les 300 000 points cumulés. Au garage ou juste après un accident : 3 000 pièces.
+  et une tous les 300 000 points cumulés. Au garage : 3 000 pièces. Juste après un accident : 3 000, puis 6 000, 12 000… dans la même course (`garage_crash_price`).
 - **Police** : un premier frottement l'attire ; un second dans les 7 secondes et tu es arrêté. Un choc de
   face termine la partie.
 
 ## Menus
 
-La pause permet de reprendre, recommencer, régler les options ou quitter vers l'écran titre ; quitter demande une confirmation, et le
+La pause permet de reprendre (3, 2, 1, puis la route repart), recommencer, régler les options ou quitter vers l'écran titre ; quitter demande une confirmation, et le
 score et les pièces de la course comptent quand même. Les options règlent le volume de la radio, des bruitages et de la voix de Hinata,
 et mènent aux crédits. Règles dans `src/core/menu.c`, dessin dans `build_menu` (`src/core/view.c`), volumes gardés dans `garage.txt`.
 

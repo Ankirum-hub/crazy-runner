@@ -1207,8 +1207,8 @@ static void build_top(const Game *g, const char *label) {
     } else if (g->state_time > 0.7f) {
         bool crash = g->end == END_CRASH;
         rect(0, 30, TOP_W, 158, INK, 180);
-        text(crash ? "CRASHED!" : "BUSTED!", TOP_W / 2, 31, 5, CENTER, true, crash ? YELLOW : RED);
-        text(game_tip(g), TOP_W / 2, 69, 1, CENTER, false, CYAN);
+        text(crash ? "CRASHED!" : "BUSTED!", TOP_W / 2, 30, 5, CENTER, true, crash ? YELLOW : RED);
+        text(game_tip(g), TOP_W / 2, 71, 1, CENTER, false, CYAN);
         snprintf(s, sizeof s, "SCORE %d", g->score);
         text(s, TOP_W / 2, 83, 3, CENTER, false, WHITE);
         if (g->new_best) text("NEW BEST!", TOP_W / 2, 107, 2, CENTER, true, PINK);
@@ -1222,10 +1222,7 @@ static void build_top(const Game *g, const char *label) {
             snprintf(s, sizeof s, "%d MORE COINS FOR THE %s %s", CARS[goal].price - garage.coins, CARS[goal].brand, CARS[goal].model);
             text(s, TOP_W / 2, 151, 1, CENTER, false, WHITE);
         }
-        if (g->state_time > 1) { /* always there, never blinking */
-            snprintf(s, sizeof s, "%s DRIVE AGAIN", label);
-            button(TOP_W / 2 - 100, 163, 200, 23, s, YELLOW, INK);
-        }
+        if (g->state_time > 1) button(TOP_W / 2 - 100, 163, 200, 23, K_START " DRIVE AGAIN", YELLOW, INK); /* always there, never blinking */
         int wrenches = g->won + g->milestones;
         rect(0, 190, TOP_W, g->can_repair ? 46 : 16, INK, 180);
         if (wrenches) snprintf(s, sizeof s, "+%d WRENCH%s THIS RUN!", wrenches, wrenches > 1 ? "ES" : "");
