@@ -479,7 +479,7 @@ static void sky_sounds(const Game *g) {
     int seg = e->state == EX_ON ? e->from - e->shift : (int)(g->dist / SEG_LEN) - e->shift, l = route_leg(seg); /* along the highway: see choose_place */
     if (l != leg || route != g->route || day != daily.day) {
         leg = l; route = g->route; day = daily.day;
-        air = route_air(route, leg); shells = route_fireworks(route, leg, season_of(day));
+        air = route_air(route, leg); shells = route_fireworks(route, leg, route_season(route, day));
     }
     float muffled = route_tunnel(seg) ? 0.35f : 1;
     Strike s;

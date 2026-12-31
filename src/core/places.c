@@ -44,6 +44,11 @@ Season season_of(int day) {
     int d = day % 10000;
     return d >= 320 && d <= 510 ? SEASON_BLOSSOM : d >= 701 && d <= 831 ? SEASON_FIREWORKS : SEASON_PLAIN;
 }
+Season route_season(u32 seed, int day) {
+    Season s = season_of(day);
+    u32 dice = hash_u32(seed * 41u + 977u);
+    return s == SEASON_PLAIN && day > 0 && dice % 4 == 0 ? (dice >> 8 & 1 ? SEASON_BLOSSOM : SEASON_FIREWORKS) : s;
+}
 Air route_air(u32 seed, int leg) {
     if (route_air_only >= 0) return (Air)route_air_only;
     Stop s = route_stop(seed, leg);

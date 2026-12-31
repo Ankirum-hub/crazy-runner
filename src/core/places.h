@@ -23,6 +23,7 @@ Stop route_stop(u32 seed, int leg);
 /* The season follows the calendar of the console: cherry trees in flower from 20 March to 10 May, fireworks in July and August. */
 typedef enum { SEASON_PLAIN, SEASON_BLOSSOM, SEASON_FIREWORKS } Season;
 Season season_of(int day); /* day: 20260401 = 1 April 2026, 0 = not known */
+Season route_season(u32 seed, int day); /* of a run: the date decides; outside both seasons, one run in four draws one of them */
 /* What the air does on a leg, besides its hour: some rainy legs are thunderstorms, some legs in the mountains are misty. */
 typedef enum { AIR_PLAIN, AIR_THUNDER, AIR_MIST } Air;
 Air route_air(u32 seed, int leg);

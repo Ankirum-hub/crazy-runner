@@ -7,6 +7,12 @@ int main(void) {
     CHECK(season_of(0) == SEASON_PLAIN && season_of(20260101) == SEASON_PLAIN);
     CHECK(season_of(20260319) == SEASON_PLAIN && season_of(20260320) == SEASON_BLOSSOM && season_of(20260510) == SEASON_BLOSSOM && season_of(20260511) == SEASON_PLAIN);
     CHECK(season_of(20260630) == SEASON_PLAIN && season_of(20260701) == SEASON_FIREWORKS && season_of(20260831) == SEASON_FIREWORKS && season_of(20260901) == SEASON_PLAIN);
+    int drawn[3] = { 0 };
+    for (unsigned seed = 1; seed <= 4000; seed++) {
+        drawn[route_season(seed, 20260115)]++;
+        CHECK(route_season(seed, 20260401) == SEASON_BLOSSOM && route_season(seed, 20260801) == SEASON_FIREWORKS && route_season(seed, 0) == SEASON_PLAIN);
+    }
+    CHECK(drawn[SEASON_BLOSSOM] > 400 && drawn[SEASON_BLOSSOM] < 600 && drawn[SEASON_FIREWORKS] > 400 && drawn[SEASON_FIREWORKS] < 600);
     float closest = 1e6f; int strikes = 0;
     for (unsigned seed = 1; seed <= 200; seed++) {
         float last = -1e6f, before = 0;

@@ -30,7 +30,7 @@ static void choose_mood(const Game *g, bool stay, Biome *b) {
     season = SEASON_PLAIN; air = AIR_PLAIN; shells = false; flash = 0;
     rush = 0;
     if (stay) return;
-    season = season_of(daily.day);
+    season = route_season(g->route, daily.day);
     air = route_air(g->route, now_leg);
     shells = route_fireworks(g->route, now_leg, season);
     rush = fminf(1.3f, fmaxf(0, (game_velocity(g) * 3.6f - 300) / 100));
