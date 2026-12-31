@@ -76,6 +76,9 @@ def wangan(new):
     for x in (-12, -4, 4, 12): m.box(x - .16, x + .16, 0, 6.6, -5.4, -5.1, "white", .03)
     m.box(9, 14.4, 0, 2.5, -6.4, -5.4, lambda n, c: T("VEND", "z", 9, 14.4, 0, 2.5, cap=UNLIT) if n.z < -.5 else "dark", .05)
     m = new("WG_CARS"); car(m, -2.9, 0, "TAIL1", "blue", True); car(m, 0, .2, "TAIL2", "white", False); car(m, 2.9, -.1, "TAIL3", "gold", True, .1)
+    m = new("WG_CARS_FAR")  # the same row from a distance
+    for x, tail, mat in ((-2.9, "TAIL1", "blue"), (0, "TAIL2", "white"), (2.9, "TAIL3", "gold")):
+        m.box(x - .9, x + .9, .2, .92, -2.1, 2.1, lambda n, c: T(tail, "z", x - .9, x + .9, .2, .92, cap=UNLIT) if n.z < -.5 else mat, 0); m.box(x - .8, x + .8, .92, 1.38, -1.3, .9, lambda n, c: mat if n.y > .5 else "night", 0, top=(.18, .4, .6))
     m = new("WG_CARS2"); car(m, -1.5, 0, "TAIL2", "white", True); car(m, 1.5, .3, "TAIL1", "blue", False)
     m = new("WG_MAST")  # tall light of the car park
     m.tube([(0, 0, 0), (0, 15, 0)], [.2, .11], "grey", 5, .04); m.box(-1.7, 1.7, 15, 15.3, -.3, .3, "dark", .03)

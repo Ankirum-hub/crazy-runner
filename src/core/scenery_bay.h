@@ -139,7 +139,7 @@ static void bay_roadside(int i, int id, float s, int place, int k, u32 zone, u32
             if (n % 10 == 5) { stand(SC(WG_MAST), s, 16, gy); lamp_glow(i, s, edge + 16, gy + 14.6f, 5, (Rgb){ 255, 236, 200 }, 130); }
             else if (!(n % 2)) {
                 float off = n % 4 ? 7.0f : 9.0f;
-                stand(n % 4 ? SC(WG_CARS) : SC(WG_CARS2), s, off, gy);
+                stand(s > 70 ? SC(WG_CARS_FAR) : n % 4 ? SC(WG_CARS) : SC(WG_CARS2), s, off, gy);
                 lamp_glow(i, s, edge + off, gy + 0.3f, 2.6f, UNDER[(u32)n / 2 % 3], 110);
             }
         } else if (n % 8 == 4) stand(SC(WG_TANK), s, 13, gy);
