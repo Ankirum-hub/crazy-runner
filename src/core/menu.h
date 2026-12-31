@@ -4,7 +4,7 @@
 #define CR_MENU_H
 #include "garage.h"
 
-typedef enum { MP_NONE, MP_PAUSE, MP_OPTIONS, MP_CREDITS } MenuPage;
+typedef enum { MP_NONE, MP_PAUSE, MP_OPTIONS, MP_CREDITS, MP_DAILY /* the challenge of the day, from the title screen */ } MenuPage;
 enum { PR_RESUME, PR_RESTART, PR_OPTIONS, PR_QUIT, PR_COUNT }; /* rows of the pause */
 enum { OR_CREDITS = VOL_COUNT, OR_COUNT };                    /* rows of the options: the volumes first */
 #define CREDIT_PAGES 3
@@ -34,6 +34,8 @@ int menu_touch(const Game *g, int x, int y); /* an action */
 #define MB_OPTIONS_Y 150
 #define MB_OPTIONS_W 74
 #define MB_OPTIONS_H 18
+#define MB_DAILY_Y 30          /* title screen: the challenge of the day under the name of the car, touched for its page */
+#define MB_DAILY_H 26
 #define MB_MENU_X 10          /* after a run: MENU beside GARAGE */
 #define MB_MENU_W 146
 #endif
