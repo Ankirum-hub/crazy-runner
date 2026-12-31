@@ -1,10 +1,11 @@
 #include "game.h"
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 static float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
 static float approach(float v, float to, float d) { return v < to ? fminf(v + d, to) : fmaxf(v - d, to); }
-static float lane_x(int l) { return (float)(l - 1) * LANE_W; }
+int lane_at(float x) { return (int)clampf(roundf(x / LANE_W + (LANES - 1) * 0.5f), 0, LANES - 1); }
 
 const Shape *obstacle_shape(const Obstacle *o) {
     static const Shape PLAIN[5] = { [OB_SEDAN] = { 2.0f, 0.80f, SEDAN_H }, [OB_TRUCK] = { 6.0f, 1.2f, TRUCK_H }, [OB_RAMP] = { 6.0f, 1.2f, RAMP_H }, [OB_PICKUP] = { 2.45f, 1.2f, PICKUP_H } };
@@ -57,13 +58,26 @@ static void coin_arc(Game *g, float s, int lane, float rel) {
 
 static float rel_speed(const Game *g) { return fmaxf(g->speed - TRAFFIC_SPEED, 12.0f); }
 
-/* A ramp, then a road made of truck roofs. The runs alternate between the middle lane and one side, and
- * overlap: change roof sideways, or jump the gap when the next run is straight ahead. The third lane
- * (open) never gets a truck, so the convoy can always be passed on the ground. */
+/* the lanes other than `open`, shuffled */
+static void other_lanes(Game *g, int open, int *o) {
+    int n = 0;
+    for (int l = 0; l < LANES; l++) if (l != open) o[n++] = l;
+    for (int i = n - 1; i > 0; i--) { int j = rng_int(&g->rng, i + 1), t = o[i]; o[i] = o[j]; o[j] = t; }
+}
+static bool chance(Game *g, float p) { return rng_float(&g->rng) < p; }
+/* something to jump over or to pass under, with the coins that show how */
+static void add_low(Game *g, float s, int lane, float rel, int value) {
+    if (rng_int(&g->rng, 2)) { add_ob(g, OB_SEDAN, s, lane); coin_arc(g, s, lane, rel); }
+    else { add_ob(g, OB_PICKUP, s, lane); coin_line(g, s - 5, 4, 3.0f, lane, 0.35f, value); }
+}
+
+/* A ramp, then a road made of truck roofs. The runs alternate between the lane at one edge and the one beside it, and
+ * overlap: change roof sideways, or jump the gap when the next run is straight ahead. The two other lanes never get a
+ * truck of the convoy: the ground stays open, with a choice between them. */
 static float spawn_convoy(Game *g, float s, float rel, float hard, int open) {
-    int side = 2 - open, lane = side; /* starting in the middle would trap cars on the far side */
+    int side = LANES - 1 - open, near = side ? side - 1 : 1, inner = LANES - 1 - near, lane = side; /* starting next to the edge would trap cars there */
     int runs = 4 + rng_int(&g->rng, 3), per = (int)ceilf(rel * 0.95f / 12.6f);
-    float end[3] = { 0, 0, 0 }, busy = s;
+    float end[LANES] = { 0 }, busy = s;
     if (per < 2) per = 2;
     add_ob(g, OB_RAMP, s + 6, lane);
     coin_line(g, s - 9, 3, 3.0f, lane, 0.6f, 1);
@@ -80,22 +94,26 @@ static float spawn_convoy(Game *g, float s, float rel, float hard, int open) {
             front = c + hl;
         }
         end[lane] = front;
-        /* something to do on the ground lane as well */
+        /* something to do on the ground lanes as well */
         float mid = (rear + front) * 0.5f;
-        if (mid - busy > rel * 1.5f && rng_float(&g->rng) < 0.6f + 0.35f * hard) { /* time to land and get ready again */
-            add_ob(g, rng_int(&g->rng, 2) ? OB_SEDAN : OB_PICKUP, mid, open);
+        if (mid - busy > rel * 1.5f && chance(g, 0.6f + 0.35f * hard)) { /* time to land and get ready again */
+            int way = rng_int(&g->rng, 2) ? open : inner, beside = way == open ? inner : open;
+            add_low(g, mid, way, rel, 1);
+            if (chance(g, 0.2f + 0.4f * hard)) add_ob(g, OB_TRUCK, mid + 3, beside);
+            else if (chance(g, 0.5f)) coin_line(g, mid - 6, 5, 3.0f, beside, 0.6f, 1);
+            g->last_open = way;
             busy = mid;
         }
-        if (rng_float(&g->rng) < 0.28f) rear = front + rel * 0.46f;
+        if (chance(g, 0.28f)) rear = front + rel * 0.46f;
         else {
-            int to = lane == 1 ? side : 1;
+            int to = lane == near ? side : near;
             rear = front - rel * 0.36f;
             for (int c = 1; c <= 2 && k + 1 < runs; c++) /* coins show the way across */
                 add_coin(g, rear + 2 + rel * 0.09f * (float)c, lane_x(lane) + (lane_x(to) - lane_x(lane)) * (float)c / 3, TRUCK_H + 0.6f, 2);
             lane = to;
         }
     }
-    return fmaxf(fmaxf(end[1], end[side]), busy + 6) + rel * 0.9f - s; /* room to land after the last roof */
+    return fmaxf(fmaxf(end[near], end[side]), busy + 6) + rel * 0.9f - s; /* room to land after the last roof */
 }
 
 /* A crate waits in the truck (nothing is drawn) and lands well before the player gets there. */
@@ -106,16 +124,19 @@ float crate_fall(const Game *g, const Obstacle *o) {
 
 /* Rows built around one unusual vehicle. Same promise as spawn_row; returns the length. */
 static float spawn_special(Game *g, float s, float rel, float hard, int open) {
-    int a = (open + 1) % 3, b = (open + 2) % 3;
+    int o[LANES], a, b, c;
+    other_lanes(g, open, o); a = o[0]; b = o[1]; c = o[2];
     g->last_special = (g->last_special + rng_int(&g->rng, 3)) % 4 + 1; /* never the same twice in a row */
     switch (g->last_special) {
-    case 1: { /* a biker's ARROW swings between two lanes: jump it, or take the third lane */
-        int left = rng_int(&g->rng, 2), n = 1 + (rng_float(&g->rng) < 0.6f * hard);
+    case 1: { /* a biker's ARROW swings between two lanes: jump it, or take one of the two others */
+        int left = open == 0 ? 1 + rng_int(&g->rng, 2) : open == 1 ? 2 : open == 2 ? 0 : rng_int(&g->rng, 2), n = 1 + chance(g, 0.6f * hard);
+        int free = 6 - left - (left + 1) - open; /* the fourth lane */
         for (int k = 0; k < n; k++) {
-            Obstacle *o = add_kind(g, OB_SEDAN, K_BOSO, s + rel * 1.1f * (float)k, 0);
-            o->from_x = (lane_x(left) + lane_x(left + 1)) * 0.5f;
+            Obstacle *q = add_kind(g, OB_SEDAN, K_BOSO, s + rel * 1.1f * (float)k, 0);
+            q->from_x = (lane_x(left) + lane_x(left + 1)) * 0.5f;
         }
-        coin_line(g, s - 6, 5, 3.0f, left ? 0 : 2, 0.6f, 1);
+        coin_line(g, s - 6, 5, 3.0f, open, 0.6f, 1);
+        if (chance(g, 0.35f + 0.35f * hard)) add_low(g, s + 2, free, rel, 1);
         return 4 + rel * 1.1f * (float)(n - 1);
     }
     case 2: { /* tow truck: a springboard onto the roof of the truck ahead */
@@ -126,86 +147,122 @@ static float spawn_special(Game *g, float s, float rel, float hard, int open) {
             add_ob(g, OB_TRUCK, rear + 6 + 12.6f * (float)k, a);
             coin_line(g, rear + 4 + 12.6f * (float)k, 2, 4.0f, a, TRUCK_H + 0.6f, 2);
         }
-        if (rng_float(&g->rng) < 0.5f * hard) add_ob(g, OB_SEDAN, rear + 12, open);
+        if (chance(g, 0.3f + 0.4f * hard)) add_ob(g, OB_TRUCK, s + 6, b);
+        if (chance(g, 0.4f + 0.3f * hard)) add_low(g, rear + 6, c, rel, 1);
+        if (chance(g, 0.5f * hard)) add_ob(g, OB_SEDAN, rear + 12, open);
+        else coin_line(g, rear, 5, 3.0f, open, 0.6f, 1);
         return rear + 24.6f + rel * 0.9f - s; /* room to land after the last roof */
     }
     case 3: /* sweet potato van: the coins it loses lead round it */
+        a = open == 0 ? 1 : open == LANES - 1 ? open - 1 : open + (rng_int(&g->rng, 2) ? 1 : -1);
+        do b = rng_int(&g->rng, LANES); while (b == a || b == open);
         add_kind(g, OB_TRUCK, K_SWEET, s + 2, lane_x(a));
         for (int k = 0; k < 9; k++) {
             float t = clampf((float)(k - 2) / 5, 0, 1);
             add_coin(g, s - 26 + 3.2f * (float)k, lane_x(a) + (lane_x(open) - lane_x(a)) * t, 0.6f, 1 + (k & 1));
         }
-        if (rng_float(&g->rng) < 0.5f) add_ob(g, OB_TRUCK, s + 6, b);
+        if (chance(g, 0.6f)) add_ob(g, OB_TRUCK, s + 6, b);
+        if (chance(g, 0.4f + 0.3f * hard)) add_low(g, s + 4, 6 - a - b - open, rel, 1);
         return 12;
     default: { /* removal truck losing its load, one crate at a time */
         int n = 2 + rng_int(&g->rng, 2) + (hard > 0.6f);
         float step = rel * 0.8f, rear = s + step * (float)n + 2;
         for (int k = 0; k < n; k++) {
-            Obstacle *o = add_kind(g, OB_SEDAN, K_CRATE, s + step * (float)k, lane_x(rng_int(&g->rng, 3)));
-            o->from_s = rear; o->from_x = lane_x(a);
+            Obstacle *q = add_kind(g, OB_SEDAN, K_CRATE, s + step * (float)k, lane_x(rng_int(&g->rng, LANES)));
+            q->from_s = rear; q->from_x = lane_x(a);
         }
         add_kind(g, OB_TRUCK, K_CARGO, rear + 6, lane_x(a));
+        if (chance(g, 0.3f + 0.4f * hard)) add_ob(g, OB_TRUCK, rear + 8, b);
+        coin_line(g, rear, 5, 3.0f, open, 0.6f, 1);
         return rear + 12 - s;
     }
     }
 }
 
-/* Every row leaves at least one lane without a truck, so it can always be cleared. */
+/* What happens in the free space before a row. The lanes between the way out of the last row and the way into this one
+ * stay empty, so whoever comes from there can always reach it; the others may hold one more vehicle. */
+static void spawn_between(Game *g, float s, float rel, float hard, int from, int to) {
+    int lo = from < to ? from : to, hi = from < to ? to : from;
+    if (from != to && chance(g, 0.5f)) /* a trail of coins shows the way across */
+        for (int k = 0; k < 5; k++) add_coin(g, s - rel * (0.80f - 0.13f * (float)k), lane_x(from) + (lane_x(to) - lane_x(from)) * (float)k / 4, 0.6f, 1);
+    if (g->time < 4 || hi - lo == LANES - 1 || !chance(g, 0.35f + 0.35f * hard)) return;
+    int lane;
+    do lane = rng_int(&g->rng, LANES); while (lane >= lo && lane <= hi);
+    float c = s - rel * 0.55f;
+    for (int i = 0; i < MAX_POWER; i++)
+        if (g->power[i].type && fabsf(g->power[i].s - c) < 14 && fabsf(g->power[i].x - lane_x(lane)) < 1) return; /* never on a bonus */
+    add_ob(g, rng_int(&g->rng, 3) ? OB_SEDAN : OB_PICKUP, c, lane);
+}
+
+/* Every row leaves at least one lane without a truck, at most two lanes away from the way out of the last row, so it can
+ * always be cleared. Most rows leave two or three ways through: a free one, and one to earn with a jump or a flat car. */
 static void spawn_row(Game *g) {
     float rel = rel_speed(g), s = g->next_row;
     float hard = clampf(g->time / 90.0f, 0, 1), len = 0;
-    int open = rng_int(&g->rng, 3), a = (open + 1) % 3, b = (open + 2) % 3;
+    int from = g->last_open, open = rng_int(&g->rng, LANES), o[LANES];
+    if (abs(open - from) > 2) open = from ? from - 2 : 2;
     float p = rng_float(&g->rng);
 
     if (g->time < 4 && !g->demo) p = p * 0.24f; /* gentle first rows */
-    if ((g->time > 6 || g->demo) && rng_float(&g->rng) < 0.24f) len = spawn_special(g, s, rel, hard, open);
+    bool special = (g->time > 6 || g->demo) && chance(g, 0.24f);
+    if (!special && p >= 0.79f) open = from < LANES / 2 ? 0 : LANES - 1; /* the convoy takes the other half of the road */
+    other_lanes(g, open, o);
+    spawn_between(g, s, rel, hard, from, open);
+    g->last_open = open;
+    if (special) len = spawn_special(g, s, rel, hard, open);
     else if (p < 0.13f) { /* one car to jump, sometimes a truck beside it */
         add_ob(g, OB_SEDAN, s, open);
         coin_arc(g, s, open, rel);
-        if (rng_float(&g->rng) < 0.3f + 0.4f * hard) add_ob(g, OB_SEDAN, s, a);
-        if (rng_float(&g->rng) < 0.5f) { add_ob(g, OB_TRUCK, s + 4, b); len = 10; }
+        if (chance(g, 0.3f + 0.4f * hard)) add_ob(g, OB_SEDAN, s, o[0]);
+        if (chance(g, 0.5f)) { add_ob(g, OB_TRUCK, s + 4, o[1]); len = 10; }
+        if (chance(g, 0.3f + 0.3f * hard)) add_ob(g, OB_PICKUP, s + 1, o[2]);
+        else coin_line(g, s - 4, 4, 3.0f, o[2], 0.6f, 1);
     } else if (p < 0.24f) { /* two trucks one after the other, coins beside them */
-        add_ob(g, OB_TRUCK, s + 6, a);
-        add_ob(g, OB_TRUCK, s + 18 + rel * 0.25f, rng_int(&g->rng, 2) ? a : b);
+        add_ob(g, OB_TRUCK, s + 6, o[0]);
+        add_ob(g, OB_TRUCK, s + 18 + rel * 0.25f, rng_int(&g->rng, 2) ? o[0] : o[1]);
         coin_line(g, s, 7, 3.2f, open, 0.6f, 1);
+        if (chance(g, 0.35f + 0.35f * hard)) add_low(g, s + 10, o[2], rel, 2);
         len = 24 + rel * 0.25f;
-    } else if (p < 0.42f) { /* slalom between trucks */
-        int n = 3 + rng_int(&g->rng, 3), lane = a;
+    } else if (p < 0.42f) { /* slalom between trucks: the way stays, or moves one lane at a time */
+        int n = 3 + rng_int(&g->rng, 3), way = open;
         float step = 12 + rel * (0.46f - 0.14f * hard);
         for (int k = 0; k < n; k++) {
             float c = s + 6 + step * (float)k;
-            add_ob(g, OB_TRUCK, c, lane);
-            int next = (lane + 1 + rng_int(&g->rng, 2)) % 3;
-            coin_line(g, c - 3, 3, 3.0f, 3 - lane - next, 0.6f, 1); /* the lane that stays free */
-            lane = next;
+            int next = (int)clampf((float)(way + rng_int(&g->rng, 3) - 1), 0, LANES - 1), left[LANES], m = 0;
+            for (int l = 0; l < LANES; l++) if (l != way && l != next) left[m++] = l;
+            int first = rng_int(&g->rng, m);
+            add_ob(g, OB_TRUCK, c, left[first]);
+            if (chance(g, 0.25f + 0.35f * hard)) add_ob(g, rng_int(&g->rng, 2) ? OB_TRUCK : OB_SEDAN, c, left[(first + 1) % m]);
+            coin_line(g, c - 3, 3, 3.0f, next, 0.6f, 1);
+            way = next;
         }
+        g->last_open = way;
         len = step * (float)(n - 1) + 12;
     } else if (p < 0.60f) { /* pass under one or two high vehicles */
         add_ob(g, OB_PICKUP, s, open);
         coin_line(g, s - 6, 5, 3.0f, open, 0.35f, 1);
-        if (rng_float(&g->rng) < 0.5f + 0.4f * hard) add_ob(g, OB_TRUCK, s + 6, b);
-        if (rng_float(&g->rng) < 0.5f) add_ob(g, OB_PICKUP, s + 2, a);
+        if (chance(g, 0.5f + 0.4f * hard)) add_ob(g, OB_TRUCK, s + 6, o[0]);
+        if (chance(g, 0.5f)) add_ob(g, OB_PICKUP, s + 2, o[1]);
+        if (chance(g, 0.4f + 0.3f * hard)) { add_ob(g, OB_SEDAN, s + 3, o[2]); coin_arc(g, s + 3, o[2], rel); }
         len = 6;
-    } else if (p < 0.79f) { /* wall: two trucks and a way through */
-        add_ob(g, OB_TRUCK, s + 6, a);
-        if (rng_float(&g->rng) < 0.6f + 0.4f * hard) add_ob(g, OB_TRUCK, s + 6 + 5 * rng_float(&g->rng), b);
+    } else if (p < 0.79f) { /* wall: trucks and one or two ways through */
+        add_ob(g, OB_TRUCK, s + 6, o[0]);
+        if (chance(g, 0.6f + 0.4f * hard)) add_ob(g, OB_TRUCK, s + 6 + 5 * rng_float(&g->rng), o[1]);
+        if (chance(g, 0.3f * hard)) add_ob(g, OB_TRUCK, s + 6 + 5 * rng_float(&g->rng), o[2]);
+        else if (chance(g, 0.7f)) add_low(g, s + 6, o[2], rel, 2);
         float q = rng_float(&g->rng);
         if (q < 0.30f * hard + 0.15f) { add_ob(g, OB_SEDAN, s + 6, open); coin_arc(g, s + 6, open, rel); }
         else if (q < 0.55f * hard + 0.40f) { add_ob(g, OB_PICKUP, s + 6, open); coin_line(g, s, 4, 3.0f, open, 0.35f, 1); }
         else coin_line(g, s, 5, 3.2f, open, 0.6f, 1);
         len = 16;
-    } else { /* risky, pays double */
-        open = rng_int(&g->rng, 2) * 2;
-        len = spawn_convoy(g, s, rel, hard, open);
-    }
-    g->last_open = open;
+    } else len = spawn_convoy(g, s, rel, hard, open); /* risky, pays double */
     g->next_row = s + len + rel * (1.42f - 0.42f * hard);
     if (g->time >= g->next_letter && !g->demo && !g->won && !g->word_done) { /* one letter at a time, a missed one comes back later; one word per day */
         bool out = false;
         for (int i = 0; i < MAX_POWER; i++) out |= g->power[i].type == PW_LETTER;
         for (int i = 0; i < MAX_POWER && !out; i++)
             if (!g->power[i].type) {
-                g->power[i] = (Power){ PW_LETTER, g->next_row - rel * 0.55f, lane_x(rng_int(&g->rng, 3)), 1.1f };
+                g->power[i] = (Power){ PW_LETTER, g->next_row - rel * 0.55f, lane_x(rng_int(&g->rng, LANES)), 1.1f };
                 break;
             }
         g->next_letter = g->time + 18 + 10 * rng_float(&g->rng);
@@ -213,7 +270,7 @@ static void spawn_row(Game *g) {
         for (int i = 0; i < MAX_POWER; i++)
             if (!g->power[i].type) {
                 g->last_power = (g->last_power + rng_int(&g->rng, 2)) % 3 + 1; /* never the same twice in a row */
-                g->power[i] = (Power){ (u8)g->last_power, g->next_row - rel * 0.55f, lane_x(rng_int(&g->rng, 3)), 1.1f };
+                g->power[i] = (Power){ (u8)g->last_power, g->next_row - rel * 0.55f, lane_x(rng_int(&g->rng, LANES)), 1.1f };
                 break;
             }
         g->next_power = g->time + 14 + 7 * rng_float(&g->rng);
@@ -239,6 +296,7 @@ void game_start(Game *g, u32 seed, bool demo) {
     g->grounded = true;
     g->next_row = 70;
     g->last_open = 1;
+    g->x = lane_x(1);
     g->last_power = 1 + rng_int(&g->rng, 3);
     road_init(&g->road, seed);
     road_ensure(&g->road, 60);

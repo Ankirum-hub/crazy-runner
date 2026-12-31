@@ -1,4 +1,6 @@
-/* Headless checks: rules one by one, then the bot over many seeds. */
+/* Headless checks: rules one by one, then the bot over many seeds.
+ * test_core            everything, about a minute
+ * test_core K N        share K (0 to N-1) of the long runs; the rules with share 0. Start them side by side: tests/test_core.sh */
 #include "../src/core/menu.h"
 #include <math.h>
 #include <stdio.h>
@@ -13,6 +15,7 @@ static Game g;
 static void scene(int type, float x, float ahead) {
     memset(&g, 0, sizeof g);
     game_start(&g, 7, false);
+    g.x = 0; /* between two lanes: what the scenes below are built around */
     g.next_row = 1e9f;
     g.time = 60;
     if (type) g.ob[0] = (Obstacle){ (u8)type, 0, 0, ahead, x, 0, 0, 0, 0 };
@@ -27,8 +30,10 @@ static u32 run(float steer, int jump_at, bool duck, int steps) {
     return ev;
 }
 
-int main(void) {
+int main(int argc, char **argv) {
+    const int share = argc > 2 ? atoi(argv[1]) : 0, shares = argc > 2 ? atoi(argv[2]) : 1;
     u32 e;
+    if (!share) {
     scene(OB_TRUCK, 0, 30); run(0, -1, false, 200);
     CHECK(g.state == ST_DEAD && g.end == END_CRASH, "truck head-on must crash");
     scene(OB_SEDAN, 0, 30); run(0, -1, false, 200);
@@ -112,7 +117,7 @@ int main(void) {
     scene(0, 0, 0); g.next_power = 1e9f;
     for (int k = 0; k < LETTERS_LEN; k++) {
         CHECK(g.letters == k && g.won == 0, "letter %d: %d, %d wrenches", k, g.letters, g.won);
-        if (k == 3) { game_start(&g, 9, false); g.next_row = 1e9f; g.next_power = 1e9f; CHECK(g.letters == 3, "the letters stay for the next run"); }
+        if (k == 3) { game_start(&g, 9, false); g.next_row = 1e9f; g.next_power = 1e9f; g.x = 0; CHECK(g.letters == 3, "the letters stay for the next run"); }
         GIVE(PW_LETTER); run(0, -1, false, 60);
     }
     CHECK(g.letters == 0 && g.won == 1 && g.popup_type == PW_WRENCH, "the whole word gives one wrench");
@@ -162,9 +167,11 @@ int main(void) {
         CHECK(crate_fall(&g, &g.ob[0]) >= 1, "crate still falling");
     }
 
+    }
+
     /* qualities of the cars */
     CHECK(car_turn(CAR_HORIZON31) == 1 && car_jump(CAR_HORIZON31) == 1 && car_coins(CAR_HORIZON31) == 1, "the first car is the reference");
-    for (int c = 0; c < CAR_COUNT; c++) {
+    for (int c = share; c < CAR_COUNT; c += shares) {
         float high = 0, wide;
         int over = 0;
         #define CAR_SCENE(type, ahead) scene(type, 0, ahead); g.car = c
@@ -192,6 +199,7 @@ int main(void) {
         CHECK(alive > 60, "%s is too hard to drive", CARS[c].model);
     }
 
+    if (!share) {
     /* garage: savings, purchase, save file */
     remove("build/garage.txt"); remove("build/garage.new");
     garage_load("build", 5);
@@ -385,13 +393,14 @@ int main(void) {
     g.state_time = 1.5f; menu_act(&g, menu_touch(&g, 50, GB_OPEN_Y + 5), &used);
     CHECK(used && g.state == ST_TITLE && g.best == 900, "from the end of a run to the title");
     garage_load("no such folder", 0);
+    }
 
     /* bot over many seeds */
     double total = 0; float best = 0; int crash = 0, bust = 0, long_runs = 0;
     u32 seen = 0;
     int max_ob = 0, max_coin = 0;
     const int N = 300;
-    for (int s = 1; s <= N; s++) {
+    for (int s = 1 + share; s <= N; s += shares) {
         memset(&g, 0, sizeof g);
         game_start(&g, (u32)s * 7919u, false);
         for (int i = 0; i < 60 * 180 && g.state == ST_PLAY; i++) {
@@ -408,7 +417,7 @@ int main(void) {
         crash += g.end == END_CRASH; bust += g.end == END_BUSTED;
     }
     printf("bot: %d runs, mean %.1f s, best %.1f s, >60 s: %d, crash %d, busted %d, max obstacles %d/%d, coins %d/%d, events 0x%x\n",
-           N, total / N, best, long_runs, crash, bust, max_ob, MAX_OB, max_coin, MAX_COIN, seen);
+           (N - share + shares - 1) / shares, total / ((N - share + shares - 1) / shares), best, long_runs, crash, bust, max_ob, MAX_OB, max_coin, MAX_COIN, seen);
     CHECK(max_ob < MAX_OB && max_coin < MAX_COIN, "entity pools overflow");
     CHECK(best > 100, "some bot should last 100 s");
     printf(fails ? "%d FAILED\n" : "ALL OK\n", fails);
