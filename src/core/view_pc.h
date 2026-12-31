@@ -155,6 +155,27 @@ static int pc_daily_line(void) { /* during a run, under the score; returns where
     if (!done) glyphs(n, 22 + w, 77, 1, false, CYAN);
     return 94;
 }
+static int pc_task_line(const Game *g) { /* the challenge and the missions in turn */
+    int turn = career_turn(g);
+    if (turn < 0) return pc_daily_line();
+    char s[48], n[24];
+    mission_text(&career.m[turn], s, sizeof s); mission_count(&career.m[turn], true, n, sizeof n);
+    int w = text_w(s, 1) + 10 + text_w(n, 1);
+    pc_glass(-8, 72, w + 30, 18);
+    mission_line(&career.m[turn], true, 12, 77, w);
+    return 94;
+}
+static void pc_rank_band(int y) { /* title screen, under the challenge; opens the page of the missions */
+    char s[16];
+    const char *const name = RANK[career.rank].name;
+    snprintf(s, sizeof s, "RANK %d", career.rank + 1);
+    int w = text_w(s, 1) + 6 + text_w(name, 1), wide = w > text_w("MISSIONS >", 1) ? w : text_w("MISSIONS >", 1);
+    const int x = view_w - wide - 24;
+    pc_glass(x, y, view_w - x + 8, 34);
+    zone(x, y, view_w - x, 34, Z_MENU, MA_MISSIONS);
+    glyphs(s, view_w - 14 - w, y + 7, 1, false, WHITE); glyphs(name, view_w - 14 - text_w(name, 1), y + 7, 1, false, YELLOW);
+    glyphs("MISSIONS >", view_w - 14 - text_w("MISSIONS >", 1), y + 21, 1, false, CYAN);
+}
 static void pc_daily_band(int y) { /* title screen, under the purse; opens the page */
     const Rgb green = POWER_RGB[PW_SAVED];
     Challenge c = daily_challenge(daily.day);
@@ -179,7 +200,7 @@ static void pc_status(const Game *g) {
     char s[48];
     const int W = view_w;
     pc_glass(-8, 10, 176, 58);
-    snprintf(s, sizeof s, "%07d", g->score); text(s, 12, 16, 3, LEFT, true, WHITE);
+    snprintf(s, sizeof s, "%07d", g->score); text(s, 12, 16, 3, LEFT, true, score_color(g));
     int rate = (int)(game_rate(g) * 10 + 0.5f); /* what a metre is worth */
     if (rate > 0) { snprintf(s, sizeof s, "X%d.%d", rate / 10, rate % 10); text(s, 160, 25, 1, RIGHT, false, g->turbo > 0 ? POWER_RGB[PW_TURBO] : CYAN); } /* a wreck earns nothing: no X0.0 */
     word_tiles(12, 46, 1, g->won || g->word_done ? LETTERS_LEN : g->letters, false);
@@ -193,8 +214,20 @@ static void pc_status(const Game *g) {
     if (g->state == ST_DEAD) return;
     const Exit *e = &g->exit;
     float left[3] = { e->state == EX_ON ? 1 - (g->dist / SEG_LEN - (float)e->from) / (float)e->len : 0, g->magnet / MAGNET_TIME, g->turbo / TURBO_TIME };
-    int y = daily.day ? pc_daily_line() : 74;
+    int y = pc_task_line(g);
     if (e->state == EX_AHEAD && g->state == ST_PLAY) y = build_exit_sign(g, y);
+    if (best_close(g)) { pc_glass(-8, y, 148, 18); snprintf(s, sizeof s, "%d TO BEST", g->mark + 1 - g->score); text(s, 12, y + 5, 1, LEFT, false, PINK); y += 22; }
+    if (g->fever > 0) {
+        pc_glass(-8, y, 148, 23); icon(UI_BOLT12, 12, y + 6, PINK); text("FEVER", 30, y + 4, 1, LEFT, false, WHITE);
+        rounded(30, y + 15, 98, 4, 2, INK, 255); rounded(30, y + 15, (int)(98 * g->fever / FEVER_TIME), 4, 2, PINK, 255);
+        y += 27;
+    }
+    if (g->bank > 0) {
+        pc_glass(-8, y, 148, 23); icon(UI_COIN14, 11, y + 5, YELLOW); text("COIN RAIN", 30, y + 4, 1, LEFT, false, YELLOW);
+        rounded(30, y + 15, 98, 4, 2, INK, 255); rounded(30, y + 15, (int)(98 * g->bank / BANK_TIME), 4, 2, YELLOW, 255);
+        y += 27;
+    }
+    build_combo(g, W - 4, g->life ? 96 : 74);
     for (int k = 0; k < 3; k++) {
         const Rgb hue = k ? POWER_RGB[k] : SIGN_GREEN;
         if (left[k] <= 0) continue;
@@ -207,25 +240,24 @@ static void pc_status(const Game *g) {
     if (g->life) { pc_glass(W - 122, 74, 130, 18); text("EXTRA LIFE", W - 14, 79, 1, RIGHT, false, POWER_RGB[PW_SAVED]); }
 }
 static void pc_result(const Game *g) {
-    const int W = view_w, w = 360, h = g->can_repair ? 266 : 232, x = (W - w) / 2, y = (VIEW_H - h) / 2 - 8;
+    const int W = view_w, w = 372, h = (g->can_repair ? 266 : 232) + 46, x = (W - w) / 2, y = (VIEW_H - h) / 2 - 8;
     bool crash = g->end == END_CRASH;
-    int wrenches = g->won + g->milestones, goal = garage_goal();
+    int wrenches = g->won + g->milestones, goals;
+    Goal goal[2];
     char s[96];
+    goals = career_goals(g, goal, 2);
     rounded(x, y, w, h, 10, INK, 225);
     text(crash ? "CRASHED!" : "BUSTED!", W / 2, y + 9, 5, CENTER, true, crash ? YELLOW : RED);
-    text(game_tip(g), W / 2, y + 52, 1, CENTER, false, CYAN);
+    if (!new_rank_line(W / 2, y + 52)) text(game_tip(g), W / 2, y + 52, 1, CENTER, false, CYAN);
     snprintf(s, sizeof s, "SCORE %d", g->score); text(s, W / 2, y + 66, 3, CENTER, false, WHITE);
     if (g->new_best) text("NEW BEST!", W / 2, y + 93, 2, CENTER, true, PINK);
     else { snprintf(s, sizeof s, "BEST %d", g->best); text(s, W / 2, y + 93, 2, CENTER, false, CYAN); }
     snprintf(s, sizeof s, "%.1f KM     %d:%02d     TOP SPEED %d KM/H", g->dist / 1000, (int)g->time / 60, (int)g->time % 60, (int)(g->top_speed * 3.6f));
     text(s, W / 2, y + 115, 1, CENTER, false, WHITE);
-    snprintf(s, sizeof s, "+%d COIN%s     TOTAL %d", g->coins, g->coins == 1 ? "" : "S", garage.coins); text(s, W / 2, y + 130, 1, CENTER, false, YELLOW);
-    if (goal >= 0) {
-        snprintf(s, sizeof s, "%d MORE COINS FOR THE %s %s", CARS[goal].price - garage.coins, CARS[goal].brand, CARS[goal].model);
-        text(s, W / 2, y + 145, 1, CENTER, false, WHITE);
-    }
+    earned_line(g, s, sizeof s); text(s, W / 2, y + 128, 1, CENTER, false, YELLOW);
+    if (goals > 0) goal_line(&goal[0], W / 2, y + 141, w - 16); /* what is nearest comes first */
     if (wrenches) snprintf(s, sizeof s, "+%d WRENCH%s THIS RUN!", wrenches, wrenches > 1 ? "ES" : "");
-    else snprintf(s, sizeof s, "NEXT WRENCH IN %d POINTS", garage_next_milestone() - garage.total);
+    else snprintf(s, sizeof s, "%s", goals > 1 ? goal[1].text : "");
     if (daily.reached) { /* what the challenge of the day paid, beside the wrenches or in place of the next one */
         Challenge c = daily_challenge(daily.day);
         char won[48];
@@ -234,7 +266,8 @@ static void pc_result(const Game *g) {
         glyphs(won, W / 2 - all / 2, y + 160, 1, false, POWER_RGB[PW_SAVED]);
         if (wrenches) glyphs(s, W / 2 - all / 2 + all - text_w(s, 1), y + 160, 1, false, POWER_RGB[PW_WRENCH]);
     } else text(s, W / 2, y + 160, 1, CENTER, false, wrenches ? POWER_RGB[PW_WRENCH] : CYAN);
-    int at = y + 177;
+    for (int i = 0; i < MISSIONS; i++) { mission_line(&career.m[i], true, x + 40, y + 177 + i * 14, w - 80); rect(x + 40, y + 187 + i * 14, w - 80, 1, PC_OFF, 255); rect(x + 40, y + 187 + i * 14, (int)((float)(w - 80) * mission_part(&career.m[i], true)), 1, CYAN, 255); }
+    int at = y + 223;
     if (g->can_repair) {
         bool buy = garage.wrenches <= 0; /* a wrench may be bought on the spot, asked twice */
         if (!buy) snprintf(s, sizeof s, K_Y " REPAIR (%d WRENCH%s LEFT)", garage.wrenches, garage.wrenches > 1 ? "ES" : "");
@@ -360,7 +393,7 @@ static void pc_menu(const Game *g, MenuPage page) { /* the page of the console's
     rounded(-4, -4, BOT_W + 8, BOT_H + 8, 6, INK, 255);
     zone(0, 0, BOT_W, BOT_H, Z_PAGE, 0);
     build_menu(g, page, "START");
-    if (page == MP_DAILY) {
+    if (page == MP_DAILY || page == MP_MISSIONS) {
         rect(0, GB_BUTTON_Y, BOT_W, GB_BUTTON_H, PC_PANEL, 255);
         int x = pc_back(GB_BACK_X, GB_BUTTON_Y) + 10;
         key_start = "ENTER";
@@ -376,13 +409,17 @@ static void pc_menu(const Game *g, MenuPage page) { /* the page of the console's
     origin_x = origin_y = 0;
 }
 static void pc_hud(const Game *g) {
-    static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!" };
+    static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!", "FEVER!", "NEW BEST!", "COIN RAIN!" };
     pc_begin();
     const int W = view_w;
     MenuPage page = menu_page(g);
     key_y = view_key[PK_REPAIR][0]; key_start = g->state == ST_DEAD ? "ENTER" : view_key[PK_PAUSE][0];
     if (page) {
         rect(0, 0, W, VIEW_H, INK, 140);
+        if (page == MP_PAUSE) {
+            pc_glass(W / 2 - 164, 8, 328, 46);
+            for (int i = 0; i < MISSIONS; i++) mission_line(&career.m[i], true, W / 2 - 152, 14 + i * 13, 304);
+        }
         pc_menu(g, page);
         if (!pc_page.controls) pc_radio(VIEW_H - 12, true);
         pc_hover();
@@ -392,11 +429,11 @@ static void pc_hud(const Game *g) {
     if (g->state != ST_DEAD) pc_dash(g);
     pc_radio(VIEW_H - (pc_help(g) ? 44 : 12), true);
     if (g->state == ST_PLAY) {
-        show_panel(g, W, 74);
-        show_message(g, W / 2, g->popup > 0 ? 74 : 44);
+        show_panel(g, W, below_combo(g, 74, 22));
+        show_message(g, W / 2, below_news(g, g->popup > 0 ? 74 : 44));
         if (g->popup > 0) {
             if (g->popup_type == PW_LETTER) word_tiles(W / 2 - 59, 44, 2, g->letters, g->popup > 1.4f && ((int)(g->popup * 5) & 1));
-            else text(SAY[g->popup_type], W / 2, 44, 3, CENTER, true, POWER_RGB[g->popup_type]);
+            else text(SAY[g->popup_type], W / 2, 44, 3, CENTER, true, g->popup_type == PW_BANK ? YELLOW : POWER_RGB[g->popup_type]);
         }
         if (daily.reached && g->time < daily.reached_at + 3) { /* the goal of the day, and what it pays */
             Challenge c = daily_challenge(daily.day);
@@ -404,7 +441,7 @@ static void pc_hud(const Game *g) {
             pc_glass(W / 2 - 92, at - 4, 184, 42);
             text("CHALLENGE DONE!", W / 2, at + 1, 2, CENTER, true, POWER_RGB[PW_SAVED]);
             daily_reward(&c, W / 2 + (c.wrenches ? 22 : 30), at + 20);
-        }
+        } else career_message(W / 2, g->popup > 0 ? 74 : 44);
         if (g->police > 0) {
             if ((int)(g->state_time * LAMP_RATE) & 1) text("POLICE!", W / 2, 12, 2, CENTER, true, RED);
             rounded(W / 2 - 61, 31, 122, 6, 3, INK, 255); rounded(W / 2 - 60, 32, (int)(120 * g->police / POLICE_TIME), 4, 2, RED, 255);
@@ -438,7 +475,7 @@ static bool pc_title(const Game *g, RenderList *rl) {
     snprintf(s, sizeof s, "%d", garage.coins); text(s, W - 14, 17, 2, RIGHT, true, YELLOW); coin_icon(W - 14 - width(s, 2, true) - 18, 17);
     snprintf(s, sizeof s, "BEST SCORE %d", g->best); text(s, W - 14, 38, 1, RIGHT, false, CYAN);
     if (garage.wrenches > 0) { snprintf(s, sizeof s, "WRENCHES %d", garage.wrenches); text(s, W - 14, 52, 1, RIGHT, false, WHITE); }
-    if (daily.day) pc_daily_band(garage.wrenches > 0 ? 70 : 56);
+    if (daily.day) { int at = garage.wrenches > 0 ? 70 : 56; pc_daily_band(at); pc_rank_band(at + 56); }
     icon(UI_SIGN_BY, W - 83, 199, INK); icon(UI_SIGN_BY, W - 84, 198, YELLOW);
     icon(UI_SIGN_ANKI, W - 82, 200, INK); icon(UI_SIGN_ANKI, W - 84, 198, PINK);
     const bool team = livery_is_team(garage.livery[garage.car]); /* no colour to choose then */

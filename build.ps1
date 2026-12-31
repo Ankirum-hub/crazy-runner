@@ -19,7 +19,7 @@ function Wait-Tests($tests) {
     if ($failed) { throw "failed: $($failed -join ', ')" }
 }
 function Test-Exit($name) { if ($LASTEXITCODE -ne 0) { throw "$name failed ($LASTEXITCODE)" } }
-$core = "src/core/game.c", "src/core/road.c", "src/core/exits.c", "src/core/bot.c", "src/core/cars.c", "src/core/garage.c", "src/core/menu.c", "src/core/outfits.c", "src/core/places.c", "src/core/daily.c"
+$core = "src/core/game.c", "src/core/road.c", "src/core/exits.c", "src/core/bot.c", "src/core/cars.c", "src/core/garage.c", "src/core/menu.c", "src/core/outfits.c", "src/core/places.c", "src/core/daily.c", "src/core/career.c"
 if ($What -eq "models") {
     $bl = if ($env:BLENDER) { $env:BLENDER } else { "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" }
     & $bl --background --factory-startup --python-exit-code 1 --python tools/build_models.py; Test-Exit "models"
@@ -79,22 +79,32 @@ if ($What -in "test", "all") {
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_shows.c $core -o build/test_shows.exe -lm; Test-Exit "meetings test build"
     .\build\test_shows.exe; Test-Exit "meetings test" # before test_core: both write build/garage.txt
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_ways.c src/core/game.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/places.c -o build/test_ways.exe -lm; Test-Exit "ways test build"
+    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_streak.c src/core/game.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/places.c -o build/test_streak.exe -lm; Test-Exit "streak test build"
+    & build/test_streak.exe; Test-Exit "streak test"
     foreach ($k in 0..3) { Copy-Item build/test_ways.exe "build/test_ways$k.exe"; $tests += Start-Test "test_ways$k" @("$k", "4") }
     gcc -std=c11 -O2 -Wall -Wextra tests/test_daily.c $core -o build/test_daily.exe -lm; Test-Exit "daily test build"
     & build/test_daily.exe; Test-Exit "daily test"
+    gcc -std=c11 -O2 -Wall -Wextra tests/test_career.c $core -o build/test_career.exe -lm; Test-Exit "career test build"
+    & build/test_career.exe; Test-Exit "career test"
+    gcc -std=c11 -O2 -Wall -Wextra tests/test_sky.c src/core/places.c src/core/road.c -o build/test_sky.exe -lm; Test-Exit "sky test build"
+    & build/test_sky.exe; Test-Exit "sky test"
     $tests += Start-Test "test_core" @()
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_room.c src/core/view.c src/gen/meshes.c $core -o build/test_room.exe -lm; Test-Exit "room test build"
     $tests += Start-Test "test_room" @()
     gcc -std=gnu11 -O2 -Wall -c src/core/decoders.c -o build/decoders.o; Test-Exit "decoder build"
     $dec = "src/core/song.c", "src/core/voice.c", "build/decoders.o"
-    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_audio.c src/core/audio.c $dec $core -o build/test_audio.exe -lm; Test-Exit "audio test build"
+    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_audio.c src/core/audio.c src/core/engine.c $dec $core -o build/test_audio.exe -lm; Test-Exit "audio test build"
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_songs.c build/decoders.o -o build/test_songs.exe -lm; Test-Exit "song test build"
     $tests += Start-Test "test_audio" @("assets/romfs/radio", "build/audio_test.wav")
     $tests += Start-Test "test_songs" @("assets/romfs/radio")
-    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_voice.c src/core/audio.c $dec $core -o build/test_voice.exe -lm; Test-Exit "voice test build"
+    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_voice.c src/core/audio.c src/core/engine.c $dec $core -o build/test_voice.exe -lm; Test-Exit "voice test build"
     $tests += Start-Test "test_voice" @("assets/romfs/radio", "assets/romfs/voice", "build/voice_test.wav")
-    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_react.c src/core/audio.c $dec $core -o build/test_react.exe -lm; Test-Exit "reaction test build"
+    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_react.c src/core/audio.c src/core/engine.c $dec $core -o build/test_react.exe -lm; Test-Exit "reaction test build"
     $tests += Start-Test "test_react" @("assets/romfs/radio", "assets/romfs/voice")
+    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_talk.c src/core/audio.c src/core/engine.c $dec $core -o build/test_talk.exe -lm; Test-Exit "small talk test build"
+    $tests += Start-Test "test_talk" @("assets/romfs/radio", "assets/romfs/voice")
+    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_engine.c src/core/engine.c src/core/cars.c -o build/test_engine.exe -lm; Test-Exit "engine test build"
+    $tests += Start-Test "test_engine" @("build/engines.wav")
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_music.c $dec $core -o build/test_music.exe -lm; Test-Exit "my music test build"
     $tests += Start-Test "test_music" @("tests/music", "assets/romfs/radio")
     gcc -std=gnu11 -O2 -Wall -Wextra -DCR_PC tests/test_pad.c src/platform/win32/pad.c -o build/test_pad.exe -lhid -lsetupapi -lm; Test-Exit "pad test build"
@@ -120,7 +130,7 @@ if ($What -in "win", "all") {
     windres src/platform/win32/app.rc -o build/app.o; Test-Exit "resources"
     gcc -std=gnu11 -O2 -Wall -c src/core/decoders.c -o build/decoders.o; Test-Exit "decoder build"
     $w = "src/platform/win32"
-    gcc -std=gnu11 -O2 -Wall -Wextra -DCR_PC -mwindows $w/main.c $w/sound.c $w/pad.c $w/keys.c build/app.o src/core/view.c src/core/audio.c src/core/song.c src/core/voice.c build/decoders.o src/gen/meshes.c $core -o build/CrazyRunner.exe -static -lopengl32 -lgdi32 -luser32 -lgdiplus -lshlwapi -lwinmm -lhid -lsetupapi -lshell32 -lole32 -lm; Test-Exit "Windows build"
+    gcc -std=gnu11 -O2 -Wall -Wextra -DCR_PC -mwindows $w/main.c $w/sound.c $w/pad.c $w/keys.c build/app.o src/core/view.c src/core/audio.c src/core/engine.c src/core/song.c src/core/voice.c build/decoders.o src/gen/meshes.c $core -o build/CrazyRunner.exe -static -lopengl32 -lgdi32 -luser32 -lgdiplus -lshlwapi -lwinmm -lhid -lsetupapi -lshell32 -lole32 -lm; Test-Exit "Windows build"
     "OK build\CrazyRunner.exe"
 }
 if ($What -in "3ds", "release", "all") {

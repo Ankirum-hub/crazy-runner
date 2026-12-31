@@ -6,6 +6,7 @@
 #include "garage.h"
 #include "menu.h"
 #include "daily.h"
+#include "career.h"
 #include "audio.h"
 #include "places.h"
 #include "../gen/meshes.h"

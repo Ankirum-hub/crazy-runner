@@ -122,7 +122,7 @@ static float met(const Game *g, float s) {
 }
 static void side_coin(Game *g, float at, float x, float y, int value) {
     for (int i = 0; i < MAX_COIN; i++)
-        if (!g->coin[i].on) { g->coin[i] = (Coin){ true, (u8)value, meet(g, at), x, y, false, true }; return; }
+        if (!g->coin[i].on) { g->coin[i] = (Coin){ true, (u8)value, meet(g, at), x, y, false, true, 0, false }; return; }
 }
 static void lay_coins(Game *g) {
     const Exit *e = &g->exit;

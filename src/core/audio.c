@@ -7,6 +7,9 @@
 #include "song.h"
 #include "voice.h"
 #include "menu.h"
+#include "engine.h"
+#include "daily.h"
+#include "places.h"
 #include "pack.h"
 
 #define TAU 6.2831853f
@@ -171,7 +174,7 @@ static void next_mine(void) {
     on_air(&my_clip[slot], false);
 }
 static void next_clip(const Station *s) {
-    bool host = (host_next && s->hosts && !voice_guest_on()) || !s->songs; /* not over his own words */
+    bool host = (host_next && s->hosts && !voice_busy()) || !s->songs; /* not over his own words, nor hers */
     int *last = host ? &last_host : &last_song;
     if (host && !s->hosts) return;
     int k = *last = pick(host ? s->hosts : s->songs, *last);
@@ -212,8 +215,8 @@ bool audio_decode(void) {
 
 /* ---- sound effects: drawn once at start-up, then only copied -------------------------- */
 enum { S_COIN, S_JUMP, S_FLAT, S_LAND, S_LAUNCH, S_STOMP, S_SCRAPE, S_CRASH, S_BUSTED, S_POWER, S_SMASH, S_POWER_END,
-       S_SHIFT, S_TUNE, S_COUNT };
-static const float SECONDS[S_COUNT] = { 0.28f, 0.22f, 0.24f, 0.20f, 0.50f, 0.30f, 0.45f, 1.50f, 1.20f, 0.60f, 0.70f, 0.45f, 0.22f, 0.45f };
+       S_SHIFT, S_GEAR, S_TUNE, S_LINE, S_LOST, S_FEVER, S_BEST, S_THUNDER, S_SHELL, S_COUNT };
+static const float SECONDS[S_COUNT] = { 0.28f, 0.22f, 0.24f, 0.20f, 0.50f, 0.30f, 0.45f, 1.50f, 1.20f, 0.60f, 0.70f, 0.45f, 0.22f, 0.26f, 0.45f, 0.45f, 0.30f, 1.10f, 1.00f, 3.40f, 1.60f };
 static s16 *fx[S_COUNT];
 static int fx_len[S_COUNT];
 
@@ -249,31 +252,40 @@ static void make_fx(int id) {
         case S_POWER: { static const float N[6] = { 523.3f, 659.3f, 784, 1046.5f, 1318.5f, 1568 };
             int k = (int)(t / 0.065f); f = N[k > 5 ? 5 : k]; ph += f / AUDIO_RATE;
             v = (square(ph) * 0.22f + sinf(ph * TAU) * 0.4f) * (1 - u); break; }
+        case S_LINE: { static const float N[3] = { 784, 987.8f, 1174.7f }; /* a whole line of coins: higher with every one, see audio_step */
+            int k = (int)(t / 0.055f); f = N[k > 2 ? 2 : k]; ph += f / AUDIO_RATE;
+            v = (sinf(ph * TAU) * 0.6f + sinf(ph * TAU * 2) * 0.2f + square(ph) * 0.10f) * expf(-fmaxf(0, t - 0.11f) * 9) * 0.8f; break; }
+        case S_LOST: f = t < 0.11f ? 392 : 311.1f; ph += f / AUDIO_RATE; v = (sinf(ph * TAU) * 0.6f + square(ph) * 0.08f) * (1 - u); break;
+        case S_FEVER: case S_BEST: { /* two fanfares */
+            static const float N[2][8] = { { 523.3f, 622.3f, 784, 932.3f, 1046.5f, 1244.5f, 1568, 1568 }, { 784, 784, 784, 1046.5f, 1046.5f, 1318.5f, 1568, 1568 } };
+            int k = (int)(t / 0.075f); f = N[id == S_BEST][k > 7 ? 7 : k]; ph += f / AUDIO_RATE; ph2 += f * 1.006f / AUDIO_RATE;
+            v = (square(ph) * 0.16f + square(ph2) * 0.16f + sinf(ph * TAU) * 0.35f) * (t < 0.52f ? 1 : expf(-(t - 0.52f) * 5)); break; }
         case S_POWER_END: f = 900 - 620 * u; ph += f / AUDIO_RATE; v = (square(ph) * 0.2f + sinf(ph * TAU) * 0.35f) * (1 - u); break;
         case S_SHIFT: low += (white - low) * 0.6f; low2 += (low - low2) * 0.2f; /* turbo blow-off */
             v = (low - low2) * sinf(clampf(u * 6, 0, 1) * TAU / 4) * (1 - u) * (0.75f + 0.25f * sinf(t * 310)); break;
+        case S_GEAR: low += (white - low) * 0.22f; low2 = floorf(t / 0.055f); f = t - low2 * 0.055f; ph += 88.0f / AUDIO_RATE; /* no turbo: the exhaust pops */
+            v = (low * 1.5f + sinf(ph * TAU) * 0.5f) * clampf(f * 900, 0, 1) * expf(-f * 95) * (low2 < 3 ? 1 - 0.28f * low2 : 0); break;
         case S_TUNE: low += (white - low) * 0.5f; f = 600 + 900 * sinf(t * 23) * sinf(t * 7); ph += f / AUDIO_RATE; /* between two stations */
             v = low * 0.45f + sinf(ph * TAU) * 0.10f; v *= clampf((1 - u) * 5, 0, 1); break;
+        case S_THUNDER: low += (white - low) * (0.012f + 0.10f * expf(-t * 3)); low2 += (low - low2) * 0.02f; /* a crack, then it rolls */
+            v = (low * 3.2f * (0.55f + 0.45f * sinf(t * 9 + 2 * sinf(t * 3.1f))) - low2 * 0.8f) * expf(-t * 0.9f) * clampf(t * 30, 0, 1) * clampf((1 - u) * 3, 0, 1); break;
+        case S_SHELL: low += (white - low) * 0.03f; f = 40 + 70 * expf(-t * 12); ph += f / AUDIO_RATE; /* a far thump, then crackling */
+            v = sinf(ph * TAU) * expf(-t * 7) * 0.8f + low * 2.0f * expf(-t * 4);
+            if (t > 0.35f && rng_int(&r, 700) == 0) low2 = 1;
+            low2 *= 0.985f; v += white * low2 * 0.35f * (1 - u); break;
         }
         if (i > fx_len[id] - 200) v *= (float)(fx_len[id] - i) / 200.0f;
         fx[id][i] = (s16)(clampf(v, -1, 1) * 32000);
     }
 }
 
-/* Engine note: two turns of a straight six, at low and high load. */
+/* The note of the siren and of the sweet potato van; the engines are in engine.c */
 #define WAVE 1024
-static s16 engine_wave[2][WAVE + 1], siren_wave[WAVE + 1];
+static s16 siren_wave[WAVE + 1];
 static void make_waves(void) {
-    static const float LOW[13] = { 0, .10f, .16f, .34f, .12f, .10f, .55f, .06f, .06f, .20f, .03f, .03f, .16f };
-    static const float HIGH[13] = { 0, .05f, .10f, .28f, .08f, .10f, .50f, .10f, .10f, .34f, .08f, .08f, .32f };
+    engine_init();
     for (int i = 0; i <= WAVE; i++) {
-        float a = (float)i / WAVE * TAU, lo = 0, hi = 0;
-        for (int k = 1; k < 13; k++) { /* odd phases keep it from sounding like an organ */
-            lo += LOW[k] * sinf(a * (float)k + (float)(k * k) * 1.7f);
-            hi += HIGH[k] * sinf(a * (float)k + (float)(k * k) * 0.9f);
-        }
-        engine_wave[0][i] = (s16)(tanhf(lo * 1.3f) * 15000);
-        engine_wave[1][i] = (s16)(tanhf(hi * 1.9f) * 15000);
+        float a = (float)i / WAVE * TAU;
         siren_wave[i] = (s16)((sinf(a) * 0.72f + sinf(a * 2) * 0.16f + sinf(a * 3) * 0.20f) * 15000);
     }
 }
@@ -285,7 +297,7 @@ static Voice voice[MAX_VOICE];
 #define QUEUE 32
 static struct { u8 id; float rate, vol; } queue[QUEUE];
 static volatile u32 queue_w, queue_r;
-static volatile float to_engine_hz, to_engine_vol, to_engine_load, to_siren_vol, to_wind_vol, to_song_vol, to_radio_vol = 0.8f, to_fx_gain = 1, to_voice_gain = 1;
+static volatile float to_siren_vol, to_wind_vol, to_song_vol, to_radio_vol = 0.8f, to_fx_gain = 1, to_voice_gain = 1;
 
 static void play(int id, float rate, float vol) {
     if (queue_w - queue_r >= QUEUE) return;
@@ -306,12 +318,15 @@ static float soft(float v) {
 #define MIX_MAX 1024
 void audio_mix(s16 *stereo, int frames) {
     static s16 hinata[MIX_MAX];
+    static float motor[MIX_MAX];
     static int hush; /* samples during which the radio stays low: it does not come back between two words */
     if (frames > MIX_MAX) { audio_mix(stereo, MIX_MAX); audio_mix(stereo + MIX_MAX * 2, frames - MIX_MAX); return; }
     int said = voice_mix(hinata, frames);
+    memset(motor, 0, (size_t)frames * sizeof *motor);
+    engine_mix(motor, frames);
     float fx_gain = to_fx_gain, voice_gain = to_voice_gain * 1.25f;
     hush = said && voice_gain > 0 ? AUDIO_RATE / 4 : hush > frames ? hush - frames : 0;
-    static float eng_ph, eng_hz = 60, eng_vol, load, sir_ph, sir_vol, sir_t, wind, wind_vol, radio_vol, song_ph, song_t, song_vol;
+    static float sir_ph, sir_vol, sir_t, wind, wind_vol, radio_vol, song_ph, song_t, song_vol;
     static u32 r = 9;
     while (queue_r != queue_w) {
         barrier();
@@ -328,13 +343,13 @@ void audio_mix(s16 *stereo, int frames) {
     u32 skip = ring_skip, w = ring_w, rd = ring_r;
     barrier();
     if ((int32_t)(skip - rd) > 0) rd = skip;
-    float hz1 = to_engine_hz, ev1 = to_engine_vol, ld1 = to_engine_load, sv1 = to_siren_vol, wv1 = to_wind_vol, rv1 = to_radio_vol * (hush ? 0.35f : 1.0f), gv1 = to_song_vol;
+    float sv1 = to_siren_vol, wv1 = to_wind_vol, rv1 = to_radio_vol * (hush ? 0.35f : 1.0f), gv1 = to_song_vol;
     /* Japanese patrol cars sweep slowly between about 430 and 870 Hz */
     float sweep = 0.5f - 0.5f * cosf(sir_t * TAU / 4.0f), sir_inc = (430 + 440 * sweep) * WAVE / AUDIO_RATE;
     sir_t += (float)frames / AUDIO_RATE;
     if (sir_t > 4) sir_t -= 4;
     float ease = 1.0f - expf(-(float)frames / (AUDIO_RATE * 0.05f)), k = ease / (float)frames;
-    float d_hz = (hz1 - eng_hz) * k, d_ev = (ev1 - eng_vol) * k, d_ld = (ld1 - load) * k, d_sv = (sv1 - sir_vol) * k,
+    float d_sv = (sv1 - sir_vol) * k,
           d_wv = (wv1 - wind_vol) * k, d_rv = (rv1 - radio_vol) * k, d_gv = (gv1 - song_vol) * k;
     /* the sweet potato van: a slow tune of our own on a tinny loudspeaker, one note every 0.42 s (0 = hold) */
     static const float SONG[16] = { 440, 0, 523.3f, 587.3f, 523.3f, 0, 440, 392, 440, 0, 0, 329.6f, 392, 440, 0, 0 };
@@ -345,20 +360,11 @@ void audio_mix(s16 *stereo, int frames) {
     float song_inc = SONG[held] * (1 + 0.012f * sinf(song_t * 34)) * WAVE / AUDIO_RATE, song_env = 0.25f + 0.75f * expf(-since * 1.6f);
     song_t += (float)frames / AUDIO_RATE;
     for (int i = 0; i < frames; i++) {
-        float m = 0, l = 0, rr = 0;
-        eng_hz += d_hz; eng_vol += d_ev; load += d_ld; sir_vol += d_sv; wind_vol += d_wv; radio_vol += d_rv; song_vol += d_gv;
+        float m = motor[i], l = 0, rr = 0;
+        sir_vol += d_sv; wind_vol += d_wv; radio_vol += d_rv; song_vol += d_gv;
         if (rd != w) {
             l = ring[rd & (RING - 1)][0] * radio_vol; rr = ring[rd & (RING - 1)][1] * radio_vol;
             rd++;
-        }
-        if (eng_vol > 0.001f) {
-            eng_ph += eng_hz * (float)WAVE / AUDIO_RATE;
-            while (eng_ph >= WAVE) eng_ph -= WAVE;
-            int p = (int)eng_ph;
-            float f = eng_ph - (float)p;
-            float a = engine_wave[0][p] + (engine_wave[0][p + 1] - engine_wave[0][p]) * f;
-            float b = engine_wave[1][p] + (engine_wave[1][p + 1] - engine_wave[1][p]) * f;
-            m += (a + (b - a) * load) * eng_vol;
         }
         if (sir_vol > 0.001f) {
             sir_ph += sir_inc;
@@ -463,9 +469,31 @@ static void react_step(const Game *g) {
 const char *audio_reaction(void) { return reacting; }
 
 /* ---- game side --------------------------------------------------------------------- */
+/* thunder after the lightning, fireworks: worked out like the picture, see places.h */
+static void sky_sounds(const Game *g) {
+    static int leg = -1, day; static u32 route; static Air air; static bool shells;
+    if (g->state != ST_PLAY) return;
+    const Exit *e = &g->exit;
+    int seg = e->state == EX_ON ? e->from - e->shift : (int)(g->dist / SEG_LEN) - e->shift, l = route_leg(seg); /* along the highway: see choose_place */
+    if (l != leg || route != g->route || day != daily.day) {
+        leg = l; route = g->route; day = daily.day;
+        air = route_air(route, leg); shells = route_fireworks(route, leg, route_season(route, day));
+    }
+    float muffled = route_tunnel(seg) ? 0.35f : 1;
+    Strike s;
+    if (air == AIR_THUNDER && storm_strike(route, g->time, &s) && s.age >= s.delay && s.age - STEP < s.delay)
+        play(S_THUNDER, 0.85f + 0.1f * (float)(s.shape >> 8 & 3), (1.15f - 0.16f * s.delay) * muffled);
+    if (shells) for (int k = 0; k < 4; k++) {
+        Shell h = firework_shell(route, g->time, k);
+        const float at = SHELL_RISE + 0.35f;
+        if (h.age >= at && h.age - STEP < at) play(S_SHELL, 0.85f + 0.1f * (float)(h.shape >> 8 & 3), 0.28f * muffled);
+    }
+}
 void audio_step(const Game *g) {
-    static int gear, combo;
-    static float since_coin, rpm = 0.4f;
+    static int combo;
+    static float since_coin;
+    /* a host announces a song, or will within the second already decoded, or has not finished */
+    voice_hold(now_clip && garage.volume[VOL_RADIO] > 0 && (now_host || (int32_t)(ring_r - now_at) < 0));
     voice_step(g);
     react_step(g);
     u32 e = g->events;
@@ -473,8 +501,12 @@ void audio_step(const Game *g) {
         static const float SCALE[8] = { 1, 1.122f, 1.26f, 1.335f, 1.498f, 1.682f, 1.888f, 2 };
         combo = since_coin < 0.6f ? combo + 1 : 0;
         since_coin = 0;
-        play(S_COIN, SCALE[combo > 7 ? 7 : combo], 0.30f);
+        play(S_COIN, SCALE[combo > 7 ? 7 : combo] * powf(2, (float)g->combo / 24), 0.30f); /* and start higher with every whole line */
     } else since_coin += STEP;
+    if (e & EV_COMBO) play(S_LINE, powf(2, (float)((g->fever > 0 ? COMBO_FEVER : g->combo) - 1) / 12), 0.38f); /* a semitone each */
+    if (e & EV_COMBO_LOST) play(S_LOST, 1, 0.32f);
+    if (e & EV_FEVER) play(S_FEVER, 1, 0.50f);
+    if (e & EV_BEST) play(S_BEST, 1, 0.55f);
     if (e & EV_JUMP) play(S_JUMP, 1, 0.32f);
     if (e & EV_FLAT) play(S_FLAT, 1, 0.42f);
     if (e & EV_LAND) play(S_LAND, 1, 0.60f);
@@ -487,18 +519,11 @@ void audio_step(const Game *g) {
     if (e & EV_SMASH) play(S_SMASH, 1.2f, 0.65f);
     if (e & EV_POWER_END) play(S_POWER_END, 1, 0.40f);
 
+    sky_sounds(g);
+
     bool drive = g->state == ST_PLAY, dead = g->state == ST_DEAD, title = g->state == ST_TITLE;
     float v = game_velocity(g);
-    /* ten gears spread over the speeds of the game; past the last one the engine just screams */
-    static const float TOP[10] = { 24, 32, 41, 50, 60, 78, 100, 128, 164, 210 };
-    if (gear < 9 && v > TOP[gear]) { gear++; if (drive && v > 20) play(S_SHIFT, 1, 0.22f); }
-    else if (gear > 0 && v < TOP[gear - 1] * 0.86f) gear--;
-    float want = clampf(v / TOP[gear], 0.18f, 1.6f);
-    if (drive && !g->grounded) want += 0.12f; /* wheels spin freely */
-    rpm += (want - rpm) * 0.16f;
-    to_engine_hz = 14 + 46 * rpm; /* wave = two crank turns: 1700 to 7200 rpm */
-    to_engine_load = drive ? clampf(rpm * 1.1f, 0, 1) : 0.1f;
-    to_engine_vol = drive ? 0.15f + 0.05f * rpm : dead && g->end == END_BUSTED ? 0.10f : 0;
+    if (engine_step(g)) { if (engine_turbo(g->car)) play(S_SHIFT, 1, 0.22f); else play(S_GEAR, 1, 0.26f); }
     to_wind_vol = drive ? clampf((v - 25) / 60, 0, 1) * 0.35f : 0;
     to_siren_vol = drive || dead ? g->police_near * 0.17f : 0;
     float song = 0;
@@ -511,7 +536,7 @@ void audio_step(const Game *g) {
     float gain[VOL_COUNT];
     for (int i = 0; i < VOL_COUNT; i++) { gain[i] = (float)garage.volume[i] / VOL_MAX; gain[i] *= gain[i]; }
     to_fx_gain = gain[VOL_FX]; to_voice_gain = gain[voice_guest_on() ? VOL_RADIO : VOL_VOICE]; /* a host follows the volume of the radio */
-    to_radio_vol = (g->state == ST_PAUSE ? menu_page(g) == MP_OPTIONS ? 0.72f : 0.35f : dead ? 0.55f : title ? 0.80f : 0.72f) * gain[VOL_RADIO];
+    to_radio_vol = (g->state == ST_PAUSE ? menu_page(g) == MP_OPTIONS ? 0.72f : 0.35f : dead ? 0.55f : title ? 0.80f : g->fever > 0 ? 1.0f : 0.72f) * gain[VOL_RADIO];
 }
 
 static float popup;

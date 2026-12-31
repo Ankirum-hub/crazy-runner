@@ -74,6 +74,9 @@ static void boss_lights(const Game *g, const Obstacle *o, float s) {
         at(&m, o->x, TRUCK_H + 0.55f, e); glow(e, 1.7f, (Rgb){ 255, 110, 50 }, 120);
     }
 }
+/* below the extra life and the combo, which stand in the same corner; `life`: the height of the first */
+static int below_combo(const Game *g, int y, int life) { return y + (g->life ? life : 0) + (g->combo || g->combo_lost > 0 ? 26 : 0); }
+static int below_news(const Game *g, int y) { return y + (career_news() || (daily.reached && g->time < daily.reached_at + 3) ? 40 : 0); }
 /* the state of the duel, a small panel whose right edge is `right` */
 static void show_panel(const Game *g, int right, int y) {
     const Show *w = &g->show;
