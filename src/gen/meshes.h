@@ -273,6 +273,7 @@ typedef enum {
     SRC_WG_TANK,
     SRC_WG_PA,
     SRC_WG_CARS,
+    SRC_WG_CARS_FAR,
     SRC_WG_CARS2,
     SRC_WG_MAST,
     SRC_WG_LOOP,
