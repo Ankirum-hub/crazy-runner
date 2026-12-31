@@ -53,6 +53,8 @@ gardées dans `controls.txt`, testées par `tests/test_keys.c`.
 - **Convoi** : après une rampe, les toits de camions se suivent en quinconce. Change de toit par le côté ou
   saute les trous ; les deux autres voies restent ouvertes au sol.
 - **Radio** : six stations (city pop, eurobeat, jungle, jazz, classique, J-pop) et leurs animateurs japonais, une station « MY MUSIC » pour tes propres morceaux, et la position « off ». La station choisie est gardée.
+- **Moteurs** : dix familles (six en ligne, quatre cylindres, kei, rotatif, flat-six, V6, V8, V12, huit en ligne ancien, limousine), chacune avec son ordre d'allumage et son échappement, calculés sans enregistrement (`src/core/engine.c`, une ligne par voiture dans `CAR_ENGINE`).
+- **Hinata** : elle nomme les lieux à la sortie des tunnels et suit le meilleur score, sans jamais couper un animateur (`talk_step` dans `src/core/voice.c`, `tests/test_talk.c`).
 - **Sortie d'autoroute (出口)** : un panneau vert l'annonce. Serre à gauche quand la voie de sortie s'ouvre et la voiture part quelques
   secondes sur une petite route sans trafic, pleine de pièces, avant de revenir sur l'autoroute. Reste sur la route pour ne pas la prendre.
 - **Bonus** : l'aimant au bout d'un bras articulé sur le toit attire les

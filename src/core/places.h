@@ -17,6 +17,9 @@ typedef struct { u8 place, time; } Stop;
 enum { SEA_BRIDGE_FROM = 96, SEA_BRIDGE_TO = 200, SEA_PYLON_1 = 112, SEA_PYLON_2 = 180 }; /* the great bridge of PL_SEA, in segments of its leg */
 #define TUNNEL_LEN 40    /* the last ones; longer than the eye can see inside */
 
+/* The name of a place in the files of Hinata's voice, "place_<key>_1". */
+const char *place_key(int place);
+
 /* The first leg is always Tokyo at night. Then the other places come in an order drawn for this run, Tokyo again, and so on. */
 Stop route_stop(u32 seed, int leg);
 extern int route_place, route_time; /* tests: -1, or the only place and hour to show */
