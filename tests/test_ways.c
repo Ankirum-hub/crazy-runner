@@ -33,6 +33,7 @@ static bool hit(const Obstacle *o, float time, float t, float x, int mode) {
     float dx = fabsf(x - obstacle_x(o, time)), a = (float)mode * DT, y = mode ? HOP * a - GRAVITY / 2 * a * a : 0;
     if (dx >= k->hw + PLAYER_HW + 0.05f) return false;
     if (o->type == OB_PICKUP) return mode || dx > 1.35f;          /* flat, between its wheels */
+    if (o->kind == K_LOG && y + PLAYER_FLAT_H <= LOG_CLEAR) return false; /* flat under the trunk */
     if (o->type == OB_SEDAN) return y < k->top - 0.35f;
     return true;
 }
@@ -43,6 +44,7 @@ static float search(u32 seed, float start, bool wall, float *lanes, float *kmh) 
     g.time = start; g.next_letter = 1e9f; g.next_power = 1e9f;
     n_seen = 0;
     static Obstacle was[MAX_OB];
+    static int at[MAX_OB];
     memset(was, 0, sizeof was);
     for (int i = 0; i < TICKS; i++) {
         push[i] = 0;
@@ -56,7 +58,8 @@ static float search(u32 seed, float start, bool wall, float *lanes, float *kmh) 
         }
         at_t[i] = g.t; at_time[i] = g.time;
         for (int k = 0; k < MAX_OB; k++) {
-            if (g.ob[k].type && (was[k].type != g.ob[k].type || was[k].s != g.ob[k].s) && n_seen < 20000) seen[n_seen++].o = g.ob[k];
+            if (g.ob[k].type && (was[k].type != g.ob[k].type || was[k].s != g.ob[k].s) && n_seen < 20000) seen[at[k] = n_seen++].o = g.ob[k];
+            else if (g.ob[k].type && g.ob[k].kind == K_TAXI) seen[at[k]].o = g.ob[k]; /* the lane it takes is known later */
             was[k] = g.ob[k];
         }
     }

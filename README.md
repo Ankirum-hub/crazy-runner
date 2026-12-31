@@ -32,9 +32,12 @@ l'écran titre pour quitter.
 - **Voiture** : saute par-dessus. Retomber sur son toit fait rebondir (+50). L'ARROW violette ou rose des bosozoku zigzague entre deux voies.
 - **Camion à rampe** : roule dessus pour décoller et passer de toit en toit. Les pièces y valent double.
 - **Dépanneuse TANAKA RESCUE** : un petit tremplin, juste assez haut pour atteindre le toit du camion suivant.
-- **Pick-up et 4x4 TOTOCAT** : aplatis-toi pour passer dessous.
+- **Pick-up et 4x4 TOTOCAT** : aplatis-toi pour passer dessous. Au premier véhicule haut de la partie, des flèches au sol, un cadre lumineux et la touche à l'écran montrent le passage.
+- **TANAKA AGRI** : l'engin agricole haut sur roues ; on passe dessous de la même façon.
+- **Taxi vert TOTOCAT** : il change de voie sans prévenir. Il se saute comme une berline.
 - **Citerne ANKI** : son toit rond glisse et te pousse sur le côté. **Car NATSUMI TOUR** : le plus long toit.
 - **NATSUMI CARGO** : le camion de déménagement perd ses cartons. En toucher un ralentit et attire la police, sans finir la partie.
+- **NATSUMI 林業** : le camion de bois perd ses troncs, qui barrent toute la route. Saute ou aplatis-toi ; en toucher un ralentit et attire la police.
 - **Camionnette de patates douces** : on l'entend avant de la voir ; elle sème des pièces, mais elle est trop haute pour être sautée.
 - **Convoi** : après une rampe, les toits de camions se suivent en quinconce. Change de toit par le côté ou
   saute les trous ; les deux autres voies restent ouvertes au sol.

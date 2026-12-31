@@ -357,6 +357,48 @@ def workers():
     plate(c, 32, 50, "18-60", bg=(250, 214, 60), fg=INK, w=11, h=5)
 
 
+def city_taxi():
+    c = cell("TAXI_BAND", 128, 14, (250, 244, 222))  # along the doors
+    c.rect(0, 0, 128, 1.6, (22, 74, 58)); c.rect(0, 12.4, 128, 14, (22, 74, 58))
+    c.text("TOTOCAT", 34, 7, 7.4, (20, 84, 62), fit=46, bold=.03); c.text("無線タクシー", 94, 7, 8, (20, 84, 62), fit=54, bold=.02)
+    c = cell("TAXI_REAR", 64, 12, (250, 244, 222))  # under the rear window
+    c.frame(0, 0, 64, 12, 1, INK); c.text("東京 TAXI", 32, 6, 7.4, (20, 84, 62), fit=56, bold=.03)
+
+
+def country(atlas, page):
+    """crop sprayer and timber truck. The atlas is full: their pictures go with the player's cars, in cars2.png (paint.paint_all)"""
+    for k in ("HAZARD", "TAIL_TRUCK", "WHEEL_TRUCK", "FRONT"):
+        page[k] = atlas[k]
+    c = cell("FARM_TAG", 72, 24, (238, 234, 220))
+    c.rect(0, 0, 72, 2, INK); c.rect(0, 19.5, 72, 24, (236, 150, 40)); c.rect(0, 18.4, 72, 19.5, INK)
+    c.text("TANAKA AGRI", 36, 10.2, 9, (36, 84, 52), fit=62, bold=.014)
+    c = cell("SLOW", 28, 26, INK)  # the reflecting triangle of slow vehicles
+    c.rect(0, 0, 28, 26, (238, 234, 220)); c.poly([(14, 1), (27.4, 25), (.6, 25)], (186, 24, 36)); c.poly([(14, 8), (21.4, 21.4), (6.6, 21.4)], (255, 150, 44))
+    c = cell("WHEEL_FARM", 48, 48, (30, 28, 46))  # tall thin tyre with lugs, yellow rim
+    c.ell(24, 24, 24, 24, (26, 24, 38))
+    for k in range(16):
+        a = 2 * math.pi * k / 16
+        c.line(24 + 17 * math.cos(a), 24 + 17 * math.sin(a), 24 + 24 * math.cos(a + .16), 24 + 24 * math.sin(a + .16), 2.6, (76, 72, 98))
+    c.ell(24, 24, 16.6, 16.6, INK); c.ell(24, 24, 15.4, 15.4, (246, 190, 52)); c.ell(24, 24, 12, 12, (206, 138, 34))
+    for k in range(6):
+        a = 2 * math.pi * k / 6
+        c.ell(24 + 8 * math.cos(a), 24 + 8 * math.sin(a), 2.1, 2.1, (52, 40, 44))
+    c.ell(24, 24, 4.6, 4.6, (246, 190, 52)); c.ell(24, 24, 2.2, 2.2, (92, 62, 40))
+    c = cell("BARK", 64, 24)  # cedar: long brushed strips, both ends match
+    c.grad(0, 0, 64, 24, (226, 158, 108), (164, 102, 78), bands=4)
+    r = __import__("random").Random(7)
+    for k in range(15):
+        x, y, l = r.random() * 64, r.random() * 24, 10 + r.random() * 22
+        for q in (-64, 0, 64):
+            c.line(x + q, y, x + q + l, y + r.uniform(-.2, .2), 1.5, (104, 60, 56) if k % 3 else (250, 198, 142), .85, .4)
+    c = cell("LOG_END", 32, 32, (92, 54, 50))
+    for rad, col in ((16, (92, 54, 50)), (14, (246, 208, 150)), (11, (206, 150, 96)), (9.8, (246, 208, 150)), (6.8, (206, 150, 96)), (5.6, (240, 196, 138)), (2.4, (190, 128, 82))):
+        c.ell(16, 16, rad, rad, col)
+    c.line(16, 16, 27, 11, 1, (150, 96, 66)); c.line(16, 16, 9, 26, 1, (150, 96, 66))
+    c = cell("LOGS_TAG", 72, 12, (24, 70, 58))
+    c.text("NATSUMI 林業", 36, 6, 8, (250, 240, 214), fit=64, bold=.02)
+
+
 def paint_specials():
     __import__("paint_itasha").paint(rear=True)
-    small_cars(); show_trucks(); coach_and_tank(); workers()
+    small_cars(); show_trucks(); coach_and_tank(); workers(); city_taxi()
