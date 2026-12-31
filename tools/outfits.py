@@ -15,6 +15,7 @@ COLOURS = dict(
     sky=((120, 206, 246), 0), candy=((255, 128, 176), 0), gold=((255, 208, 72), 0), hose=((236, 222, 224), 0),
     ivory=((244, 234, 214), 0), ivory_dark=((206, 190, 164), 0), ink=((34, 32, 40), 0), silk=((26, 140, 128), 0), red=((196, 30, 44), 1),
     furi=((20, 116, 122), 0), furi_mid=((18, 82, 104), 0), furi_low=((22, 52, 86), 0), furi_dark=((12, 58, 74), 0), blossom=((255, 226, 234), 0), blossom_red=((226, 62, 88), 0), cord=((206, 40, 58), 0), brocade=((168, 40, 66), 0),
+    obi=((246, 234, 212), 0), obi_shade=((226, 206, 178), 0), obi_gold=((206, 158, 66), 0), obi_pink=((240, 150, 170), 0),
     royal=((34, 68, 190), 0), royal_light=((66, 116, 238), 0), royal_dark=((18, 32, 104), 0), gem=((110, 206, 255), 1), ruby=((232, 38, 84), 1))
 
 
@@ -488,7 +489,7 @@ def build(model, C, h):
     gild(c, .6)
     h.shrink(c)
 
-    # --- kimono: furisode of the new year. Peacock green going to night blue at the hem, cherry blossoms, golden obi with a big bow,
+    # --- kimono: furisode of the new year. Peacock green going to night blue at the hem, cherry blossoms, ivory obi with fine golden lines and a plump bow,
     #     long hanging sleeves, white tabi in sandals, flowers in the hair. The hakama above is trousers over a short kimono; this is one long robe
     b = model("GIRL_KIMONO")
     ROBE = [(.80, .158, .120, 0), (.90, .150, .114, 0), (1.03, .136, .106, .002), (1.12, .139, .107, .005), (1.18, .141, .106, .005), (1.235, .140, .094, .001), (1.285, .102, .068, -.006), (1.31, .066, .052, -.010)]
@@ -504,29 +505,6 @@ def build(model, C, h):
             b.panel([on_long(y0, a0 + w0, d), on_long(y0, a0 + w1, d), on_long(y1, a1 + w1, d), on_long(y1, a1 + w0, d)], mat, F)
     OBI = [(.955, .153, .121, .001), (1.05, .150, .120, .003), (1.135, .151, .118, .005)]
     rings(b, [(.905, .160, .124, 0), (.940, .163, .127, 0), (.958, .152, .118, 0)], "furi", 16, .016, 60)            # the fold under the obi
-    rings(b, OBI, "gold", 16, .024, 60)
-    rings(b, [(1.128, .150, .116, .005), (1.156, .145, .110, .005)], "blossom", 16, .012, 60)                        # silk scarf along the top
-    for y, r in ((.978, .0), (1.112, .0)):
-        rings(b, [(y - .006, .1545, .1225, .003), (y + .006, .1545, .1225, .003)], "brocade", 16, 0, 60)
-    for k in range(-3, 4):            # lozenges of the brocade
-        a = k * .42
-        q = [sheet(OBI, y, a + da, .005) for y, da in ((1.098, 0), (1.045, .13), (.992, 0), (1.045, -.13))]
-        b.panel(q, "brocade", (math.sin(a), 0, math.cos(a)))
-    rings(b, [(1.036, .158, .126, .003), (1.054, .158, .126, .003)], "cord", 16, .010, 60)
-    n0 = len(b.v)
-    ball(b, 0, 1.045, .134, .017, "blossom", .010)
-    lift(b, n0, .5)
-
-    def bow(m, y, z, k, ink):
-        """the bow of the obi at the back: two wings, two ends, a knot. k: size"""
-        for s in (-1, 1):
-            slab(m, [(s * .010 * k, y + .030 * k, z), (s * .090 * k, y + .090 * k, z - .018), (s * .190 * k, y + .050 * k, z + .004), (s * .200 * k, y - .070 * k, z + .008), (s * .100 * k, y - .060 * k, z - .018), (s * .010 * k, y - .030 * k, z)], .034, "gold", ink)
-            m.panel([(s * .120 * k, y + .066 * k, z - .054), (s * .150 * k, y + .060 * k, z - .048), (s * .158 * k, y - .056 * k, z - .044), (s * .128 * k, y - .052 * k, z - .052)], "brocade", (0, 0, -1))
-            slab(m, [(s * .008 * k, y - .020 * k, z), (s * .070 * k, y - .024 * k, z), (s * .100 * k, y - .260 * k, z - .022), (s * .030 * k, y - .275 * k, z - .022)], .016, "gold", ink)
-            m.panel([(s * .040 * k, y - .215 * k, z - .0385), (s * .091 * k, y - .205 * k, z - .0385), (s * .096 * k, y - .232 * k, z - .041), (s * .035 * k, y - .243 * k, z - .041)], "brocade", (0, 0, -1))
-        m.box(-.034 * k, .034 * k, y - .048 * k, y + .050 * k, z - .060, z - .004, "brocade", ink)
-    bow(b, 1.040, -.128, 1, .020)
-
     def blossom(m, at, r, mat, to, heart="gold"):
         """five petals with a notch, on a surface: at(u, v) = the point u to the side and v up from the middle"""
         for j in range(5):
@@ -536,6 +514,36 @@ def build(model, C, h):
             m.panel([pts[0], pts[1], pts[2], pts[3]], mat, to)
             m.panel([pts[0], pts[3], pts[4], pts[5]], mat, to)
         m.panel([at(r * .26 * math.sin(k * math.pi / 2), r * .26 * math.cos(k * math.pi / 2)) for k in range(4)], heart, to)
+    rings(b, OBI, "obi", 20, .024, 60)
+    rings(b, [(1.128, .150, .116, .005), (1.142, .152, .118, .005), (1.158, .144, .110, .005)], "blossom_red", 20, .012, 60)      # silk scarf along the top
+    for y, t in ((.968, .004), (.982, .0018), (1.108, .0018), (1.122, .004)):                                       # fine woven lines
+        rings(b, [(y - t, .1540, .1220, .003), (y + t, .1540, .1220, .003)], "obi_gold", 20, 0, 60)
+    for a, y, r, mat in ((.36, 1.076, .030, "blossom_red"), (-.44, 1.012, .031, "blossom_red"), (.80, 1.012, .024, "obi_pink"), (-.90, 1.078, .025, "obi_pink"), (1.25, 1.076, .026, "blossom_red"), (-1.35, 1.014, .026, "blossom_red")):
+        blossom(b, lambda u, v: sheet(OBI, y + v, a + u / .150, .007), r, mat, (math.sin(a), 0, math.cos(a)), "obi_gold")
+    rings(b, [(1.039, .157, .125, .003), (1.051, .157, .125, .003)], "furi_dark", 20, .008, 60)                     # cord, its knot with two tassels
+    n0 = len(b.v)
+    for s in (-1, 1):
+        b.tube([(s * .004, 1.045, .132), (s * .026, 1.062, .134), (s * .040, 1.045, .131), (s * .004, 1.043, .134)], .006, "furi_dark", 4, .006)
+    ball(b, 0, 1.045, .136, .011, "obi_gold", .008)
+    lift(b, n0, .5)
+
+    def bow(m, y, z, k, ink):
+        """the obi tied at the back like a plump bow: two layers of rounded wings, a fold over the middle, two short ends. k: size"""
+        for s in (-1, 1):
+            def wing(P, z0, t, mat, edge):
+                slab(m, [(s * x * k, y + v * k, z0 - w) for x, v, w in P], t, mat, ink)
+                (x0, v0, w0), (x1, v1, w1), (x2, v2, w2) = P[2:5]      # golden line along the outer end
+                for (p, q, w), (p2, q2, w3) in (((x0, v0, w0), (x1, v1, w1)), ((x1, v1, w1), (x2, v2, w2))):
+                    m.panel([(s * p * .90 * k, y + q * .90 * k, z0 - w - t - .003), (s * p2 * .90 * k, y + q2 * .90 * k, z0 - w3 - t - .003), (s * p2 * .84 * k, y + q2 * .84 * k, z0 - w3 - t - .003), (s * p * .84 * k, y + q * .84 * k, z0 - w - t - .003)], edge, (0, 0, -1))
+            slab(m, [(s * .010 * k, y - .030 * k, z), (s * .074 * k, y - .040 * k, z), (s * .098 * k, y - .180 * k, z - .012), (s * .060 * k, y - .196 * k, z - .014), (s * .026 * k, y - .186 * k, z - .012)], .014, "obi", ink)
+            m.panel([(s * .036 * k, y - .160 * k, z - .0275), (s * .088 * k, y - .152 * k, z - .0275), (s * .090 * k, y - .163 * k, z - .0285), (s * .035 * k, y - .171 * k, z - .0285)], "obi_gold", (0, 0, -1))
+            wing([(.010, .020, 0), (.080, .040, 0), (.158, .020, 0), (.172, -.040, 0), (.146, -.094, 0), (.070, -.074, 0), (.010, -.030, 0)], z - .004, .018, "obi_shade", "obi_gold")
+            wing([(.010, .034, 0), (.074, .086, 0), (.146, .090, 0), (.166, .040, 0), (.150, -.018, 0), (.076, -.022, 0), (.010, -.020, 0)], z - .024, .022, "obi", "obi_gold")
+            for x, v, r in ((.098, .036, .026),):
+                blossom(m, lambda u, w: (s * x * k + u, y + v * k + w, z - .050), r * k, "blossom_red", (0, 0, -1), "obi_gold")
+        slab(m, [(-.024 * k, y + .058 * k, z - .012), (.024 * k, y + .058 * k, z - .012), (.032 * k, y + .008 * k, z - .012), (.024 * k, y - .046 * k, z - .012), (-.024 * k, y - .046 * k, z - .012), (-.032 * k, y + .008 * k, z - .012)], .046, "blossom_red", ink)
+    bow(b, 1.040, -.124, 1, .018)
+
     hem = lambda y, a, d=.012: lambda u, v: on_long(max(.052, min(.858, y + v)), a + u / .150, d + .004 * (abs(u) + abs(v) < .012))
     for y, a, r, mat in ((.150, .42, .062, "blossom"), (.270, .74, .050, "blossom_red"), (.120, .98, .046, "blossom"), (.390, .52, .040, "blossom"), (.105, -.62, .044, "blossom_red"), (.230, -.86, .054, "blossom"), (.500, .86, .030, "blossom_red"),
                          (.140, 1.75, .056, "blossom_red"), (.290, 2.15, .050, "blossom"), (.130, 2.75, .058, "blossom"), (.250, 3.35, .048, "blossom_red"), (.130, 3.95, .054, "blossom"), (.310, 4.35, .046, "blossom"), (.150, 4.85, .046, "blossom_red")):
@@ -576,8 +584,8 @@ def build(model, C, h):
         blossom(a, flat(x, y), r, mat, F)
 
     q = seated("GIRL_KIMONO_SEAT", "furi", "furi", "furi_low")
-    rings(q, [(.170, .148, .116, .002), (.325, .146, .114, .004)], "gold", 8, .020, 60)
-    rings(q, [(.236, .152, .120, .003), (.258, .152, .120, .003)], "cord", 8, 0, 60)
+    rings(q, [(.170, .148, .116, .002), (.325, .146, .114, .004)], "obi", 8, .020, 60)
+    rings(q, [(.236, .152, .120, .003), (.258, .152, .120, .003)], "furi_dark", 8, 0, 60)
     bow(q, .250, -.124, .95, .020)
     rings(q, [(.490, .066, .058, -.010), (.545, .058, .052, -.006)], "cream", 6, .012, 60)
     for s in (-1, 1):                 # the sleeves hang over the seat
