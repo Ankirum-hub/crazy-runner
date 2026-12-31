@@ -56,6 +56,7 @@ outfit_idol|IDOL!
 outfit_designer|DESIGNER CLOTHES.
 outfit_princess|PRINCESS DRESS.
 outfit_kimono|KIMONO.
+outfit_rabbit|BUNNY!
 dressed_1|WOW, SO CUTE! THANK YOU!
 dressed_2|WELL? DOES IT SUIT ME?
 exit_1|LET'S TAKE A DETOUR!
