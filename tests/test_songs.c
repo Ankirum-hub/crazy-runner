@@ -17,6 +17,7 @@ int main(int argc, char **argv) {
         if (!strncmp(line, "station|", 8)) continue;
         char *p = strchr(line, '|') + 1;
         size_t n = strcspn(p, "|");
+        if (strncmp(line, "react|", 6)) /* what follows a remark is never drawn */
         for (char *c = p + n; *c; c++) if (*c < 32 || *c > 90) if (*c != '|') { printf("FAIL %s: the game cannot draw '%c'\n", p, *c); bad++; break; }
         if (strlen(p + n) > 66) { printf("FAIL text too long: %s\n", p); bad++; }
         p[n] = 0;
