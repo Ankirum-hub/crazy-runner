@@ -6,6 +6,7 @@
 
 typedef enum { PL_TOKYO, PL_COUNTRY, PL_FUJI, PL_TOWN, PL_HOKKAIDO, PL_OSAKA, PL_SEA, PL_ITO, PL_KYOTO,
     PL_HIMEJI, PL_NAGOYA, PL_MORIOKA, PL_HAKODATE, /* north */
+    PL_AOMORI, PL_SHIRAKAWA, PL_HARUNA, /* peaks */
     PL_COUNT } PlaceId; /* order of PLACES in tools/paint_places.py */
 typedef enum { TM_NIGHT, TM_DAWN, TM_DUSK, TM_STORM /* rain at night, snow in the north */, TM_COUNT } TimeId;
 typedef struct { u8 place, time; } Stop;

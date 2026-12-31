@@ -23,6 +23,10 @@ static const Land LAND[PL_COUNT] = {
     [PL_NAGOYA] = { { UV_NAGOYA_RAIL }, SC(NA_SIGN), -1.2f, { 126, 124, 146 }, { 70, 72, 108 } },
     [PL_MORIOKA] = { { UV_MORIOKA_RAIL }, SC(MO_SIGN), -1.6f, { 126, 126, 104 }, { 150, 140, 112 } },
     [PL_HAKODATE] = { { UV_HAKODATE_RAIL }, SC(HK_SIGN), -1.0f, { 128, 124, 140 }, { 62, 66, 98 } },
+    /* peaks */
+    [PL_AOMORI] = { { UV_AOMORI_RAIL }, SC(AO_SIGN), -1.0f, { 118, 114, 134 }, { 60, 64, 102 } },
+    [PL_SHIRAKAWA] = { { UV_SHIRAKAWA_RAIL }, SC(SG_SIGN), -1.4f, { 226, 234, 250 }, { 206, 218, 242 } },
+    [PL_HARUNA] = { { UV_HARUNA_RAIL }, SC(HR_SIGN), -1.4f, { 98, 100, 92 }, { 66, 66, 78 } },
 };
 /* a picture on the ground along `reach` segments, from x0 (height y0) to x1 (height y1) */
 static int field_id; /* number of the segment being built */
@@ -76,9 +80,11 @@ static void wires(int i, int k, float x, float y) { /* between two poles, 5 segm
 }
 static void steam(int i, float x, float y);
 #include "scenery_north.h"
+#include "scenery_peaks.h"
 /* ground on one side; id is even or reach is 1 */
 static void build_ground(int i, int place, int k, u32 zone) {
     if (is_north(place)) { north_ground(i, place, k, zone); return; }
+    if (is_peaks(place)) { peaks_ground(i, place, zone); return; }
     const Land *l = &LAND[place];
     float gy = l->gy, e = hand * edge;
     bool left = hand < 0;
@@ -132,6 +138,7 @@ static void build_roadside(int i, int id, float s, int place, int k, u32 zone, u
     bool left = hand < 0;
     if (k < 4 || k > LEG_LEN - TUNNEL_LEN - 6) return; /* the hill of the tunnel stands there */
     if (is_north(place)) { north_roadside(i, s, place, n, k, zone, q, more); return; }
+    if (is_peaks(place)) { peaks_roadside(i, s, place, n, k, zone, q, more); return; }
     switch (place) {
     case PL_COUNTRY:
         if (left && !(k % 5)) { stand(SC(POLE), s, 3.6f, gy); if (s < 90) { layer = L_WORLD; wires(i, k, hand * (edge + 3.6f), gy); } }
@@ -366,7 +373,7 @@ static void build_tube_end(void) {
 /* ---- rain and snow: a few things close to the camera, worked out from the clock ------------------------------ */
 static void build_weather(const Game *g) {
     if (now.time != TM_STORM || in_tube(1)) return;
-    bool snow = now.place == PL_HOKKAIDO || north_snow(now.place);
+    bool snow = now.place == PL_HOKKAIDO || north_snow(now.place) || now.place == PL_SHIRAKAWA;
     float v = game_velocity(g), t = g->state_time;
     if (g->state != ST_PLAY) v = 0;
     for (int k = 0; k < (snow ? 90 : 70); k++) {
