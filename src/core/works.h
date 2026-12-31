@@ -49,7 +49,7 @@ static int works_line(Game *g, float s, bool first, float v, int from, int reach
             for (int k = -2; k <= 2; k++) still_coin(g, s + 3.0f * (float)k, x, what == 2 ? 0.35f : 0.6f, 1);
         }
     }
-    for (int i = 0; i < MAX_SITE; i++) if (!g->site[i].on) { g->site[i] = (Site){ true, first, (u8)free, s }; break; }
+    for (int i = 0; i < MAX_SITE; i++) if (!g->site[i].on) { g->site[i] = (Site){ .on = true, .first = first, .free = (u8)free, .s = s }; break; }
     while (!(way >> g->last_open & 1)) g->last_open = rng_int(&g->rng, LANES);
     return way;
 }

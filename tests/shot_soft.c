@@ -194,6 +194,39 @@ int main(int argc, char **argv) {
     }
     if (getenv("CR_COINS")) { garage.coins = atoi(getenv("CR_COINS")); garage.total = 63500; garage.letters = g.letters = 3; }
     if (getenv("CR_STATE")) { g.state = (State)atoi(getenv("CR_STATE")); garage.shown = garage.car; } /* 2 the pause, 4 the garage */
+    if (getenv("CR_STREET")) { /* "toll METRES", "block METRES", "ram RAM_", "turn METRES", "brake METRES", "crash OB_ K_ SECONDS": see street.h and crash.h */
+        char what[16] = ""; float v[3] = { 0 };
+        sscanf(getenv("CR_STREET"), "%15s %f %f %f", what, v, v + 1, v + 2);
+        bool found = false;
+        if (!strcmp(what, "crash")) {
+            memset(g.ob, 0, sizeof g.ob); memset(g.coin, 0, sizeof g.coin); memset(g.site, 0, sizeof g.site); memset(g.power, 0, sizeof g.power);
+            g.next_row = g.t + 300; g.x = lane_x(1); g.y = g.vx = g.vy = 0; g.grounded = true; g.exit.next = 1e9f; g.turbo = 0; g.life = 0; g.police = 0;
+            g.ob[0] = (Obstacle){ .type = (u8)v[0], .kind = (u8)v[1], .s = g.t + 25, .x = lane_x(1), .from_x = v[1] == K_BOSO ? lane_x(1) : 0, .planned = true };
+            g.ob[1] = (Obstacle){ .type = OB_TRUCK, .s = g.t + 50, .x = lane_x(3), .planned = true };
+            Input in = { 0 };
+            if (v[0] == OB_RAMP) g.ob[0].s = g.t + 4; /* taken from the side */
+            for (int i = 0; i < 300 && g.state == ST_PLAY; i++) { if (v[0] == OB_RAMP) g.x = lane_x(1) + 0.7f; else g.x = lane_x(1); game_step(&g, &in); }
+            for (int i = 0; i < (int)(v[2] * 60); i++) game_step(&g, &in);
+            found = g.state == ST_DEAD;
+        } else for (int i = 0; i < 60 * 400 && !found; i++) {
+            Input in; bot_drive(&g, &in); g.invuln = 1;
+            if (!strcmp(what, "toll")) g.police = 0;
+            if (!strcmp(what, "block")) { g.next_toll = g.next_works = g.time + 20; if (!g.block) { g.block = 1; g.chase = 2; } g.police = g.chase_len = 12; g.police_near = 1; }
+            if (!strcmp(what, "ram")) { g.next_toll = g.next_works = g.time + 20; if (g.police < 2) { g.chase = 2; g.police = g.chase_len = 12; g.block = 0; g.ram_t = 0; } g.police_near = 1; }
+            game_step(&g, &in);
+            if (g.state != ST_PLAY) { fprintf(stderr, "crashed on the way\n"); return 1; }
+            for (int k = 0; k < MAX_SITE; k++) found |= g.site[k].on && g.site[k].what == (!strcmp(what, "toll") ? SITE_TOLL : !strcmp(what, "block") ? SITE_BLOCK : 99) && g.site[k].s - g.t < v[0];
+            if (!strcmp(what, "ram")) found = g.ram == (int)v[0] && (v[1] <= 0 || g.ram_t < v[1]);
+            for (int k = 0; k < MAX_OB; k++) {
+                const Obstacle *o = &g.ob[k]; float d = o->s - g.t;
+                if (!o->type || d > v[0] || d < v[0] * 0.6f) continue;
+                if (!strcmp(what, "turn")) found |= obstacle_signal(o, g.time) && g.time > o->turn_at + 0.2f && fmodf(g.time * 1.7f + 0.2f, 1) < 0.5f;
+                if (!strcmp(what, "brake")) found |= o->brake_at > 0 && g.time > o->brake_at && g.time < o->brake_at + 1;
+            }
+        }
+        g.invuln = 0;
+        if (!found) { fprintf(stderr, "never seen: %s\n", what); return 1; }
+    }
     if (getenv("CR_EXIT")) { /* "METRES [MPS]": beside an exit that is taken: metres from where it leaves, or from where it is over if it begins with e; its speed */
         const char *at = getenv("CR_EXIT");
         bool past = *at == 'e';

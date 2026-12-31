@@ -19,6 +19,7 @@ typedef struct {
     int letters;              /* letters of LETTERS found so far, copied to Game.letters at the start */
     int word_day;             /* day the word was last completed, 20251231 = 31 December 2025; 0 = never */
     int run_day;              /* day the current run started, not saved */
+    int shaken;               /* patrol cars shaken off in all the runs: 50 give the patrol car (chosen by Sacha) */
     int total;                /* points of all the runs together, for the milestones */
     u8 volume[VOL_COUNT];     /* 0 = silent, VOL_MAX = as mixed */
     /* the garage screen */
@@ -35,6 +36,7 @@ extern Garage garage;
 /* legacy_paint: paint of the only car in versions without a garage, used when there is no save yet */
 void garage_load(const char *dir, int legacy_paint);
 bool garage_save(const char *dir);
+static inline int garage_shaken(void) { return garage.shaken; }
 static inline bool garage_owns(int car) { return garage.owned >> car & 1; }
 static inline bool garage_has_outfit(int o) { return garage.clothes >> o & 1; }
 int garage_outfit(void);      /* what to draw her in: tried on in the wardrobe, worn elsewhere */
