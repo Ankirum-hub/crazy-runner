@@ -335,6 +335,7 @@ static float south_radius(int mesh); /* scenery_south.h */
 static float bay_radius(int mesh); /* scenery_bay.h */
 typedef struct { float yaw, pitch, roll, sx, sy, sz; } Pose;
 static const Pose PLAIN = { 0, 0, 0, 1, 1, 1 };
+static bool light_models; /* what stands beside the way, not on it: the simple version from nearer */
 static Item *place(int mesh, const Mat34 *m, float s, float radius) {
     if (out->n_item >= MAX_ITEM) return NULL;
     const float *R = out->view.m[0], *U = out->view.m[1], *F = out->view.m[2];
@@ -354,7 +355,7 @@ static Item *place(int mesh, const Mat34 *m, float s, float radius) {
     bool tube = in_tube(s) && mesh != SC(PORTAL);
     for (int c = 0; c < 3; c++) it->light[c] = tube ? TUBE[c] : bio->amb[c] + bio->warm[c] * l;
     float fine = mesh == M_COIN ? 0.05f : 0.2f; /* about one pixel on the console, less on small things */
-    if (depth > (mesh == M_COIN ? 22 : 34) * view_detail && FAR_SRC[source(mesh)]) it->mesh = mesh + M_FAR;
+    if (depth > (mesh == M_COIN ? 22 : 34) * (light_models ? 0.4f : 1) * view_detail && FAR_SRC[source(mesh)]) it->mesh = mesh + M_FAR;
     it->outline = depth > (mesh == M_COIN ? 30 : 70) * view_detail ? 0 : (depth < 5 ? 0.022f : fminf(0.0044f * depth, fine)) * VIEW_LINE;
     return it;
 }
@@ -1033,6 +1034,7 @@ static void build_gap_sign(const Game *g, bool pc) {
 static void build_actors(const Game *g, const Biome *b) {
     static const Rgb SHADE = { 12, 10, 28 }, TAIL = { 255, 44, 40 }, HEAD = { 255, 236, 190 }, W = { 255, 255, 255 };
     (void)b;
+    light_models = g->exit.state == EX_ON; /* the traffic of the highway, seen from the small road */
     for (int i = 0; i < MAX_OB; i++) {
         const Obstacle *o = &g->ob[i];
         float s = o->s - g->t;
@@ -1112,6 +1114,7 @@ static void build_actors(const Game *g, const Biome *b) {
         }
         if (s < 70) { layer = L_BEAM; lay(s - hl - 3.6f, s - hl + 0.4f, o->x - 1.3f, o->x + 1.3f, 0.04f, UV(POOL), TAIL, 46, 1); }
     }
+    light_models = false;
     build_gap(g);
     build_sites(g);
     build_gates(g);

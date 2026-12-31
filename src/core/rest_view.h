@@ -63,12 +63,14 @@ static void park_things(const Exit *e, int i, int u, float s, bool right, const 
         if (k > -2 && k < 2) continue; /* clear view of the gates */
         for (int c = 0; c < 2; c++) {
             u32 d = dice >> (c * 9);
-            if ((d & 7) < 5 || s > 135) continue;
+            if ((d & 7) < 6 || s > 90) continue;
             Pose p = PLAIN;
             p.yaw = (d >> 3 & 1 ? 1.0f : -1.0f) * 1.5707963f + 0.05f * (float)((int)(d >> 4 & 3) - 1);
             float z = s + 1.5f + 3 * (float)c, x = f * (8.7f + 0.15f * (float)(d >> 6 & 3));
             int mesh = PARKED[(d >> 7 & 63) % 12];
+            light_models = true;
             add(mesh, z, x, 0, p);
+            light_models = false;
             if (s < 90) lay(z - 1.0f, z + 1.0f, x - 2.3f, x + 2.3f, 0.03f, UV(WHITE), tint(SHADE, WHITE), 255, 1);
             if (s < 90 && (d >> 7 & 3) == 0) { /* light under the car: they meet here at night to show it */
                 layer = L_BEAM;
