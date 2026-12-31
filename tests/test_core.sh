@@ -2,7 +2,8 @@
 # The rules of the game and the way through the traffic (test_ways.c) on a Linux machine, shared between the processors.
 cd "$(dirname "$0")/.." || exit 1
 mkdir -p build
-gcc -std=c11 -O2 -Wall -Wextra tests/test_core.c src/core/{game,road,bot,cars,garage,menu,outfits,places}.c -o build/test_core -lm || exit 1
+gcc -std=c11 -O2 -Wall -Wextra tests/test_core.c src/core/{game,road,bot,cars,garage,menu,outfits,places,daily}.c -o build/test_core -lm || exit 1
+gcc -std=c11 -O2 -Wall -Wextra tests/test_daily.c src/core/{game,road,bot,cars,garage,menu,outfits,places,daily}.c -o build/test_daily -lm && ./build/test_daily || exit 1
 gcc -std=gnu11 -O2 -Wall -Wextra tests/test_ways.c src/core/{game,road,bot,cars}.c -o build/test_ways -lm || exit 1
 n=$(nproc); bad=0
 run() { ./build/test_core "$1" "$n"; a=$?; ./build/test_ways "$1" "$n" && return $a; }

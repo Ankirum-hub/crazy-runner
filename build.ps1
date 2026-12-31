@@ -19,7 +19,7 @@ function Wait-Tests($tests) {
     if ($failed) { throw "failed: $($failed -join ', ')" }
 }
 function Test-Exit($name) { if ($LASTEXITCODE -ne 0) { throw "$name failed ($LASTEXITCODE)" } }
-$core = "src/core/game.c", "src/core/road.c", "src/core/bot.c", "src/core/cars.c", "src/core/garage.c", "src/core/menu.c", "src/core/outfits.c", "src/core/places.c"
+$core = "src/core/game.c", "src/core/road.c", "src/core/bot.c", "src/core/cars.c", "src/core/garage.c", "src/core/menu.c", "src/core/outfits.c", "src/core/places.c", "src/core/daily.c"
 if ($What -eq "models") {
     $bl = if ($env:BLENDER) { $env:BLENDER } else { "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" }
     & $bl --background --factory-startup --python-exit-code 1 --python tools/build_models.py; Test-Exit "models"
@@ -59,6 +59,8 @@ if ($What -in "test", "all") {
     gcc -std=c11 -O2 -Wall -Wextra tests/test_core.c $core -o build/test_core.exe -lm; Test-Exit "test build"
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_ways.c src/core/game.c src/core/road.c src/core/bot.c src/core/cars.c -o build/test_ways.exe -lm; Test-Exit "ways test build"
     foreach ($k in 0..3) { Copy-Item build/test_ways.exe "build/test_ways$k.exe"; $tests += Start-Test "test_ways$k" @("$k", "4") }
+    gcc -std=c11 -O2 -Wall -Wextra tests/test_daily.c $core -o build/test_daily.exe -lm; Test-Exit "daily test build"
+    & build/test_daily.exe; Test-Exit "daily test"
     $tests += Start-Test "test_core" @()
     gcc -std=gnu11 -O2 -Wall -c src/core/decoders.c -o build/decoders.o; Test-Exit "decoder build"
     $dec = "src/core/song.c", "src/core/voice.c", "build/decoders.o"

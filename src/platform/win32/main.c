@@ -586,6 +586,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
         if (game.state != ST_PLAY && game.state != ST_PAUSE && game.state != ST_DEAD) garage_daily(&game);
         while (acc >= STEP) {
             game_step(&game, &in);
+            daily_step(&game);
             in.jump = in.start = false;
             acc -= STEP;
         }
