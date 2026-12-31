@@ -505,6 +505,7 @@ def okinawa():
 
 
 PAINT = dict(SHIKOKU=shikoku, FUKUOKA=fukuoka, NAGASAKI=nagasaki, KAGOSHIMA=kagoshima, OKINAWA=okinawa)
+import paint_places_shore as shore; PAINT = {p: shore.add(p, f) for p, f in PAINT.items()}
 
 # ---- skies -------------------------------------------------------------------------------------------------------
 GRADS = dict(  # same meaning as GRAD; the other hours keep the common colours

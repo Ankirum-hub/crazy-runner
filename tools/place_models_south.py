@@ -1,11 +1,13 @@
 """Models of the places of the south: Shikoku, Fukuoka, Nagasaki, Kagoshima, Okinawa. Part of place_models.py, which lends its
 shapes (use). Same rules: origin on the ground of the place, the road runs along z and is seen from -z."""
 import math
+import place_models_shore as shore
 
 MATTE, GLOSS, METAL, UNLIT = range(4)
 
 
 def use(tools):
+    globals()["PLACE"] = shore.add(tools, PLACE)
     globals()["_g"] = tools
     for k in ("T", "LIT", "SHADE", "cards", "house", "board", "tower", "hang", "front", "hip_roof", "pole"):
         globals()[k] = tools[k]

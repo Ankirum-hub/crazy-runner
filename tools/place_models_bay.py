@@ -1,12 +1,14 @@
 """Models of the places of the Pacific coast: Yokohama, the Wangan with Daikoku, Hamamatsu. Part of place_models.py, which lends its
 shapes (use). Same rules: origin on the ground of the place, the road runs along z and is seen from -z."""
 import math
+import place_models_shore as shore
 from place_models_south import pic, walls
 
 UNLIT = 3
 
 
 def use(tools):
+    globals()["PLACE"] = shore.add(tools, PLACE)
     for k in ("T", "LIT", "SHADE", "cards", "house", "board", "tower", "hang", "front", "hip_roof", "torii"):
         globals()[k] = tools[k]
 
