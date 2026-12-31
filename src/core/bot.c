@@ -10,7 +10,7 @@
 typedef struct { float s, x, hl, hw, top; int type; const Obstacle *o; } Near;
 
 static float plan_cost(const Game *g, const Near *near, int n, float rel, float target, float delay) {
-    float turn = car_turn(g->car), start = (float)(int)lroundf(g->x / LANE_W) * LANE_W, x = g->x, vx = g->vx, cost = 0, air = 0;
+    float turn = car_turn(g->car), start = lane_x(lane_at(g->x)), x = g->x, vx = g->vx, cost = 0, air = 0;
     bool roof = g->y > TRUCK_H - 0.6f;
     for (int k = 1; k <= PLAN_STEPS; k++) {
         float t = (float)k * PLAN_DT, d = (t <= delay ? start : target) - x, z = rel * t;
@@ -48,15 +48,15 @@ void bot_drive(const Game *g, Input *in) {
     for (int i = 0; i < MAX_OB; i++) {
         const Obstacle *o = &g->ob[i];
         float dz = o->s - g->t;
-        if (!o->type || o->fly > 0 || g->jet > 0.7f || dz < -12 || dz > rel * 2.6f + 12) continue;
+        if (!o->type || o->fly > 0 || g->jet > 0.7f || dz < -12 || dz > fminf(rel * 2.6f + 12, SPAWN_AHEAD - 9)) continue; /* no farther than a player sees */
         const Shape *k = obstacle_shape(o);
         near[n++] = (Near){ dz, o->x, k->hl, k->hw, k->top, o->type, o };
     }
     float best = 1e9f, aim = 0;
-    for (int l = -1; l <= 1; l++)
+    for (int l = 0; l < LANES; l++)
         for (int w = 0; w < 4; w++) {
-            float lx = (float)l * LANE_W, c = plan_cost(g, near, n, rel, lx, 0.2f * (float)w);
-            c += fabsf(lx - g->x) * 0.25f + (l ? 0.3f : 0) + 0.05f * (float)w;
+            float lx = lane_x(l), c = plan_cost(g, near, n, rel, lx, 0.2f * (float)w);
+            c += fabsf(lx - g->x) * 0.25f + (l == 0 || l == LANES - 1 ? 0.3f : 0) + 0.05f * (float)w;
             for (int i = 0; i < MAX_COIN; i++) {
                 const Coin *q = &g->coin[i];
                 float dz = q->s - g->t;
@@ -66,7 +66,7 @@ void bot_drive(const Game *g, Input *in) {
                 float dz = g->power[i].s - g->t;
                 if (g->power[i].type && dz > 0 && dz < rel * 1.6f && fabsf(g->power[i].x - lx) < 1) c -= 4;
             }
-            if (c < best) { best = c; aim = w ? (float)(int)lroundf(g->x / LANE_W) * LANE_W : lx; }
+            if (c < best) { best = c; aim = w ? lane_x(lane_at(g->x)) : lx; }
         }
     float dx = aim - g->x;
     in->steer = dx > 1 ? 1 : dx < -1 ? -1 : dx;

@@ -692,17 +692,17 @@ def paint_sky():
 
 
 def paint_road():
-    """14.4 m across, 24 m along. u: left to right, v up = forward."""
+    """18 m across (a little more than the road in view.c), 24 m along. u: left to right, v up = forward."""
     c = Cell(512, 512, (62, 62, 90))
     R = random.Random(2)
 
     def stroke(x, y, l, w, col, a):
         for dy in (-512, 0, 512):
             c.line(x, y + dy, x + R.uniform(-2, 2), y + dy + l, w, col, a, w * R.uniform(.2, .9))
-    for lane in (-1, 0, 1):  # polished wheel tracks
+    for lane in (-1.5, -.5, .5, 1.5):  # polished wheel tracks
         for s in (-1, 1):
-            x = 256 + (lane * 3.6 + s * .78) * 512 / 14.4
-            c.rect(x - 11, 0, x + 11, 512, (53, 53, 82)); c.rect(x - 5, 0, x + 5, 512, (47, 48, 77))
+            x = 256 + (lane * 3.6 + s * .78) * 512 / 18
+            c.rect(x - 9, 0, x + 9, 512, (53, 53, 82)); c.rect(x - 4, 0, x + 4, 512, (47, 48, 77))
     for _ in range(230):
         stroke(R.random() * 512, R.random() * 512, R.uniform(40, 190), R.uniform(1.5, 6), R.choice(((74, 73, 103), (50, 50, 80), (82, 78, 108))), R.uniform(.25, .6))
     for _ in range(900):
@@ -714,7 +714,7 @@ def paint_road():
         for a, b in zip(pts, pts[1:]):
             c.line(*a, *b, 2, (30, 29, 52), .9)
     c.rect(0, 0, 512, 4, (30, 29, 52)); c.rect(0, 4, 512, 7, (120, 118, 146)); c.rect(0, 7, 512, 11, (30, 29, 52))  # joint
-    c.rect(0, 0, 18, 512, (44, 43, 70), .7); c.rect(494, 0, 512, 512, (44, 43, 70), .7)
+    c.rect(0, 0, 14, 512, (44, 43, 70), .7); c.rect(498, 0, 512, 512, (44, 43, 70), .7)
     return c.done()
 
 

@@ -412,9 +412,9 @@ void audio_step(const Game *g) {
 
     bool drive = g->state == ST_PLAY, dead = g->state == ST_DEAD, title = g->state == ST_TITLE;
     float v = game_velocity(g);
-    /* six gears spread over the speeds of the game; past the last one the engine just screams */
-    static const float TOP[6] = { 24, 32, 41, 50, 60, 78 };
-    if (gear < 5 && v > TOP[gear]) { gear++; if (drive && v > 20) play(S_SHIFT, 1, 0.22f); }
+    /* ten gears spread over the speeds of the game; past the last one the engine just screams */
+    static const float TOP[10] = { 24, 32, 41, 50, 60, 78, 100, 128, 164, 210 };
+    if (gear < 9 && v > TOP[gear]) { gear++; if (drive && v > 20) play(S_SHIFT, 1, 0.22f); }
     else if (gear > 0 && v < TOP[gear - 1] * 0.86f) gear--;
     float want = clampf(v / TOP[gear], 0.18f, 1.6f);
     if (drive && !g->grounded) want += 0.12f; /* wheels spin freely */

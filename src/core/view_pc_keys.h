@@ -35,10 +35,10 @@ static int cap_w(char ch, int k) {
     return cap_round(ch) || w < d ? d : w;
 }
 static void key_cap(const char *s, int x, int cy, int d, int w) { /* a key, or a long button of a pad */
-    static const Rgb FACE = { 236, 234, 244 }, EDGE = { 150, 146, 172 };
+    static const Rgb FACE = { 236, 234, 244 }, RIM = { 150, 146, 172 };
     int y = cy - d / 2, font = d > 13 ? UF_KEY : UF_1, high = d > 13 ? 11 : 8;
     rounded(x, y, w, d, 4, INK, 255);
-    rounded(x + 1, y + 1, w - 2, d - 2, 3, EDGE, 255);
+    rounded(x + 1, y + 1, w - 2, d - 2, 3, RIM, 255);
     rounded(x + 1, y + 1, w - 2, d - 3, 3, FACE, 255);
     letters(s, x + (w - cap_letters(s, font) + 1) / 2, cy + high / 2, font, INK);
 }

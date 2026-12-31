@@ -1,7 +1,7 @@
 # Crazy Runner
 
 Course sans fin sur une autoroute japonaise des années 90, en cel-shading, pour New 3DS et Windows
-(portage PSP envisagé). Huit voitures à collectionner, une route générée à l'infini, un trafic
+(portage PSP envisagé). Vingt-deux voitures à collectionner, une route générée à l'infini, un trafic
 de vingt véhicules, des pièces et la police.
 
 ![Tokyo de nuit](docs/preview/night.png)
@@ -19,7 +19,7 @@ de vingt véhicules, des pièces et la police.
 | Pause | Échap, P ou Entrée | Start | START |
 | Changer de radio | 1 et 2 | LB et RB | L et R |
 | Écran titre : voiture, couleur, livrée | Gauche/Droite, Haut/Bas, L | les mêmes, Y | les mêmes, ou écran tactile |
-| Menu de pause : ligne, valider, couleur de la voiture | Haut/Bas, Entrée, Gauche/Droite | Haut/Bas, A, Gauche/Droite | Haut/Bas, A, Gauche/Droite ou écran tactile |
+| Menu de pause : ligne, valider | Haut/Bas, Entrée | Haut/Bas, A | Haut/Bas, A ou écran tactile |
 | Options (écran titre), retour au menu (fin de partie) | O, puis Échap | B | B ou écran tactile |
 | Garage (écran titre et fin de partie), page suivante | Tab ou G | X | X ou écran tactile |
 
@@ -28,8 +28,16 @@ Les manettes Xbox, Switch Pro, PS4 et PS5 marchent sans réglage, et l'écran mo
 sont écrits. Partie, garage et réglages sont dans `%APPDATA%\CrazyRunner`, « MY MUSIC » lit le dossier `Musique\Crazy Runner`. 3DS : SELECT affiche les images par seconde et la charge ; L+R sur
 l'écran titre pour quitter.
 
+Sous Windows, la souris marche dans tous les menus : ce qui peut être cliqué est noté pendant le dessin (`zone` dans `view_pc.h`).
+Les options ont trois lignes de plus : CONTROLS montre toutes les touches et permet de les changer (trois par action, deux jeux tout
+prêts), VIBRATION coupe celle des manettes Xbox, MY MUSIC ouvre le dossier des morceaux. Règles des touches : `src/platform/win32/keys.c`,
+gardées dans `controls.txt`, testées par `tests/test_keys.c`.
+
+- **Quatre voies** : il reste toujours un passage, et souvent deux ou trois, dont un qui rapporte plus (`tests/test_ways.c` le vérifie à toutes les vitesses).
+- **Vitesse** : elle monte sans fin, d'environ 10 km/h par minute après les premières minutes (`game_speed`). Au-delà de 370 km/h les rangées s'espacent, pour garder le temps de lire la route.
+- **Score** : un mètre, une pièce ou un saut valent d'autant plus que la voiture va vite. Le multiplicateur est à côté du score : X1 à 100 km/h, X2 à 200, X3 à 300, puis la qualité « Score » de la voiture. La barre de vitesse est pleine à 300 km/h, le chiffre continue.
 - **Camion** : à éviter, ou à prendre par le toit.
-- **Voiture** : saute par-dessus. Retomber sur son toit fait rebondir (+50). L'ARROW violette ou rose des bosozoku zigzague entre deux voies.
+- **Voiture** : saute par-dessus. Retomber sur son toit fait rebondir (50 points fois le multiplicateur, affichés à côté de la voiture). L'ARROW violette ou rose des bosozoku zigzague entre deux voies.
 - **Camion à rampe** : roule dessus pour décoller et passer de toit en toit. Les pièces y valent double.
 - **Dépanneuse TANAKA RESCUE** : un petit tremplin, juste assez haut pour atteindre le toit du camion suivant.
 - **Pick-up et 4x4 TOTOCAT** : aplatis-toi pour passer dessous.
@@ -37,19 +45,19 @@ l'écran titre pour quitter.
 - **NATSUMI CARGO** : le camion de déménagement perd ses cartons. En toucher un ralentit et attire la police, sans finir la partie.
 - **Camionnette de patates douces** : on l'entend avant de la voir ; elle sème des pièces, mais elle est trop haute pour être sautée.
 - **Convoi** : après une rampe, les toits de camions se suivent en quinconce. Change de toit par le côté ou
-  saute les trous ; la troisième voie reste toujours libre au sol.
+  saute les trous ; les deux autres voies restent ouvertes au sol.
 - **Radio** : six stations (city pop, eurobeat, jungle, jazz, classique, J-pop) et leurs animateurs japonais, une station « MY MUSIC » pour tes propres morceaux, et la position « off ». La station choisie est gardée.
 - **Bonus** : le jet fait voler la voiture 7 s, l'aimant au bout d'un bras articulé sur le toit attire les
-  pièces 10 s, le turbo va 1,4 fois plus vite et triple le score 6 s, avec une vie supplémentaire tant qu'il dure.
+  pièces 10 s, le turbo va 1,4 fois plus vite et double les pièces 6 s, avec une vie supplémentaire tant qu'il dure.
 - **Clé à molette** : après un accident, elle répare la voiture et la course continue (Y ou l'écran tactile, R sous Windows). Les clés s'accumulent.
   On en gagne une avec les six lettres R E P A I R trouvées sur la route (une fois par jour, à la date de la console ; les lettres restent d'une course à l'autre),
-  et une tous les 100 000 points cumulés. Au garage ou juste après un accident : 3 000 pièces.
+  et une tous les 300 000 points cumulés. Au garage : 3 000 pièces. Juste après un accident : 3 000, puis 6 000, 12 000… dans la même course (`garage_crash_price`).
 - **Police** : un premier frottement l'attire ; un second dans les 7 secondes et tu es arrêté. Un choc de
   face termine la partie.
 
 ## Menus
 
-La pause permet de reprendre, recommencer, régler les options ou quitter vers l'écran titre ; quitter demande une confirmation, et le
+La pause permet de reprendre (3, 2, 1, puis la route repart), recommencer, régler les options ou quitter vers l'écran titre ; quitter demande une confirmation, et le
 score et les pièces de la course comptent quand même. Les options règlent le volume de la radio, des bruitages et de la voix de Hinata,
 et mènent aux crédits. Règles dans `src/core/menu.c`, dessin dans `build_menu` (`src/core/view.c`), volumes gardés dans `garage.txt`.
 
@@ -65,7 +73,7 @@ Dans le garage, X passe des voitures à la garde-robe puis aux outils, où les c
 Les pièces de chaque partie s'ajoutent aux économies, qui servent à acheter les voitures. Gauche et Droite changent de voiture,
 Haut et Bas sa couleur, A achète (avec confirmation) ou choisit, START démarre avec elle, B revient. Tout marche aussi au stylet.
 
-| Voiture | Virage | Saut | Pièces | Prix |
+| Voiture | Virage | Score | Pièces | Prix |
 | --- | --- | --- | --- | --- |
 | ANKI Horizon 31 | 3 | 3 | 3 | offerte |
 | TANAKA Minimo | 2 | 3 | 4 | 500 |
@@ -74,24 +82,25 @@ Haut et Bas sa couleur, A achète (avec confirmation) ou choisit, START démarre
 | TANAKA Bite | 5 | 2 | 2 | 1 500 |
 | NATSUMI Matata | 5 | 3 | 2 | 2 000 |
 | ANKI Horizon 32 | 4 | 3 | 3 | 3 000 |
-| ANKI Horizon 33 500L | 5 | 5 | 5 | 100 000 |
-| ANKI Horizon 34 | 4 | 4 | 3 | 10 000 |
-| BORSCHT Dark Raven | 5 | 4 | 2 | 18 000 |
-| ANKI Prettylady 30 | 3 | 3 | 4 | 5 000 |
-| FIORINNA Pestorosso | 4 | 4 | 4 | 25 000 |
-| BURITTO 112 | 5 | 4 | 3 | 40 000 |
 | NATSUMI Dorito | 4 | 4 | 2 | 4 000 |
-| NATSUMI Space | 3 | 5 | 3 | 8 000 |
-| TOTOCAT 1000 GTO | 3 | 3 | 5 | 15 000 |
-| BORSCHT 119 | 5 | 2 | 3 | 6 000 |
-| FIORINNA GT45 | 5 | 5 | 2 | 50 000 |
-| TORINO Coach | 3 | 5 | 4 | 30 000 |
-| BURITTO 53 | 2 | 5 | 5 | 75 000 |
-| ROLI-POLI Gold Soul | 2 | 4 | 5 | 20 000 |
+| ANKI Prettylady 30 | 3 | 3 | 4 | 5 000 |
+| BORSCHT 119 | 5 | 2 | 4 | 6 000 |
+| NATSUMI Space | 3 | 4 | 3 | 8 000 |
+| ANKI Horizon 34 | 4 | 4 | 3 | 10 000 |
 | TANAKA XNS | 5 | 3 | 3 | 12 000 |
+| TOTOCAT 1000 GTO | 3 | 3 | 5 | 15 000 |
+| BORSCHT Dark Raven | 5 | 4 | 2 | 18 000 |
+| ROLI-POLI Gold Soul | 2 | 4 | 5 | 20 000 |
+| FIORINNA Pestorosso | 4 | 4 | 4 | 25 000 |
+| TORINO Coach | 3 | 5 | 4 | 30 000 |
+| BURITTO 112 | 5 | 4 | 3 | 40 000 |
+| FIORINNA GT45 | 5 | 5 | 2 | 50 000 |
+| BURITTO 53 | 2 | 5 | 5 | 75 000 |
+| ANKI Horizon 33 500L | 5 | 5 | 5 | 100 000 |
 
 3 est la conduite de l'Horizon 31. Le robot gagne environ 200 pièces en 1 minute et 520 en 2 minutes (`tests/earnings.c`).
-Le score ne dépend pas de la qualité « pièces ». Ajouter une voiture : un nom dans `CarId`, une ligne dans `src/core/cars.c` et une ligne
+« Score » multiplie tous les points de la course et « Pièces » la valeur des pièces, avec la même échelle : x0,6, x0,8, x1, x1,25 et x1,5.
+L'une ne change rien à l'autre, et toutes les voitures sautent aussi haut. Le garage les montre par prix croissant (`car_place`). Ajouter une voiture : un nom dans `CarId`, une ligne dans `src/core/cars.c` et une ligne
 dans `CAR_LOOK` (`src/core/view.c`). Sauvegarde : `garage.txt`, à côté de `best.txt`.
 
 ![Garde-robe](docs/preview/wardrobe.png)

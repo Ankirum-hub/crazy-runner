@@ -29,13 +29,12 @@ static int pause_act(Game *g, int a) {
         menu.sure = false;
         g->ui_events |= EV_FLAT;
         return 0;
-    case MA_LEFT: case MA_RIGHT: return garage_paint_step(g, a == MA_RIGHT ? 1 : -1);
     case MA_BACK:
         if (menu.sure) { menu.sure = false; return 0; }
         /* fall through */
-    case MA_START: go(MP_NONE, 0); g->state = ST_PLAY; return 0;
+    case MA_START: go(MP_NONE, 0); game_resume(g); return 0;
     case MA_OK:
-        if (menu.row == PR_RESUME) { go(MP_NONE, 0); g->state = ST_PLAY; return 0; }
+        if (menu.row == PR_RESUME) { go(MP_NONE, 0); game_resume(g); return 0; }
         if (menu.row == PR_OPTIONS) { go(MP_OPTIONS, 0); g->ui_events |= EV_FLAT; return 0; }
         if (!menu.sure) { menu.sure = true; g->ui_events |= EV_FLAT; return 0; }
         return leave(g, menu.row == PR_RESTART);

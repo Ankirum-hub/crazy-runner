@@ -44,6 +44,8 @@ extern int garage_test_day;   /* tests: the day to believe in, 0 = the clock */
 #define WRENCH_PRICE 3000 /* chosen by Sacha */
 #define WRENCH_MAX 99
 bool garage_add_wrench(int n); /* false when the box is full; save afterwards */
+int garage_crash_price(const Game *g); /* of a wrench bought after a crash: doubles each time within a run */
+int garage_goal(void);        /* the cheapest car the savings do not reach yet, -1 = none */
 bool garage_repair(Game *g);  /* after a crash: uses a wrench, or buys one at the second press, and the run goes on; true = save */
 int garage_milestone(int k);  /* points of all runs together that give wrench number k (0 = the first) */
 int garage_next_milestone(void);
@@ -55,7 +57,6 @@ enum { GR_REPAINT = 1, GR_SAVE = 2 }; /* what the platform has to do: copy the s
 bool garage_open(Game *g);    /* from the title or after a run */
 int garage_act(Game *g, int action);  /* in the garage and on the title screen, where only cars already bought are offered */
 GarageNote garage_note(const Game *g); /* what to tell the player now */
-int garage_paint_step(const Game *g, int dir); /* in the pause */
 
 /* the bottom screen of the garage, for drawing and for touching */
 #define GB_ARROW_W 44

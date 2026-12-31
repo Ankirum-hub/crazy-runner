@@ -79,9 +79,9 @@ static void build_ground(int i, int place, int k, u32 zone) {
         layer = L_WORLD;
         strip(i, e, deck ? -0.1f : -0.3f, e + hand * (deck ? 1.2f : 1.6f), deck ? -0.1f : -0.5f, deck ? DECK : l->verge);
         if (!deck) strip(i, e + hand * 1.6f, -0.5f, e + hand * 4, -9, STONE);
-        strip(i, hand * 46, -9, hand * 190, -9, SEA_FAR);
+        strip(i, hand * 48, -9, hand * 190, -9, SEA_FAR);
         layer = L_PLACE;
-        field(i, hand * (deck ? 6 : 10), -9, hand * 46, -9, place == PL_ITO ? UV(ITO_WAVES) : UV(SEA_WAVES));
+        field(i, hand * (deck ? EDGE - 1.2f : EDGE + 2.8f), -9, hand * 48, -9, place == PL_ITO ? UV(ITO_WAVES) : UV(SEA_WAVES));
         return;
     }
     bool lake = place == PL_FUJI && zone == 2 && !left;
@@ -218,30 +218,30 @@ static void build_country(int i, int id, float s, int place, int k, float curve,
     field_id = id;
     reach = pair && i + 2 < NODES ? 2 : 1;
     if (!pair || !(id & 1)) {
+        layer = L_WORLD;
+        lane_lines(i, id, b->line);
         for (int side = -1; side <= 1; side += 2) {
             float f = (float)side;
             layer = L_WORLD;
-            strip(i, f * 5.5f, 0.02f, f * 5.68f, 0.02f, b->line);
-            if (!(id & 1)) strip(i, f * 1.8f - 0.08f, 0.02f, f * 1.8f + 0.08f, 0.02f, b->line);
             bool bend = fabsf(curve) > 0.0012f && curve * f < 0;
-            if (bend && !(id & 1)) panel_strip(i, f * 7.3f, 0.95f, 1.7f, UV(WALL_BEND));
-            if (place == PL_HOKKAIDO) { layer = L_PLACE; Uv t = UV(HOKKAIDO_DRIFT); snow_edge(i, f * 7.25f, f * 5.75f, t); }
+            if (bend && !(id & 1)) panel_strip(i, f * (EDGE + 0.1f), 0.95f, 1.7f, UV(WALL_BEND));
+            if (place == PL_HOKKAIDO) { layer = L_PLACE; Uv t = UV(HOKKAIDO_DRIFT); snow_edge(i, f * (EDGE + 0.05f), f * (EDGE - 1.45f), t); }
             layer = L_PLACE;
-            panel_strip(i, f * 7.25f, 0, 0.98f, l->rail);
-            if (side > 0) panel_strip(i, 16.1f, 0, 0.98f, l->rail);
+            panel_strip(i, f * (EDGE + 0.05f), 0, 0.98f, l->rail);
+            if (side > 0) panel_strip(i, OTHER + 0.3f, 0, 0.98f, l->rail);
         }
         layer = L_WORLD;
-        strip(i, 7.2f, 0.0f, 16.2f, 0.0f, (Rgb){ 56, 56, 86 });
-        strip(i, 11.55f, 0.02f, 11.7f, 0.02f, (id & 1) ? (Rgb){ 56, 56, 86 } : b->line);
+        strip(i, EDGE, 0.0f, OTHER + 0.4f, 0.0f, (Rgb){ 56, 56, 86 });
+        if (!(id & 1)) strip(i, EDGE + 4.35f, 0.02f, EDGE + 4.5f, 0.02f, b->line);
         for (hand = -1; hand <= 1; hand += 2) {
-            edge = hand < 0 ? 7.2f : 16.2f;
+            edge = hand < 0 ? EDGE : OTHER + 0.4f;
             build_ground(i, place, k, hash_u32((u32)(id / ZONE_LEN) * 2 + (hand > 0) + 77) & 3);
         }
         if (on_bridge(place, k)) { /* main cables and what hangs from them */
             static const Rgb STEEL = { 196, 204, 224 };
             layer = L_WORLD;
             for (int c = 0; c < 2; c++) {
-                float x = c ? 17.8f : -9.6f, y0 = cable_y((float)k), y1 = cable_y((float)(k + reach));
+                float x = c ? OTHER + 2.4f : -EDGE - 2.8f, y0 = cable_y((float)k), y1 = cable_y((float)(k + reach));
                 ribbon(i, i + reach, x, y0, x, y1, 0.55f, STEEL);
                 if (!(id & 1) && y0 > 2 && s < 170) {
                     float p[4][3];
@@ -254,39 +254,39 @@ static void build_country(int i, int id, float s, int place, int k, float curve,
     reach = 1;
     if (s < -10) return;
     for (hand = -1; hand <= 1; hand += 2) {
-        edge = hand < 0 ? 7.2f : 16.2f;
+        edge = hand < 0 ? EDGE : OTHER + 0.4f;
         build_roadside(i, id, s, place, k, hash_u32((u32)(id / ZONE_LEN) * 2 + (hand > 0) + 77) & 3, hand < 0 ? dice : dice >> 12);
     }
-    if (k == 24) add(l->sign, s, -10.6f, 0, PLAIN);
+    if (k == 24) add(l->sign, s, -EDGE - 3.4f, 0, PLAIN);
     if (place == PL_SEA && (k == SEA_PYLON_1 || k == SEA_PYLON_2)) add(SC(SE_PYLON), s, 0, 0, PLAIN);
 }
 
 /* ---- tunnel between two places -------------------------------------------------------------------------- */
 #define TUBE_SIGHT 205.0f /* nothing is seen farther than this inside */
+#define TUBE_HW 9.55f /* half width of the tunnel: the opening of PORTAL in tools/place_models.py */
 static const Rgb TUBE_FOG = { 74, 48, 44 };
 static void build_tube(int i, int id, float s) {
-    static const float SHAPE[8][2] = { { 7.75f, 4.4f }, { 7.75f, 6.6f }, { 7.16f, 9.33f }, { 5.48f, 11.64f }, { 2.97f, 13.19f }, { 0, 13.73f }, { 0, 0 }, { 0, 0 } };
+    static const float SHAPE[8][2] = { { TUBE_HW, 4.4f }, { TUBE_HW, 6.6f }, { TUBE_HW * 0.924f, 9.33f }, { TUBE_HW * 0.707f, 11.64f }, { TUBE_HW * 0.383f, 13.19f }, { 0, 13.73f }, { 0, 0 }, { 0, 0 } };
     static const Rgb BAND[5] = { { 128, 118, 128 }, { 112, 102, 116 }, { 92, 84, 104 }, { 76, 70, 94 }, { 66, 62, 86 } }, SODIUM = { 255, 178, 92 }, LAMP = { 255, 226, 160 };
     bool pair = i - (id & 1) >= BACK + 4;
     reach = pair && i + 2 < NODES ? 2 : 1;
     layer = L_WORLD;
     if (!pair || !(id & 1)) for (int side = -1; side <= 1; side += 2) {
         float f = (float)side;
-        strip(i, f * 5.5f, 0.02f, f * 5.68f, 0.02f, bio->line);
-        if (!(id & 1)) strip(i, f * 1.8f - 0.08f, 0.02f, f * 1.8f + 0.08f, 0.02f, bio->line);
-        panel_strip(i, f * 7.2f, 0, 0.98f, UV(WALL));
-        strip(i, f * 7.2f, 0.98f, f * 7.75f, 0.98f, bio->wall_top);
-        panel_strip(i, f * 7.75f, 0.98f, 4.4f, UV(TUBE));
+        if (side < 0) lane_lines(i, id, bio->line);
+        panel_strip(i, f * EDGE, 0, 0.98f, UV(WALL));
+        strip(i, f * EDGE, 0.98f, f * TUBE_HW, 0.98f, bio->wall_top);
+        panel_strip(i, f * TUBE_HW, 0.98f, 4.4f, UV(TUBE));
         for (int k = 0; k < 5; k++) strip(i, f * SHAPE[k][0], SHAPE[k][1], f * SHAPE[k + 1][0], SHAPE[k + 1][1], BAND[k]);
     }
     reach = 1;
     if (!(id & 1) && s > -6) for (int side = -1; side <= 1; side += 2) { /* two rows of orange lamps */
         float f = (float)side, p[4][3], e[3];
         Node a = sample(s), c = sample(s + 2.2f);
-        at(&a, f * 6.9f, 8.6f, p[0]); at(&a, f * 6.6f, 9.1f, p[1]); at(&c, f * 6.6f, 9.1f, p[2]); at(&c, f * 6.9f, 8.6f, p[3]);
+        at(&a, f * (TUBE_HW - 1.05f), 8.6f, p[0]); at(&a, f * (TUBE_HW - 1.35f), 9.1f, p[1]); at(&c, f * (TUBE_HW - 1.35f), 9.1f, p[2]); at(&c, f * (TUBE_HW - 1.05f), 8.6f, p[3]);
         layer = L_WORLD;
         quad(p[0], p[1], p[2], p[3], LAMP);
-        if (s > 3 && s < 110) { at(&a, f * 6.6f, 8.8f, e); glow(e, 1.3f, SODIUM, 130); }
+        if (s > 3 && s < 110) { at(&a, f * (TUBE_HW - 1.35f), 8.8f, e); glow(e, 1.3f, SODIUM, 130); }
     }
 }
 /* its front, with the hill; the other opening is dark */
@@ -296,7 +296,7 @@ static void build_mouth(float s) {
     add(SC(PORTAL), s, 0, 0, PLAIN);
     Node n = sample(s + 1.5f);
     float p[4][3];
-    at(&n, 7.9f, -1, p[0]); at(&n, 17.5f, -1, p[1]); at(&n, 17.5f, 11.5f, p[2]); at(&n, 7.9f, 11.5f, p[3]);
+    at(&n, TUBE_HW + 0.15f, -1, p[0]); at(&n, OTHER + 1.7f, -1, p[1]); at(&n, OTHER + 1.7f, 11.5f, p[2]); at(&n, TUBE_HW + 0.15f, 11.5f, p[3]);
     layer = L_WORLD;
     quad(p[0], p[1], p[2], p[3], BLACK);
 }
@@ -304,8 +304,8 @@ static void build_mouth(float s) {
 static void canal(int i, int id) {
     field_id = id;
     layer = L_PLACE;
-    field(i, -7.6f, -6.9f, -30, -6.9f, UV(OSAKA_CANAL));
-    field(i, 16.2f, -6.9f, 38, -6.9f, UV(OSAKA_CANAL));
+    field(i, -EDGE - 0.4f, -6.9f, -EDGE - 22.8f, -6.9f, UV(OSAKA_CANAL));
+    field(i, OTHER + 0.4f, -6.9f, OTHER + 22.2f, -6.9f, UV(OSAKA_CANAL));
     layer = L_WORLD;
 }
 static void street_lamps(int i, float s, float y, float x0, const Biome *b) {
@@ -331,7 +331,7 @@ static void build_tube_end(void) {
     float a = closed ? 1 : (tube_to - 50) / (TUBE_SIGHT - 50), p[4][3];
     if (a <= 0) return;
     Node n = sample(closed ? TUBE_SIGHT : tube_to);
-    at(&n, -9, -1, p[0]); at(&n, 9, -1, p[1]); at(&n, 9, 15, p[2]); at(&n, -9, 15, p[3]);
+    at(&n, -TUBE_HW - 1, -1, p[0]); at(&n, TUBE_HW + 1, -1, p[1]); at(&n, TUBE_HW + 1, 15, p[2]); at(&n, -TUBE_HW - 1, 15, p[3]);
     layer = closed ? L_WORLD : L_SHADOW;
     Rgb f = out->fog;
     if (closed) quad(p[0], p[1], p[2], p[3], f);

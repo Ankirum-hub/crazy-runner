@@ -607,7 +607,11 @@ int main(void) {
 #endif
     }
     if (ok && sent < 60) boot_step("running: closed early"); /* left in the first second: that start did work */
-    if (ok) { garage_bank(&game); garage_done(GR_SAVE); } /* the coins of a run that is left count too */
+    if (ok) { /* the score and the coins of a run that is left count too */
+        game_record(&game);
+        if (game.best != saved) save_best(game.best);
+        garage_bank(&game); garage_done(GR_SAVE);
+    }
     sound_exit();
     for (int i = 0; i < P_COUNT; i++) { shaderProgramFree(&program[i]); DVLB_Free(program_file[i]); }
     C3D_Fini();
