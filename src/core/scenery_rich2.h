@@ -52,10 +52,18 @@ static void firework(int i, float s, float x, float y, int n) { /* bursts one af
     if (s < 10 || s > 230) return;
     x += (float)(q & 15) - 8; y += (float)(q >> 4 & 7);
     int alpha = f < 0.5f ? 235 : (int)(470 * (1 - f));
-    for (int ring = 0; ring < 2; ring++) for (int k = 0; k < 10 - ring * 3; k++) {
-        float a = 6.2832f * (float)k / (float)(10 - ring * 3) + (float)n, d = r * (ring ? 0.55f : 1);
-        at(&node[i], x + cosf(a) * d, y + sinf(a) * d - 5 * f * f, e);
-        glow(e, 2.4f, COL[(q >> (8 + ring)) & 3], alpha);
+    for (int k = 0; k < 14; k++) { /* sparks, each with its trail */
+        float a = 6.2832f * ((float)k + 0.3f * (float)n) / 14, d = r * (k & 1 ? 0.62f : 1), cx = cosf(a), cy = sinf(a), in = d * (0.25f + 0.6f * f), w = 0.42f, p[4][3], fall = 5 * f * f;
+        Rgb c = COL[(q >> (8 + (k & 1) * 2)) & 3];
+        at(&node[i], x + cx * in + cy * 0.1f, y + cy * in - cx * 0.1f - fall * 0.5f, p[0]); at(&node[i], x + cx * d + cy * w, y + cy * d - cx * w - fall, p[1]);
+        at(&node[i], x + cx * d - cy * w, y + cy * d + cx * w - fall, p[2]); at(&node[i], x + cx * in - cy * 0.1f, y + cy * in + cx * 0.1f - fall * 0.5f, p[3]);
+        layer = L_GLOW;
+        Vtx *o = room(6);
+        if (!o) return;
+        int u = VIEW_WHITE[0], v = VIEW_WHITE[1];
+        o[0] = o[3] = vtx(p[0], c, alpha / 4, u, v); o[1] = vtx(p[1], c, alpha, u, v); o[2] = o[4] = vtx(p[2], c, alpha, u, v); o[5] = vtx(p[3], c, alpha / 4, u, v);
+        if (k & 1) continue;
+        at(&node[i], x + cx * d, y + cy * d - fall, e); glow(e, 2.2f, c, alpha);
     }
     if (f < 0.25f) { at(&node[i], x, y, e); glow(e, 9, (Rgb){ 255, 240, 220 }, (int)(600 * (0.25f - f))); }
 }
