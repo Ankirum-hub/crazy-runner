@@ -26,6 +26,7 @@ typedef enum {
     M_GIRL_DESIGNER, M_GIRL_DESIGNER_ARM, M_GIRL_DESIGNER_SEAT, M_GIRL_DESIGNER_HAT,
     M_GIRL_PRINCESS, M_GIRL_PRINCESS_ARM, M_GIRL_PRINCESS_SEAT, M_GIRL_PRINCESS_HAT,
     M_SCENE, M_SCENE_LAST = M_SCENE + SRC_SCENE_LAST - SRC_SCENE_FIRST, /* the roadside outside Tokyo, in the order of SRC_SCENE_FIRST */
+    M_WORKS0, M_WORKS1, M_TRENCH, M_PIPE, M_WORKS_SIGN, M_WORKS_MAN, M_WORKS_ARM, /* road works */
     M_ART, M_ART_LAST = M_ART + CAR_COUNT - 1, /* M_ART + CarId: the livery over the bodywork, with the TEX_LIVERY picture */
     M_FAR,                    /* id + M_FAR: the simpler version drawn far away; the same mesh if there is none */
     M_COUNT = M_FAR * 2

@@ -150,7 +150,7 @@ int main(int argc, char **argv) {
 
 
     scene(0, 0, 0); g.next_power = 1e9f; GIVE(PW_MAGNET); e = run(0, -1, false, 40);
-    for (int k = 0; k < 10; k++) g.coin[k] = (Coin){ true, 1, g.t + 40 + 3 * (float)k, k & 1 ? 3.6f : -3.6f, 0.6f };
+    for (int k = 0; k < 10; k++) g.coin[k] = (Coin){ true, 1, g.t + 40 + 3 * (float)k, k & 1 ? 3.6f : -3.6f, 0.6f, false };
     g.coins = 0; run(0, -1, false, 180);
     CHECK((e & EV_POWER) && g.coins == 10, "magnet brings every coin, got %d", g.coins);
 
@@ -236,7 +236,7 @@ int main(int argc, char **argv) {
         for (int j = 0; j < 90; j++) { CAR_SCENE(OB_SEDAN, 40); g.ob[0].kind = K_LOG; g.ob[0].color = 0; log_over += !(run(0, j, false, 150) & EV_SCRAPE); }
         CHECK(log_over >= 8, "%s must be able to jump a trunk, window %d steps", CARS[c].model, log_over);
         CAR_SCENE(0, 0); g.next_power = 1e9f;
-        for (int k = 0; k < 100; k++) g.coin[k] = (Coin){ true, 1, g.t + 20 + (float)k, 0, 0.6f };
+        for (int k = 0; k < 100; k++) g.coin[k] = (Coin){ true, 1, g.t + 20 + (float)k, 0, 0.6f, false };
         run(0, -1, false, 400);
         CHECK(g.picked == 100 && abs(g.coins - (int)lroundf(100 * car_coins(c))) <= 1, "%s coins %d of %d", CARS[c].model, g.coins, g.picked);
         float alive = 0;

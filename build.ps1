@@ -57,6 +57,9 @@ if ($What -in "test", "all") {
     # C3D_TexBind reads the texture before using it: NULL stops the real console, the emulator does not mind
     if (Select-String -Path src\platform\n3ds\*.c -Pattern "^[^*]*C3D_TexBind\(.*NULL") { throw "C3D_TexBind must never get NULL" }
     gcc -std=c11 -O2 -Wall -Wextra tests/test_core.c $core -o build/test_core.exe -lm; Test-Exit "test build"
+    # the test includes game.c itself
+    gcc -std=c11 -O2 -Wall -Wextra tests/test_works.c src/core/road.c src/core/bot.c src/core/cars.c src/core/garage.c src/core/menu.c src/core/outfits.c src/core/places.c -o build/test_works.exe -lm; Test-Exit "works test build"
+    $tests += Start-Test "test_works" @()
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_ways.c src/core/game.c src/core/road.c src/core/bot.c src/core/cars.c -o build/test_ways.exe -lm; Test-Exit "ways test build"
     foreach ($k in 0..3) { Copy-Item build/test_ways.exe "build/test_ways$k.exe"; $tests += Start-Test "test_ways$k" @("$k", "4") }
     $tests += Start-Test "test_core" @()

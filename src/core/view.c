@@ -28,6 +28,9 @@ static const struct { u16 src; Rgb paint; } INST[M_FAR] = {
     [M_LAND0] = { SRC_LAND, { 206, 178, 126 } },     [M_LAND1] = { SRC_LAND, { 62, 104, 84 } },   [M_LAND2] = { SRC_LAND, { 176, 52, 46 } },
     [M_TAXI] = { SRC_TAXI, { 40, 150, 92 } },        [M_FARM0] = { SRC_FARM, { 214, 74, 40 } },    [M_FARM1] = { SRC_FARM, { 48, 104, 172 } },
     [M_LOGS] = { SRC_LOGS, { 46, 112, 92 } },        [M_LOG] = { SRC_LOG, { 0, 0, 0 } },
+    [M_WORKS0] = { SRC_WORKS_DIG, { 0, 0, 0 } },     [M_WORKS1] = { SRC_WORKS_LAMP, { 0, 0, 0 } }, [M_TRENCH] = { SRC_WORKS_DITCH, { 0, 0, 0 } },
+    [M_PIPE] = { SRC_WORKS_PIPE, { 0, 0, 0 } },      [M_WORKS_SIGN] = { SRC_WORKS_SIGN, { 0, 0, 0 } },
+    [M_WORKS_MAN] = { SRC_WORKS_MAN, { 0, 0, 0 } },  [M_WORKS_ARM] = { SRC_WORKS_ARM, { 0, 0, 0 } },
     [M_COIN] = { SRC_COIN, { 0, 0, 0 } },            [M_TOWER_A] = { SRC_TOWER_A, { 0, 0, 0 } },
     [M_TOWER_B] = { SRC_TOWER_B, { 0, 0, 0 } },      [M_TOWER_C] = { SRC_TOWER_C, { 0, 0, 0 } },
     [M_TOWER_D] = { SRC_TOWER_D, { 0, 0, 0 } },      [M_TOWER_E] = { SRC_TOWER_E, { 0, 0, 0 } },
@@ -135,6 +138,7 @@ static const u16 FAR_SRC[SRC_COUNT] = { /* 0 = none */
     [SRC_ITASHA_1] = SRC_ITASHA_1_FAR, [SRC_ITASHA_2] = SRC_ITASHA_2_FAR,
     [SRC_COACH] = SRC_COACH_FAR, [SRC_TANKER] = SRC_TANKER_FAR, [SRC_RESCUE] = SRC_RESCUE_FAR, [SRC_SWEET] = SRC_SWEET_FAR,
     [SRC_TAXI] = SRC_TAXI_FAR, [SRC_FARM] = SRC_FARM_FAR, [SRC_LOGS] = SRC_LOGS_FAR, [SRC_LOG] = SRC_LOG_FAR,
+    [SRC_WORKS_DIG] = SRC_WORKS_DIG_FAR, [SRC_WORKS_LAMP] = SRC_WORKS_LAMP_FAR, [SRC_WORKS_DITCH] = SRC_WORKS_DITCH_FAR, [SRC_WORKS_PIPE] = SRC_WORKS_PIPE_FAR,
     [SRC_COIN] = SRC_COIN_FAR, [SRC_LAMP] = SRC_LAMP_FAR, [SRC_SAKURA] = SRC_SAKURA_FAR,
 };
 float view_detail = 1;
@@ -906,7 +910,9 @@ static const Look LOOK[4 + K_COUNT] = {
     [4 + K_COACH] = { M_COACH, 1, 0.96f, 1.18f }, [4 + K_TANKER] = { M_TANKER, 1, 0.98f, 0.66f }, [4 + K_SWEET] = { M_SWEET, 1, 0.55f, 0.66f },
     [4 + K_RESCUE] = { M_RESCUE, 1, 0.93f, 0.38f }, [4 + K_LAND] = { M_LAND0, 3, 0.97f, 1.72f },
     [4 + K_TAXI] = { M_TAXI, 1, 0.55f, 0.64f }, [4 + K_FARM] = { M_FARM0, 2, 0.96f, 1.51f }, [4 + K_LOGS] = { M_LOGS, 1, 0.98f, 0.66f }, [4 + K_LOG] = { M_LOG, 1, 0, 0 },
+    [4 + K_WORKS] = { M_WORKS0, 2, 0, 0 }, [4 + K_TRENCH] = { M_TRENCH, 1, 0, 0 }, [4 + K_PIPE] = { M_PIPE, 1, 0, 0 }, /* lights: works_lights */
 };
+#include "works_view.h"
 /* The first vehicle of the run that can be passed under: arrows run on the road into the gap between its wheels, and the gap shines. */
 static const Obstacle *first_high(const Game *g) {
     if (g->state != ST_PLAY || !g->first_high) return NULL;
@@ -973,7 +979,7 @@ static void build_actors(const Game *g, const Biome *b) {
         const Look *look = &LOOK[o->kind ? o->kind + 4 : o->type];
         float hl = shape->hl;
         Pose p = PLAIN;
-        p.sy = 1 + 0.015f * sinf(g->state_time * 17 + (float)i * 2);
+        if (!obstacle_still(o)) p.sy = 1 + 0.015f * sinf(g->state_time * 17 + (float)i * 2); /* the engine shakes it */
         float up = 0, x = o->x;
         if (o->fly > 0) { /* knocked away: tumbles off to the side */
             float f = o->fly, dir = o->bumped == 1 ? -1.0f : 1.0f;
@@ -1017,9 +1023,10 @@ static void build_actors(const Game *g, const Biome *b) {
         }
         int mesh = look->mesh + o->color % look->n;
         if (mesh == M_SEDAN0 && o->color >= 210) mesh = M_ITASHA0 + (o->color / 7 & 1); /* one saloon in 42 */
-        add(mesh, s, x, up, p);
+        const Item *it = add(mesh, s, x, up, p);
         if (o->fly > 0) continue;
-        if (s < 150) shadow(s, x, 0.035f, shape->hw + 0.15f, hl + 0.15f, SHADE);
+        if (obstacle_still(o) && it) works_lights(g, o, s, &it->m);
+        if (s < 150 && o->kind != K_TRENCH) shadow(s, x, 0.035f, shape->hw + 0.15f, hl + 0.15f, SHADE);
         if (s - hl < 1 || !look->lx) continue;
         /* tail lamps: the way to read the traffic at night */
         float lx = look->lx, ly = look->ly;
@@ -1043,6 +1050,7 @@ static void build_actors(const Game *g, const Biome *b) {
         if (s < 70) { layer = L_BEAM; lay(s - hl - 3.6f, s - hl + 0.4f, o->x - 1.3f, o->x + 1.3f, 0.04f, UV(POOL), TAIL, 46, 1); }
     }
     build_gap(g);
+    build_sites(g);
     for (int i = 0; i < MAX_COIN; i++) {
         const Coin *c = &g->coin[i];
         float s = c->s - g->t;
