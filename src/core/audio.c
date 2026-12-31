@@ -212,8 +212,8 @@ bool audio_decode(void) {
 
 /* ---- sound effects: drawn once at start-up, then only copied -------------------------- */
 enum { S_COIN, S_JUMP, S_FLAT, S_LAND, S_LAUNCH, S_STOMP, S_SCRAPE, S_CRASH, S_BUSTED, S_POWER, S_SMASH, S_POWER_END,
-       S_SHIFT, S_TUNE, S_COUNT };
-static const float SECONDS[S_COUNT] = { 0.28f, 0.22f, 0.24f, 0.20f, 0.50f, 0.30f, 0.45f, 1.50f, 1.20f, 0.60f, 0.70f, 0.45f, 0.22f, 0.45f };
+       S_SHIFT, S_TUNE, S_LINE, S_LOST, S_FEVER, S_BEST, S_COUNT };
+static const float SECONDS[S_COUNT] = { 0.28f, 0.22f, 0.24f, 0.20f, 0.50f, 0.30f, 0.45f, 1.50f, 1.20f, 0.60f, 0.70f, 0.45f, 0.22f, 0.45f, 0.45f, 0.30f, 1.10f, 1.00f };
 static s16 *fx[S_COUNT];
 static int fx_len[S_COUNT];
 
@@ -249,6 +249,14 @@ static void make_fx(int id) {
         case S_POWER: { static const float N[6] = { 523.3f, 659.3f, 784, 1046.5f, 1318.5f, 1568 };
             int k = (int)(t / 0.065f); f = N[k > 5 ? 5 : k]; ph += f / AUDIO_RATE;
             v = (square(ph) * 0.22f + sinf(ph * TAU) * 0.4f) * (1 - u); break; }
+        case S_LINE: { static const float N[3] = { 784, 987.8f, 1174.7f }; /* a whole line of coins: higher with every one, see audio_step */
+            int k = (int)(t / 0.055f); f = N[k > 2 ? 2 : k]; ph += f / AUDIO_RATE;
+            v = (sinf(ph * TAU) * 0.6f + sinf(ph * TAU * 2) * 0.2f + square(ph) * 0.10f) * expf(-fmaxf(0, t - 0.11f) * 9) * 0.8f; break; }
+        case S_LOST: f = t < 0.11f ? 392 : 311.1f; ph += f / AUDIO_RATE; v = (sinf(ph * TAU) * 0.6f + square(ph) * 0.08f) * (1 - u); break;
+        case S_FEVER: case S_BEST: { /* two fanfares */
+            static const float N[2][8] = { { 523.3f, 622.3f, 784, 932.3f, 1046.5f, 1244.5f, 1568, 1568 }, { 784, 784, 784, 1046.5f, 1046.5f, 1318.5f, 1568, 1568 } };
+            int k = (int)(t / 0.075f); f = N[id == S_BEST][k > 7 ? 7 : k]; ph += f / AUDIO_RATE; ph2 += f * 1.006f / AUDIO_RATE;
+            v = (square(ph) * 0.16f + square(ph2) * 0.16f + sinf(ph * TAU) * 0.35f) * (t < 0.52f ? 1 : expf(-(t - 0.52f) * 5)); break; }
         case S_POWER_END: f = 900 - 620 * u; ph += f / AUDIO_RATE; v = (square(ph) * 0.2f + sinf(ph * TAU) * 0.35f) * (1 - u); break;
         case S_SHIFT: low += (white - low) * 0.6f; low2 += (low - low2) * 0.2f; /* turbo blow-off */
             v = (low - low2) * sinf(clampf(u * 6, 0, 1) * TAU / 4) * (1 - u) * (0.75f + 0.25f * sinf(t * 310)); break;
@@ -473,8 +481,12 @@ void audio_step(const Game *g) {
         static const float SCALE[8] = { 1, 1.122f, 1.26f, 1.335f, 1.498f, 1.682f, 1.888f, 2 };
         combo = since_coin < 0.6f ? combo + 1 : 0;
         since_coin = 0;
-        play(S_COIN, SCALE[combo > 7 ? 7 : combo], 0.30f);
+        play(S_COIN, SCALE[combo > 7 ? 7 : combo] * powf(2, (float)g->combo / 24), 0.30f); /* and start higher with every whole line */
     } else since_coin += STEP;
+    if (e & EV_COMBO) play(S_LINE, powf(2, (float)((g->fever > 0 ? COMBO_FEVER : g->combo) - 1) / 12), 0.38f); /* a semitone each */
+    if (e & EV_COMBO_LOST) play(S_LOST, 1, 0.32f);
+    if (e & EV_FEVER) play(S_FEVER, 1, 0.50f);
+    if (e & EV_BEST) play(S_BEST, 1, 0.55f);
     if (e & EV_JUMP) play(S_JUMP, 1, 0.32f);
     if (e & EV_FLAT) play(S_FLAT, 1, 0.42f);
     if (e & EV_LAND) play(S_LAND, 1, 0.60f);
@@ -498,7 +510,7 @@ void audio_step(const Game *g) {
     rpm += (want - rpm) * 0.16f;
     to_engine_hz = 14 + 46 * rpm; /* wave = two crank turns: 1700 to 7200 rpm */
     to_engine_load = drive ? clampf(rpm * 1.1f, 0, 1) : 0.1f;
-    to_engine_vol = drive ? 0.15f + 0.05f * rpm : dead && g->end == END_BUSTED ? 0.10f : 0;
+    to_engine_vol = drive ? (0.15f + 0.05f * rpm) * (g->fever > 0 ? 0.6f : 1) : dead && g->end == END_BUSTED ? 0.10f : 0;
     to_wind_vol = drive ? clampf((v - 25) / 60, 0, 1) * 0.35f : 0;
     to_siren_vol = drive || dead ? g->police_near * 0.17f : 0;
     float song = 0;
@@ -511,7 +523,7 @@ void audio_step(const Game *g) {
     float gain[VOL_COUNT];
     for (int i = 0; i < VOL_COUNT; i++) { gain[i] = (float)garage.volume[i] / VOL_MAX; gain[i] *= gain[i]; }
     to_fx_gain = gain[VOL_FX]; to_voice_gain = gain[voice_guest_on() ? VOL_RADIO : VOL_VOICE]; /* a host follows the volume of the radio */
-    to_radio_vol = (g->state == ST_PAUSE ? menu_page(g) == MP_OPTIONS ? 0.72f : 0.35f : dead ? 0.55f : title ? 0.80f : 0.72f) * gain[VOL_RADIO];
+    to_radio_vol = (g->state == ST_PAUSE ? menu_page(g) == MP_OPTIONS ? 0.72f : 0.35f : dead ? 0.55f : title ? 0.80f : g->fever > 0 ? 1.0f : 0.72f) * gain[VOL_RADIO];
 }
 
 static float popup;
