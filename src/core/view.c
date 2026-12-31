@@ -311,6 +311,8 @@ static void panel_strip(int i, float x, float y0, float y1, Uv t) {
 }
 
 #define SC(name) (M_SCENE + SRC_##name - SRC_SCENE_FIRST)
+static float south_radius(int mesh); /* scenery_south.h */
+static float bay_radius(int mesh); /* scenery_bay.h */
 typedef struct { float yaw, pitch, roll, sx, sy, sz; } Pose;
 static const Pose PLAIN = { 0, 0, 0, 1, 1, 1 };
 static Item *place(int mesh, const Mat34 *m, float s, float radius) {
@@ -350,6 +352,8 @@ static Item *add(int mesh, float s, float x, float y, Pose p) {
         m.m[k][2] = F[k] * p.sz;
         m.m[k][3] = o[k];
     }
+    if (south_radius(mesh) > 0) return place(mesh, &m, s, south_radius(mesh));
+    if (bay_radius(mesh) > 0) return place(mesh, &m, s, bay_radius(mesh));
     return place(mesh, &m, s, mesh == SC(PORTAL) ? 120 : mesh == M_OVERPASS || mesh == SC(SE_PYLON) || mesh == SC(HI_KEEP) || mesh == SC(AO_DELTA) || mesh == SC(SG_BRIDGE) || mesh == SC(NA_TOWER) ? 47 : mesh > M_SCENE && mesh <= M_SCENE_LAST ? 18 : mesh == M_SIGN || mesh == M_SIGN2 || mesh == M_EXIT_SIGN ? 14 : 9);
 }
 static void on_model(const Mat34 *m, float x, float y, float z, float *p) {
@@ -574,7 +578,7 @@ static void build_sky(const Game *g) {
     enum { CUTS = 10 };
     float base = fmodf(g->heading * 0.25f, SKY_TURN) + SKY_TURN * 2; /* far things turn slowly, arcade style */
     if (now.place == PL_FUJI) base = 0.95f + 0.28f * sinf(g->heading * 0.5f); /* the mountain stays in sight */
-    if (is_north(now.place) || is_peaks(now.place)) base = 0.98f + 0.28f * sinf(g->heading * 0.5f); /* so do the castle, the tower, the volcano and the night view */
+    if (is_north(now.place) || is_peaks(now.place) || now.place == PL_KAGOSHIMA) base = 0.98f + 0.28f * sinf(g->heading * 0.5f); /* so do the castle, the tower, the volcano and the night view */
     const float R = 900, Y0 = -26, Y1 = 459, TOP = 1500; /* the picture spans -1.6 to 27 degrees */
     layer = L_SKY;
     int top = now.time * 512; /* its quarter of the sheet */
@@ -1837,6 +1841,7 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
     build_actors(g, b);
     build_effects(g);
     build_weather(g);
+    build_ash(g);
     build_top(g, start_label);
     build_bottom(g, start_label);
 }

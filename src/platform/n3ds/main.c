@@ -17,8 +17,8 @@
 #include "ink_shbin.h"
 #include "atlas_t3x.h"
 #define PLACES(X) X(country) X(fuji) X(town) X(hokkaido) X(osaka) X(sea) X(ito) X(kyoto) \
-    X(himeji) X(nagoya) X(morioka) X(hakodate) \
-    X(aomori) X(shirakawa) X(haruna) /* order of PlaceId */
+    X(himeji) X(nagoya) X(morioka) X(hakodate) X(aomori) X(shirakawa) X(haruna) X(shikoku) \
+    X(fukuoka) X(nagasaki) X(kagoshima) X(okinawa) X(yokohama) X(wangan) X(hamamatsu) /* order of PlaceId */
 #include "sky_tokyo_t3x.h"
 #include "place_country_t3x.h"
 #include "sky_country_t3x.h"
@@ -50,6 +50,22 @@
 #include "sky_shirakawa_t3x.h"
 #include "place_haruna_t3x.h"
 #include "sky_haruna_t3x.h"
+#include "place_shikoku_t3x.h"
+#include "sky_shikoku_t3x.h"
+#include "place_fukuoka_t3x.h"
+#include "sky_fukuoka_t3x.h"
+#include "place_nagasaki_t3x.h"
+#include "sky_nagasaki_t3x.h"
+#include "place_kagoshima_t3x.h"
+#include "sky_kagoshima_t3x.h"
+#include "place_okinawa_t3x.h"
+#include "sky_okinawa_t3x.h"
+#include "place_yokohama_t3x.h"
+#include "sky_yokohama_t3x.h"
+#include "place_wangan_t3x.h"
+#include "sky_wangan_t3x.h"
+#include "place_hamamatsu_t3x.h"
+#include "sky_hamamatsu_t3x.h"
 #include "road_t3x.h"
 #include "matcap_t3x.h"
 #include "cars_t3x.h"
@@ -538,7 +554,8 @@ int main(void) {
 #else
 #if CR_SELFTEST == 4 /* every place in turn, one picture of each */
         static const u8 HOURS[PL_COUNT] = { TM_NIGHT, TM_STORM, TM_DUSK, TM_NIGHT, TM_STORM, TM_NIGHT, TM_DAWN, TM_DUSK, TM_NIGHT,
-            TM_NIGHT, TM_NIGHT, TM_DAWN, TM_NIGHT, /* peaks */ TM_NIGHT, TM_NIGHT, TM_NIGHT };
+            TM_NIGHT, TM_NIGHT, TM_DAWN, TM_NIGHT, /* peaks */ TM_NIGHT, TM_NIGHT, TM_NIGHT,
+            /* south */ TM_DAWN, TM_NIGHT, TM_NIGHT, TM_DUSK, TM_DAWN, /* bay */ TM_NIGHT, TM_NIGHT, TM_DUSK };
         route_place = frames / 95 % PL_COUNT; route_time = HOURS[route_place];
         if (frames % 95 == 93) {
             char name[64];
@@ -551,7 +568,7 @@ int main(void) {
         if (frames % 28 == 14) { garage.livery[game.car] = (u8)(garage.livery[game.car] % (LIVERY_COUNT - 1) + 1); garage_done(GR_REPAINT); }
         if (frames == 850) sound_keys(KEY_R, 0); /* so that the name of the station is in the picture */
         bot_drive(&game, &in);
-        if (++frames > 900 && game.state == ST_PLAY) {
+        if (++frames > (CR_SELFTEST == 4 ? PL_COUNT * 95 : 900) && game.state == ST_PLAY) {
 #endif
             mkdir("sdmc:/3ds", 0777);
             mkdir(SAVE_DIR, 0777);

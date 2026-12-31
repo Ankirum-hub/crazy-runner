@@ -14,6 +14,10 @@ from paint import Cell, INK, mix, save
 PLACES = ["TOKYO", "COUNTRY", "FUJI", "TOWN", "HOKKAIDO", "OSAKA", "SEA", "ITO", "KYOTO"]  # same order as PlaceId in src/core/places.h
 import paint_places_north as north; PLACES += north.PLACES
 import paint_places_peaks as peaks; PLACES += peaks.PLACES
+import paint_places_south as south
+PLACES += list(south.PAINT)
+import paint_places_bay as bay
+PLACES += list(bay.PAINT)
 TIMES = ["NIGHT", "DAWN", "DUSK", "STORM"]
 P = 512
 W = (255, 255, 255)
@@ -699,6 +703,8 @@ def kyoto():
 
 
 PAINT = dict(COUNTRY=country, FUJI=fuji, TOWN=town, HOKKAIDO=hokkaido, OSAKA=osaka, SEA=sea, ITO=ito, KYOTO=kyoto)
+PAINT.update(south.PAINT)
+PAINT.update(bay.PAINT)
 
 north.setup(globals()); PAINT.update(north.PAINT)
 peaks.setup(globals()); PAINT.update(peaks.PAINT)
@@ -722,7 +728,7 @@ HILLS = dict(NIGHT=((56, 66, 120), (38, 46, 94), (24, 30, 66)), DAWN=((150, 160,
 
 def stops_of(place, time):
     cold = place == "HOKKAIDO" and time in SNOWY or time in {**north.SNOWY, **peaks.SNOWY}.get(place, ())
-    return (SNOWY if cold else GRAD)[time]
+    return south.stops(place, time) or bay.stops(place, time) or (SNOWY if cold else GRAD)[time]
 
 
 def foot(place, time):
@@ -860,6 +866,12 @@ def sky(place, time):
         return paint.paint_sky()
     i = PLACES.index(place) * 10 + TIMES.index(time)
     c, R = base_sky(place, time, 100 + i)
+    if place in south.SKY:
+        south.SKY[place](time, c, R); haze(c, place, time, south.HAZE[place])
+        return c.done()
+    if place in bay.SKY:
+        bay.SKY[place](time, c, R); haze(c, place, time, bay.HAZE[place])
+        return c.done()
     far, mid, near = HILLS[time]
     if place == "HOKKAIDO":
         snowy = dict(NIGHT=(150, 168, 214), DAWN=(226, 222, 234), DUSK=(240, 168, 150), STORM=(136, 148, 178))[time]
@@ -996,6 +1008,10 @@ def sea_marks(c, time):
     c.rect(x - 9, 190, x + 9, 196, (255, 214, 150)); c.rect(x - .7, 180, x + .7, 190, W)
     R = random.Random(3)
     lights(c, 240, 249, 60, R, 830, 960)
+
+
+south.use(globals())
+bay.use(globals())
 
 
 def paint_one(gen, p):

@@ -27,6 +27,16 @@ static const Land LAND[PL_COUNT] = {
     [PL_AOMORI] = { { UV_AOMORI_RAIL }, SC(AO_SIGN), -1.0f, { 118, 114, 134 }, { 60, 64, 102 } },
     [PL_SHIRAKAWA] = { { UV_SHIRAKAWA_RAIL }, SC(SG_SIGN), -1.4f, { 226, 234, 250 }, { 206, 218, 242 } },
     [PL_HARUNA] = { { UV_HARUNA_RAIL }, SC(HR_SIGN), -1.4f, { 98, 100, 92 }, { 66, 66, 78 } },
+    /* south */
+    [PL_SHIKOKU] = { { UV_SHIKOKU_RAIL }, SC(SK_SIGN), -1.6f, { 72, 104, 78 }, { 52, 88, 80 } },
+    [PL_FUKUOKA] = { { UV_FUKUOKA_RAIL }, SC(FK_SIGN), -0.9f, { 116, 110, 134 }, { 70, 64, 96 } },
+    [PL_NAGASAKI] = { { UV_NAGASAKI_RAIL }, SC(NG_SIGN), -1.0f, { 100, 112, 100 }, { 62, 78, 92 } },
+    [PL_KAGOSHIMA] = { { UV_KAGOSHIMA_RAIL }, SC(KG_SIGN), -1.5f, { 106, 104, 108 }, { 88, 90, 96 } },
+    [PL_OKINAWA] = { { UV_OKINAWA_RAIL }, SC(OK_SIGN), -1.2f, { 122, 146, 98 }, { 88, 124, 92 } },
+    /* Pacific coast */
+    [PL_YOKOHAMA] = { { UV_YOKOHAMA_RAIL }, SC(YK_SIGN), -0.8f, { 128, 92, 92 }, { 70, 66, 98 } },
+    [PL_WANGAN] = { { UV_WANGAN_RAIL }, SC(WG_SIGN), -0.7f, { 92, 92, 108 }, { 58, 60, 84 } },
+    [PL_HAMAMATSU] = { { UV_HAMAMATSU_RAIL }, SC(HM_SIGN), -1.4f, { 112, 134, 88 }, { 82, 108, 84 } },
 };
 /* a picture on the ground along `reach` segments, from x0 (height y0) to x1 (height y1) */
 static int field_id; /* number of the segment being built */
@@ -78,13 +88,18 @@ static void wires(int i, int k, float x, float y) { /* between two poles, 5 segm
         ribbon(i, i + 2, a, h, a, h - 0.55f, 0.05f, WIRE); ribbon(i + 2, i + 3, a, h - 0.55f, a, h - 0.55f, 0.05f, WIRE); ribbon(i + 3, i + 5, a, h - 0.55f, a, h, 0.05f, WIRE);
     }
 }
+static float clock_now; /* seconds, for what moves */
 static void steam(int i, float x, float y);
 #include "scenery_north.h"
 #include "scenery_peaks.h"
+#include "scenery_south.h"
+#include "scenery_bay.h"
 /* ground on one side; id is even or reach is 1 */
 static void build_ground(int i, int place, int k, u32 zone) {
     if (is_north(place)) { north_ground(i, place, k, zone); return; }
     if (is_peaks(place)) { peaks_ground(i, place, zone); return; }
+    if (in_south(place)) { south_ground(i, place, k, zone); return; }
+    if (in_bay(place)) { bay_ground(i, place, k, zone); return; }
     const Land *l = &LAND[place];
     float gy = l->gy, e = hand * edge;
     bool left = hand < 0;
@@ -122,7 +137,6 @@ static void build_ground(int i, int place, int k, u32 zone) {
     }
     if (place == PL_FUJI && !lake && zone != 1 && i < 22) backdrop(i, 2, e + hand * 1.4f, -0.9f, 1.5f, UV(FUJI_SUSUKI));
 }
-static float clock_now; /* seconds, for what moves */
 static void steam(int i, float x, float y) { /* over hot water */
     for (int k = 0; k < 3; k++) {
         float t = fmodf(clock_now * 0.22f + (float)k / 3, 1), e[3];
@@ -139,6 +153,8 @@ static void build_roadside(int i, int id, float s, int place, int k, u32 zone, u
     if (k < 4 || k > LEG_LEN - TUNNEL_LEN - 6) return; /* the hill of the tunnel stands there */
     if (is_north(place)) { north_roadside(i, s, place, n, k, zone, q, more); return; }
     if (is_peaks(place)) { peaks_roadside(i, s, place, n, k, zone, q, more); return; }
+    if (in_south(place)) { south_roadside(i, id, s, place, k, zone, q); return; }
+    if (in_bay(place)) { bay_roadside(i, id, s, place, k, zone, q); return; }
     switch (place) {
     case PL_COUNTRY:
         if (left && !(k % 5)) { stand(SC(POLE), s, 3.6f, gy); if (s < 90) { layer = L_WORLD; wires(i, k, hand * (edge + 3.6f), gy); } }
