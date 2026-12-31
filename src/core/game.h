@@ -135,8 +135,8 @@ void game_repair(Game *g); /* after a crash: the run goes on (garage_repair pays
 static inline float game_velocity(const Game *g) { return g->speed * g->speed_mul * g->boost; }
 float game_speed(float time);  /* m/s after so many seconds of driving */
 /* The score follows the speed: a metre, a coin or a jump is worth what the speedometer says, 1 at the start of a run,
- * 2 at twice that speed. The turbo triples it. */
-static inline float game_rate(const Game *g) { return g->speed * g->speed_mul / SPEED_START * (g->turbo > 0 ? 3.0f : 1.0f); }
+ * 2 at twice that speed. The turbo triples it, and the car's score quality multiplies everything. */
+static inline float game_rate(const Game *g) { return g->speed * g->speed_mul / SPEED_START * car_score(g->car) * (g->turbo > 0 ? 3.0f : 1.0f); }
 void game_earn(Game *g, float points); /* the only way to score */
 static inline float lane_x(int l) { return ((float)l - (LANES - 1) * 0.5f) * LANE_W; }
 int lane_at(float x);         /* the lane nearest to x */

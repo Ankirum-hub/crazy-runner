@@ -16,6 +16,11 @@ static const Land LAND[PL_COUNT] = {
     [PL_SEA] = { { UV_SEA_RAIL }, SC(SE_SIGN), -2.2f, { 92, 108, 88 }, { 84, 104, 92 } },
     [PL_ITO] = { { UV_ITO_RAIL }, SC(IT_SIGN), -2.0f, { 104, 120, 90 }, { 72, 100, 88 } },
     [PL_KYOTO] = { { UV_KYOTO_RAIL }, SC(KY_SIGN), -1.6f, { 88, 106, 78 }, { 92, 82, 88 } },
+    /* north */
+    [PL_HIMEJI] = { { UV_HIMEJI_RAIL }, SC(HI_SIGN), -1.8f, { 104, 118, 100 }, { 96, 84, 108 } },
+    [PL_NAGOYA] = { { UV_NAGOYA_RAIL }, SC(NA_SIGN), -1.2f, { 126, 124, 146 }, { 70, 72, 108 } },
+    [PL_MORIOKA] = { { UV_MORIOKA_RAIL }, SC(MO_SIGN), -1.6f, { 126, 126, 104 }, { 150, 140, 112 } },
+    [PL_HAKODATE] = { { UV_HAKODATE_RAIL }, SC(HK_SIGN), -1.0f, { 128, 124, 140 }, { 62, 66, 98 } },
 };
 /* a picture on the ground along `reach` segments, from x0 (height y0) to x1 (height y1) */
 static int field_id; /* number of the segment being built */
@@ -68,8 +73,11 @@ static void wires(int i, int k, float x, float y) { /* between two poles, 5 segm
         ribbon(i, i + 2, a, h, a, h - 0.55f, 0.05f, WIRE); ribbon(i + 2, i + 3, a, h - 0.55f, a, h - 0.55f, 0.05f, WIRE); ribbon(i + 3, i + 5, a, h - 0.55f, a, h, 0.05f, WIRE);
     }
 }
+static void steam(int i, float x, float y);
+#include "scenery_north.h"
 /* ground on one side; id is even or reach is 1 */
 static void build_ground(int i, int place, int k, u32 zone) {
+    if (is_north(place)) { north_ground(i, place, k, zone); return; }
     const Land *l = &LAND[place];
     float gy = l->gy, e = hand * edge;
     bool left = hand < 0;
@@ -122,6 +130,7 @@ static void build_roadside(int i, int id, float s, int place, int k, u32 zone, u
     int n = id + (hand > 0 ? 3 : 0);
     bool left = hand < 0;
     if (k < 4 || k > LEG_LEN - TUNNEL_LEN - 6) return; /* the hill of the tunnel stands there */
+    if (is_north(place)) { north_roadside(i, s, place, n, k, zone, q, more); return; }
     switch (place) {
     case PL_COUNTRY:
         if (left && !(k % 5)) { stand(SC(POLE), s, 3.6f, gy); if (s < 90) { layer = L_WORLD; wires(i, k, hand * (edge + 3.6f), gy); } }
@@ -347,7 +356,7 @@ static void build_tube_end(void) {
 /* ---- rain and snow: a few things close to the camera, worked out from the clock ------------------------------ */
 static void build_weather(const Game *g) {
     if (now.time != TM_STORM || in_tube(1)) return;
-    bool snow = now.place == PL_HOKKAIDO;
+    bool snow = now.place == PL_HOKKAIDO || north_snow(now.place);
     float v = game_velocity(g), t = g->state_time;
     if (g->state != ST_PLAY) v = 0;
     for (int k = 0; k < (snow ? 90 : 70); k++) {

@@ -605,7 +605,7 @@ static void step_play(Game *g, const Input *in, float dt) {
     while (g->next_row - g->t < SPAWN_AHEAD) spawn_row(g);
 
     if (g->police > 0) g->police -= dt;
-    g->score = (int)(g->points * (double)car_score(g->car) + 0.001); /* the car's score quality, on everything */
+    g->score = (int)g->points;
 }
 
 /* One picture of the game. A car that covers more than two metres in it goes there in several steps, or it would jump over

@@ -208,7 +208,12 @@ int main(int argc, char **argv) {
         for (int k = 0; k < 100; k++) g.coin[k] = (Coin){ true, 1, g.t + 20 + (float)k, 0, 0.6f };
         run(0, -1, false, 400);
         CHECK(g.picked == 100 && abs(g.coins - (int)lroundf(100 * car_coins(c))) <= 1, "%s coins %d of %d", CARS[c].model, g.coins, g.picked);
-        CHECK(abs(g.score - (int)(g.points * car_score(c))) <= 1, "%s score %d", CARS[c].model, g.score);
+        double points = g.points; /* the same drive with the first car, whose score quality is 1: speed and coins counted, the factor once */
+        CHECK(g.score == (int)points, "%s score %d", CARS[c].model, g.score);
+        scene(0, 0, 0); g.car = CAR_HORIZON31; g.next_power = 1e9f;
+        for (int k = 0; k < 100; k++) g.coin[k] = (Coin){ true, 1, g.t + 20 + (float)k, 0, 0.6f };
+        run(0, -1, false, 400);
+        CHECK(g.points > 1000 && fabs(points / g.points - car_score(c)) < 0.001, "%s scores x%.3f", CARS[c].model, points / g.points);
         if (c == share) first_high = high;
         CHECK(high == first_high, "every car jumps like the first one, %s %.2f m", CARS[c].model, high);
         float alive = 0;

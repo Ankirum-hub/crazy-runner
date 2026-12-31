@@ -334,7 +334,7 @@ static Item *add(int mesh, float s, float x, float y, Pose p) {
         m.m[k][2] = F[k] * p.sz;
         m.m[k][3] = o[k];
     }
-    return place(mesh, &m, s, mesh == SC(PORTAL) ? 120 : mesh == M_OVERPASS || mesh == SC(SE_PYLON) ? 47 : mesh > M_SCENE && mesh <= M_SCENE_LAST ? 18 : mesh == M_SIGN || mesh == M_SIGN2 ? 14 : 9);
+    return place(mesh, &m, s, mesh == SC(PORTAL) ? 120 : mesh == M_OVERPASS || mesh == SC(SE_PYLON) || mesh == SC(HI_KEEP) || mesh == SC(NA_TOWER) ? 47 : mesh > M_SCENE && mesh <= M_SCENE_LAST ? 18 : mesh == M_SIGN || mesh == M_SIGN2 ? 14 : 9);
 }
 static void on_model(const Mat34 *m, float x, float y, float z, float *p) {
     for (int k = 0; k < 3; k++) p[k] = m->m[k][0] * x + m->m[k][1] * y + m->m[k][2] * z + m->m[k][3];
@@ -547,12 +547,14 @@ static void build_nodes(const Game *g) {
     }
 }
 
+static bool is_north(int place);
 #define SKY_TURN 1.99f /* angle covered by the sky picture before it repeats */
 /* nothing is drawn under the horizon: the screen is cleared with the colour of the last row of the picture */
 static void build_sky(const Game *g) {
     enum { CUTS = 10 };
     float base = fmodf(g->heading * 0.25f, SKY_TURN) + SKY_TURN * 2; /* far things turn slowly, arcade style */
     if (now.place == PL_FUJI) base = 0.95f + 0.28f * sinf(g->heading * 0.5f); /* the mountain stays in sight */
+    if (is_north(now.place)) base = 0.98f + 0.28f * sinf(g->heading * 0.5f); /* so do the castle, the tower, the volcano and the night view */
     const float R = 900, Y0 = -26, Y1 = 459, TOP = 1500; /* the picture spans -1.6 to 27 degrees */
     layer = L_SKY;
     int top = now.time * 512; /* its quarter of the sheet */
