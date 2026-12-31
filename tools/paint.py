@@ -219,7 +219,7 @@ def pack(page="atlas", W=SIZE, H=SIZE):
         if isinstance(at, dict):
             break
     assert isinstance(at, dict), page + " is full at " + at + " (%d %%)" % (100 * sum(w * h for _, w, h in boxes) / (W * H))
-    out = np.zeros((H, W, 4), np.float32)
+    out = np.zeros((H * HD, W * HD, 4), np.float32)
     for name, (x, y) in at.items():
         c = PAGES[page][name]
         out[y * HD:(y + c.h + PAD * 2) * HD, x * HD:(x + c.w + PAD * 2) * HD] = np.pad(c.done(), ((PAD * HD, PAD * HD), (PAD * HD, PAD * HD), (0, 0)), "edge")

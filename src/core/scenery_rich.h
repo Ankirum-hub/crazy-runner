@@ -4,6 +4,7 @@ static bool is_rich(int place) { return place == PL_COUNTRY || place == PL_TOWN;
 static float grown(u32 q) { return 0.9f + 0.03f * (float)(q >> 7 & 7); } /* no two trees of the same height */
 static void stand_as(int mesh, float s, float off, float y, float size, float yaw) {
     Pose p = PLAIN;
+    if (off >= widest) return;
     p.sx = p.sy = p.sz = size; p.yaw = yaw;
     add(mesh, s, hand * (edge + off), y, p);
 }
