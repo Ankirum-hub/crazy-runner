@@ -21,6 +21,7 @@ static s16 *ring;
 static volatile u32 ring_w, ring_r, ring_skip; /* sample counters; everything before ring_skip is dropped */
 static volatile int asked_line;
 static volatile u32 asked, done;               /* number of the last line asked for, and of the last one decoded to its end */
+static char guest_path[112];                   /* asked_line -1: this file, or nothing when empty */
 static u32 current;                            /* radio thread: the one being decoded */
 static Song *song;
 
@@ -32,10 +33,11 @@ bool voice_decode(void) {
         barrier();
         char path[112];
         song_close(song);
-        snprintf(path, sizeof path, "%s/%s.ogg", dir, line[asked_line].id);
+        if (asked_line < 0) snprintf(path, sizeof path, "%s", guest_path);
+        else snprintf(path, sizeof path, "%s/%s.ogg", dir, line[asked_line].id);
         ring_skip = ring_w;
         current = want;
-        song = song_open(path, false);
+        song = path[0] ? song_open(path, false) : NULL;
         if (!song) { done = want; return false; }
     }
     if (!song || RING - (ring_w - ring_r) < BLOCK) return false;
@@ -57,7 +59,9 @@ int voice_mix(s16 *mono, int frames) {
     ring_r = r;
     return n;
 }
-static bool speaking(void) { return asked != done || ring_r != ring_w; }
+static bool busy(void) { return asked != done || ring_r != ring_w; }
+static bool guest; /* the last one who spoke was not Hinata */
+static bool speaking(void) { return !guest && busy(); }
 
 /* ---- which line ---------------------------------------------------------------------- */
 static bool variant(int i, const char *id) {
@@ -72,9 +76,11 @@ bool voice_say(const char *id) {
     int found[10], n = 0;
     for (int i = 0; i < n_line && n < 10; i++) if (variant(i, id)) found[n++] = i;
     if (!n) return false;
+    static int last = -1;
     int k = rng_int(&rng, n);
-    if (n > 1 && found[k] == asked_line) k = (k + 1) % n; /* not the same words twice in a row */
-    asked_line = found[k];
+    if (n > 1 && found[k] == last) k = (k + 1) % n; /* not the same words twice in a row */
+    asked_line = last = found[k];
+    guest = false;
     barrier();
     asked++;
     return true;
@@ -150,8 +156,8 @@ void voice_step(const Game *g) {
         bool wrench = (e & EV_POWER) && g->popup_type == PW_WRENCH;
         if (saved) { next[0] = 0; voice_say("saved"); quiet = QUIET; }
         else if (wrench) { soon("wrench", 0.35f, false); quiet = QUIET; }
-        else if (quiet <= 0 && !speaking() && !next[0]) {
-            const char *id = e & EV_POWER ? (g->popup_type == PW_DETOUR ? "exit" : g->popup_type == PW_MAGNET ? "magnet" : g->popup_type == PW_TURBO ? "turbo" :
+        else if (quiet <= 0 && !speaking() && !next[0]) { /* she lets the radio host finish, except for a warning */
+            const char *id = e & EV_POWER ? (voice_guest_on() ? NULL : g->popup_type == PW_DETOUR ? "exit" : g->popup_type == PW_MAGNET ? "magnet" : g->popup_type == PW_TURBO ? "turbo" :
                 g->popup_type == PW_LETTER && g->letters == LETTERS_LEN - 1 ? "letter_last" : NULL) /* the other letters pass in silence */ : e & EV_SCRAPE ? "police" : NULL;
             if (id) { soon(id, 0.35f, false); quiet = QUIET; }
         }
@@ -169,6 +175,24 @@ void voice_step(const Game *g) {
     if (g->milestones < milestones) milestones = g->milestones; /* a new run */
     run_time = g->time;
     if (next[0] && (next_in -= STEP) <= 0 && !(patient && speaking())) { voice_say(next); next[0] = 0; }
+}
+
+/* ---- the radio host, between two of her lines --------------------------------------------- */
+bool voice_guest_on(void) { return guest && busy(); }
+bool voice_guest(const char *path) {
+    if (!n_line || busy() || next[0]) return false; /* busy: the radio thread may still be reading the last path */
+    snprintf(guest_path, sizeof guest_path, "%s", path);
+    guest = true;
+    asked_line = -1;
+    barrier();
+    asked++;
+    return true;
+}
+void voice_guest_stop(void) {
+    if (!voice_guest_on() || !guest_path[0]) return;
+    guest_path[0] = 0;
+    barrier();
+    asked++;
 }
 
 /* ---- life cycle -------------------------------------------------------------------------- */

@@ -1,10 +1,12 @@
 """Converts the songs and host lines to assets/romfs/radio and writes the game's station list and CREDITS.md.
 Run by "build.ps1 radio", or "build.ps1 voice" for the lines of Hinata only, inside Blender, which brings the audio reader and encoder (aud).
+Without Blender, "python build_radio.py [voice]" does the same with ffmpeg.
 A song whose source file is not in music/ keeps the converted file already in the repository."""
-import os, sys
+import os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
-import aud
 import numpy as np
+try: import aud
+except ImportError: aud = None # ffmpeg instead
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "assets", "romfs", "radio")
@@ -13,7 +15,8 @@ LINKS = {"CC0 1.0": "https://creativecommons.org/publicdomain/zero/1.0/", "CC BY
          "CC BY 3.0": "https://creativecommons.org/licenses/by/3.0/", "PUBLIC DOMAIN": "https://creativecommons.org/publicdomain/mark/1.0/"}
 
 def convert(src, dst, channels, bitrate, level, even=0.0, seconds=MAX_SECONDS):
-    a = aud.Sound(src).resample(RATE, aud.RESAMPLE_QUALITY_HIGH if hasattr(aud, "RESAMPLE_QUALITY_HIGH") else 2).data()
+    if aud: a = aud.Sound(src).resample(RATE, aud.RESAMPLE_QUALITY_HIGH if hasattr(aud, "RESAMPLE_QUALITY_HIGH") else 2).data()
+    else: a = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", src, "-ar", str(RATE), "-ac", str(channels), "-f", "f32le", "-"], check=True, capture_output=True).stdout, np.float32).reshape(-1, channels)
     a = np.asarray(a, dtype=np.float32).reshape(len(a), -1)
     a = a[:, :1] if channels == 1 else np.repeat(a, 2, 1) if a.shape[1] == 1 else a[:, :2]
     loud = np.flatnonzero(np.abs(a).max(1) > 0.004)
@@ -30,7 +33,8 @@ def convert(src, dst, channels, bitrate, level, even=0.0, seconds=MAX_SECONDS):
     a[over] = np.sign(a[over]) * (0.7 + 0.28 * np.tanh((np.abs(a[over]) - 0.7) / 0.28))
     n = min(int((FADE if channels == 2 else 0.05) * RATE), len(a))
     a[-n:] *= np.linspace(1, 0, n, dtype=np.float32)[:, None]
-    aud.Sound.buffer(np.ascontiguousarray(a, dtype=np.float32), RATE).write(dst, RATE, channels, aud.FORMAT_S16, aud.CONTAINER_OGG, aud.CODEC_VORBIS, bitrate * 1000)
+    if aud: aud.Sound.buffer(np.ascontiguousarray(a, dtype=np.float32), RATE).write(dst, RATE, channels, aud.FORMAT_S16, aud.CONTAINER_OGG, aud.CODEC_VORBIS, bitrate * 1000)
+    else: subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", str(channels), "-i", "-", "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", "-c:a", "libvorbis", "-b:a", "%dk" % bitrate, dst], check=True, input=np.ascontiguousarray(a, dtype=np.float32).tobytes())
     return len(a) / RATE
 
 def rows(name):
@@ -57,7 +61,8 @@ for row in rows("stations.txt"):
         credit.append("\n## %s %s\n\nHost %s: %s (https://voicevox.hiroshiba.jp)\n" % (name, freq, host, voice))
         for h in hosts:
             if h[0].startswith(prefix + "_"):
-                listing.append("host|%s.ogg|%s|%s" % (h[0], h[6], host))
+                feat = re.fullmatch(prefix + r"_([a-z]+)_\d", h[0]) # said over the music, after a fine piece of driving
+                listing.append("react|%s.ogg|%s" % (h[0], feat[1]) if feat else "host|%s.ogg|%s|%s" % (h[0], h[6], host))
                 jobs.append((os.path.join(ROOT, "build", "voices", h[0] + ".wav"), h[0] + ".ogg", 1, 56, 0.17))
     else:
         f, title, artist, lic, url, *longer = [x.strip() for x in row.split("|")]

@@ -4,6 +4,12 @@ host|city_h2.ogg|OPEN THE WINDOW AND FEEL THE SEA BREEZE.|MIKA
 host|city_h3.ogg|TRAFFIC NEWS: THE TRUCK ROOFS ARE CLEAR.|MIKA
 host|city_h4.ogg|A LISTENER GOT FLATTENED. STILL FINE!|MIKA
 host|city_h5.ogg|NEXT SONG: FOR A NIGHT DRIVE FOR TWO.|MIKA
+react|city_under_1.ogg|under
+react|city_under_2.ogg|under
+react|city_jump_1.ogg|jump
+react|city_jump_2.ogg|jump
+react|city_roof_1.ogg|roof
+react|city_roof_2.ogg|roof
 track|sunlit_turnpike.ogg|SUNLIT TURNPIKE|FREEVIBEVAULT
 track|seaside_signal.ogg|SEASIDE TURN SIGNAL|FREEVIBEVAULT
 track|avenue_sundown.ogg|AVENUE SUNDOWN|FREEVIBEVAULT
@@ -18,6 +24,12 @@ host|euro_h2.ogg|BRAKES? FORGET THEM!|RYO
 host|euro_h3.ogg|LOOK BEHIND YOU! POLICE!|RYO
 host|euro_h4.ogg|GRAB EVERY COIN! A NEW CAR IS WAITING!|RYO
 host|euro_h5.ogg|NEXT SONG: BREAK YOUR LIMITS!|RYO
+react|euro_under_1.ogg|under
+react|euro_under_2.ogg|under
+react|euro_jump_1.ogg|jump
+react|euro_jump_2.ogg|jump
+react|euro_roof_1.ogg|roof
+react|euro_roof_2.ogg|roof
 track|fever_stadium.ogg|FEVER STADIUM|MINTODOG
 track|fever_climax.ogg|FEVER STADIUM CLIMAX|MINTODOG
 track|technomania.ogg|TECHNOMANIA101|FUPI
@@ -32,6 +44,12 @@ host|jungle_h2.ogg|2 AM. JUST THE ENGINE AND THE BASS.|KEN
 host|jungle_h3.ogg|WE ARE NOT INSIDE A TRUCK. FORGET THAT.|KEN
 host|jungle_h4.ogg|SEE A PICKUP? GET DOWN. THAT IS ALL.|KEN
 host|jungle_h5.ogg|FAST BREAKS NEXT. HOLD ON.|KEN
+react|jungle_under_1.ogg|under
+react|jungle_under_2.ogg|under
+react|jungle_jump_1.ogg|jump
+react|jungle_jump_2.ogg|jump
+react|jungle_roof_1.ogg|roof
+react|jungle_roof_2.ogg|roof
 track|final_hour.ogg|FINAL HOUR|ISAIAH658
 track|null_function.ogg|NULL FUNCTION|CONGUSBONGUS
 track|hyper_ultra.ogg|HYPER ULTRA-RACING|CYNICMUSIC
@@ -46,6 +64,12 @@ host|jazz_h2.ogg|A DOUBLE BASS SUITS THE RAIN. IT IS DRY.|SHO
 host|jazz_h3.ogg|JAZZ IS IMPROVISED. SO ARE LANE CHANGES.|SHO
 host|jazz_h4.ogg|THAT SIREN IS NOT PART OF THE SONG.|SHO
 host|jazz_h5.ogg|NEXT SONG: FOR THE CITY THAT NEVER SLEEPS.|SHO
+react|jazz_under_1.ogg|under
+react|jazz_under_2.ogg|under
+react|jazz_jump_1.ogg|jump
+react|jazz_jump_2.ogg|jump
+react|jazz_roof_1.ogg|roof
+react|jazz_roof_2.ogg|roof
 track|off-to-osaka.ogg|OFF TO OSAKA|KEVIN MACLEOD
 track|george-street-shuffle.ogg|GEORGE STREET SHUFFLE|KEVIN MACLEOD
 track|spy-glass.ogg|SPY GLASS|KEVIN MACLEOD
@@ -60,6 +84,12 @@ host|classic_h2.ogg|GOOD POSTURE, EVEN ON A TRUCK ROOF.|REIKO
 host|classic_h3.ogg|NO HORNS DURING THE PERFORMANCE, PLEASE.|REIKO
 host|classic_h4.ogg|THAT CRASH WAS NOT THE PERCUSSION.|REIKO
 host|classic_h5.ogg|NEXT MASTERPIECE, AT 200 KM/H.|REIKO
+react|classic_under_1.ogg|under
+react|classic_under_2.ogg|under
+react|classic_jump_1.ogg|jump
+react|classic_jump_2.ogg|jump
+react|classic_roof_1.ogg|roof
+react|classic_roof_2.ogg|roof
 track|mountain-king.ogg|GRIEG: MOUNTAIN KING|MUSOPEN
 track|nocturne.ogg|CHOPIN: NOCTURNE OP.9 NO.2|MUSOPEN
 track|figaro.ogg|MOZART: MARRIAGE OF FIGARO|MUSOPEN
@@ -74,6 +104,12 @@ host|jpop_h2.ogg|100 COINS MIGHT BRING YOU LUCK!|HARU
 host|jpop_h3.ogg|THANKS FOR THE REQUESTS! DON'T TEXT!|HARU
 host|jpop_h4.ogg|JUMP ON THE CHORUS!|HARU
 host|jpop_h5.ogg|NEXT SONG: SING IT OUT LOUD!|HARU
+react|jpop_under_1.ogg|under
+react|jpop_under_2.ogg|under
+react|jpop_jump_1.ogg|jump
+react|jpop_jump_2.ogg|jump
+react|jpop_roof_1.ogg|roof
+react|jpop_roof_2.ogg|roof
 track|tokyo-memory.ogg|TOKYO MEMORY|SUPERRICHMIMI
 track|kogao.ogg|KOGAO|SUPERRICHMIMI
 track|oishii-otoko.ogg|OISHII OTOKO|SUPERRICHMIMI
