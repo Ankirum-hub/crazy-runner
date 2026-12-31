@@ -111,7 +111,7 @@ bool engine_step(const Game *g) {
     to_hz = f->idle + (f->top - f->idle) * rpm;
     to_load = drive ? clampf(rpm * 1.1f, 0, 1) : 0.1f;
     to_whistle = drive && engine_turbo(g->car) ? spool : 0;
-    to_vol = (drive ? 0.15f + 0.05f * rpm : g->state == ST_DEAD && g->end == END_BUSTED ? 0.10f : 0) * f->vol;
+    to_vol = (drive ? (0.15f + 0.05f * rpm) * (g->fever > 0 ? 0.6f : 1) : g->state == ST_DEAD && g->end == END_BUSTED ? 0.10f : 0) * f->vol;
     return up;
 }
 

@@ -751,6 +751,14 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
             for (int i = 0; i < atoi(__argv[6]); i++) { bot_drive(&game, &in); game_step(&game, &in); }
         }
         if (getenv("CR_PLACE")) sscanf(getenv("CR_PLACE"), "%d %d", &route_place, &route_time); /* tests: "place hour" */
+        if (getenv("CR_STREAK")) { /* tests: "combo fever rain best", see streak.h; best: metres to the panel */
+            int c = 0, f = 0, r = 0, b = 0; sscanf(getenv("CR_STREAK"), "%d %d %d %d", &c, &f, &r, &b);
+            if (f) game.fever = FEVER_TIME;
+            if (r) { game.bank = BANK_TIME; game.bank_lane = 2; game.bank_x = lane_x(2); }
+            for (int i = 0; i < 150 && (f || r); i++) { Input in = { 0 }; bot_drive(&game, &in); game.life = 1; game_step(&game, &in); game.life = 0; }
+            if ((game.combo = c)) { game.combo_show = 1; game.combo_paid = game_combo_pay(c); }
+            if (b) { game.mark = game.score + 2 * b; game.mark_at = game.dist + (float)b; game.mark_passed = false; }
+        }
         if (getenv("CR_REPAIR")) { /* tests: "wrenches letters coins", then a crash if the letters are negative */
             int w = 0, l = 0;
             sscanf(getenv("CR_REPAIR"), "%d %d %d", &w, &l, &garage.coins);

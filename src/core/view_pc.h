@@ -200,7 +200,7 @@ static void pc_status(const Game *g) {
     char s[48];
     const int W = view_w;
     pc_glass(-8, 10, 176, 58);
-    snprintf(s, sizeof s, "%07d", g->score); text(s, 12, 16, 3, LEFT, true, WHITE);
+    snprintf(s, sizeof s, "%07d", g->score); text(s, 12, 16, 3, LEFT, true, score_color(g));
     int rate = (int)(game_rate(g) * 10 + 0.5f); /* what a metre is worth */
     if (rate > 0) { snprintf(s, sizeof s, "X%d.%d", rate / 10, rate % 10); text(s, 160, 25, 1, RIGHT, false, g->turbo > 0 ? POWER_RGB[PW_TURBO] : CYAN); } /* a wreck earns nothing: no X0.0 */
     word_tiles(12, 46, 1, g->won || g->word_done ? LETTERS_LEN : g->letters, false);
@@ -216,6 +216,18 @@ static void pc_status(const Game *g) {
     float left[3] = { e->state == EX_ON ? 1 - (g->dist / SEG_LEN - (float)e->from) / (float)e->len : 0, g->magnet / MAGNET_TIME, g->turbo / TURBO_TIME };
     int y = pc_task_line(g);
     if (e->state == EX_AHEAD && g->state == ST_PLAY) y = build_exit_sign(g, y);
+    if (best_close(g)) { pc_glass(-8, y, 148, 18); snprintf(s, sizeof s, "%d TO BEST", g->mark + 1 - g->score); text(s, 12, y + 5, 1, LEFT, false, PINK); y += 22; }
+    if (g->fever > 0) {
+        pc_glass(-8, y, 148, 23); icon(UI_BOLT12, 12, y + 6, PINK); text("FEVER", 30, y + 4, 1, LEFT, false, WHITE);
+        rounded(30, y + 15, 98, 4, 2, INK, 255); rounded(30, y + 15, (int)(98 * g->fever / FEVER_TIME), 4, 2, PINK, 255);
+        y += 27;
+    }
+    if (g->bank > 0) {
+        pc_glass(-8, y, 148, 23); icon(UI_COIN14, 11, y + 5, YELLOW); text("COIN RAIN", 30, y + 4, 1, LEFT, false, YELLOW);
+        rounded(30, y + 15, 98, 4, 2, INK, 255); rounded(30, y + 15, (int)(98 * g->bank / BANK_TIME), 4, 2, YELLOW, 255);
+        y += 27;
+    }
+    build_combo(g, W - 4, g->life ? 96 : 74);
     for (int k = 0; k < 3; k++) {
         const Rgb hue = k ? POWER_RGB[k] : SIGN_GREEN;
         if (left[k] <= 0) continue;
@@ -397,7 +409,7 @@ static void pc_menu(const Game *g, MenuPage page) { /* the page of the console's
     origin_x = origin_y = 0;
 }
 static void pc_hud(const Game *g) {
-    static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!" };
+    static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!", "FEVER!", "NEW BEST!", "COIN RAIN!" };
     pc_begin();
     const int W = view_w;
     MenuPage page = menu_page(g);
@@ -419,7 +431,7 @@ static void pc_hud(const Game *g) {
     if (g->state == ST_PLAY) {
         if (g->popup > 0) {
             if (g->popup_type == PW_LETTER) word_tiles(W / 2 - 59, 44, 2, g->letters, g->popup > 1.4f && ((int)(g->popup * 5) & 1));
-            else text(SAY[g->popup_type], W / 2, 44, 3, CENTER, true, POWER_RGB[g->popup_type]);
+            else text(SAY[g->popup_type], W / 2, 44, 3, CENTER, true, g->popup_type == PW_BANK ? YELLOW : POWER_RGB[g->popup_type]);
         }
         if (daily.reached && g->time < daily.reached_at + 3) { /* the goal of the day, and what it pays */
             Challenge c = daily_challenge(daily.day);

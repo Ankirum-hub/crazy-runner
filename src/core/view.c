@@ -562,6 +562,7 @@ static void text(const char *s, int x, int y, int k, int align, bool slant, Rgb 
 }
 
 /* prices out of reach: a red that can be read on violet, and a padlock (9 x 11) */
+static const Rgb LESS = { 150, 140, 180 }; /* the figure that loses */
 static const Rgb DEAR = { 255, 138, 138 };
 static void padlock(int x, int y, Rgb c) {
     rect(x + 2, y, 5, 1, c, 255); rect(x + 1, y + 1, 2, 4, c, 255); rect(x + 6, y + 1, 2, 4, c, 255);
@@ -642,6 +643,7 @@ static bool is_park(int id) { return (hash_u32((u32)(id / 22)) & 3) == 0; } /* s
 
 #include "scenery.h" /* the rest of the country, tunnels, weather */
 #include "exit_view.h" /* the small roads of the exits */
+#include "streak_view.h" /* the combo, the fever, the panel of the best score */
 
 static void build_road(const Game *g, const Biome *b) {
     static const Rgb TUBE_TINT = { 236, 198, 176 };
@@ -652,6 +654,7 @@ static void build_road(const Game *g, const Biome *b) {
         float s = node0 + (float)i * SEG_LEN;
         glow_tint[i] = now_leg >= 0 && highway_at[i] != EXIT_NO && route_tunnel(highway_at[i]) ? TUBE_TINT : mix(b->shade, b->lamp, lamp_at(s));
     }
+    fever_road(g);
     for (int i = NODES - 2; i >= 0; i--) {
         int id = highway_at[i];
         float s = node0 + (float)i * SEG_LEN;
@@ -763,7 +766,7 @@ static void build_road(const Game *g, const Biome *b) {
 
 /* small things drawn by hand on top of the models */
 static float cam_eye[3];
-static const Rgb POWER_RGB[PW_COUNT] = { { 0, 0, 0 }, { 240, 50, 90 }, { 255, 140, 20 }, { 90, 220, 120 }, { 255, 212, 48 }, { 90, 220, 120 }, { 90, 220, 120 }, { 255, 212, 48 } };
+static const Rgb POWER_RGB[PW_COUNT] = { { 0, 0, 0 }, { 240, 50, 90 }, { 255, 140, 20 }, { 90, 220, 120 }, { 255, 212, 48 }, { 90, 220, 120 }, { 90, 220, 120 }, { 255, 212, 48 }, { 255, 90, 200 }, { 255, 90, 170 }, { 30, 130, 96 } };
 static void local(const Mat34 *m, float x, float y, float z, float *p) {
     for (int k = 0; k < 3; k++) p[k] = m->m[k][0] * x + m->m[k][1] * y + m->m[k][2] * z + m->m[k][3];
 }
@@ -849,6 +852,10 @@ static void draw_power(const Game *g, const Power *p) {
                 flat_quad(c, d, q, INK);
                 r = e;
             }
+    }
+    if (p->type == PW_BANK) { /* a coin */
+        static const float SLOT[8] = { -0.07f, -0.28f, 0.07f, -0.28f, 0.07f, 0.28f, -0.07f, 0.28f };
+        flat_disc(c, 0.62f, d, INK); flat_disc(c, 0.54f, d + 0.03f, YELLOW); flat_quad(c, d + 0.06f, SLOT, INK);
     }
 }
 static void flame(const Mat34 *m, float x, float y, float z, float w, float len, Rgb outer, Rgb inner) {
@@ -1021,6 +1028,7 @@ static void build_gap_sign(const Game *g, bool pc) {
     text(say, x + kw + 8, y + 4, 3, LEFT, false, WHITE);
     icon(UI_DOWN14, x + w - 14, y + 8 + (lit ? 2 : 0), YELLOW);
 }
+#include "bank_view.h" /* the coin rain */
 static void build_actors(const Game *g, const Biome *b) {
     static const Rgb SHADE = { 12, 10, 28 }, TAIL = { 255, 44, 40 }, HEAD = { 255, 236, 190 }, W = { 255, 255, 255 };
     (void)b;
@@ -1113,7 +1121,7 @@ static void build_actors(const Game *g, const Biome *b) {
         Pose p = PLAIN;
         p.yaw = g->state_time * 4 + c->s * 0.35f;
         if (c->value > 1) p.sx = p.sy = p.sz = 1.3f;
-        add(M_COIN, s, x, c->y, p);
+        add(M_COIN, s, x, c->y + rain_height(g, c), p);
         float w = sinf(g->state_time * 5 + c->s * 0.9f); /* a glint runs along the line */
         if (s < 70 && w > 0.75f) {
             Node n = sample(s - 0.2f);
@@ -1128,6 +1136,7 @@ static void build_actors(const Game *g, const Biome *b) {
         float x = 0;
         if (g->power[i].type && s < 190 && s > -4 && stands_on(g, s, false, &x)) draw_power(g, &g->power[i]);
     }
+    draw_bank(g);
     node = path;
     /* the player */
     float f = g->flat < -0.35f ? -0.35f : g->flat > 1.15f ? 1.15f : g->flat;
@@ -1464,7 +1473,7 @@ CONSOLE static void build_top(const Game *g, const char *label) {
     }
     rounded(-8, 3, 146, 24, 8, INK, 165); rounded(TOP_W - 82, 3, 90, 24, 8, INK, 165);
     snprintf(s, sizeof s, "%07d", g->score);
-    text(s, 8, 8, 2, LEFT, true, WHITE);
+    text(s, 8, 8, 2, LEFT, true, score_color(g));
     int rate = (int)(game_rate(g) * 10 + 0.5f); /* what a metre is worth: it climbs with the speed */
     snprintf(s, sizeof s, "X%d.%d", rate / 10, rate % 10);
     text(s, 133, 12, 1, RIGHT, false, g->turbo > 0 ? POWER_RGB[PW_TURBO] : CYAN);
@@ -1480,6 +1489,19 @@ CONSOLE static void build_top(const Game *g, const char *label) {
         float left[3] = { e->state == EX_ON ? 1 - (g->dist / SEG_LEN - (float)e->from) / (float)e->len : 0, g->magnet / MAGNET_TIME, g->turbo / TURBO_TIME };
         int y = 31;
         if (e->state == EX_AHEAD && g->state == ST_PLAY) y = build_exit_sign(g, y);
+        if (best_close(g)) { rounded(-8, y, 112, 13, 6, INK, 165); snprintf(s, sizeof s, "%d TO BEST", g->mark + 1 - g->score); text(s, 5, y + 3, 1, LEFT, false, PINK); y += 15; }
+        if (g->fever > 0) {
+            rounded(-8, y, 112, 19, 6, INK, 165);
+            icon(UI_BOLT12, 5, y + 3, PINK); text("FEVER", 21, y + 3, 1, LEFT, false, WHITE);
+            rounded(21, y + 12, 77, 4, 2, INK, 255); rounded(21, y + 12, (int)(77 * g->fever / FEVER_TIME), 4, 2, PINK, 255);
+            y += 21;
+        }
+        if (g->bank > 0) {
+            rounded(-8, y, 112, 19, 6, INK, 165);
+            icon(UI_COIN14, 4, y + 2, YELLOW); text("COIN RAIN", 21, y + 3, 1, LEFT, false, YELLOW);
+            rounded(21, y + 12, 77, 4, 2, INK, 255); rounded(21, y + 12, (int)(77 * g->bank / BANK_TIME), 4, 2, YELLOW, 255);
+            y += 21;
+        }
         for (int k = 0; k < 3; k++) {
             if (left[k] <= 0) continue;
             const UiIcon what = k == 0 ? UI_EXIT12 : k == 1 ? UI_MAGNET12 : UI_BOLT12;
@@ -1493,13 +1515,14 @@ CONSOLE static void build_top(const Game *g, const char *label) {
         }
         if (g->state == ST_PLAY) radio_y = g->popup > 0 && y < 58 ? 58 : y;
         if (g->life) { rounded(TOP_W - 82, 31, 90, 13, 6, INK, 165); text("EXTRA LIFE", TOP_W - 10, 34, 1, RIGHT, false, POWER_RGB[PW_SAVED]); }
+        build_combo(g, TOP_W, g->life ? 46 : 31);
     }
     build_radio_popup(radio_y);
     if (g->state == ST_PLAY) {
         if (g->popup > 0) {
-            static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!" };
+            static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!", "FEVER!", "NEW BEST!", "COIN RAIN!" };
             if (g->popup_type == PW_LETTER) word_tiles(TOP_W / 2 - 53, 33, 2, g->letters, g->popup > 1.4f && ((int)(g->popup * 5) & 1));
-            else text(SAY[g->popup_type], TOP_W / 2, 33, 3, CENTER, true, POWER_RGB[g->popup_type]); /* small and high: the road stays visible */
+            else text(SAY[g->popup_type], TOP_W / 2, 33, 3, CENTER, true, g->popup_type == PW_BANK ? YELLOW : POWER_RGB[g->popup_type]); /* small and high: the road stays visible */
         }
         if (daily.reached && g->time < daily.reached_at + 3) { /* the goal of the day: what it pays */
             Challenge c = daily_challenge(daily.day);
@@ -1950,7 +1973,6 @@ CONSOLE static void build_wardrobe_bottom(const Game *g) {
 /* the comparison: the qualities of a car in figures, 100 = the first car */
 static int quality(int car, int k) { return (int)lroundf((k == 0 ? car_turn(car) : k == 1 ? car_score(car) : car_coins(car)) * 100); }
 static int quality_bars(int car, int k) { return k == 0 ? CARS[car].turn : k == 1 ? CARS[car].score : CARS[car].coins; }
-static const Rgb LESS = { 150, 140, 180 }; /* the figure that loses */
 static void text_fit(const char *s, int x, int y, int w, int k, bool slant, Rgb c) { /* in the middle of w, smaller if it is too long */
     while (k > 1 && width(s, k, slant) > w) k--;
     text(s, x + w / 2, k == 1 ? y + 3 : y, k, CENTER, slant, c);
@@ -2116,7 +2138,9 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
     build_camera(g);
     if (tube_from > 0 || tube_to < TUBE_SIGHT) build_sky(g);
     build_road(g, b);
+    build_best(g);
     build_actors(g, b);
+    fever_glow(g);
     build_effects(g);
     build_weather(g);
     build_ash(g);

@@ -192,6 +192,19 @@ int main(int argc, char **argv) {
         while (g.dist < (float)want * SEG_LEN) { Input in = { 0 }; bot_drive(&g, &in); g.invuln = 1; game_step(&g, &in); if (g.state != ST_PLAY) { fprintf(stderr, "crashed on the way\n"); return 1; } }
         g.invuln = 0;
     }
+    if (getenv("CR_BANK")) { /* the coin rain, after so many seconds */
+        g.bank = BANK_TIME; g.bank_lane = lane_at(g.x) < LANES / 2 ? lane_at(g.x) + 1 : lane_at(g.x) - 1; g.bank_x = lane_x(g.bank_lane); g.popup = 1.4f; g.popup_type = PW_BANK;
+        for (int i = 0; i < (int)(atof(getenv("CR_BANK")) * 60); i++) { Input in = { 0 }; bot_drive(&g, &in); g.life = 1; game_step(&g, &in); }
+        g.life = 0;
+    }
+    if (getenv("CR_STREAK")) { /* "combo fever best": whole lines in a row, seconds of fever driven, metres to the panel of the best score (0 = none) */
+        int combo = 0, best = 0; float fever = 0; sscanf(getenv("CR_STREAK"), "%d%*[ ,]%f%*[ ,]%d", &combo, &fever, &best);
+        if (fever > 0) { g.fever = FEVER_TIME; g.fever_row = 0; g.popup = 1.4f; g.popup_type = PW_FEVER; }
+        for (int i = 0; i < (int)(fever * 60); i++) { Input in = { 0 }; bot_drive(&g, &in); g.life = 1; game_step(&g, &in); }
+        if (fever > 0) g.life = 0;
+        g.combo = combo; if (combo) { g.combo_show = 1; g.combo_paid = game_combo_pay(combo); } else if (fever <= 0 && !best) g.combo_lost = 1;
+        if (best) { g.mark = (int)g.points + best * 2; g.mark_at = g.dist + (float)best; } else g.mark = 0;
+    }
     if (getenv("CR_COINS")) { garage.coins = atoi(getenv("CR_COINS")); garage.total = 63500; garage.letters = g.letters = 3; }
     if (getenv("CR_STATE")) { g.state = (State)atoi(getenv("CR_STATE")); garage.shown = garage.car; } /* 2 the pause, 4 the garage */
     if (getenv("CR_EXIT")) { /* "METRES [MPS]": beside an exit that is taken: metres from where it leaves, or from where it is over if it begins with e; its speed */

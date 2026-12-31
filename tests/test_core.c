@@ -140,7 +140,7 @@ int main(int argc, char **argv) {
     CHECK(g.state == ST_DEAD, "only once");
 
     { int got[2];
-      for (int k = 0; k < 2; k++) { scene(0, 0, 0); g.next_power = 1e9f; if (k) { g.turbo = 5; g.life = 1; } for (int i = 0; i < 10; i++) g.coin[i] = (Coin){ true, 1, g.t + 8 + 2 * (float)i, 0, 0.6f, false, false }; run(0, -1, false, 90); got[k] = g.coins; }
+      for (int k = 0; k < 2; k++) { scene(0, 0, 0); g.next_power = 1e9f; if (k) { g.turbo = 5; g.life = 1; } for (int i = 0; i < 10; i++) g.coin[i] = (Coin){ true, 1, g.t + 8 + 2 * (float)i, 0, 0.6f, false, false, 0, false }; run(0, -1, false, 90); got[k] = g.coins; }
       CHECK(got[0] == 10 && got[1] == 20, "the turbo doubles the coins, got %d and %d", got[0], got[1]); }
     scene(0, 0, 0); g.next_power = 1e9f; GIVE(PW_TURBO); run(0, -1, false, 60);
     g.ob[0] = (Obstacle){ OB_RAMP, 0, 0, g.t + 60, 0, 0, 0, 0, 0, 0, 0 }; e = run(0, -1, false, 100);
@@ -167,7 +167,7 @@ int main(int argc, char **argv) {
 
 
     scene(0, 0, 0); g.next_power = 1e9f; GIVE(PW_MAGNET); e = run(0, -1, false, 40);
-    for (int k = 0; k < 10; k++) g.coin[k] = (Coin){ true, 1, g.t + 40 + 3 * (float)k, k & 1 ? 3.6f : -3.6f, 0.6f, false, false };
+    for (int k = 0; k < 10; k++) g.coin[k] = (Coin){ true, 1, g.t + 40 + 3 * (float)k, k & 1 ? 3.6f : -3.6f, 0.6f, false, false, 0, false };
     g.coins = 0; run(0, -1, false, 180);
     CHECK((e & EV_POWER) && g.coins == 10, "magnet brings every coin, got %d", g.coins);
 
@@ -297,14 +297,14 @@ int main(int argc, char **argv) {
         for (int j = 0; j < 90; j++) { CAR_SCENE(OB_SEDAN, 40); g.ob[0].kind = K_LOG; g.ob[0].color = 0; log_over += !(run(0, j, false, 150) & EV_SCRAPE); }
         CHECK(log_over >= 8, "%s must be able to jump a trunk, window %d steps", CARS[c].model, log_over);
         CAR_SCENE(0, 0); g.next_power = 1e9f;
-        for (int k = 0; k < 100; k++) g.coin[k] = (Coin){ true, 1, g.t + 20 + (float)k, 0, 0.6f, false, false };
+        for (int k = 0; k < 100; k++) g.coin[k] = (Coin){ true, 1, g.t + 20 + (float)k, 0, 0.6f, false, false, 0, false };
         run(0, -1, false, 400);
         CHECK(g.picked == 100 && abs(g.coins - (int)lroundf(100 * car_coins(c))) <= 1, "%s coins %d of %d", CARS[c].model, g.coins, g.picked);
         double points = g.points; /* the same drive with the first car, whose score quality is 1: speed and coins counted, the factor once */
         CHECK(g.score == (int)points, "%s score %d", CARS[c].model, g.score);
         { double was = g.points; game_earn(&g, 1000); CHECK(fabs((g.points - was) / (1000 * g.speed * g.speed_mul / SPEED_START) - car_score(c)) < 0.001, "%s score x%.3f", CARS[c].model, (g.points - was) / 1000); }
         scene(0, 0, 0); g.car = CAR_HORIZON31; g.next_power = 1e9f;
-        for (int k = 0; k < 100; k++) g.coin[k] = (Coin){ true, 1, g.t + 20 + (float)k, 0, 0.6f, false, false };
+        for (int k = 0; k < 100; k++) g.coin[k] = (Coin){ true, 1, g.t + 20 + (float)k, 0, 0.6f, false, false, 0, false };
         run(0, -1, false, 400);
         CHECK(g.points > 1000 && fabs(points / g.points - car_score(c)) < 0.001, "%s scores x%.3f", CARS[c].model, points / g.points);
         if (c == share) first_high = high;
