@@ -453,12 +453,38 @@ void game_repair(Game *g) {
         }
 }
 
+void game_resume(Game *g) {
+    if (g->state != ST_PAUSE) return;
+    g->state = ST_PLAY;
+    g->hold = 3 * RESUME_BEAT - 0.001f;
+}
+const char *game_tip(const Game *g) {
+    if (g->end == END_BUSTED) return g->hit_kind == K_LOG ? "FALLEN TRUNKS: JUMP OVER THEM OR FLATTEN UNDER THEM" : "AFTER A SCRAPE, KEEP CLEAR UNTIL THE POLICE GIVE UP";
+    switch (g->hit_kind) {
+    case K_BOSO: return "THE ARROW SWERVES: JUMP OVER IT OR KEEP AWAY";
+    case K_TAXI: return "GREEN TAXIS SWERVE: JUMP OVER THEM OR KEEP AWAY";
+    case K_FARM: return "FLATTEN TO PASS UNDER THE FARM MACHINE";
+    case K_WORKS: return "ROAD WORKS: THE ARROWS SHOW THE WAY THROUGH";
+    case K_TRENCH: return "ROAD WORKS: JUMP OVER THE TRENCH";
+    case K_PIPE: return "ROAD WORKS: FLATTEN TO PASS UNDER THE PIPE";
+    default: break;
+    }
+    switch (g->hit_type) {
+    case OB_SEDAN: return "JUMP OVER LOW CARS";
+    case OB_PICKUP: return "FLATTEN TO PASS UNDER A 4X4";
+    case OB_RAMP: return "TAKE A RAMP FROM BEHIND, IN THE MIDDLE";
+    case OB_TRUCK: return "TOO TALL TO JUMP: CHANGE LANE, OR TAKE A RAMP";
+    default: return "";
+    }
+}
+
 static void scrape(Game *g, float side) {
     g->vx = -side * 4.5f;
     if (g->invuln > 0) return;
     sparks(g, g->x + side * 0.9f, g->y + 0.5f, 0.5f, 14, (Rgb){ 255, 170, 40 });
     g->events |= EV_SCRAPE;
     g->shake = 0.6f;
+    g->hit_kind = 0;
     if (g->police > 0) { finish(g, END_BUSTED); return; }
     g->police = POLICE_TIME;
     g->invuln = 0.9f;
@@ -476,7 +502,7 @@ static void smash(Game *g, Obstacle *o) {
 /* A real crash, unless the car is protected or has its extra life. */
 static void head_on(Game *g, Obstacle *o) {
     if (g->safe <= 0) {
-        if (!g->life) { finish(g, END_CRASH); return; }
+        if (!g->life) { g->hit_type = o->type; g->hit_kind = o->kind; finish(g, END_CRASH); return; }
         g->life = 0;
         if (g->turbo > 0) g->events |= EV_POWER_END;
         g->turbo = 0;
@@ -533,7 +559,7 @@ static void collide(Game *g, float moved, float dt) {
                 if (o->type == OB_SEDAN) {
                     if (g->vy <= 0 && g->y <= top + 0.05f) { /* bounce off the roof */
                         g->vy = 8.2f; g->y = top; g->grounded = false;
-                        if (!o->bumped) { game_earn(g, 50); o->bumped = 1; }
+                        if (!o->bumped) { game_earn(g, 50); o->bumped = 1; g->stomp = (int)(50 * game_rate(g) + 0.5f); g->stomp_time = STOMP_TIME; }
                         g->events |= EV_STOMP;
                     }
                 } else {
@@ -555,6 +581,7 @@ static void collide(Game *g, float moved, float dt) {
             smash(g, o);
             scrape(g, dx < 0 ? 1.0f : -1.0f);
             g->vx = vx;
+            g->hit_kind = K_LOG; /* for game_tip, if this one ends the run */
             continue;
         }
         if (g->invuln > 0 && !entered) { /* still leaning on the same vehicle */
@@ -654,6 +681,8 @@ static void step_play(Game *g, const Input *in, float dt) {
     if (g->magnet > 0 && (g->magnet -= dt) <= 0) { g->magnet = 0; g->events |= EV_POWER_END; }
     if (g->turbo > 0 && (g->turbo -= dt) <= 0) { g->turbo = 0; g->life = 0; g->events |= EV_POWER_END; }
     if (g->popup > 0) g->popup -= dt;
+    if (g->stomp_time > 0) g->stomp_time -= dt;
+    g->top_speed = fmaxf(g->top_speed, v);
 
     /* coins */
     float mid = g->y + (g->flat > 0.6f ? 0.3f : 0.6f), pull = fmaxf(1, (g->speed - TRAFFIC_SPEED) / (SPEED_TAMED - TRAFFIC_SPEED)) * g->boost; /* the magnet reaches as far in time */
@@ -670,7 +699,7 @@ static void step_play(Game *g, const Input *in, float dt) {
         else if (fabsf(dz) < 2.3f && fabsf(cx - g->x) < 1.35f && fabsf(c->y - mid) < 1.15f) {
             c->on = false;
             g->picked += c->value;
-            g->coin_part += (float)c->value * car_coins(g->car) + 0.0001f;
+            g->coin_part += (float)(c->value * game_coin_rate(g)) * car_coins(g->car) + 0.0001f;
             g->coins += (int)g->coin_part;
             g->coin_part -= (float)(int)g->coin_part;
             game_earn(g, 10.0f * c->value);
@@ -726,12 +755,18 @@ void game_step(Game *g, const Input *in) {
         break;
     case ST_PLAY:
         if (in->start) { g->state = ST_PAUSE; return; }
+        if (g->hold > 0) { /* the road stands still while the figures are shown */
+            int before = (int)ceilf(g->hold / RESUME_BEAT);
+            g->hold -= STEP;
+            if ((int)ceilf(g->hold / RESUME_BEAT) < before) g->events |= EV_FLAT;
+            return;
+        }
         drive(g, in);
         break;
     case ST_GARAGE:
         return; /* see garage.c */
     case ST_PAUSE:
-        if (in->start || in->jump) g->state = ST_PLAY;
+        if (in->start || in->jump) game_resume(g);
         return;
     case ST_DEAD:
         if (g->state_time > 1.0f && (in->start || (in->jump && !g->can_repair))) { /* a late jump must not throw the run away */ game_start(g, rng_next(&g->rng), false); return; }

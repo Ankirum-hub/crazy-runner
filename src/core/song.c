@@ -1,5 +1,6 @@
 #include "song.h"
 #include "audio.h"
+#include "pack.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -60,7 +61,13 @@ Song *song_open(const char *path, bool level) {
     if (!s) return NULL;
     s->kind = kind_of(path);
     if (s->kind == OGG) {
+#ifdef CR_PC
+        int size = 0;
+        const u8 *data = pack_find(path, &size);
+        s->ogg = data ? stb_vorbis_open_memory(data, size, NULL, NULL) : stb_vorbis_open_filename(path, NULL, NULL);
+#else
         s->ogg = stb_vorbis_open_filename(path, NULL, NULL);
+#endif
         if (s->ogg) rate = stb_vorbis_get_info(s->ogg).sample_rate;
     } else if (s->kind == MP3) {
         if (drmp3_init_file(&s->mp3, path, NULL)) { rate = s->mp3.sampleRate; s->channels = (int)s->mp3.channels; }

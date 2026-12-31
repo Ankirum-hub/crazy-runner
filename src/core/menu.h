@@ -4,7 +4,7 @@
 #define CR_MENU_H
 #include "garage.h"
 
-typedef enum { MP_NONE, MP_PAUSE, MP_OPTIONS, MP_CREDITS } MenuPage;
+typedef enum { MP_NONE, MP_PAUSE, MP_OPTIONS, MP_CREDITS, MP_DAILY /* the challenge of the day, from the title screen */ } MenuPage;
 enum { PR_RESUME, PR_RESTART, PR_OPTIONS, PR_QUIT, PR_COUNT }; /* rows of the pause */
 enum { OR_CREDITS = VOL_COUNT, OR_COUNT };                    /* rows of the options: the volumes first */
 #define CREDIT_PAGES 3
@@ -15,7 +15,7 @@ typedef struct {
 } Menu;
 extern Menu menu;
 
-typedef enum { MA_NONE, MA_UP, MA_DOWN, MA_LEFT, MA_RIGHT, MA_OK, MA_BACK, MA_START,
+typedef enum { MA_NONE, MA_UP, MA_DOWN, MA_LEFT, MA_RIGHT, MA_OK, MA_BACK, MA_START, MA_DAILY /* title screen: the challenge of the day */,
                MA_ROW = 100 /* + row: touched */, MA_LEVEL = 200 /* + 10 * row + level: touched */ } MenuAction;
 MenuPage menu_page(const Game *g);        /* what the bottom screen shows now */
 /* Every frame, before the game reads the buttons. *used: the press was for a menu. Returns GR_ flags. */
@@ -34,6 +34,8 @@ int menu_touch(const Game *g, int x, int y); /* an action */
 #define MB_OPTIONS_Y 150
 #define MB_OPTIONS_W 74
 #define MB_OPTIONS_H 18
+#define MB_DAILY_Y 30          /* title screen: the challenge of the day under the name of the car, touched for its page */
+#define MB_DAILY_H 26
 #define MB_MENU_X 10          /* after a run: MENU beside GARAGE */
 #define MB_MENU_W 146
 #endif

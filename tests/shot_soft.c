@@ -192,6 +192,7 @@ int main(int argc, char **argv) {
         while (g.dist < (float)want * SEG_LEN) { Input in = { 0 }; bot_drive(&g, &in); g.invuln = 1; game_step(&g, &in); if (g.state != ST_PLAY) { fprintf(stderr, "crashed on the way\n"); return 1; } }
         g.invuln = 0;
     }
+    if (getenv("CR_COINS")) { garage.coins = atoi(getenv("CR_COINS")); garage.total = 63500; garage.letters = g.letters = 3; }
     if (getenv("CR_STATE")) { g.state = (State)atoi(getenv("CR_STATE")); garage.shown = garage.car; } /* 2 the pause, 4 the garage */
     if (getenv("CR_EXIT")) { /* "METRES [MPS]": beside an exit that is taken: metres from where it leaves, or from where it is over if it begins with e; its speed */
         const char *at = getenv("CR_EXIT");
@@ -221,8 +222,20 @@ int main(int argc, char **argv) {
         garage_act(&g, GA_SWAP); garage_act(&g, GA_OUTFIT + a[2]);
         for (int i = 0; i < a[3]; i++) game_step(&g, &none);
     }
+    if (g.state == ST_DEAD && g.end == END_NONE) { g.end = END_CRASH; g.hit_type = OB_TRUCK; g.state_time = 1.5f; g.score = 41250; garage_bank(&g); }
+    if (getenv("CR_CAR")) garage.shown = atoi(getenv("CR_CAR"));
+    if (getenv("CR_OWN")) { garage.car = g.car = atoi(getenv("CR_OWN")); garage.owned |= 1u << garage.car; }
+    garage.compare = getenv("CR_COMPARE") != NULL;
+    if (getenv("CR_LIVERY")) garage.livery[garage.shown] = (u8)atoi(getenv("CR_LIVERY"));
+    if (getenv("CR_PAGE")) { int p = atoi(getenv("CR_PAGE")); garage.wardrobe = p == 1; garage.tools = p == 2; menu.sure = p == 3; menu.row = p == 3 ? PR_QUIT : 0; g.hold = p == 4 ? 1 : 0; if (p == 5) { g.turbo = 4; g.life = 1; } if (p == 6) { g.stomp = 140; g.stomp_time = 0.7f; } }
+    if (getenv("CR_DAILY")) { /* "day done [page]": the challenge of that day, how far it is; page 1: its own page, 2: just reached */
+        int day = 0, n = 0, p = 0; sscanf(getenv("CR_DAILY"), "%d %d %d", &day, &n, &p);
+        daily_reset(); daily.day = day; daily.kept = n; menu.page = p == 1 ? MP_DAILY : MP_NONE;
+        daily.given = n >= daily_challenge(day).goal && p != 2; daily.reached = p == 2; daily.reached_at = g.time;
+    }
+    const bool console = getenv("CR_CONSOLE") != NULL; /* the two screens of the 3DS side by side */
     if (getenv("CR_MODEL") && sscanf(getenv("CR_MODEL"), "%d %f %f", a, at, at + 1) == 3) view_model(&rl, a[0], at[0], at[1]);
-    else view_build(&g, &rl, "ENTER");
+    else view_build(&g, &rl, console ? "START" : "ENTER");
     load(TEX_ATLAS, "atlas", true); load(TEX_ROAD, "road", true); load(TEX_MATCAP, "matcap", false); load(TEX_CARS, "cars", true); load(TEX_CARS2, "cars2", true); load(TEX_UI, "ui", false);
     char name[64];
     for (int i = 0; i <= rl.n_item; i++) { /* a place may use the models of another */
@@ -239,7 +252,31 @@ int main(int argc, char **argv) {
         float k = 3, q = H * .27f / BOT_H, pad = H * .02f;
         if (getenv("CR_LOW")) { q = (float)H / BOT_H; pad = 0; } else
         rects(rl.top, rl.n_top, (W - TOP_W * k) / 2, 0, k);
-        rects(rl.bottom, rl.n_bottom, pad, H - BOT_H * q - pad, q);
+        if (!console) rects(rl.bottom, rl.n_bottom, pad, H - BOT_H * q - pad, q);
+    }
+    if (console) { /* top: 760 x 456 on the left; bottom: 460 x 345 on the right */
+        static float top[PH][PW][3];
+        memcpy(top, fb, sizeof fb); memset(fb, 0, sizeof fb);
+        static RenderList home;
+        home = rl;
+        view_build_low(&g, &rl); /* the car and Hinata behind the title screen's buttons */
+        if (rl.n_item) {
+            memset(zb, 0, sizeof zb);
+            snprintf(name, sizeof name, "sky_%s", PLACE_FILE[rl.place]); load(TEX_SKY + rl.place, name, false);
+            for (int l = L_SKY; l <= L_BEAM; l++) draw_layer(l);
+            for (int i = 0; i < rl.n_item; i++) draw_item(&rl.item[i]);
+            draw_layer(L_SMOKE); draw_layer(L_GLOW);
+        }
+        rects(home.bottom, home.n_bottom, (W - BOT_W * 3) / 2, 0, 3);
+        static float low[PH][PW][3];
+        memcpy(low, fb, sizeof fb);
+        for (int y = 0; y < PH; y++) for (int x = 0; x < PW; x++) {
+            const int X = x / SS, Y = y / SS, bx = X - 790, by = Y - 135, ty = Y - 100;
+            const float *p = NULL;
+            if (X < 780 && ty >= 0 && ty < 468) p = top[(int)((float)ty * 720 / 468) * SS + y % SS][40 * SS + (int)((float)X * 1200 / 780) * SS + x % SS];
+            else if (bx >= 0 && by >= 0 && bx < 480 && by < 360) p = low[by * 2 * SS + y % SS][(W - BOT_W * 3) / 2 * SS + bx * 2 * SS + x % SS];
+            for (int c = 0; c < 3; c++) fb[y][x][c] = p ? p[c] : 0.09f;
+        }
     }
     FILE *f = fopen(argv[1], "wb");
     if (!f) return 1;

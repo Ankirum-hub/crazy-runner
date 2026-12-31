@@ -41,6 +41,7 @@
 #define LOG_CLEAR 0.98f       /* a fallen trunk lies on the walls of the road: free height under it */
 #define LOG_R 0.32f
 #define TAXI_TURN 0.6f        /* seconds a taxi takes to change lane */
+#define STOMP_TIME 0.8f
 #define LETTERS "REPAIR"         /* letters found on the road, in this order; the whole word gives a wrench */
 #define LETTERS_LEN 6
 
@@ -116,8 +117,13 @@ typedef struct Game {
     int repairs;              /* wrenches used in this run */
     int milestones;           /* wrenches won with the points of all runs, counted when the run ends */
     bool can_repair;          /* crashed with a wrench in stock, or the coins to buy one: set by garage_bank */
+    int bought;               /* wrenches bought after a crash in this run: each one is dearer, see garage_crash_price */
     bool buy_sure;            /* no wrench: asked once whether to pay for one */
     Exit exit;                /* the way out of the highway, ahead or taken: see exits.h */
+    u8 hit_type, hit_kind;    /* the obstacle that ended the run: see game_tip */
+    float hold;               /* seconds until the road moves again after a pause */
+    float top_speed;          /* m/s, for the end of the run */
+    int stomp; float stomp_time; /* points of the last bounce on a roof, and how long they are still shown */
     /* pursuit */
     float police, police_near; /* seconds left; 0..1 eased, for drawing */
     /* world */
@@ -148,13 +154,17 @@ typedef struct Game {
 void game_init(Game *g, u32 seed, int best);
 void game_start(Game *g, u32 seed, bool demo);
 void game_step(Game *g, const Input *in);
+void game_resume(Game *g); /* leaves the pause: 3, 2, 1, then the road moves again */
+#define RESUME_BEAT 0.6f      /* seconds each figure stays */
+const char *game_tip(const Game *g); /* after a crash or an arrest: what would have saved the run */
 void game_record(Game *g); /* the score becomes the best one if it is higher; also for a run given up in the pause */
 void game_repair(Game *g); /* after a crash: the run goes on (garage_repair pays for it) */
 static inline float game_velocity(const Game *g) { return g->speed * g->speed_mul * g->boost; }
 float game_speed(float time);  /* m/s after so many seconds of driving */
 /* The score follows the speed: a metre, a coin or a jump is worth what the speedometer says, 1 at the start of a run,
- * 2 at twice that speed. The turbo triples it, and the car's score quality multiplies everything. */
+ * 2 at twice that speed, times the score quality of the car. The turbo triples the score and doubles the coins (chosen by Sacha). */
 static inline float game_rate(const Game *g) { return g->speed * g->speed_mul / SPEED_START * car_score(g->car) * (g->turbo > 0 ? 3.0f : 1.0f); }
+static inline int game_coin_rate(const Game *g) { return g->turbo > 0 ? 2 : 1; }
 void game_earn(Game *g, float points); /* the only way to score */
 static inline float lane_x(int l) { return ((float)l - (LANES - 1) * 0.5f) * LANE_W; }
 int lane_at(float x);         /* the lane nearest to x */

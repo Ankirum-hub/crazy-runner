@@ -5,6 +5,7 @@
 #include "game.h"
 #include "garage.h"
 #include "menu.h"
+#include "daily.h"
 #include "audio.h"
 #include "places.h"
 #include "../gen/meshes.h"
@@ -110,6 +111,18 @@ void view_build(const Game *g, RenderList *rl, const char *start_label);
 /* the 3D picture under the bottom panel, 320 x 240: the chosen car and Hinata while the title screen shows, otherwise nothing
  * (n_item 0). rl needs its own dyn. The platform draws it for one eye. */
 void view_build_low(const Game *g, RenderList *rl);
+#ifdef CR_PC
+/* Windows: everything on one screen, drawn in RenderList.top on a canvas VIEW_H high and view_w wide; bottom stays empty.
+ * The drawing is in view_pc.h. The platform sets view_w and view_keys before view_build. */
+#define VIEW_H 360
+#define RECT_UNIT 4 /* its rectangles count in quarters, so that letters stand evenly on a fine screen */
+extern int view_w;
+enum { PAD_NONE /* keyboard */, PAD_XBOX, PAD_NINTENDO, PAD_PLAYSTATION };
+extern int view_keys;         /* whose buttons the texts show */
+extern float view_shift;      /* how far the 3D picture moves sideways, 1 = half the screen: room for a panel */
+extern bool view_quit;        /* the question before leaving the program */
+extern Rect view_logo;        /* where the title picture goes, a = 0: nowhere */
+#endif
 /* one model alone, for checking its shape; angle in degrees, 0 = from behind */
 void view_model(RenderList *rl, int mesh, float angle, float height);
 #endif

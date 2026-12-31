@@ -151,6 +151,21 @@ static const u16 FAR_SRC[SRC_COUNT] = { /* 0 = none */
     [SRC_COIN] = SRC_COIN_FAR, [SRC_LAMP] = SRC_LAMP_FAR, [SRC_SAKURA] = SRC_SAKURA_FAR,
 };
 float view_detail = 1;
+#ifdef CR_PC
+int view_w = 640, view_keys;
+float view_shift;
+bool view_quit;
+Rect view_logo;
+#define CONSOLE __attribute__((unused)) /* pages this build does not show */
+#define VIEW_SIDE (0.53f * (float)view_w / VIEW_H + fabsf(view_shift)) /* what a wide window shows */
+#define VIEW_ONE 1 /* one screen: the workshop stays behind the options */
+#define VIEW_LINE 0.55f /* finer ink: a large screen needs less */
+#else
+#define CONSOLE
+#define VIEW_SIDE 0.92f
+#define VIEW_ONE 0
+#define VIEW_LINE 1.0f
+#endif
 const Mesh *view_mesh(int id) {
     int near = source(id);
     return &g_src_meshes[id >= M_FAR && FAR_SRC[near] ? FAR_SRC[near] : near];
@@ -320,7 +335,7 @@ static Item *place(int mesh, const Mat34 *m, float s, float radius) {
     const float *R = out->view.m[0], *U = out->view.m[1], *F = out->view.m[2];
     float x = m->m[0][3], y = m->m[1][3], z = m->m[2][3];
     float depth = F[0] * x + F[1] * y + F[2] * z + F[3], side = R[0] * x + R[1] * y + R[2] * z + R[3];
-    if (depth < -radius || fabsf(side) > (depth > 0 ? depth : 0) * 0.92f + radius * 1.4f) return NULL; /* out of sight */
+    if (depth < -radius || fabsf(side) > (depth > 0 ? depth : 0) * VIEW_SIDE + radius * 1.4f) return NULL; /* out of sight */
     Item *it = &out->item[out->n_item++];
     it->mesh = mesh;
     it->m = *m;
@@ -335,7 +350,7 @@ static Item *place(int mesh, const Mat34 *m, float s, float radius) {
     for (int c = 0; c < 3; c++) it->light[c] = tube ? TUBE[c] : bio->amb[c] + bio->warm[c] * l;
     float fine = mesh == M_COIN ? 0.05f : 0.2f; /* about one pixel on the console, less on small things */
     if (depth > (mesh == M_COIN ? 22 : 34) * view_detail && FAR_SRC[source(mesh)]) it->mesh = mesh + M_FAR;
-    it->outline = depth > (mesh == M_COIN ? 30 : 70) * view_detail ? 0 : depth < 5 ? 0.022f : fminf(0.0044f * depth, fine);
+    it->outline = depth > (mesh == M_COIN ? 30 : 70) * view_detail ? 0 : (depth < 5 ? 0.022f : fminf(0.0044f * depth, fine)) * VIEW_LINE;
     return it;
 }
 static Item *add(int mesh, float s, float x, float y, Pose p) {
@@ -426,9 +441,17 @@ char view_debug[64];
 RadioHud view_radio;
 static Rect *panel;
 static int *panel_n;
+#ifdef CR_PC
+static int origin_x, origin_y, fine_x; /* fine_x: quarters, see RECT_UNIT */
+#define UNIT RECT_UNIT /* a page of the console's lower screen, placed in the picture */
+#define CAPS 9 /* codes below this one are buttons */
+#else
+enum { origin_x, origin_y = 0, fine_x = 0, UNIT = 1 };
+#define CAPS 8
+#endif
 #define UT(texel) ((s16)((texel) * 2048 / UI_SIZE))
 static void piece(int x, int y, int w, int h, int u0, int v0, int u1, int v1, Rgb c, int a) { /* part of ui.png, in texels; u1 < u0 mirrors it */
-    if (*panel_n < MAX_RECT) panel[(*panel_n)++] = (Rect){ (s16)x, (s16)y, (s16)w, (s16)h, UT(u0), UT(v0), UT(u1), UT(v1), c.r, c.g, c.b, (u8)a };
+    if (*panel_n < MAX_RECT) panel[(*panel_n)++] = (Rect){ (s16)((x + origin_x) * UNIT + fine_x), (s16)((y + origin_y) * UNIT), (s16)(w * UNIT), (s16)(h * UNIT), UT(u0), UT(v0), UT(u1), UT(v1), c.r, c.g, c.b, (u8)a };
 }
 static void rect(int x, int y, int w, int h, Rgb c, int a) { piece(x, y, w, h, 1, 1, 1, 1, c, a); }
 static const Rgb INK = { 22, 16, 34 }, WHITE = { 255, 252, 240 }, YELLOW = { 255, 212, 48 }, RED = { 240, 48, 60 },
@@ -466,6 +489,9 @@ static const char *start_word = "START";
 static int text_w(const char *s, int k);
 static void letters(const char *s, int x, int y, int font, Rgb c);
 static int font_of(int k, bool slant) { return k <= 1 ? UF_1 : k == 2 ? slant ? UF_2S : UF_2 : k == 3 ? slant ? UF_3S : UF_3 : k == 4 ? UF_4S : k == 5 ? UF_5S : UF_7S; }
+#ifdef CR_PC
+#include "view_pc_keys.h"
+#else
 static int cap_w(char ch, int k) { return ch == 7 ? text_w(start_word, 1) + 10 : (k > 1 ? 18 : 13) + (ch >= 5 ? 3 : 0); }
 /* one button, its middle at height cy */
 static void cap(char ch, int x, int cy, int d, int w) {
@@ -484,7 +510,7 @@ static void cap(char ch, int x, int cy, int d, int w) {
 static int width(const char *s, int k, bool slant) {
     int font = font_of(k, slant), w = 0;
     for (; *s; s++) {
-        if (*s > 0 && *s < 8) w += cap_w(*s, k) + (s[1] ? 1 : 0);
+        if (*s > 0 && *s < CAPS) w += cap_w(*s, k) + (s[1] ? 1 : 0);
         else if (*s > 32 && *s <= 90) w += UI_GLYPH[font][*s - 33].adv;
         else if (*s == '~') w += UI_GLYPH[font][58].adv;
         else w += k <= 1 ? 3 : k * 5 / 2;
@@ -504,11 +530,12 @@ static void letters(const char *s, int x, int y, int font, Rgb c) { /* y: the li
 static void glyphs(const char *s, int x, int y, int k, bool slant, Rgb c) {
     for (; *s; s++) {
         const char one[2] = { *s, 0 };
-        if (*s > 0 && *s < 8) { int w = cap_w(*s, k); cap(*s, x, y + 7 * k / 2, k > 1 ? 18 : 13, w); }
+        if (*s > 0 && *s < CAPS) { int w = cap_w(*s, k); cap(*s, x, y + 7 * k / 2, k > 1 ? 18 : 13, w); }
         else letters(one, x, y + 7 * k, font_of(k, slant), c);
-        x += width(one, k, slant) + (*s > 0 && *s < 8 ? 1 : 0);
+        x += width(one, k, slant) + (*s > 0 && *s < CAPS ? 1 : 0);
     }
 }
+#endif
 /* the logo keeps its large pixels */
 static void pixels(const char *s, int x, int y, int k, Rgb c) {
     x -= ((int)strlen(s) * 6 * k - k) / 2;
@@ -530,10 +557,16 @@ enum { LEFT, CENTER, RIGHT };
 static void text(const char *s, int x, int y, int k, int align, bool slant, Rgb c) {
     if (align) x -= align == CENTER ? width(s, k, slant) / 2 : width(s, k, slant);
     int o = k > 4 ? 3 : k > 2 ? 2 : 1;
-    if (!(*s > 0 && *s < 8)) glyphs(s, x + o, y + o, k, slant, INK); /* a text with buttons stands on a dark band already */
+    if (!(*s > 0 && *s < CAPS)) glyphs(s, x + o, y + o, k, slant, INK); /* a text with buttons stands on a dark band already */
     glyphs(s, x, y, k, slant, c);
 }
 
+/* prices out of reach: a red that can be read on violet, and a padlock (9 x 11) */
+static const Rgb DEAR = { 255, 138, 138 };
+static void padlock(int x, int y, Rgb c) {
+    rect(x + 2, y, 5, 1, c, 255); rect(x + 1, y + 1, 2, 4, c, 255); rect(x + 6, y + 1, 2, 4, c, 255);
+    rect(x, y + 5, 9, 6, c, 255); rect(x + 4, y + 7, 1, 2, INK, 255);
+}
 static void coin_icon(int x, int y) { icon_shadow(UI_COIN14, x, y, YELLOW); }
 
 static void button(int x, int y, int w, int h, const char *s, Rgb c, Rgb ink) { /* a key: light edge above, dark edge below */
@@ -1132,7 +1165,7 @@ static void build_actors(const Game *g, const Biome *b) {
         q.yaw = cosf(g->state_time * 2.3f) * 0.05f + g->yaw * 0.5f;
         shadow(s, x, 0.04f, 0.95f, 2.2f, SHADE);
         add(M_POLICE, s, x, 0, q);
-        bool left = (int)(g->state_time * 9) & 1; /* turning red lamps, as on Japanese patrol cars */
+        bool left = (int)(g->state_time * 5) & 1; /* less than three flashes a second. Turning red lamps, as on Japanese patrol cars */
         Node m = sample(s - 0.55f);
         float c[3];
         at(&m, x + (left ? -0.28f : 0.28f), 1.38f, c);
@@ -1224,18 +1257,20 @@ static void build_radio_popup(int y) { /* a new station: a few seconds on the to
     text(r->line, x + 14, y + 23, 1, LEFT, false, WHITE);
 }
 static void wrench_icon(int x, int y, int k, Rgb c) { icon_shadow(k > 1 ? UI_WRENCH28 : UI_WRENCH14, x, y, c); }
-/* the word to complete: one tile per letter, bright when found; `size` = 1 or 2 */
+/* the word to complete: one tile per letter, bright when found, an outline before; `size` = 1 or 2 */
 static void word_tiles(int x, int y, int size, int found, bool flash) {
+    static const Rgb EDGE_OFF = { 150, 140, 184 }; /* still to find: an empty outline */
     char s[2] = { 0, 0 };
     int w = size > 1 ? 18 : 11;
     for (int k = 0; k < LETTERS_LEN; k++, x += w + 2) {
         bool on = k < found && !(flash && k == found - 1);
-        rounded(x, y, w, 7 * size + 6, 3, INK, 255);
-        rounded(x + 1, y + 1, w - 2, 7 * size + 4, 2, on ? YELLOW : (Rgb){ 62, 52, 88 }, 255);
+        rounded(x, y, w, 7 * size + 6, 3, on ? INK : EDGE_OFF, 255);
+        rounded(x + 1, y + 1, w - 2, 7 * size + 4, 2, on ? YELLOW : INK, 255);
         s[0] = LETTERS[k];
-        glyphs(s, x + (w - text_w(s, size) + 1) / 2, y + 3, size, false, on ? INK : (Rgb){ 132, 118, 168 });
+        glyphs(s, x + (w - text_w(s, size) + 1) / 2, y + 3, size, false, on ? INK : EDGE_OFF);
     }
 }
+#define LAMP_RATE 5 /* changes a second of everything that flashes: always less than three flashes */
 #define HELP_TIME 5.0f /* seconds at the start of every run */
 /* what the thumbs do, large: the button as it looks on the console, then the word and which way the car goes */
 static void build_help(const Game *g, bool pc) {
@@ -1257,17 +1292,71 @@ static void build_help(const Game *g, bool pc) {
         if (k) icon(k == 1 ? UI_UP14 : UI_DOWN14, tx + text_w(WHAT[k], 2) + 5, y + 13, k == 1 ? CYAN : YELLOW);
     }
 }
-static void build_paints(int y) { /* one square per paint, the chosen one framed and named */
-    char s[32];
-    int x = TOP_W / 2 - (PAINT_COUNT * 16 - 4) / 2;
-    rect(x - 20, y - 4, PAINT_COUNT * 16 + 36, 30, INK, 170);
-    text("<", x - 11, y + 3, 1, CENTER, false, CYAN); text(">", x + PAINT_COUNT * 16 + 7, y + 3, 1, CENTER, false, CYAN);
-    for (int k = 0; k < PAINT_COUNT; k++, x += 16) {
-        if (k == garage.paint[garage.car]) rect(x - 2, y - 2, 16, 16, WHITE, 255);
-        rect(x, y, 12, 12, INK, 255); rect(x + 1, y + 1, 10, 6, PAINTS[k].c, 255); /* the lower half stays black, like the car */
+/* ---- the challenge of the day, see daily.h ---- */
+static void daily_bar(int x, int y, int w, int h, float part, Rgb c) {
+    rounded(x, y, w, h, h / 2, INK, 255);
+    int in_w = (int)((float)(w - 4) * part);
+    if (in_w >= h - 4) rounded(x + 2, y + 2, in_w, h - 4, h / 2 - 2, c, 255);
+}
+static void daily_count(const Challenge *c, char *s, size_t n) { /* how far today's runs have come */
+    int p = daily_progress();
+    if (c->kind == DC_DIST) snprintf(s, n, "%d.%d / %d KM", p / 1000, p / 100 % 10, c->goal / 1000);
+    else snprintf(s, n, "%d / %d", p, c->goal);
+}
+static void daily_reward(const Challenge *c, int right, int y) { /* small: the icon and the figure, ending at `right` */
+    char s[16];
+    snprintf(s, sizeof s, "+%d", c->wrenches ? c->wrenches : c->coins);
+    text(s, right, y, 2, RIGHT, false, c->wrenches ? POWER_RGB[PW_WRENCH] : YELLOW);
+    int x = right - text_w(s, 2) - 18;
+    if (c->wrenches) wrench_icon(x, y, 1, POWER_RGB[PW_WRENCH]); else coin_icon(x, y);
+}
+static void build_daily_band(void) { /* title screen */
+    Challenge c = daily_challenge(daily.day);
+    char s[40], n[24];
+    rounded(4, MB_DAILY_Y, BOT_W - 8, MB_DAILY_H, 6, INK, 200);
+    glyphs("TODAY", 12, MB_DAILY_Y + 4, 1, false, daily.given ? POWER_RGB[PW_SAVED] : PINK);
+    daily_text(&c, s, sizeof s); glyphs(s, 52, MB_DAILY_Y + 4, 1, false, WHITE);
+    daily_bar(12, MB_DAILY_Y + 15, 150, 8, (float)daily_progress() / (float)c.goal, daily.given ? POWER_RGB[PW_SAVED] : CYAN);
+    daily_count(&c, n, sizeof n); glyphs(n, 168, MB_DAILY_Y + 15, 1, false, CYAN);
+    if (daily.given) text("DONE!", BOT_W - 12, MB_DAILY_Y + 6, 2, RIGHT, true, POWER_RGB[PW_SAVED]);
+    else daily_reward(&c, BOT_W - 12, MB_DAILY_Y + 6);
+}
+static void build_daily_page(void) { /* menu.h: MP_DAILY */
+    static const Rgb HEAD = { 58, 42, 92 }, OFF = { 62, 52, 88 };
+    static const char *const DAY[7] = { "MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN" };
+    const Rgb GREEN = POWER_RGB[PW_SAVED];
+    Challenge c = daily_challenge(daily.day);
+    char s[40];
+    int today = daily_weekday(daily.day);
+    rounded(8, 34, BOT_W - 16, 102, 8, INK, 255); rounded(10, 36, BOT_W - 20, 98, 6, HEAD, 255);
+    daily_text(&c, s, sizeof s); text(s, BOT_W / 2, 45, 2, CENTER, false, YELLOW);
+    glyphs(c.one_run ? "IN A SINGLE RUN" : "IN ALL YOUR RUNS OF TODAY", (BOT_W - text_w(c.one_run ? "IN A SINGLE RUN" : "IN ALL YOUR RUNS OF TODAY", 1)) / 2, 65, 1, false, CYAN);
+    daily_bar(22, 79, BOT_W - 44, 14, (float)daily_progress() / (float)c.goal, daily.given ? GREEN : CYAN);
+    daily_count(&c, s, sizeof s); text(s, 22, 98, 1, LEFT, false, WHITE);
+    if (daily.given) text("DONE! SEE YOU TOMORROW", BOT_W / 2, 113, 2, CENTER, false, GREEN);
+    else {
+        text("REWARD", 22, 113, 2, LEFT, false, WHITE);
+        if (c.wrenches) snprintf(s, sizeof s, "%d WRENCH", c.wrenches); else snprintf(s, sizeof s, "%d COINS", c.coins);
+        text(s, BOT_W - 22, 113, 2, RIGHT, false, c.wrenches ? GREEN : YELLOW);
+        int x = BOT_W - 22 - text_w(s, 2) - 20;
+        if (c.wrenches) wrench_icon(x, 113, 1, GREEN); else coin_icon(x, 113);
     }
-    snprintf(s, sizeof s, "%s", livery_is_team(garage.livery[garage.car]) ? "TEAM COLOURS" : PAINTS[garage.paint[garage.car]].name);
-    text(s, TOP_W / 2, y + 17, 1, CENTER, false, WHITE);
+    for (int k = 0; k < 7; k++) { /* the week always pays the same */
+        int x = 8 + k * 44, y = 144;
+        bool on = k == today;
+        rounded(x, y, 40, 46, 5, on ? WHITE : INK, 255); rounded(x + 2, y + 2, 36, 42, 4, on ? HEAD : OFF, 255);
+        glyphs(DAY[k], x + (40 - text_w(DAY[k], 1)) / 2, y + 6, 1, false, on ? YELLOW : WHITE);
+        int pays = daily_coins(k);
+        if (pays) { icon(UI_COIN14, x + 13, y + 16, YELLOW); snprintf(s, sizeof s, "%d", pays); glyphs(s, x + (40 - text_w(s, 1)) / 2, y + 33, 1, false, YELLOW); }
+        else icon(UI_WRENCH28, x + 6, y + 15, GREEN);
+    }
+}
+CONSOLE static void build_daily_line(void) { /* one line of the dashboard, during a run, where the lights of the police flash */
+    Challenge c = daily_challenge(daily.day);
+    char s[40], n[24];
+    if (daily.given || daily.reached) { glyphs("TODAY'S CHALLENGE: DONE!", (BOT_W - text_w("TODAY'S CHALLENGE: DONE!", 1)) / 2, 223, 1, false, POWER_RGB[PW_SAVED]); return; }
+    daily_text(&c, s, sizeof s); glyphs(s, 12, 223, 1, false, WHITE);
+    daily_count(&c, n, sizeof n); glyphs(n, BOT_W - 12 - text_w(n, 1), 223, 1, false, CYAN);
 }
 /* the green sign of the next exit with the metres that are left, whatever can be seen of the road; returns the row below it */
 static const Rgb SIGN_GREEN = { 40, 196, 140 };
@@ -1285,7 +1374,7 @@ static int build_exit_sign(const Game *g, int y) {
     text(s, 105, y + 20, 1, RIGHT, false, YELLOW);
     return y + 39;
 }
-static void build_top(const Game *g, const char *label) {
+CONSOLE static void build_top(const Game *g, const char *label) {
     char s[48];
     panel = out->top; panel_n = &out->n_top;
     bool blink = (int)(g->state_time * 2.5f) & 1;
@@ -1312,9 +1401,10 @@ static void build_top(const Game *g, const char *label) {
     text(s, TOP_W - 10, 8, 2, RIGHT, true, YELLOW);
     int cx = TOP_W - 10 - text_w(s, 2) - 16;
     coin_icon(cx, 8);
+    if (g->turbo > 0 && g->state != ST_DEAD) { rounded(TOP_W - 112, 5, 27, 20, 6, INK, 165); text("X2", TOP_W - 98, 8, 2, CENTER, false, POWER_RGB[PW_TURBO]); }
     int radio_y = g->state == ST_PAUSE ? 172 : g->state == ST_DEAD ? 192 : 31; /* clear of the panels, high on the road */
     if (g->state != ST_DEAD) { /* what is running, and for how long */
-        static const char *const NAME[4] = { "SIDE ROAD", "MAGNET", "TURBO X3" };
+        static const char *const NAME[4] = { "SIDE ROAD", "MAGNET", "TURBO" };
         const Exit *e = &g->exit;
         float left[3] = { e->state == EX_ON ? 1 - (g->dist / SEG_LEN - (float)e->from) / (float)e->len : 0, g->magnet / MAGNET_TIME, g->turbo / TURBO_TIME };
         int y = 31;
@@ -1337,40 +1427,63 @@ static void build_top(const Game *g, const char *label) {
     if (g->state == ST_PLAY) {
         if (g->popup > 0) {
             static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!" };
-            if (g->popup_type == PW_LETTER) word_tiles(TOP_W / 2 - 53, 33, 2, g->letters, g->popup > 1.4f && ((int)(g->popup * 10) & 1));
+            if (g->popup_type == PW_LETTER) word_tiles(TOP_W / 2 - 53, 33, 2, g->letters, g->popup > 1.4f && ((int)(g->popup * 5) & 1));
             else text(SAY[g->popup_type], TOP_W / 2, 33, 3, CENTER, true, POWER_RGB[g->popup_type]); /* small and high: the road stays visible */
         }
+        if (daily.reached && g->time < daily.reached_at + 3) { /* the goal of the day: what it pays */
+            Challenge c = daily_challenge(daily.day);
+            int y = g->popup > 0 ? 58 : 33;
+            rounded(TOP_W / 2 - 92, y - 2, 184, 38, 8, INK, 190);
+            text("CHALLENGE DONE!", TOP_W / 2, y + 2, 2, CENTER, true, POWER_RGB[PW_SAVED]);
+            daily_reward(&c, TOP_W / 2 + (c.wrenches ? 22 : 30), y + 19);
+        }
         if (g->police > 0) {
-            if ((int)(g->state_time * 6) & 1) text("POLICE!", TOP_W / 2, 8, 2, CENTER, true, RED);
+            if ((int)(g->state_time * LAMP_RATE) & 1) text("POLICE!", TOP_W / 2, 8, 2, CENTER, true, RED);
             rounded(TOP_W / 2 - 51, 25, 102, 6, 3, INK, 255);
             rounded(TOP_W / 2 - 50, 26, (int)(100 * g->police / POLICE_TIME), 4, 2, RED, 255);
-        } else if (g->time < 1.6f) text("GO!", TOP_W / 2, 60, 5, CENTER, true, YELLOW);
+        } else if (g->hold <= 0 && g->time < 1.2f) text("GO!", TOP_W / 2, 32, 3, CENTER, true, YELLOW); /* high and small: the first cars stay in sight */
+        if (g->hold > 0) { snprintf(s, sizeof s, "%d", (int)ceilf(g->hold / RESUME_BEAT)); text(s, TOP_W / 2, 60, 7, CENTER, true, YELLOW); }
+        else if (g->stomp_time > 0) { snprintf(s, sizeof s, "+%d", g->stomp); text(s, TOP_W / 2 + 62, 118 - (int)((STOMP_TIME - g->stomp_time) * 40), 2, LEFT, true, YELLOW); } /* beside the car */
         build_help(g, label[0] == 'E');
         build_gap_sign(g, label[0] == 'E');
     } else if (g->state == ST_PAUSE) {
-        rect(0, 74, TOP_W, 92, INK, 170);
+        rect(0, 74, TOP_W, 56, INK, 170);
         text("PAUSED", TOP_W / 2, 84, 5, CENTER, true, WHITE);
-        build_paints(132);
     } else if (g->state_time > 0.7f) {
         bool crash = g->end == END_CRASH;
-        rect(0, 62, TOP_W, 124, INK, 180);
-        text(crash ? "CRASHED!" : "BUSTED!", TOP_W / 2, 72, 5, CENTER, true, crash ? YELLOW : RED);
+        rect(0, 30, TOP_W, 158, INK, 180);
+        text(crash ? "CRASHED!" : "BUSTED!", TOP_W / 2, 30, 5, CENTER, true, crash ? YELLOW : RED);
+        text(game_tip(g), TOP_W / 2, 71, 1, CENTER, false, CYAN);
         snprintf(s, sizeof s, "SCORE %d", g->score);
-        text(s, TOP_W / 2, 118, 3, CENTER, false, WHITE);
-        if (g->new_best) text("NEW BEST!", TOP_W / 2, 144, 2, CENTER, true, PINK);
-        else { snprintf(s, sizeof s, "BEST %d", g->best); text(s, TOP_W / 2, 146, 1, CENTER, false, CYAN); }
-        snprintf(s, sizeof s, "+%d COINS   TOTAL %d", g->coins, garage.coins);
-        text(s, TOP_W / 2, 160, 1, CENTER, false, YELLOW);
-        snprintf(s, sizeof s, "%s", label[0] == 'E' ? K_START " DRIVE AGAIN     G GARAGE     " K_B " MENU" : K_START " DRIVE AGAIN     " K_X " GARAGE     " K_B " MENU");
-        if (g->state_time > 1 && !blink) text(s, TOP_W / 2, 173, 1, CENTER, false, WHITE);
+        text(s, TOP_W / 2, 83, 3, CENTER, false, WHITE);
+        if (g->new_best) text("NEW BEST!", TOP_W / 2, 107, 2, CENTER, true, PINK);
+        else { snprintf(s, sizeof s, "BEST %d", g->best); text(s, TOP_W / 2, 110, 1, CENTER, false, CYAN); }
+        snprintf(s, sizeof s, "%.1f KM     %d:%02d     TOP SPEED %d KM/H", g->dist / 1000, (int)g->time / 60, (int)g->time % 60, (int)(g->top_speed * 3.6f));
+        text(s, TOP_W / 2, 125, 1, CENTER, false, WHITE);
+        snprintf(s, sizeof s, "+%d COIN%s     TOTAL %d", g->coins, g->coins == 1 ? "" : "S", garage.coins);
+        text(s, TOP_W / 2, 138, 1, CENTER, false, YELLOW);
+        int goal = garage_goal();
+        if (goal >= 0) {
+            snprintf(s, sizeof s, "%d MORE COINS FOR THE %s %s", CARS[goal].price - garage.coins, CARS[goal].brand, CARS[goal].model);
+            text(s, TOP_W / 2, 151, 1, CENTER, false, WHITE);
+        }
+        if (g->state_time > 1) button(TOP_W / 2 - 100, 163, 200, 23, K_START " DRIVE AGAIN", YELLOW, INK); /* always there, never blinking */
         int wrenches = g->won + g->milestones;
-        rect(0, 189, TOP_W, g->can_repair ? 46 : 16, INK, 180);
+        rect(0, 190, TOP_W, g->can_repair ? 46 : 16, INK, 180);
         if (wrenches) snprintf(s, sizeof s, "+%d WRENCH%s THIS RUN!", wrenches, wrenches > 1 ? "ES" : "");
-        else snprintf(s, sizeof s, "NEXT WRENCH: %d POINTS", garage_next_milestone() - garage.total);
-        text(s, TOP_W / 2, 193, 1, CENTER, false, wrenches ? POWER_RGB[PW_WRENCH] : CYAN);
+        else snprintf(s, sizeof s, "NEXT WRENCH IN %d POINTS", garage_next_milestone() - garage.total);
+        if (daily.reached) {
+            Challenge c = daily_challenge(daily.day);
+            char won[48];
+            snprintf(won, sizeof won, "%s", s);
+            snprintf(s, sizeof s, "CHALLENGE DONE: +%d %s", c.wrenches ? c.wrenches : c.coins, c.wrenches ? "WRENCH" : "COINS");
+            if (wrenches) { text(s, TOP_W / 2 - 10, 194, 1, RIGHT, false, YELLOW); text(won, TOP_W / 2 + 10, 194, 1, LEFT, false, POWER_RGB[PW_WRENCH]); }
+            else text(s, TOP_W / 2, 194, 1, CENTER, false, YELLOW);
+        } else text(s, TOP_W / 2, 194, 1, CENTER, false, wrenches ? POWER_RGB[PW_WRENCH] : CYAN);
         if (g->can_repair) {
-            if (garage.wrenches > 0) snprintf(s, sizeof s, label[0] == 'E' ? "R: REPAIR (%d)" : K_Y " REPAIR AND GO ON  (%d)", garage.wrenches);
-            else snprintf(s, sizeof s, g->buy_sure ? "%s SURE? PAY %d COINS" : "%s BUY A WRENCH: %d", label[0] == 'E' ? "R:" : K_Y, WRENCH_PRICE);
+            const char *key = label[0] == 'E' ? "R" : K_Y;
+            if (garage.wrenches > 0) snprintf(s, sizeof s, "%s REPAIR (%d WRENCH%s LEFT)", key, garage.wrenches, garage.wrenches > 1 ? "ES" : "");
+            else snprintf(s, sizeof s, g->buy_sure ? "%s SURE? PAY %d COINS" : "%s REPAIR FOR %d COINS", key, garage_crash_price(g));
             int w = text_w(s, 2), x = (TOP_W - w - 34) / 2;
             wrench_icon(x, 207, 2, POWER_RGB[PW_WRENCH]);
             text(s, x + 34, 214, 2, LEFT, false, WHITE);
@@ -1413,7 +1526,8 @@ static void build_home(void) {
     }
     rounded(MB_OPTIONS_X - 8, MB_OPTIONS_Y, MB_OPTIONS_W + 8, MB_OPTIONS_H, 8, INK, 170);
     glyphs(K_B " OPTIONS", MB_OPTIONS_X + 6, MB_OPTIONS_Y + 6, 1, false, CYAN);
-    if (view_debug[0]) text(view_debug, 10, 28, 1, LEFT, false, YELLOW);
+    if (daily.day) build_daily_band();
+    if (view_debug[0]) text(view_debug, 10, 60, 1, LEFT, false, YELLOW);
 }
 /* the pause, the options and the credits, see menu.h */
 static void menu_row(int k, const char *s, bool on, Rgb c, Rgb ink) {
@@ -1435,7 +1549,7 @@ static void build_totals(const Game *g, int y) { /* score, coins and best score 
 }
 static void build_menu(const Game *g, MenuPage page, const char *label) {
     static const Rgb PANEL = { 36, 28, 58 }, HEAD = { 58, 42, 92 }, OFF = { 62, 52, 88 }, RULE = { 82, 66, 120 };
-    static const char *const TITLE[] = { "", "PAUSED", "OPTIONS", "CREDITS" };
+    static const char *const TITLE[] = { "", "PAUSED", "OPTIONS", "CREDITS", "DAILY CHALLENGE" };
     char s[48];
     rect(0, 0, BOT_W, BOT_H, PANEL, 255);
     rect(0, 0, BOT_W, 26, HEAD, 255); rect(0, 26, BOT_W, 2, PINK, 255);
@@ -1448,11 +1562,13 @@ static void build_menu(const Game *g, MenuPage page, const char *label) {
             bool on = k == menu.row, sure = on && menu.sure;
             menu_row(k, sure ? k == PR_RESTART ? "SURE? RESTART" : "SURE? QUIT" : WHAT[k], on, sure ? PINK : on ? YELLOW : OFF, on ? INK : WHITE);
         }
-        rect(10, 189, 300, 2, RULE, 255);
+        if (menu.sure) glyphs("YOUR COINS AND YOUR SCORE ARE KEPT", (BOT_W - text_w("YOUR COINS AND YOUR SCORE ARE KEPT", 1)) / 2, 185, 1, false, YELLOW);
+        else rect(10, 189, 300, 2, RULE, 255);
         build_totals(g, 196);
         return;
     }
     button(GB_BACK_X, GB_BUTTON_Y, GB_BACK_W, GB_BUTTON_H, K_B " BACK", OFF, WHITE);
+    if (page == MP_DAILY) { build_daily_page(); button(GB_OK_X, GB_BUTTON_Y, GB_OK_W, GB_BUTTON_H, K_START " DRIVE", YELLOW, INK); return; }
     if (page == MP_OPTIONS) {
         static const char *const WHAT[VOL_COUNT] = { "RADIO", "EFFECTS", "HINATA" };
         for (int k = 0; k < VOL_COUNT; k++) {
@@ -1484,7 +1600,7 @@ static void build_menu(const Game *g, MenuPage page, const char *label) {
     snprintf(s, sizeof s, "%d/%d", at + 1, CREDIT_PAGES); text(s, BOT_W - 10, 6, 2, RIGHT, false, CYAN);
     button(GB_OK_X, GB_BUTTON_Y, GB_OK_W, GB_BUTTON_H, "NEXT >", CYAN, INK);
 }
-static void build_bottom(const Game *g, const char *label) {
+CONSOLE static void build_bottom(const Game *g, const char *label) {
     static const Rgb PANEL = { 36, 28, 58 }, HEAD = { 58, 42, 92 }, OFF = { 62, 52, 88 }, RULE = { 82, 66, 120 }, BLUE = { 40, 90, 240 };
     char s[64];
     panel = out->bottom; panel_n = &out->n_bottom;
@@ -1496,16 +1612,14 @@ static void build_bottom(const Game *g, const char *label) {
     rect(0, 26, BOT_W, 2, PINK, 255);
     snprintf(s, sizeof s, "%s %s", CARS[g->car].brand, CARS[g->car].model);
     text(s, 10, 9, 1, LEFT, false, WHITE);
-    text(g->state == ST_DEAD ? K_START " DRIVE AGAIN" : K_START " PAUSE", BOT_W - 8, 9, 1, RIGHT, false, CYAN);
+    if (g->state != ST_DEAD || g->can_repair) text(g->state == ST_DEAD ? K_START " DRIVE AGAIN" : K_START " PAUSE", BOT_W - 8, 9, 1, RIGHT, false, CYAN);
     if (view_radio.station[0]) {
         snprintf(s, sizeof s, K_L " %s " K_R, view_radio.station);
         glyphs(s, 8, 35, 1, false, YELLOW);
         text(view_radio.line, 10, 47, 1, LEFT, false, WHITE);
     }
     float kmh = g->state == ST_PAUSE ? 0 : game_velocity(g) * 3.6f;
-    float full = 250; /* the bar fills up, then starts again on a longer scale, like the next gear */
-    while (kmh > full) full *= 1.5f;
-    int lit = (int)(kmh / full * 24);
+    int lit = (int)(kmh / 300 * 24); /* full at 300 km/h; only the number goes on */
     for (int k = 0; k < 24; k++) { /* rev bar */
         int h = 16 + k * 2;
         Rgb c = k >= lit ? OFF : k < 14 ? CYAN : k < 20 ? YELLOW : RED;
@@ -1520,16 +1634,17 @@ static void build_bottom(const Game *g, const char *label) {
     snprintf(s, sizeof s, "X%d", garage.wrenches + g->won - g->banked_won); text(s, BOT_W - 68, 130, 1, LEFT, false, WHITE);
     if (g->state == ST_DEAD && g->can_repair && g->state_time > 0.7f) {
         bool buy = garage.wrenches <= 0;
-        if (!buy) snprintf(s, sizeof s, "%s REPAIR (%d)", label[0] == 'E' ? "R" : K_Y, garage.wrenches);
-        else snprintf(s, sizeof s, g->buy_sure ? "%s YES, PAY %d" : "%s REPAIR: %d COINS", label[0] == 'E' ? "R" : K_Y, WRENCH_PRICE);
+        if (!buy) snprintf(s, sizeof s, "%s REPAIR: %d LEFT", label[0] == 'E' ? "R" : K_Y, garage.wrenches);
+        else snprintf(s, sizeof s, g->buy_sure ? "%s YES, PAY %d" : "%s REPAIR: %d COINS", label[0] == 'E' ? "R" : K_Y, garage_crash_price(g));
         button(GB_FIX_X, GB_FIX_Y, GB_FIX_W, GB_FIX_H, s, buy ? g->buy_sure ? PINK : YELLOW : POWER_RGB[PW_WRENCH], INK);
         if (buy) { snprintf(s, sizeof s, "YOU HAVE %d COINS", garage.coins); text(s, BOT_W / 2, GB_FIX_Y + GB_FIX_H + 5, 1, CENTER, false, YELLOW); }
-    }
+    } else if (g->state == ST_DEAD && g->state_time > 1) button(GB_FIX_X, GB_FIX_Y, GB_FIX_W, GB_FIX_H, K_START " DRIVE AGAIN", YELLOW, INK); /* a touch anywhere does it */
     rect(10, 172, 300, 2, RULE, 255);
     build_totals(g, 180);
+    if (daily.day && g->state == ST_PLAY && g->police <= 0) build_daily_line();
     if (view_debug[0]) text(view_debug, 12, 160, 1, LEFT, false, YELLOW);
     if (g->police > 0) {
-        bool odd = (int)(g->state_time * 6) & 1;
+        bool odd = (int)(g->state_time * LAMP_RATE) & 1;
         rect(odd ? 0 : 160, 224, 160, 16, odd ? RED : BLUE, 255);
     }
     if (g->state == ST_DEAD && g->state_time > 1) {
@@ -1540,7 +1655,7 @@ static void build_bottom(const Game *g, const char *label) {
 
 /* ---- garage ----------------------------------------------------------------------------------- */
 /* The car turns on the night highway, stopped under a lamp. The place is always the same: a road of its own,
- * straight and flat. GARAGE_CAM: distance of the camera, height. */
+ * straight and flat. GARAGE_CAM: distance of the camera for a car of ordinary length, height. */
 static const float GARAGE_CAM[2] = { 5.4f, 1.55f }, GARAGE_CAR_X = -0.9f;
 static Game stage;
 static void open_stage(void) {
@@ -1645,10 +1760,10 @@ static void garage_camera(void) {
         return;
     }
     out->focus = 3.6f; /* she stands close: the screen is moved nearer too, or the two eyes could not join her pictures */
-    const float eye[3] = { 0.1f, GARAGE_CAM[1], -GARAGE_CAM[0] }, to[3] = { 0.1f, 0.62f, 0 };
+    const float eye[3] = { 0.1f, GARAGE_CAM[1], -GARAGE_CAM[0] - fmaxf(0, CAR_LOOK[garage.shown].hl - 2.2f) * 2.5f } /* steps back for a long car */, to[3] = { 0.1f, 0.62f, 0 };
     look_at(eye, to);
 }
-static void build_garage_top(const Game *g) {
+CONSOLE static void build_garage_top(const Game *g) {
     char s[64];
     const Car *c = &CARS[garage.shown];
     const Outfit *w = garage.wardrobe ? &OUTFITS[garage.tried] : NULL;
@@ -1663,12 +1778,13 @@ static void build_garage_top(const Game *g) {
     if (!mine) snprintf(s, sizeof s, "PRICE %d COINS", price);
     else if (w) snprintf(s, sizeof s, garage.tried == garage.outfit ? "HINATA WEARS IT" : "IN HER WARDROBE");
     else snprintf(s, sizeof s, garage.shown == garage.car ? "YOUR CAR" : "IN YOUR GARAGE");
-    text(s, 8, 33, 1, LEFT, false, mine ? CYAN : garage.coins >= price ? WHITE : RED);
+    text(s, 8, 33, 1, LEFT, false, mine ? CYAN : garage.coins >= price ? WHITE : DEAR);
+    if (!mine && garage.coins < price) padlock(12 + text_w(s, 1), 31, DEAR);
     snprintf(s, sizeof s, "%d", garage.coins);
     text(s, TOP_W - 8, 26, 2, RIGHT, true, YELLOW);
     coin_icon(TOP_W - 8 - text_w(s, 2) - 17, 26);
     rect(0, TOP_H - 17, TOP_W, 17, INK, 190);
-    snprintf(s, sizeof s, "%s", tools ? K_A " BUY     " K_X " CARS     " K_B " BACK     " K_START " DRIVE" : w ? "< > OUTFIT     " K_A " WEAR     " K_X " TOOLS     " K_START " DRIVE" : "< > CAR    UP DOWN COLOUR    " K_Y " LIVERY    " K_X " HINATA    " K_START " DRIVE");
+    snprintf(s, sizeof s, "%s", tools ? K_A " BUY     " K_X " CARS     " K_B " BACK     " K_START " DRIVE" : w ? "< > OUTFIT     " K_A " WEAR     " K_X " TOOLS     " K_START " DRIVE" : garage.compare ? "< > CAR          " K_B " BACK          " K_START " DRIVE" : livery_is_team(garage.livery[garage.shown]) ? "< > CAR    " K_Y " LIVERY    " K_X " HINATA    " K_START " DRIVE" : "< > CAR    UP DOWN COLOUR    " K_Y " LIVERY    " K_X " HINATA    " K_START " DRIVE");
     glyphs(s, (TOP_W - text_w(s, 1)) / 2, TOP_H - 12, 1, false, WHITE);
     build_radio_popup(50);
     GarageNote n = garage_note(g);
@@ -1676,7 +1792,7 @@ static void build_garage_top(const Game *g) {
     snprintf(s, sizeof s, n == NOTE_POOR ? "%d MORE COINS NEEDED" : n == NOTE_SURE ? "BUY IT FOR %d COINS?" : n == NOTE_BOUGHT ? "IT IS YOURS!" : "BUY IT FIRST",
              n == NOTE_POOR ? price - garage.coins : price);
     rect(0, 196, TOP_W, 26, INK, 190);
-    text(s, TOP_W / 2, 202, 2, CENTER, false, n == NOTE_BOUGHT ? CYAN : n == NOTE_SURE ? YELLOW : RED);
+    text(s, TOP_W / 2, 202, 2, CENTER, false, n == NOTE_BOUGHT ? CYAN : n == NOTE_SURE ? YELLOW : DEAR);
 }
 static void garage_title(const char *what, const char *other, int at, int of) { /* the title bar of both garage pages */
     static const Rgb HEAD = { 58, 42, 92 };
@@ -1689,8 +1805,8 @@ static void garage_title(const char *what, const char *other, int at, int of) { 
     snprintf(s, sizeof s, "%d/%d", at, of);
     text(s, BOT_W - 10, 6, 2, RIGHT, false, CYAN);
 }
-static void build_tools_bottom(const Game *g) {
-    static const Rgb PANEL = { 36, 28, 58 }, OFF = { 62, 52, 88 };
+CONSOLE static void build_tools_bottom(const Game *g) {
+    static const Rgb PANEL = { 36, 28, 58 }, OFF = { 62, 52, 88 }, EDGE_OFF = { 150, 140, 184 };
     char s[64];
     bool sure = garage_note(g) == NOTE_SURE, full = garage.wrenches >= WRENCH_MAX, dim = full || garage.coins < WRENCH_PRICE;
     panel = out->bottom; panel_n = &out->n_bottom;
@@ -1704,19 +1820,22 @@ static void build_tools_bottom(const Game *g) {
     for (int k = 0; k < LETTERS_LEN; k++) { /* what the road has given so far */
         const char one[2] = { LETTERS[k], 0 };
         bool have = g->word_done || k < garage.letters;
-        rounded(44 + k * 40, 130, 32, 28, 6, INK, 255); rounded(46 + k * 40, 132, 28, 24, 4, have ? YELLOW : OFF, 255);
-        glyphs(one, 44 + k * 40 + (33 - text_w(one, 3)) / 2, 134, 3, false, have ? INK : PANEL);
+        rounded(44 + k * 40, 130, 32, 28, 6, have ? INK : EDGE_OFF, 255); rounded(46 + k * 40, 132, 28, 24, 4, have ? YELLOW : PANEL, 255);
+        glyphs(one, 44 + k * 40 + (33 - text_w(one, 3)) / 2, 134, 3, false, have ? INK : EDGE_OFF);
     }
     const char *const FIND = g->word_done ? "TODAY'S WORD IS DONE, MORE LETTERS TOMORROW" : "ONE FREE A DAY: FIND THE LETTERS ON THE ROAD";
     glyphs(FIND, (BOT_W - text_w(FIND, 1)) / 2, 165, 1, false, WHITE);
-    snprintf(s, sizeof s, "OR SCORE %d IN ALL YOUR RUNS (%d)", garage_next_milestone(), garage.total);
-    glyphs(s, (BOT_W - text_w(s, 1)) / 2, 180, 1, false, WHITE);
+    int next = garage_next_milestone(), from = 0; /* the way to the one that all the runs together give */
+    for (int k = 0; garage_milestone(k) < next; k++) from = garage_milestone(k);
+    snprintf(s, sizeof s, "ANOTHER ONE IN %d POINTS", next - garage.total);
+    glyphs(s, (BOT_W - text_w(s, 1)) / 2, 179, 1, false, WHITE);
+    rounded(44, 190, 232, 7, 3, INK, 255); rounded(45, 191, 2 + (int)(228.0f * (float)(garage.total - from) / (float)(next - from)), 5, 2, CYAN, 255);
     if (view_debug[0]) text(view_debug, 50, 28, 1, LEFT, false, YELLOW);
     button(GB_BACK_X, GB_BUTTON_Y, GB_BACK_W, GB_BUTTON_H, K_B " BACK", OFF, WHITE);
     snprintf(s, sizeof s, full ? "BOX IS FULL" : sure ? K_A " YES, BUY IT" : K_A " BUY %d", WRENCH_PRICE);
     button(GB_OK_X, GB_BUTTON_Y, GB_OK_W, GB_BUTTON_H, s, dim ? OFF : sure ? PINK : YELLOW, dim ? WHITE : INK);
 }
-static void build_wardrobe_bottom(const Game *g) {
+CONSOLE static void build_wardrobe_bottom(const Game *g) {
     static const Rgb PANEL = { 36, 28, 58 }, HEAD = { 58, 42, 92 }, OFF = { 62, 52, 88 };
     char s[64];
     int o = garage.tried;
@@ -1732,7 +1851,8 @@ static void build_wardrobe_bottom(const Game *g) {
         glyphs(OUTFITS[i].name, x + 8, y + 5, 1, false, WHITE); /* no shadow: it would double the number of rectangles */
         if (have) snprintf(s, sizeof s, i == garage.outfit ? "WEARING IT" : "YOURS");
         else snprintf(s, sizeof s, "%d COINS", OUTFITS[i].price);
-        glyphs(s, x + 8, y + 17, 1, false, have ? CYAN : garage.coins >= OUTFITS[i].price ? YELLOW : RED);
+        glyphs(s, x + 8, y + 17, 1, false, have ? CYAN : garage.coins >= OUTFITS[i].price ? YELLOW : DEAR);
+        if (!have && garage.coins < OUTFITS[i].price) padlock(x + GB_WEAR_W - 18, y + 14, DEAR);
     }
     if (view_debug[0]) text(view_debug, 50, 28, 1, LEFT, false, YELLOW);
     button(GB_BACK_X, GB_BUTTON_Y, GB_BACK_W, GB_BUTTON_H, K_B " BACK", OFF, WHITE);
@@ -1741,13 +1861,63 @@ static void build_wardrobe_bottom(const Game *g) {
     bool dim = mine ? o == garage.outfit : !rich;
     button(GB_OK_X, GB_BUTTON_Y, GB_OK_W, GB_BUTTON_H, s, dim ? OFF : sure ? PINK : YELLOW, dim ? WHITE : INK);
 }
-static void build_garage_bottom(const Game *g) {
+/* the comparison: the qualities of a car in figures, 100 = the first car */
+static int quality(int car, int k) { return (int)lroundf((k == 0 ? car_turn(car) : k == 1 ? car_score(car) : car_coins(car)) * 100); }
+static int quality_bars(int car, int k) { return k == 0 ? CARS[car].turn : k == 1 ? CARS[car].score : CARS[car].coins; }
+static const Rgb LESS = { 150, 140, 180 }; /* the figure that loses */
+static void text_fit(const char *s, int x, int y, int w, int k, bool slant, Rgb c) { /* in the middle of w, smaller if it is too long */
+    while (k > 1 && width(s, k, slant) > w) k--;
+    text(s, x + w / 2, k == 1 ? y + 3 : y, k, CENTER, slant, c);
+}
+CONSOLE static void build_compare_bottom(const Game *g) {
+    static const Rgb PANEL = { 36, 28, 58 }, HEAD = { 58, 42, 92 }, OFF = { 62, 52, 88 };
+    static const char *const WHAT[3] = { "TURN", "SCORE", "COINS" };
+    char s[64];
+    const int id[2] = { garage.shown, garage.car };
+    const Car *c = &CARS[id[0]], *own = &CARS[id[1]];
+    bool mine = garage_owns(id[0]), sure = garage_note(g) == NOTE_SURE;
+    panel = out->bottom; panel_n = &out->n_bottom;
+    rect(0, 0, BOT_W, BOT_H, PANEL, 255);
+    rect(0, 0, BOT_W, 26, HEAD, 255); rect(0, 26, BOT_W, 2, PINK, 255);
+    text("COMPARE", 10, 6, 2, LEFT, true, WHITE);
+    snprintf(s, sizeof s, "%d/%d", car_place(id[0]) + 1, CAR_COUNT); text(s, BOT_W - 10, 6, 2, RIGHT, false, CYAN);
+    rounded(GB_CARD_X, GB_CARD_Y, GB_CARD_W, GB_CARD_H, 7, YELLOW, 255); rounded(GB_CARD_X + 2, GB_CARD_Y + 2, GB_CARD_W - 4, GB_CARD_H - 4, 5, HEAD, 255);
+    text("<", 16, 48, 3, CENTER, false, CYAN); text(">", 145, 48, 3, CENTER, false, CYAN);
+    text_fit(c->brand, 27, 37, 108, 1, false, CYAN);
+    text_fit(c->model, 27, 57, 108, 3, true, WHITE);
+    rounded(163, GB_CARD_Y, GB_CARD_W, GB_CARD_H, 7, INK, 255);
+    rounded(204, 35, 72, 13, 4, CYAN, 255); glyphs("YOUR CAR", 240 - text_w("YOUR CAR", 1) / 2, 38, 1, false, INK);
+    text_fit(own->brand, 167, 48, 145, 1, false, CYAN);
+    text_fit(own->model, 167, 62, 145, 2, true, WHITE);
+    for (int k = 0; k < 3; k++) {
+        const int y = 90 + k * 35, v[2] = { quality(id[0], k), quality(id[1], k) };
+        const Rgb col = k == 2 ? YELLOW : k ? PINK : CYAN;
+        for (int i = 0; i < 2; i++) {
+            int x = i ? 199 : 4;
+            bool best = v[i] > v[!i];
+            rounded(x, y, 117, 31, 5, best ? col : INK, 255);
+            if (best) rounded(x + 2, y + 2, 113, 27, 4, HEAD, 255);
+            for (int b = 0; b < 5; b++) rounded(x + 7 + b * 11, y + 9, 9, 13, 3, b < quality_bars(id[i], k) ? col : OFF, 255);
+            snprintf(s, sizeof s, "%d%%", v[i]);
+            text(s, x + 112, y + 9, 2, RIGHT, false, v[i] < v[!i] ? LESS : WHITE);
+        }
+        text(WHAT[k], 160, y + 9, 2, CENTER, false, k == 2 ? YELLOW : WHITE);
+    }
+    if (view_debug[0]) text(view_debug, 50, 28, 1, LEFT, false, YELLOW);
+    button(GB_BACK_X, GB_BUTTON_Y, GB_BACK_W, GB_BUTTON_H, K_B " BACK", OFF, WHITE);
+    if (!mine && !sure) snprintf(s, sizeof s, K_A " BUY %d", c->price);
+    else snprintf(s, sizeof s, mine ? K_A " SELECT" : K_A " YES, BUY IT");
+    bool dim = !mine && garage.coins < c->price;
+    button(GB_OK_X, GB_BUTTON_Y, GB_OK_W, GB_BUTTON_H, s, dim ? OFF : sure ? PINK : YELLOW, dim ? WHITE : INK);
+}
+CONSOLE static void build_garage_bottom(const Game *g) {
     static const Rgb PANEL = { 36, 28, 58 }, HEAD = { 58, 42, 92 }, OFF = { 62, 52, 88 };
     static const char *const WHAT[3] = { "TURN", "SCORE", "COINS" };
     char s[64];
     int id = garage.shown;
     const Car *c = &CARS[id];
     const int level[3] = { c->turn, c->score, c->coins };
+    const float gain[3] = { car_turn(id), car_score(id), car_coins(id) };
     bool mine = garage_owns(id), sure = garage_note(g) == NOTE_SURE;
     panel = out->bottom; panel_n = &out->n_bottom;
     rect(0, 0, BOT_W, BOT_H, PANEL, 255);
@@ -1761,9 +1931,20 @@ static void build_garage_bottom(const Game *g) {
         int y = 85 + k * 15;
         letters(WHAT[k], 80, y + 12, UF_KEY, k == 2 ? YELLOW : WHITE);
         for (int i = 0; i < 5; i++) rounded(150 + i * 20, y, 17, 13, 3, i < level[k] ? (k == 2 ? YELLOW : k ? PINK : CYAN) : OFF, 255);
+        snprintf(s, sizeof s, "%+d%%", (int)lroundf((gain[k] - 1) * 100));
+        if (level[k] != 3) glyphs(s, 253, y + 3, 1, false, k == 2 ? YELLOW : k ? PINK : CYAN); /* what the bars are worth */
     }
-    text(livery_is_team(garage.livery[id]) ? "TEAM COLOURS" : PAINTS[garage.paint[id]].name, BOT_W / 2, 132, 1, CENTER, false, WHITE);
-    for (int k = 0; k < PAINT_COUNT; k++) {
+    if (id != garage.car) { /* its key is written out: K_START holds another word */
+        const int mid = GB_CMP_X + GB_CMP_W / 2, w = text_w("SELECT", 1) + 10;
+        rounded(GB_CMP_X, GB_CMP_Y, GB_CMP_W, GB_CMP_H, 6, INK, 255); rounded(GB_CMP_X + 1, GB_CMP_Y + 1, GB_CMP_W - 2, GB_CMP_H - 3, 5, CYAN, 255);
+        rounded(mid - w / 2, GB_CMP_Y + 3, w, 13, 6, INK, 255); rounded(mid - w / 2 + 1, GB_CMP_Y + 4, w - 2, 11, 5, (Rgb){ 236, 234, 244 }, 255);
+        glyphs("SELECT", mid - w / 2 + 5, GB_CMP_Y + 6, 1, false, INK);
+        glyphs("COMPARE", mid - text_w("COMPARE", 1) / 2, GB_CMP_Y + 20, 1, false, INK);
+    }
+    bool team = livery_is_team(garage.livery[id]); /* its colours cannot be changed */
+    if (team) glyphs("TEAM COLOURS", (BOT_W - text_w("TEAM COLOURS", 2)) / 2, GB_PAINT_Y - 2, 2, false, CYAN);
+    else text(PAINTS[garage.paint[id]].name, BOT_W / 2, 132, 1, CENTER, false, WHITE);
+    for (int k = 0; k < PAINT_COUNT && !team; k++) {
         int x = GB_PAINT_X + k * GB_PAINT_STEP;
         if (k == garage.paint[id]) rect(x - 2, GB_PAINT_Y - 2, GB_PAINT_SIZE + 4, GB_PAINT_SIZE + 4, WHITE, 255);
         rect(x, GB_PAINT_Y, GB_PAINT_SIZE, GB_PAINT_SIZE, INK, 255);
@@ -1809,7 +1990,14 @@ static void choose_place(const Game *g, bool stay) {
     if (tube_from < 0 && tube_to > TUBE_SIGHT) out->clear = out->fog;
 }
 
+#ifdef CR_PC
+#include "view_pc.h"
+#endif
+
 void view_build(const Game *g, RenderList *rl, const char *start_label) {
+#ifdef CR_PC
+    if (pc_title(g, rl)) return;
+#endif
     start_word = start_label;
     out = rl;
     rl->focus = FOCUS;
@@ -1828,8 +2016,12 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
         build_sky(&stage);
         build_road(&stage, b);
         if (garage.wardrobe) build_wardrobe(g); else build_garage(g->state_time - garage.shown_at, g->state_time);
+#ifdef CR_PC
+        pc_garage(g);
+#else
         build_garage_top(g);
-        if (garage.wardrobe) build_wardrobe_bottom(g); else if (garage.tools) build_tools_bottom(g); else build_garage_bottom(g);
+        if (garage.wardrobe) build_wardrobe_bottom(g); else if (garage.tools) build_tools_bottom(g); else if (garage.compare) build_compare_bottom(g); else build_garage_bottom(g);
+#endif
         return;
     }
     drive_dist = g->dist;
@@ -1842,8 +2034,12 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
     build_effects(g);
     build_weather(g);
     build_ash(g);
+#ifdef CR_PC
+    pc_hud(g);
+#else
     build_top(g, start_label);
     build_bottom(g, start_label);
+#endif
 }
 
 void view_build_low(const Game *g, RenderList *rl) {
@@ -1853,7 +2049,7 @@ void view_build_low(const Game *g, RenderList *rl) {
     last = g->state_time;
     memset(rl->n, 0, sizeof rl->n);
     rl->n_item = rl->n_top = rl->n_bottom = 0;
-    if (g->state != ST_TITLE || menu_page(g)) { car = -1; return; }
+    if (g->state != ST_TITLE || (menu_page(g) && !VIEW_ONE)) { car = -1; return; }
     if (d > 0 && d < 0.5f) clock += d;
     if (car != garage.car) { car = garage.car; since = clock; }
     static const Biome INDOORS = { .amb = { 0.98f, 0.98f, 1.06f } }; /* even light of the neon tubes */

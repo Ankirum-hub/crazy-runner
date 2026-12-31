@@ -13,23 +13,32 @@ de vingt véhicules, des pièces et la police.
 | Action | Windows | Manette Xbox | 3DS |
 | --- | --- | --- | --- |
 | Tourner | Flèches, Q/D ou A/D | Stick ou croix | Stick ou croix |
-| Sauter | Espace ou Haut | A | A ou Haut |
+| Sauter | Espace, Haut, Z ou W | A | A ou Haut |
 | S'aplatir | Bas, S ou Ctrl | B ou Bas | B ou Bas |
-| Démarrer, pause | Entrée | Start | START ou écran tactile |
-| Changer de radio | | | L et R |
-| Écran titre : voiture, couleur, livrée | Gauche/Droite, Haut/Bas, Y | | les mêmes, ou écran tactile |
-| Menu de pause : ligne, valider, couleur de la voiture | Haut/Bas, Espace, Gauche/Droite | | Haut/Bas, A, Gauche/Droite ou écran tactile |
-| Options (écran titre), retour au menu (fin de partie) | B | | B ou écran tactile |
-| Garage (écran titre et fin de partie) | G | | X ou écran tactile |
+| Démarrer | Entrée | Start ou A | START ou écran tactile |
+| Pause | Échap, P ou Entrée | Start | START |
+| Changer de radio | 1 et 2 | LB et RB | L et R |
+| Écran titre : voiture, couleur, livrée | Gauche/Droite, Haut/Bas, L | les mêmes, Y | les mêmes, ou écran tactile |
+| Menu de pause : ligne, valider | Haut/Bas, Entrée | Haut/Bas, A | Haut/Bas, A ou écran tactile |
+| Options (écran titre), retour au menu (fin de partie) | O, puis Échap | B | B ou écran tactile |
+| Garage (écran titre et fin de partie), page suivante | Tab ou G | X | X ou écran tactile |
+| Garage : comparer la voiture montrée à la sienne | C | Select | SELECT ou écran tactile |
 
-Windows : F11 pour le plein écran. 3DS : SELECT affiche les images par seconde et la charge ; L+R sur
+Windows : le jeu s'ouvre en plein écran, F11 ou Alt+Entrée pour une fenêtre (le choix est gardé), F3 pour les images par seconde.
+Les manettes Xbox, Switch Pro, PS4 et PS5 marchent sans réglage, et l'écran montre leurs boutons ; A confirme et B annule là où ils
+sont écrits. Partie, garage et réglages sont dans `%APPDATA%\CrazyRunner`, « MY MUSIC » lit le dossier `Musique\Crazy Runner`. 3DS : SELECT, hors du garage, affiche les images par seconde et la charge ; L+R sur
 l'écran titre pour quitter.
+
+Sous Windows, la souris marche dans tous les menus : ce qui peut être cliqué est noté pendant le dessin (`zone` dans `view_pc.h`).
+Les options ont trois lignes de plus : CONTROLS montre toutes les touches et permet de les changer (trois par action, deux jeux tout
+prêts), VIBRATION coupe celle des manettes Xbox, MY MUSIC ouvre le dossier des morceaux. Règles des touches : `src/platform/win32/keys.c`,
+gardées dans `controls.txt`, testées par `tests/test_keys.c`.
 
 - **Quatre voies** : il reste toujours un passage, et souvent deux ou trois, dont un qui rapporte plus (`tests/test_ways.c` le vérifie à toutes les vitesses).
 - **Vitesse** : elle monte sans fin, d'environ 10 km/h par minute après les premières minutes (`game_speed`). Au-delà de 370 km/h les rangées s'espacent, pour garder le temps de lire la route.
-- **Score** : un mètre, une pièce ou un saut valent d'autant plus que la voiture va vite. Le multiplicateur est à côté du score : X1 à 100 km/h, X2 à 200, X3 à 300.
+- **Score** : un mètre, une pièce ou un saut valent d'autant plus que la voiture va vite. Le multiplicateur est à côté du score : X1 à 100 km/h, X2 à 200, X3 à 300, puis la qualité « Score » de la voiture. La barre de vitesse est pleine à 300 km/h, le chiffre continue.
 - **Camion** : à éviter, ou à prendre par le toit.
-- **Voiture** : saute par-dessus. Retomber sur son toit fait rebondir (+50). L'ARROW violette ou rose des bosozoku zigzague entre deux voies.
+- **Voiture** : saute par-dessus. Retomber sur son toit fait rebondir (50 points fois le multiplicateur, affichés à côté de la voiture). L'ARROW violette ou rose des bosozoku zigzague entre deux voies.
 - **Camion à rampe** : roule dessus pour décoller et passer de toit en toit. Les pièces y valent double.
 - **Dépanneuse TANAKA RESCUE** : un petit tremplin, juste assez haut pour atteindre le toit du camion suivant.
 - **Pick-up et 4x4 TOTOCAT** : aplatis-toi pour passer dessous. Au premier véhicule haut de la partie, des flèches au sol, un cadre lumineux et la touche à l'écran montrent le passage.
@@ -47,16 +56,19 @@ l'écran titre pour quitter.
 - **Sortie d'autoroute (出口)** : un panneau vert l'annonce. Serre à gauche quand la voie de sortie s'ouvre et la voiture part quelques
   secondes sur une petite route sans trafic, pleine de pièces, avant de revenir sur l'autoroute. Reste sur la route pour ne pas la prendre.
 - **Bonus** : l'aimant au bout d'un bras articulé sur le toit attire les
-  pièces 10 s, le turbo va 1,4 fois plus vite et triple le score 6 s, avec une vie supplémentaire tant qu'il dure.
+  pièces 10 s, le turbo va 1,4 fois plus vite, triple le score et double les pièces 6 s, avec une vie supplémentaire tant qu'il dure.
 - **Clé à molette** : après un accident, elle répare la voiture et la course continue (Y ou l'écran tactile, R sous Windows). Les clés s'accumulent.
   On en gagne une avec les six lettres R E P A I R trouvées sur la route (une fois par jour, à la date de la console ; les lettres restent d'une course à l'autre),
-  et une tous les 300 000 points cumulés. Au garage ou juste après un accident : 3 000 pièces.
+  et une tous les 300 000 points cumulés. Au garage : 3 000 pièces. Juste après un accident : 3 000, puis 6 000, 12 000… dans la même course (`garage_crash_price`).
+- **Défi du jour** : le même pour tout le monde à une date donnée (`src/core/daily.c`). 300 pièces le lundi, le mardi et le jeudi, 800 le
+  mercredi et le vendredi, une clé le samedi et le dimanche ; une seule récompense par jour, versée à la fin de la course. Le bandeau de l'écran
+  titre ouvre sa page (écran tactile ; sous Windows la souris ou C, touche réglable `PK_MORE`).
 - **Police** : un premier frottement l'attire ; un second dans les 7 secondes et tu es arrêté. Un choc de
   face termine la partie.
 
 ## Menus
 
-La pause permet de reprendre, recommencer, régler les options ou quitter vers l'écran titre ; quitter demande une confirmation, et le
+La pause permet de reprendre (3, 2, 1, puis la route repart), recommencer, régler les options ou quitter vers l'écran titre ; quitter demande une confirmation, et le
 score et les pièces de la course comptent quand même. Les options règlent le volume de la radio, des bruitages et de la voix de Hinata,
 et mènent aux crédits. Règles dans `src/core/menu.c`, dessin dans `build_menu` (`src/core/view.c`), volumes gardés dans `garage.txt`.
 
@@ -65,6 +77,7 @@ et mènent aux crédits. Règles dans `src/core/menu.c`, dessin dans `build_menu
 Dès le lancement, l'écran du bas montre la voiture choisie et Hinata dans leur atelier (`view_build_low`) : on y change de voiture
 parmi celles déjà achetées, de couleur et de livrée. Avec une seule voiture, les flèches ouvrent le garage sur les suivantes.
 Dans le garage, X passe des voitures à la garde-robe puis aux outils, où les clefs à molette se vendent (`WRENCH_PRICE`).
+COMPARE met la voiture montrée à côté de la sienne, qualité par qualité (100 % = HORIZON 31) ; la meilleure valeur est encadrée. Dessin : `build_compare_bottom` et `pc_compare`.
 
 ![Garage](docs/preview/garage.png)
 ![Écran titre](docs/preview/title.png)
@@ -84,18 +97,18 @@ Haut et Bas sa couleur, A achète (avec confirmation) ou choisit, START démarre
 | NATSUMI Dorito | 4 | 4 | 2 | 4 000 |
 | ANKI Prettylady 30 | 3 | 3 | 4 | 5 000 |
 | BORSCHT 119 | 5 | 2 | 4 | 6 000 |
-| NATSUMI Space | 3 | 4 | 3 | 8 000 |
-| ANKI Horizon 34 | 4 | 4 | 3 | 10 000 |
-| TANAKA XNS | 5 | 3 | 3 | 12 000 |
-| TOTOCAT 1000 GTO | 3 | 3 | 5 | 15 000 |
-| BORSCHT Dark Raven | 5 | 4 | 2 | 18 000 |
-| ROLI-POLI Gold Soul | 2 | 4 | 5 | 20 000 |
-| FIORINNA Pestorosso | 4 | 4 | 4 | 25 000 |
-| TORINO Coach | 3 | 5 | 4 | 30 000 |
-| BURITTO 112 | 5 | 4 | 3 | 40 000 |
-| FIORINNA GT45 | 5 | 5 | 2 | 50 000 |
-| BURITTO 53 | 2 | 5 | 5 | 75 000 |
-| ANKI Horizon 33 500L | 5 | 5 | 5 | 100 000 |
+| NATSUMI Space | 3 | 4 | 3 | 6 500 |
+| ANKI Horizon 34 | 4 | 4 | 3 | 8 000 |
+| TANAKA XNS | 5 | 3 | 3 | 9 500 |
+| TOTOCAT 1000 GTO | 3 | 3 | 5 | 12 000 |
+| BORSCHT Dark Raven | 5 | 4 | 2 | 14 500 |
+| ROLI-POLI Gold Soul | 2 | 4 | 5 | 16 000 |
+| FIORINNA Pestorosso | 4 | 4 | 4 | 20 000 |
+| TORINO Coach | 3 | 5 | 4 | 24 000 |
+| BURITTO 112 | 5 | 4 | 3 | 32 000 |
+| FIORINNA GT45 | 5 | 5 | 2 | 40 000 |
+| BURITTO 53 | 2 | 5 | 5 | 60 000 |
+| ANKI Horizon 33 500L | 5 | 5 | 5 | 80 000 |
 
 3 est la conduite de l'Horizon 31. Le robot gagne environ 200 pièces en 1 minute et 520 en 2 minutes (`tests/earnings.c`).
 « Score » multiplie tous les points de la course et « Pièces » la valeur des pièces, avec la même échelle : x0,6, x0,8, x1, x1,25 et x1,5.
@@ -167,7 +180,10 @@ Rosalina (L + bas + SELECT), puis « Miscellaneous options », puis « Dump DSP 
   `view.c` fabrique la liste de ce qu'il faut dessiner, `bot.c` conduit pendant la démo et les tests.
 - `src/platform/win32`, `src/platform/n3ds` : fenêtre, commandes, affichage de la liste, sauvegarde.
 - `src/core/audio.c` : radio, moteur, sirène et bruitages, sans code propre à une machine. `src/platform/n3ds/sound.c`
-  le branche sur la 3DS. Windows n'a pas encore de son.
+  le branche sur la 3DS, `src/platform/win32/sound.c` sur Windows, où les morceaux et la voix sont dans le programme.
+- Windows seulement (`CR_PC`) : `src/core/view_pc.h` place tout sur un seul écran, `src/core/view_pc_keys.h` dessine les touches et les
+  boutons, `src/platform/win32/pad.c` lit les manettes, et `src/hd` contient les mêmes textures trois fois plus fines (`build.ps1 hd`,
+  à relancer quand une texture de `src/gen` change).
 - `src/gen` : modèles et textures exportés par `tools/build_models.py`. Ne pas modifier à la main.
 - `tools/traffic_models.py`, `tools/paint_traffic.py` : les véhicules du trafic. Leurs dimensions et leur comportement sont dans
   `obstacle_shape` et `spawn_special` (`src/core/game.c`), leur aspect dans `LOOK` (`src/core/view.c`).

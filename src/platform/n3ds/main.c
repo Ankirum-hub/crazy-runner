@@ -369,7 +369,7 @@ static bool garage_input(u32 kd) {
         return true;
     }
     int a = kd & KEY_LEFT ? GA_LEFT : kd & KEY_RIGHT ? GA_RIGHT : kd & KEY_UP ? GA_PAINT_PREV : kd & KEY_DOWN ? GA_PAINT_NEXT :
-            kd & KEY_A ? GA_OK : kd & KEY_B ? GA_BACK : kd & KEY_X ? GA_SWAP : kd & KEY_START ? GA_DRIVE : kd & KEY_Y ? GA_LIVERY : kd & KEY_TOUCH ? garage_touch(t.px, t.py) : GA_NONE;
+            kd & KEY_A ? GA_OK : kd & KEY_B ? GA_BACK : kd & KEY_X ? GA_SWAP : kd & KEY_START ? GA_DRIVE : kd & KEY_Y ? GA_LIVERY : kd & KEY_SELECT ? GA_COMPARE : kd & KEY_TOUCH ? garage_touch(t.px, t.py) : GA_NONE;
     garage_done(garage_act(&game, a));
     return true;
 }
@@ -493,7 +493,7 @@ int main(void) {
         circlePosition c;
         hidCircleRead(&c);
         if (game.state == ST_TITLE && (kh & KEY_L) && (kh & KEY_R)) break;
-        if (kd & KEY_SELECT) stats = !stats;
+        if ((kd & KEY_SELECT) && game.state != ST_GARAGE) stats = !stats; /* there it opens the comparison */
         sound_keys(kd, kh);
         if (garage_input(kd)) kd = kh = 0;
         Input in = { 0 };
@@ -592,7 +592,7 @@ int main(void) {
         frame = now;
         steps = steps < 1 ? 1 : steps > 4 ? 4 : steps;
         if (game.state != ST_PLAY && game.state != ST_PAUSE && game.state != ST_DEAD) garage_daily(&game);
-        for (int i = 0; i < steps; i++) { game_step(&game, &in); sound_step(&game); in.jump = in.start = false; }
+        for (int i = 0; i < steps; i++) { game_step(&game, &in); daily_step(&game); sound_step(&game); in.jump = in.start = false; }
         if (game.best != saved) save_best(saved = game.best);
         if (game.state == ST_DEAD) { if (garage_bank(&game)) garage_done(GR_SAVE); garage_daily(&game); }
 
@@ -641,7 +641,11 @@ int main(void) {
 #endif
     }
     if (ok && sent < 60) boot_step("running: closed early"); /* left in the first second: that start did work */
-    if (ok) { garage_bank(&game); garage_done(GR_SAVE); } /* the coins of a run that is left count too */
+    if (ok) { /* the score and the coins of a run that is left count too */
+        game_record(&game);
+        if (game.best != saved) save_best(game.best);
+        garage_bank(&game); garage_done(GR_SAVE);
+    }
     sound_exit();
     for (int i = 0; i < P_COUNT; i++) { shaderProgramFree(&program[i]); DVLB_Free(program_file[i]); }
     C3D_Fini();

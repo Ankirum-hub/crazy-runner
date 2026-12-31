@@ -11,7 +11,7 @@ WINCC="${WINCC:-$T/llvm-mingw/bin/x86_64-w64-mingw32-gcc}"
 BLENDER="${BLENDER:-$T/Blender.app/Contents/MacOS/Blender}"
 MAKEROM="${MAKEROM:-$T/bin/makerom}"
 BANNERTOOL="${BANNERTOOL:-$T/bin/bannertool}"
-CORE="src/core/game.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/garage.c src/core/menu.c src/core/outfits.c src/core/places.c"
+CORE="src/core/game.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/garage.c src/core/menu.c src/core/outfits.c src/core/places.c src/core/daily.c"
 N=src/platform/n3ds
 mkdir -p build
 fail() { echo "FAILED: $*" >&2; exit 1; }
@@ -46,6 +46,9 @@ if is test all; then
     $G -Wextra tests/test_songs.c build/decoders.o -o build/test_songs -lm & b=$!
     wait $a || fail "audio test build"; wait $b || fail "song test build"
     $G -Wextra tests/test_voice.c src/core/audio.c $DEC $CORE -o build/test_voice -lm & a=$!
+    $G -Wextra tests/test_react.c src/core/audio.c $DEC $CORE -o build/test_react -lm || fail "reaction test build"
+    $G -Wextra tests/test_daily.c $CORE -o build/test_daily -lm || fail "daily test build"
+    $G -Wextra tests/test_keys.c src/platform/win32/keys.c -o build/test_keys || fail "key test build"
     $G -Wextra tests/test_music.c $DEC $CORE -o build/test_music -lm & b=$!
     wait $a || fail "voice test build"; wait $b || fail "my music test build"
     names=(); pids=(); bad=""
@@ -62,6 +65,9 @@ if is test all; then
     start test_songs assets/romfs/radio
     start test_voice assets/romfs/radio assets/romfs/voice build/voice_test.wav
     start test_music tests/music assets/romfs/radio
+    start test_daily; start test_keys
+    finish
+    start test_react assets/romfs/radio assets/romfs/voice
     finish
     # the two long ones, shared between the processors
     n=$(sysctl -n hw.ncpu 2>/dev/null || nproc)
@@ -86,7 +92,7 @@ if is 3ds release all; then
     cp $N/CrazyRunner.3dsx build/; echo "OK build/CrazyRunner.3dsx"
     # never the 3D banner (-ci cia/banner.cgfx): it crashed the HOME menu of a real console on 26 December 2026
     "$BANNERTOOL" makebanner -i $N/cia/banner.png -a $N/cia/banner.wav -o build/banner.bnr
-    "$BANNERTOOL" makesmdh -s "Crazy Runner" -l "Endless highway runner" -p "Sacha" -i $N/icon.png -f visible,allow3d,recordusage -o build/icon.icn
+    "$BANNERTOOL" makesmdh -s "Crazy Runner" -l "Endless highway runner" -p "A GAME BY ANKI" -i $N/icon.png -f visible,allow3d,recordusage -o build/icon.icn
     v=$(git rev-list --count HEAD) # grows with each commit: the same number twice may leave the old icon in the HOME menu
     { [ "$v" -ge 1 ] && [ "$v" -le 1023 ]; } || fail "no version number for the .cia"
     "$MAKEROM" -f cia -o build/CrazyRunner.cia -major $((v >> 4)) -micro $((v & 15)) -elf $N/CrazyRunner.elf -rsf $N/cia/app.rsf \

@@ -113,6 +113,19 @@ int main(int argc, char **argv) {
     g.ob[0].type = 0; run(0, -1, false, 60 * 8);
     CHECK(g.police <= 0, "police gives up");
 
+    /* what is said after a crash, for everything that can stop the car */
+    static const struct { u8 type, kind; const char *say; } TIP[] = { { OB_TRUCK, K_PLAIN, "CHANGE LANE" }, { OB_SEDAN, K_PLAIN, "JUMP" }, { OB_PICKUP, K_LAND, "FLATTEN" }, { OB_SEDAN, K_BOSO, "ARROW" } };
+    for (int k = 0; k < 4; k++) {
+        scene(TIP[k].type, 0, 30); g.ob[0].kind = TIP[k].kind; if (TIP[k].kind == K_BOSO) g.x = obstacle_x(&g.ob[0], g.time + 1); g.next_power = 1e9f; run(0, -1, false, 200);
+        CHECK(g.state == ST_DEAD && strstr(game_tip(&g), TIP[k].say), "tip %d: %s", k, game_tip(&g));
+    }
+    CHECK(g.top_speed > SPEED_START, "top speed of the run");
+    scene(OB_SEDAN, 0, 40); g.next_power = 1e9f; g.y = 3; g.grounded = false; g.ob[0].s = 8; e = 0;
+    for (int i = 0; i < 90 && !(e & EV_STOMP); i++) { g.ob[0].s = g.t; e |= run(0, -1, false, 1); }
+    CHECK((e & EV_STOMP) && g.stomp >= 50 && g.stomp_time > 0, "the points of a bounce are shown, %d", g.stomp);
+    /* short presses: one picture is enough */
+    scene(OB_PICKUP, 0, 30); g.next_power = 1e9f; { int at = 0; Game from = g; for (int j = 0; j < 90; j++) { g = from; run(0, -1, false, j); if (g.state == ST_PLAY) run(0, -1, true, 1); run(0, -1, false, 100); at += g.state == ST_PLAY; } CHECK(at >= 8, "one short press passes under a 4x4, %d good moments", at); }
+
     /* bonuses */
     #define GIVE(kind) g.power[0] = (Power){ kind, g.t + 10, 0, 1.1f }
     scene(0, 0, 0); g.next_power = 1e9f; GIVE(PW_TURBO); e = run(0, -1, false, 60);
@@ -126,6 +139,9 @@ int main(int argc, char **argv) {
     run(0, -1, false, 60); g.ob[2] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 40, g.x, 0, 0, 0, 0, 0, 0 }; run(0, -1, false, 100);
     CHECK(g.state == ST_DEAD, "only once");
 
+    { int got[2];
+      for (int k = 0; k < 2; k++) { scene(0, 0, 0); g.next_power = 1e9f; if (k) { g.turbo = 5; g.life = 1; } for (int i = 0; i < 10; i++) g.coin[i] = (Coin){ true, 1, g.t + 8 + 2 * (float)i, 0, 0.6f, false, false }; run(0, -1, false, 90); got[k] = g.coins; }
+      CHECK(got[0] == 10 && got[1] == 20, "the turbo doubles the coins, got %d and %d", got[0], got[1]); }
     scene(0, 0, 0); g.next_power = 1e9f; GIVE(PW_TURBO); run(0, -1, false, 60);
     g.ob[0] = (Obstacle){ OB_RAMP, 0, 0, g.t + 60, 0, 0, 0, 0, 0, 0, 0 }; e = run(0, -1, false, 100);
     CHECK((e & EV_LAUNCH) && g.life == 1 && g.turbo > 0, "a ramp still works at turbo speed");
@@ -286,6 +302,7 @@ int main(int argc, char **argv) {
         CHECK(g.picked == 100 && abs(g.coins - (int)lroundf(100 * car_coins(c))) <= 1, "%s coins %d of %d", CARS[c].model, g.coins, g.picked);
         double points = g.points; /* the same drive with the first car, whose score quality is 1: speed and coins counted, the factor once */
         CHECK(g.score == (int)points, "%s score %d", CARS[c].model, g.score);
+        { double was = g.points; game_earn(&g, 1000); CHECK(fabs((g.points - was) / (1000 * g.speed * g.speed_mul / SPEED_START) - car_score(c)) < 0.001, "%s score x%.3f", CARS[c].model, (g.points - was) / 1000); }
         scene(0, 0, 0); g.car = CAR_HORIZON31; g.next_power = 1e9f;
         for (int k = 0; k < 100; k++) g.coin[k] = (Coin){ true, 1, g.t + 20 + (float)k, 0, 0.6f, false, false };
         run(0, -1, false, 400);
@@ -335,6 +352,15 @@ int main(int argc, char **argv) {
     garage.coins = WRENCH_PRICE + 7; garage_bank(&g); g.state_time = 1; /* no wrench, but the coins for one */
     CHECK(g.can_repair && !garage_repair(&g) && g.buy_sure && garage.coins == WRENCH_PRICE + 7 && g.state == ST_DEAD, "asks before taking 3000 coins");
     CHECK(garage_repair(&g) && garage.coins == 7 && garage.wrenches == 0 && g.state == ST_PLAY && !g.buy_sure, "bought and used at once");
+    { Game keep = g; Garage had2 = garage; /* the next one costs twice as much in the same run, 3000 again in the next run and in the shop */
+      for (int k = 1; k < 4; k++) {
+          g.state = ST_DEAD; g.end = END_CRASH; g.state_time = 1; garage.coins = (WRENCH_PRICE << k) - 1; garage_bank(&g);
+          CHECK(!g.can_repair && !garage_repair(&g), "wrench %d is dearer", k + 1);
+          garage.coins = WRENCH_PRICE << k; garage_bank(&g); garage_repair(&g);
+          CHECK(garage_repair(&g) && garage.coins == 0 && g.state == ST_PLAY, "wrench %d costs %d", k + 1, WRENCH_PRICE << k);
+      }
+      game_start(&g, 3, false); CHECK(garage_crash_price(&g) == WRENCH_PRICE, "a new run starts at 3000 again");
+      g = keep; garage = had2; }
     run(0, -1, false, 120); g.ob[5] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 40, g.x, 0, 0, 0, 0, 0, 0 }; g.safe = 0; run(0, -1, false, 200);
     garage_bank(&g); g.state_time = 1; CHECK(g.state == ST_DEAD && !g.can_repair && !garage_repair(&g) && garage.coins < WRENCH_PRICE, "not enough coins for another");
     garage.coins = WRENCH_PRICE; garage.wrenches = 1; garage_bank(&g); g.state_time = 1;
@@ -397,6 +423,24 @@ int main(int argc, char **argv) {
     CHECK(garage_touch(160, GB_LIVERY_Y + 5) == GA_LIVERY && garage_act(&g, GA_LIVERY) == GR_REPAINT && garage.livery[CAR_R12] == 1, "livery by touch");
     for (int i = 1; i < LIVERY_COUNT; i++) garage_act(&g, GA_LIVERY);
     CHECK(garage.livery[CAR_R12] == 0 && garage.livery[CAR_MINIMO] == 4, "liveries go round, one per car");
+    { Garage keep = garage; /* the comparison */
+      garage.owned = 1u << CAR_HORIZON31 | 1u << CAR_MINIMO; garage.car = garage.shown = CAR_HORIZON31; g.state = ST_GARAGE; garage.coins = 800;
+      CHECK(garage_touch(GB_CMP_X + 5, GB_CMP_Y + 5) == GA_NONE && !garage_act(&g, GA_COMPARE) && !garage.compare, "a car is not compared with itself");
+      garage_act(&g, GA_LEFT);
+      CHECK(garage_touch(GB_CMP_X + 5, GB_CMP_Y + 5) == GA_COMPARE && !garage_act(&g, GA_COMPARE) && garage.compare, "opens");
+      garage_act(&g, GA_RIGHT); CHECK(garage.shown == CAR_MINIMO, "the player's own car is passed over");
+      garage_act(&g, GA_LEFT); CHECK(garage.shown == CAR_HORIZON33 && garage.compare, "both ways");
+      CHECK(garage_touch(10, 50) == GA_LEFT && garage_touch(150, 50) == GA_RIGHT && garage_touch(200, 215) == GA_OK && garage_touch(50, 215) == GA_BACK && garage_touch(160, GB_LIVERY_Y + 5) == GA_NONE && garage_touch(180, 5) == GA_NONE, "touch");
+      int paint = garage.paint[CAR_HORIZON33], livery = garage.livery[CAR_HORIZON33];
+      garage_act(&g, GA_PAINT_NEXT); garage_act(&g, GA_LIVERY); CHECK(garage.paint[CAR_HORIZON33] == paint && garage.livery[CAR_HORIZON33] == livery, "no colours there");
+      CHECK(!garage_act(&g, GA_DRIVE) && garage.compare && garage_note(&g) == NOTE_LOCKED, "not without buying it");
+      garage_act(&g, GA_RIGHT); garage_act(&g, GA_RIGHT); CHECK(garage.shown == CAR_R12 && !garage_act(&g, GA_OK) && garage.compare && garage_note(&g) == NOTE_SURE, "asks first");
+      CHECK(garage_act(&g, GA_OK) == GR_SAVE && garage.car == CAR_R12 && garage.coins == 0 && !garage.compare, "bought, and back to the garage");
+      garage_act(&g, GA_LEFT); garage_act(&g, GA_COMPARE); CHECK(garage_act(&g, GA_OK) == GR_SAVE && garage.car == CAR_MINIMO && !garage.compare, "selected");
+      garage_act(&g, GA_RIGHT); garage_act(&g, GA_COMPARE); garage_act(&g, GA_BACK); CHECK(!garage.compare && g.state == ST_GARAGE, "back to the garage, not to the title");
+      garage_act(&g, GA_COMPARE); garage_act(&g, GA_SWAP); CHECK(!garage.compare && garage.wardrobe, "next page"); garage_act(&g, GA_BACK);
+      garage_act(&g, GA_COMPARE); CHECK(garage_act(&g, GA_DRIVE) == GR_SAVE && !garage.compare && g.state == ST_PLAY, "drives it");
+      garage = keep; g.car = garage.car; g.state = ST_GARAGE; }
     garage.livery[CAR_BITE] = 200; garage_save("build"); garage_load("build", 0);
     CHECK(garage.livery[CAR_BITE] == 0, "a livery this version does not know is left out");
 
@@ -521,11 +565,25 @@ int main(int argc, char **argv) {
     CHECK(g.state == ST_PAUSE && !menu.sure, "B cancels");
     menu_act(&g, MA_BACK, &used);
     CHECK(g.state == ST_PLAY && g.score == 900 && menu_page(&g) == MP_NONE, "B resumes");
+    { /* 3, 2, 1: the road stands still, a press does nothing, START pauses again */
+      Game keep = g; g.ui_events = 0; Input a = { 1, true, true, false }; float at = g.dist, x = g.x; int n = 0, ticks = 0;
+      while (g.hold > 0 && n < 1000) { game_step(&g, &a); ticks += (g.events & EV_FLAT) != 0; n++; }
+      CHECK(abs(n - (int)(3 * RESUME_BEAT * 60)) <= 1 && ticks == 3 && g.dist == at && g.x == x && g.time == 12, "frozen for %d steps, %d ticks", n, ticks);
+      a.jump = a.duck = false; game_step(&g, &a); CHECK(g.dist > at, "and off it goes");
+      g.state = ST_PAUSE; menu_act(&g, MA_BACK, &used); a.start = true; game_step(&g, &a); CHECK(g.state == ST_PAUSE, "paused during the figures");
+      int paint = garage.paint[garage.car]; CHECK(!menu_act(&g, MA_RIGHT, &used) && garage.paint[garage.car] == paint, "no colours in the pause");
+      g = keep; g.hold = 0; }
     g.state = ST_PAUSE; menu_act(&g, MA_ROW + PR_QUIT, &used);
     CHECK(menu_act(&g, MA_ROW + PR_QUIT, &used) == GR_SAVE && g.state == ST_TITLE && g.demo && g.best == 900 && garage.coins == 140, "quitting keeps the score and the coins");
     game_start(&g, 3, false); g.coins = 5; g.score = 10; g.state = ST_PAUSE;
     menu_act(&g, MA_ROW + PR_RESTART, &used); menu_act(&g, MA_ROW + PR_RESTART, &used);
     CHECK(g.state == ST_PLAY && g.time == 0 && g.best == 900 && garage.coins == 145, "a new run, the better score stays");
+    { Garage keep = garage; int paint;
+      garage.owned = 1; garage.coins = 0; CHECK(garage_goal() == CAR_MINIMO, "next goal");
+      garage.coins = 900; CHECK(garage_goal() == CAR_P520, "the first one out of reach"); garage.owned = ~0u; CHECK(garage_goal() == -1, "nothing left to buy");
+      garage.wardrobe = garage.tools = false; g.state = ST_GARAGE; garage.shown = 0;
+      for (int l = 0; l < LIVERY_COUNT; l++) { garage.livery[0] = (u8)l; paint = garage.paint[0]; garage_act(&g, GA_PAINT_NEXT); garage_act(&g, GA_PAINT + 7); CHECK((garage.paint[0] == paint) == livery_is_team(l), "colours locked under team livery %d", l); garage.paint[0] = 0; }
+      garage = keep; }
     g.state = ST_DEAD; g.state_time = 0.5f; menu_act(&g, MA_BACK, &used);
     CHECK(!used && g.state == ST_DEAD, "not in the first second");
     g.state_time = 1.5f; menu_act(&g, menu_touch(&g, 50, GB_OPEN_Y + 5), &used);
