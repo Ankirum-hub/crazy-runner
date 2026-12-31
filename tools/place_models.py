@@ -370,7 +370,7 @@ def kyoto(new):
 
 
 PLACE = dict(COUNTRY=country, FUJI=fuji, TOWN=town, HOKKAIDO=hokkaido, OSAKA=osaka, SEA=sea, ITO=ito, KYOTO=kyoto)
-import place_models_rich as rich; rich.setup(globals())
+import place_models_rich as rich, place_models_rich2 as rich2; rich.setup(globals()); rich2.setup(globals(), rich)
 import place_models_north as north; north.setup(globals()); PLACE.update(north.PLACE)
 import place_models_peaks as peaks; peaks.setup(globals()); PLACE.update(peaks.PLACE)
 import place_models_south as south
@@ -379,14 +379,21 @@ import place_models_bay as bay
 bay.use(globals()); PLACE.update(bay.PLACE)
 
 
+# replaced by the richer models: no longer written, the console has little memory
+GONE = set("""CO_FARM CO_FARM2 CO_KURA CO_CEDARS CO_BAMBOO CO_SHRINE CO_VENDING FU_RYOKAN FU_PINE FU_PINES TO_SHOPS TO_HOME TO_HOME2 HO_BARN HO_HOUSE
+    SE_HOUSE IT_HOTEL KY_MACHIYA KY_MACHIYA2 KY_MAPLE KY_MAPLES KY_GINKGO""".split())
+
+
 def build(ns, page, new):
     global _n
     _n = south._g["_n"] = ns
     north.begin(ns); peaks.begin(ns)
-    rich.begin(ns)
+    rich.begin(ns); rich2.begin(ns)
     PLACE[page](new)
     if page in rich.PLACE:
         rich.PLACE[page](new)
+    if page in rich2.PLACE:
+        rich2.PLACE[page](new)
 
 
 def shared(ns, new):
@@ -394,6 +401,7 @@ def shared(ns, new):
     global _n
     _n = ns
     rich.begin(ns); rich.both(new, "POLE", lambda m, far: pole(m))
+    rich2.begin(ns); rich2.trains(new); rich2.tokyo(new, ns.tower, ns.blade, ns.advert)
     m = new("PORTAL")  # concrete face with two round openings under a wooded hill; the wide one is TUBE_HW in scenery.h
     arch = lambda cx, r, wall, n, h: [(cx - r, -1)] + [(cx - r * math.cos(math.pi * k / n), wall + (h * math.sin(math.pi * k / n)) * TUNNEL_FLAT) for k in range(n + 1)] + [(cx + r, -1)]
     a, b = arch(0, 9.55, 6.6, 8, 7.75), arch(14.4, 4.3, 6.6, 8, 4.3)
