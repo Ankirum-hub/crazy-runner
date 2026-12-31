@@ -544,7 +544,7 @@ static void set_mode(bool solid, bool fog, bool add) {
     glUniform4f(u_fogp, -scene->fog_near * k, k, fog ? 1 : 0, 0);
     glUniform4f(u_light, 1, 1, 1, solid ? 0 : 1);
     glUniform4f(u_cap, 0.25f, 0.125f, 0, 0);
-    if (solid) { glDisable(GL_BLEND); glEnable(0x809E /* SAMPLE_ALPHA_TO_COVERAGE */); glEnable(0x809F /* and alpha becomes 1 */); } else { glEnable(GL_BLEND); glDisable(0x809E); }
+    if (solid) { glDisable(GL_BLEND); glEnable(0x809E /* SAMPLE_ALPHA_TO_COVERAGE */); glEnable(0x809F /* and alpha becomes 1 */); } else { glEnable(GL_BLEND); glDisable(0x809E); glDisable(0x809F); }
     glBlendFuncSeparate(GL_SRC_ALPHA, add ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
     glDepthMask(solid);
 }
