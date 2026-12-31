@@ -395,3 +395,4 @@ def wheels():
 def draw():
     paint.cell("WHITE", 8, 8, W)
     paint.glass(); plates(); horizon31(); horizon32(); minimo(); rene12(); paulo520(); bite(); matata(); horizon33(); wheels(); driver.paint_face(paint.cell)
+    __import__("paint_works").draw()
