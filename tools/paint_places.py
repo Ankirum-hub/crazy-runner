@@ -12,6 +12,12 @@ import paint
 from paint import Cell, INK, mix, save
 
 PLACES = ["TOKYO", "COUNTRY", "FUJI", "TOWN", "HOKKAIDO", "OSAKA", "SEA", "ITO", "KYOTO"]  # same order as PlaceId in src/core/places.h
+import paint_places_north as north; PLACES += north.PLACES
+import paint_places_peaks as peaks; PLACES += peaks.PLACES
+import paint_places_south as south
+PLACES += list(south.PAINT)
+import paint_places_bay as bay
+PLACES += list(bay.PAINT)
 TIMES = ["NIGHT", "DAWN", "DUSK", "STORM"]
 P = 512
 W = (255, 255, 255)
@@ -698,6 +704,11 @@ def kyoto():
 
 import paint_places_rich as rich; rich.setup(globals())
 PAINT = dict(COUNTRY=country, FUJI=fuji, TOWN=town, HOKKAIDO=hokkaido, OSAKA=osaka, SEA=sea, ITO=ito, KYOTO=kyoto)
+PAINT.update(south.PAINT)
+PAINT.update(bay.PAINT)
+
+north.setup(globals()); PAINT.update(north.PAINT)
+peaks.setup(globals()); PAINT.update(peaks.PAINT)
 
 PAINT.update({p: (lambda f=f, old=PAINT[p]: f(old)) for p, f in dict(COUNTRY=rich.country, TOWN=rich.town).items()})
 
@@ -718,14 +729,19 @@ HILLS = dict(NIGHT=((56, 66, 120), (38, 46, 94), (24, 30, 66)), DAWN=((150, 160,
              DUSK=((172, 86, 112), (112, 56, 98), (62, 36, 76)), STORM=((66, 72, 102), (48, 52, 80), (34, 36, 60)))
 
 
+def stops_of(place, time):
+    cold = place == "HOKKAIDO" and time in SNOWY or time in {**north.SNOWY, **peaks.SNOWY}.get(place, ())
+    return south.stops(place, time) or bay.stops(place, time) or (SNOWY if cold else GRAD)[time]
+
+
 def foot(place, time):
-    return (SNOWY if place == "HOKKAIDO" and time in SNOWY else GRAD)[time][-1][1]
+    return stops_of(place, time)[-1][1]
 
 
 def base_sky(place, time, seed):
     R = random.Random(seed)
     c = Cell(1024, 256)
-    stops = (SNOWY if place == "HOKKAIDO" and time in SNOWY else GRAD)[time]
+    stops = stops_of(place, time)
     n = 30
     for k in range(n):
         y = 256 * (k + .5) / n
@@ -853,11 +869,17 @@ def sky(place, time):
         return paint.paint_sky()
     i = PLACES.index(place) * 10 + TIMES.index(time)
     c, R = base_sky(place, time, 100 + i)
+    if place in south.SKY:
+        south.SKY[place](time, c, R); haze(c, place, time, south.HAZE[place])
+        return c.done()
+    if place in bay.SKY:
+        bay.SKY[place](time, c, R); haze(c, place, time, bay.HAZE[place])
+        return c.done()
     far, mid, near = HILLS[time]
     if place == "HOKKAIDO":
         snowy = dict(NIGHT=(150, 168, 214), DAWN=(226, 222, 234), DUSK=(240, 168, 150), STORM=(136, 148, 178))[time]
         far, mid = mix(far, snowy, .55), mix(mid, snowy, .4)
-    orb(c, time, dict(FUJI=690, SEA=300, ITO=250, OSAKA=560).get(place, 640), 182 if time == "NIGHT" else 214)
+    orb(c, time, dict(FUJI=690, SEA=300, ITO=250, OSAKA=560, **north.ORB, **peaks.ORB).get(place, 640), 182 if time == "NIGHT" else 214)
     if time == "STORM":
         clouds(c, time, [(90, 60, 380, 70, 1), (420, 40, 420, 76, 2), (780, 70, 420, 72, 3), (250, 130, 400, 54, 4), (640, 124, 420, 56, 5), (960, 140, 360, 50, 6), (480, 178, 360, 34, 7), (60, 184, 300, 32, 8)])
     elif place == "FUJI":
@@ -927,7 +949,11 @@ def sky(place, time):
                 c.poly([(x + dx + w * t, 250 - h * max(0, 1 - t * t) ** .8 * (1 + .16 * math.sin(t * 7 + k) + .06 * math.sin(t * 23))) for t in np.linspace(-1, 1, 40)], col)
             lights(c, 246, 249, 10, R, max(0, x - w * .8), min(1020, x + w * .8))
         sea_marks(c, time)
-    haze(c, place, time, 226 if place not in ("SEA", "ITO") else 238)
+    elif place in north.PLACES:
+        north.sky(c, place, time, R, (far, mid, near))
+    elif place in peaks.PLACES:
+        peaks.sky(c, place, time, R, (far, mid, near))
+    haze(c, place, time, {**dict(SEA=238, ITO=238), **north.HAZE, **peaks.HAZE}.get(place, 226))
     return c.done()
 
 
@@ -987,6 +1013,10 @@ def sea_marks(c, time):
     lights(c, 240, 249, 60, R, 830, 960)
 
 
+south.use(globals())
+bay.use(globals())
+
+
 def paint_one(gen, p):
     if p in PAINT:
         paint.PAGES[p], paint.UVS[p] = {}, {}
@@ -1015,5 +1045,6 @@ def load_places(gen):
         paint.UVS[p] = {k: tuple(v) for k, v in json.load(open(os.path.join(os.path.dirname(os.path.dirname(gen)), "build", "uv_%s.json" % p.lower()))).items()}
 
 
+north.setup(globals()); peaks.setup(globals())
 if __name__ == "__main__":
     paint_one(*sys.argv[sys.argv.index("--") + 1:][:2])

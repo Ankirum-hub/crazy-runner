@@ -384,12 +384,20 @@ def roadside():
             k.panel([(x - r, y - r, z), (x + r, y - r, z), (x + r, y + r, z), (x - r, y + r, z)], T("LEAVES", "z", x - r, x + r, y - r, y + r, (236, 228, 240)), tw)
 
 
-import types, traffic_models
+import types, traffic_models, works_models
 for FAR in (False, True):
     coin()
     traffic_models.build(types.SimpleNamespace(**globals()), FAR)
     roadside()
-FAR = False
+    PAGE, first = "cars2", len(MODELS)
+    traffic_models.build(types.SimpleNamespace(**globals()), FAR, True)
+    PAGE = "atlas"
+    for m in MODELS[first:]:
+        m.art = None  # not cars of the player: no livery
+for FAR in (False, True):
+    PAGE = "cars"
+    works_models.build(types.SimpleNamespace(**globals()), FAR)
+PAGE, FAR = "atlas", False
 
 # --- Scenery (Tokyo elevated expressway) -------------------------------------------------
 SIDE, FRONT_, BACK_ = (255, 250, 255), (206, 200, 232), (120, 116, 160)
@@ -453,6 +461,22 @@ def gantry(name, boards):
 
 gantry("SIGN", [("ROAD_A", -7.1, -1.2, 11.1, 14.3), ("ROAD_B", 1.2, 7.1, 11.1, 14.3)])
 gantry("SIGN2", [("MATRIX", -5.4, 5.4, 11.4, 13.65)])
+
+PAGE = "cars"  # the signs of the exits: the atlas is full
+x = model("EXIT_SIGN")  # stands on the left-hand rail; its board hangs over the lane that leaves
+x.art = None  # no livery
+x.tube([(0, -7, 0), (0, 8.9, 0)], .15, "grey", 6, .04)
+for y in (6.9, 8.7):
+    x.tube([(0, y, 0), (5.2, y, 0)], .08, "grey", 4, .03)
+x.box(.75, 5.45, 6.2, 9.2, -.36, -.16, lambda n, c: T("EXIT_A", "z", .75, 5.45, 6.2, 9.2, cap=UNLIT) if n.z < -.5 else "dark", .05)
+x = model("EXIT_GORE")  # where the two roads part
+x.art = None
+for q in (-.62, .62):
+    x.tube([(q, -.2, 0), (q, 1.5, 0)], .06, "grey", 4, .025)
+x.box(-1.05, 1.05, 1.3, 2.85, -.12, 0, lambda n, c: T("EXIT_B", "z", -1.05, 1.05, 1.3, 2.85, cap=UNLIT) if n.z < -.5 else "dark", .04)
+for q in (-.75, 0, .75):  # they give way
+    x.cyl("y", q, .42, -1.3 - .5 * (q == 0), .34, .42, lambda n, c: "yellow", 8, ink=.03)
+PAGE = "atlas"
 
 o = model("OVERPASS")  # another line crossing above
 for s in (-1, 1):

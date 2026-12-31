@@ -71,11 +71,13 @@ outfit_hakama|calm|はかま。|HAKAMA.
 outfit_idol|happy|アイドル！|IDOL!
 outfit_designer|calm|デザイナーズ・ブランド。|DESIGNER CLOTHES.
 outfit_princess|calm|お姫様のドレス。|PRINCESS DRESS.
+outfit_kimono|calm|お着物。|KIMONO.
+outfit_rabbit|happy|うさぎさん！|BUNNY!
 dressed_1|happy|わあ、かわいい！ありがとう！|WOW, SO CUTE! THANK YOU!
 dressed_2|happy|どう？似合うかな？|WELL? DOES IT SUIT ME?
 
 # during a run: short
-jet_1|quick|飛んでる！|WE'RE FLYING!
+exit_1|quick|寄り道しよう！|LET'S TAKE A DETOUR!
 magnet_1|quick|コイン、おいで！|COME HERE, COINS!
 turbo_1|quick|ターボ、全開！|FULL TURBO!
 saved_1|quick|あぶなーい！助かった！|THAT WAS CLOSE!

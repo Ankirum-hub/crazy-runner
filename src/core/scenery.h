@@ -1,5 +1,7 @@
 /* Part of view.c: what stands along the road outside Tokyo, the tunnels between places, the weather. */
 
+static Node *highway; /* see exit_view.h */
+static float between[];
 /* ---- the places other than the two cities ------------------------------------------------------------ */
 #define ZONE_LEN 20 /* segments of one kind of roadside */
 typedef struct {
@@ -16,6 +18,25 @@ static const Land LAND[PL_COUNT] = {
     [PL_SEA] = { { UV_SEA_RAIL }, SC(SE_SIGN), -2.2f, { 92, 108, 88 }, { 84, 104, 92 } },
     [PL_ITO] = { { UV_ITO_RAIL }, SC(IT_SIGN), -2.0f, { 104, 120, 90 }, { 72, 100, 88 } },
     [PL_KYOTO] = { { UV_KYOTO_RAIL }, SC(KY_SIGN), -1.6f, { 88, 106, 78 }, { 92, 82, 88 } },
+    /* north */
+    [PL_HIMEJI] = { { UV_HIMEJI_RAIL }, SC(HI_SIGN), -1.8f, { 104, 118, 100 }, { 96, 84, 108 } },
+    [PL_NAGOYA] = { { UV_NAGOYA_RAIL }, SC(NA_SIGN), -1.2f, { 126, 124, 146 }, { 70, 72, 108 } },
+    [PL_MORIOKA] = { { UV_MORIOKA_RAIL }, SC(MO_SIGN), -1.6f, { 126, 126, 104 }, { 150, 140, 112 } },
+    [PL_HAKODATE] = { { UV_HAKODATE_RAIL }, SC(HK_SIGN), -1.0f, { 128, 124, 140 }, { 62, 66, 98 } },
+    /* peaks */
+    [PL_AOMORI] = { { UV_AOMORI_RAIL }, SC(AO_SIGN), -1.0f, { 118, 114, 134 }, { 60, 64, 102 } },
+    [PL_SHIRAKAWA] = { { UV_SHIRAKAWA_RAIL }, SC(SG_SIGN), -1.4f, { 226, 234, 250 }, { 206, 218, 242 } },
+    [PL_HARUNA] = { { UV_HARUNA_RAIL }, SC(HR_SIGN), -1.4f, { 98, 100, 92 }, { 66, 66, 78 } },
+    /* south */
+    [PL_SHIKOKU] = { { UV_SHIKOKU_RAIL }, SC(SK_SIGN), -1.6f, { 72, 104, 78 }, { 52, 88, 80 } },
+    [PL_FUKUOKA] = { { UV_FUKUOKA_RAIL }, SC(FK_SIGN), -0.9f, { 116, 110, 134 }, { 70, 64, 96 } },
+    [PL_NAGASAKI] = { { UV_NAGASAKI_RAIL }, SC(NG_SIGN), -1.0f, { 100, 112, 100 }, { 62, 78, 92 } },
+    [PL_KAGOSHIMA] = { { UV_KAGOSHIMA_RAIL }, SC(KG_SIGN), -1.5f, { 106, 104, 108 }, { 88, 90, 96 } },
+    [PL_OKINAWA] = { { UV_OKINAWA_RAIL }, SC(OK_SIGN), -1.2f, { 122, 146, 98 }, { 88, 124, 92 } },
+    /* Pacific coast */
+    [PL_YOKOHAMA] = { { UV_YOKOHAMA_RAIL }, SC(YK_SIGN), -0.8f, { 128, 92, 92 }, { 70, 66, 98 } },
+    [PL_WANGAN] = { { UV_WANGAN_RAIL }, SC(WG_SIGN), -0.7f, { 92, 92, 108 }, { 58, 60, 84 } },
+    [PL_HAMAMATSU] = { { UV_HAMAMATSU_RAIL }, SC(HM_SIGN), -1.4f, { 112, 134, 88 }, { 82, 108, 84 } },
 };
 /* a picture on the ground along `reach` segments, from x0 (height y0) to x1 (height y1) */
 static int field_id; /* number of the segment being built */
@@ -45,7 +66,6 @@ static float edge; /* where the ground starts on the side being built, always po
 static float hand; /* -1 left, 1 right */
 static void stand(int mesh, float s, float off, float y) { add(mesh, s, hand * (edge + off), y, PLAIN); }
 
-enum { SEA_BRIDGE_FROM = 96, SEA_BRIDGE_TO = 200, SEA_PYLON_1 = 112, SEA_PYLON_2 = 180 };
 #define PYLON_TOP 44.0f
 static bool on_bridge(int place, int k) { return place == PL_SEA && k >= SEA_BRIDGE_FROM && k < SEA_BRIDGE_TO; }
 static float cable_y(float k) { /* height of the main cables along the bridge, k in segments */
@@ -69,10 +89,18 @@ static void wires(int i, int k, float x, float y) { /* between two poles, 5 segm
     }
 }
 static float clock_now; /* seconds, for what moves */
-static bool is_rich(int place);
-static void rich_ground(int i, int place, u32 zone);
+static void steam(int i, float x, float y);
+#include "scenery_rich.h" /* first: the others use its tools */
+#include "scenery_north.h"
+#include "scenery_peaks.h"
+#include "scenery_south.h"
+#include "scenery_bay.h"
 /* ground on one side; id is even or reach is 1 */
 static void build_ground(int i, int place, int k, u32 zone) {
+    if (is_north(place)) { north_ground(i, place, k, zone); return; }
+    if (is_peaks(place)) { peaks_ground(i, place, zone); return; }
+    if (in_south(place)) { south_ground(i, place, k, zone); return; }
+    if (in_bay(place)) { bay_ground(i, place, k, zone); return; }
     const Land *l = &LAND[place];
     float gy = l->gy, e = hand * edge;
     bool left = hand < 0;
@@ -84,7 +112,7 @@ static void build_ground(int i, int place, int k, u32 zone) {
         if (!deck) strip(i, e + hand * 1.6f, -0.5f, e + hand * 4, -9, STONE);
         strip(i, hand * 48, -9, hand * 190, -9, SEA_FAR);
         layer = L_PLACE;
-        field(i, hand * (deck ? EDGE - 1.2f : EDGE + 2.8f), -9, hand * 48, -9, place == PL_ITO ? UV(ITO_WAVES) : UV(SEA_WAVES));
+        field(i, e + hand * (deck ? -1.2f : 2.8f), -9, hand * 48, -9, place == PL_ITO ? UV(ITO_WAVES) : UV(SEA_WAVES));
         return;
     }
     bool lake = place == PL_FUJI && zone == 2 && !left;
@@ -119,7 +147,6 @@ static void steam(int i, float x, float y) { /* over hot water */
         sprite(e, 0.7f + 1.3f * t, 0.6f + 1.1f * t, (float)k, UV(PUFF), bio->fog, (int)(150 * (1 - t)));
     }
 }
-#include "scenery_rich.h"
 /* models on one side; q: dice of this segment */
 static void build_roadside(int i, int id, float s, int place, int k, u32 zone, u32 q) {
     float gy = LAND[place].gy, more = (float)(q >> 4 & 7);
@@ -127,6 +154,10 @@ static void build_roadside(int i, int id, float s, int place, int k, u32 zone, u
     bool left = hand < 0;
     if (k < 4 || k > LEG_LEN - TUNNEL_LEN - 6) return; /* the hill of the tunnel stands there */
     if (is_rich(place)) { rich_roadside(i, s, place, n, k, zone, q, more); return; }
+    if (is_north(place)) { north_roadside(i, s, place, n, k, zone, q, more); return; }
+    if (is_peaks(place)) { peaks_roadside(i, s, place, n, k, zone, q, more); return; }
+    if (in_south(place)) { south_roadside(i, id, s, place, k, zone, q); return; }
+    if (in_bay(place)) { bay_roadside(i, id, s, place, k, zone, q); return; }
     switch (place) {
     case PL_COUNTRY:
         if (left && !(k % 5)) { stand(SC(POLE), s, 3.6f, gy); if (s < 90) { layer = L_WORLD; wires(i, k, hand * (edge + 3.6f), gy); } }
@@ -218,7 +249,7 @@ static void build_roadside(int i, int id, float s, int place, int k, u32 zone, u
 /* everything along one segment outside the cities, apart from the road itself */
 static void build_country(int i, int id, float s, int place, int k, float curve, const Biome *b) {
     const Land *l = &LAND[place];
-    bool pair = i - (id & 1) >= BACK + 8; /* pieces of two segments start nearer than in the city: less to draw */
+    bool pair = i - (id & 1) >= BACK + 8 && alike(i - (id & 1)); /* pieces of two segments start nearer than in the city: less to draw */
     u32 dice = hash_u32((u32)id * 2654435761u);
     field_id = id;
     reach = pair && i + 2 < NODES ? 2 : 1;
@@ -228,6 +259,7 @@ static void build_country(int i, int id, float s, int place, int k, float curve,
         for (int side = -1; side <= 1; side += 2) {
             float f = (float)side;
             layer = L_WORLD;
+            if (!side_of_highway(i, side) && between[i] < 0.6f) continue;
             bool bend = fabsf(curve) > 0.0012f && curve * f < 0;
             if (bend && !(id & 1)) panel_strip(i, f * (EDGE + 0.1f), 0.95f, 1.7f, UV(WALL_BEND));
             if (place == PL_HOKKAIDO) { layer = L_PLACE; Uv t = UV(HOKKAIDO_DRIFT); snow_edge(i, f * (EDGE + 0.05f), f * (EDGE - 1.45f), t); }
@@ -236,12 +268,15 @@ static void build_country(int i, int id, float s, int place, int k, float curve,
             if (side > 0) panel_strip(i, OTHER + 0.3f, 0, 0.98f, l->rail);
         }
         layer = L_WORLD;
+        node = highway;
         strip(i, EDGE, 0.0f, OTHER + 0.4f, 0.0f, (Rgb){ 56, 56, 86 });
         if (!(id & 1)) strip(i, EDGE + 4.35f, 0.02f, EDGE + 4.5f, 0.02f, b->line);
         for (hand = -1; hand <= 1; hand += 2) {
             edge = hand < 0 ? EDGE : OTHER + 0.4f;
+            if (!side_of_highway(i, (int)hand)) continue;
             build_ground(i, place, k, hash_u32((u32)(id / ZONE_LEN) * 2 + (hand > 0) + 77) & 3);
         }
+        node = highway;
         if (on_bridge(place, k)) { /* main cables and what hangs from them */
             static const Rgb STEEL = { 196, 204, 224 };
             layer = L_WORLD;
@@ -260,9 +295,10 @@ static void build_country(int i, int id, float s, int place, int k, float curve,
     if (s < -10) return;
     for (hand = -1; hand <= 1; hand += 2) {
         edge = hand < 0 ? EDGE : OTHER + 0.4f;
+        if (!side_of_highway(i, (int)hand)) continue;
         build_roadside(i, id, s, place, k, hash_u32((u32)(id / ZONE_LEN) * 2 + (hand > 0) + 77) & 3, hand < 0 ? dice : dice >> 12);
     }
-    if (k == 24) add(l->sign, s, -EDGE - 3.4f, 0, PLAIN);
+    if (k == 24 && clear_of_exit(i)) add(l->sign, s, -EDGE - 3.4f, 0, PLAIN);
     if (place == PL_SEA && (k == SEA_PYLON_1 || k == SEA_PYLON_2)) add(SC(SE_PYLON), s, 0, 0, PLAIN);
 }
 
@@ -273,7 +309,7 @@ static const Rgb TUBE_FOG = { 74, 48, 44 };
 static void build_tube(int i, int id, float s) {
     static const float SHAPE[8][2] = { { TUBE_HW, 4.4f }, { TUBE_HW, 6.6f }, { TUBE_HW * 0.924f, 9.33f }, { TUBE_HW * 0.707f, 11.64f }, { TUBE_HW * 0.383f, 13.19f }, { 0, 13.73f }, { 0, 0 }, { 0, 0 } };
     static const Rgb BAND[5] = { { 128, 118, 128 }, { 112, 102, 116 }, { 92, 84, 104 }, { 76, 70, 94 }, { 66, 62, 86 } }, SODIUM = { 255, 178, 92 }, LAMP = { 255, 226, 160 };
-    bool pair = i - (id & 1) >= BACK + 4;
+    bool pair = i - (id & 1) >= BACK + 4 && alike(i - (id & 1));
     reach = pair && i + 2 < NODES ? 2 : 1;
     layer = L_WORLD;
     if (!pair || !(id & 1)) for (int side = -1; side <= 1; side += 2) {
@@ -306,27 +342,31 @@ static void build_mouth(float s) {
     quad(p[0], p[1], p[2], p[3], BLACK);
 }
 /* water between the buildings of Osaka */
-static void canal(int i, int id) {
+static void canal(int i, int id, bool left) {
     field_id = id;
     layer = L_PLACE;
-    field(i, -EDGE - 0.4f, -6.9f, -EDGE - 22.8f, -6.9f, UV(OSAKA_CANAL));
+    if (left) field(i, -EDGE - 0.4f, -6.9f, -EDGE - 22.8f, -6.9f, UV(OSAKA_CANAL));
+    node = highway;
     field(i, OTHER + 0.4f, -6.9f, OTHER + 22.2f, -6.9f, UV(OSAKA_CANAL));
+    left_side(i);
     layer = L_WORLD;
 }
-static void street_lamps(int i, float s, float y, float x0, const Biome *b) {
+static void street_lamp(int i, float s, float y, float x0, int side, const Biome *b) {
     static const Rgb SODIUM = { 255, 178, 92 };
     float lit = b->warm[0] < 0.2f ? 0.45f : 1; /* pale in the morning */
-    Pose flip = PLAIN;
-    flip.yaw = 3.1415927f;
-    add(M_LAMP, s, x0, y, PLAIN); add(M_LAMP, s, -x0, y, flip);
-    for (int side = -1; side <= 1; side += 2) {
-        float e[3], x = (float)side * (x0 - 2.2f), fade = s < 150 ? 1 : (236 - s) / 86;
-        at(&node[i], x, y + 7.2f, e);
-        if (fade <= 0) continue;
-        if (s > 1) glow(e, 1.5f, SODIUM, (int)(210 * fade * lit));
-        layer = L_BEAM;
-        if (s < 110) lay(s - 8, s + 8, x - 3.4f, x + 3.4f, 0.03f, UV(POOL), SODIUM, (int)(64 * lit * (s < 60 ? 1 : (110 - s) / 50)), 2);
-    }
+    Pose p = PLAIN;
+    if (side < 0) p.yaw = 3.1415927f;
+    add(M_LAMP, s, (float)side * x0, y, p);
+    float e[3], x = (float)side * (x0 - 2.2f), fade = s < 150 ? 1 : (236 - s) / 86;
+    at(&node[i], x, y + 7.2f, e);
+    if (fade <= 0) return;
+    if (s > 1) glow(e, 1.5f, SODIUM, (int)(210 * fade * lit));
+    layer = L_BEAM;
+    if (s < 110) lay(s - 8, s + 8, x - 3.4f, x + 3.4f, 0.03f, UV(POOL), SODIUM, (int)(64 * lit * (s < 60 ? 1 : (110 - s) / 50)), 2);
+}
+static void street_lamps(int i, float s, float y, float x0, const Biome *b) { /* on both sides of the highway */
+    for (int side = 1; side >= -1; side -= 2) if (side_of_highway(i, side)) street_lamp(i, s, y, x0, side, b);
+    node = highway;
 }
 /* the darkness at the end of what can be seen, and the outside coming out of it near the exit */
 static void build_tube_end(void) {
@@ -352,7 +392,7 @@ static void build_tube_end(void) {
 /* ---- rain and snow: a few things close to the camera, worked out from the clock ------------------------------ */
 static void build_weather(const Game *g) {
     if (now.time != TM_STORM || in_tube(1)) return;
-    bool snow = now.place == PL_HOKKAIDO;
+    bool snow = now.place == PL_HOKKAIDO || north_snow(now.place) || now.place == PL_SHIRAKAWA;
     float v = game_velocity(g), t = g->state_time;
     if (g->state != ST_PLAY) v = 0;
     for (int k = 0; k < (snow ? 90 : 70); k++) {

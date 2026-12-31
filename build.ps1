@@ -1,4 +1,4 @@
-# Builds Crazy Runner. Usage: .\build.ps1 [win|3ds|release|test|models|liveries|ui|radio|voice|all]
+# Builds Crazy Runner. Usage: .\build.ps1 [win|3ds|release|test|models|hd|liveries|ui|radio|voice|all]
 param([string]$What = "all")
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
@@ -19,7 +19,7 @@ function Wait-Tests($tests) {
     if ($failed) { throw "failed: $($failed -join ', ')" }
 }
 function Test-Exit($name) { if ($LASTEXITCODE -ne 0) { throw "$name failed ($LASTEXITCODE)" } }
-$core = "src/core/game.c", "src/core/road.c", "src/core/bot.c", "src/core/cars.c", "src/core/garage.c", "src/core/menu.c", "src/core/outfits.c", "src/core/places.c"
+$core = "src/core/game.c", "src/core/road.c", "src/core/exits.c", "src/core/bot.c", "src/core/cars.c", "src/core/garage.c", "src/core/menu.c", "src/core/outfits.c", "src/core/places.c", "src/core/daily.c"
 if ($What -eq "models") {
     $bl = if ($env:BLENDER) { $env:BLENDER } else { "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" }
     & $bl --background --factory-startup --python-exit-code 1 --python tools/build_models.py; Test-Exit "models"
@@ -34,6 +34,22 @@ if ($What -eq "ui") { # letters, icons and round corners of the 2D screens -> sr
     $py = Get-ChildItem "$(Split-Path $bl)\*\python\bin\python.exe" | Select-Object -First 1
     $env:UI_FONT = (Get-ChildItem "$(Split-Path $bl)\*\datafiles\fonts\Inter.woff2" | Select-Object -First 1).FullName
     & $py.FullName tools/paint_ui.py; Test-Exit "ui"
+}
+if ($What -eq "hd") { # the same pictures three times finer, for Windows -> src\hd (after models, liveries and ui; a few minutes)
+    $bl = if ($env:BLENDER) { $env:BLENDER } else { "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" }
+    $py = Get-ChildItem "$(Split-Path $bl)\*\python\bin\python.exe" | Select-Object -First 1
+    $env:UI_FONT = (Get-ChildItem "$(Split-Path $bl)\*\datafiles\fonts\Inter.woff2" | Select-Object -First 1).FullName
+    & $py.FullName tools/paint_ui.py hd; Test-Exit "ui"
+    $env:CR_HD = "3"
+    & $py.FullName tools/liveries/hd.py src/hd build/hd_traffic; Test-Exit "liveries"
+    foreach ($group in ("MAIN", "COUNTRY", "FUJI", "TOWN", "HOKKAIDO"), ("OSAKA", "SEA", "ITO", "KYOTO")) {
+        $jobs = foreach ($name in $group) {
+            $p = Start-Process $bl -ArgumentList "--background --factory-startup --python-exit-code 1 --python tools/paint_hd.py -- src/hd $name" -NoNewWindow -PassThru -RedirectStandardOutput "build\hd_$name.log"
+            $null = $p.Handle; @{ name = $name; process = $p }
+        }
+        foreach ($j in $jobs) { $j.process.WaitForExit(); if ($j.process.ExitCode -ne 0) { throw "hd $($j.name) failed, see build\hd_$($j.name).log" } }
+    }
+    Remove-Item Env:\CR_HD
 }
 if ($What -in "radio", "voice") { # songs in music\ and lines in tools\radio\hosts.txt -> assets\romfs\radio; Hinata: tools\voice\lines.txt -> assets\romfs\voice
     $bl = if ($env:BLENDER) { $env:BLENDER } else { "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" }
@@ -57,9 +73,16 @@ if ($What -in "test", "all") {
     # C3D_TexBind reads the texture before using it: NULL stops the real console, the emulator does not mind
     if (Select-String -Path src\platform\n3ds\*.c -Pattern "^[^*]*C3D_TexBind\(.*NULL") { throw "C3D_TexBind must never get NULL" }
     gcc -std=c11 -O2 -Wall -Wextra tests/test_core.c $core -o build/test_core.exe -lm; Test-Exit "test build"
-    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_ways.c src/core/game.c src/core/road.c src/core/bot.c src/core/cars.c -o build/test_ways.exe -lm; Test-Exit "ways test build"
+    # the test includes game.c itself
+    gcc -std=c11 -O2 -Wall -Wextra tests/test_works.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/garage.c src/core/menu.c src/core/outfits.c src/core/places.c src/core/daily.c -o build/test_works.exe -lm; Test-Exit "works test build"
+    $tests += Start-Test "test_works" @()
+    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_ways.c src/core/game.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/places.c -o build/test_ways.exe -lm; Test-Exit "ways test build"
     foreach ($k in 0..3) { Copy-Item build/test_ways.exe "build/test_ways$k.exe"; $tests += Start-Test "test_ways$k" @("$k", "4") }
+    gcc -std=c11 -O2 -Wall -Wextra tests/test_daily.c $core -o build/test_daily.exe -lm; Test-Exit "daily test build"
+    & build/test_daily.exe; Test-Exit "daily test"
     $tests += Start-Test "test_core" @()
+    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_room.c src/core/view.c src/gen/meshes.c $core -o build/test_room.exe -lm; Test-Exit "room test build"
+    $tests += Start-Test "test_room" @()
     gcc -std=gnu11 -O2 -Wall -c src/core/decoders.c -o build/decoders.o; Test-Exit "decoder build"
     $dec = "src/core/song.c", "src/core/voice.c", "build/decoders.o"
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_audio.c src/core/audio.c $dec $core -o build/test_audio.exe -lm; Test-Exit "audio test build"
@@ -68,12 +91,34 @@ if ($What -in "test", "all") {
     $tests += Start-Test "test_songs" @("assets/romfs/radio")
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_voice.c src/core/audio.c $dec $core -o build/test_voice.exe -lm; Test-Exit "voice test build"
     $tests += Start-Test "test_voice" @("assets/romfs/radio", "assets/romfs/voice", "build/voice_test.wav")
+    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_react.c src/core/audio.c $dec $core -o build/test_react.exe -lm; Test-Exit "reaction test build"
+    $tests += Start-Test "test_react" @("assets/romfs/radio", "assets/romfs/voice")
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_music.c $dec $core -o build/test_music.exe -lm; Test-Exit "my music test build"
     $tests += Start-Test "test_music" @("tests/music", "assets/romfs/radio")
+    gcc -std=gnu11 -O2 -Wall -Wextra -DCR_PC tests/test_pad.c src/platform/win32/pad.c -o build/test_pad.exe -lhid -lsetupapi -lm; Test-Exit "pad test build"
+    $tests += Start-Test "test_pad" @()
+    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_keys.c src/platform/win32/keys.c -o build/test_keys.exe; Test-Exit "key test build"
+    $tests += Start-Test "test_keys" @()
     Wait-Tests $tests
 }
 if ($What -in "win", "all") {
-    gcc -std=gnu11 -O2 -Wall -Wextra -mwindows src/platform/win32/main.c src/core/view.c src/gen/meshes.c $core -o build/CrazyRunner.exe -static -lopengl32 -lgdi32 -luser32 -lgdiplus -lshlwapi -lm; Test-Exit "Windows build"
+    # songs and voice in one file, which goes inside the program: count, { name[56], offset, size } each, then the files
+    $files = @(Get-ChildItem assets\romfs\radio, assets\romfs\voice -File)
+    $out = New-Object IO.MemoryStream; $bw = New-Object IO.BinaryWriter $out
+    $at = 4 + 64 * $files.Count
+    $bw.Write([uint32]$files.Count)
+    foreach ($f in $files) {
+        $name = [Text.Encoding]::UTF8.GetBytes("$($f.Directory.Name)/$($f.Name)")
+        if ($name.Length -gt 55) { throw "name too long: $($f.Name)" }
+        $bw.Write($name); $bw.Write((New-Object byte[] (56 - $name.Length))); $bw.Write([uint32]$at); $bw.Write([uint32]$f.Length)
+        $at += $f.Length
+    }
+    foreach ($f in $files) { $bw.Write([IO.File]::ReadAllBytes($f.FullName)) }
+    [IO.File]::WriteAllBytes("$PSScriptRoot\build\sounds.pack", $out.ToArray())
+    windres src/platform/win32/app.rc -o build/app.o; Test-Exit "resources"
+    gcc -std=gnu11 -O2 -Wall -c src/core/decoders.c -o build/decoders.o; Test-Exit "decoder build"
+    $w = "src/platform/win32"
+    gcc -std=gnu11 -O2 -Wall -Wextra -DCR_PC -mwindows $w/main.c $w/sound.c $w/pad.c $w/keys.c build/app.o src/core/view.c src/core/audio.c src/core/song.c src/core/voice.c build/decoders.o src/gen/meshes.c $core -o build/CrazyRunner.exe -static -lopengl32 -lgdi32 -luser32 -lgdiplus -lshlwapi -lwinmm -lhid -lsetupapi -lshell32 -lole32 -lm; Test-Exit "Windows build"
     "OK build\CrazyRunner.exe"
 }
 if ($What -in "3ds", "release", "all") {
@@ -90,7 +135,7 @@ if ($What -in "3ds", "release", "all") {
     $n = "src\platform\n3ds"
     # never the 3D banner (-ci cia\banner.cgfx): it crashed the HOME menu of a real console on 26 December 2026
     & $bannertool makebanner -i $n\cia\banner.png -a $n\cia\banner.wav -o build\banner.bnr | Out-Null; Test-Exit "banner"
-    & $bannertool makesmdh -s "Crazy Runner" -l "Endless highway runner" -p "Sacha" -i $n\icon.png -f visible,allow3d,recordusage -o build\icon.icn | Out-Null; Test-Exit "icon"
+    & $bannertool makesmdh -s "Crazy Runner" -l "Endless highway runner" -p "A GAME BY ANKI" -i $n\icon.png -f visible,allow3d,recordusage -o build\icon.icn | Out-Null; Test-Exit "icon"
     $version = [int](& "C:\Program Files\Git\cmd\git.exe" -C $PSScriptRoot rev-list --count HEAD) # grows with each commit: the same number twice may leave the old icon in the HOME menu
     if ($version -lt 1 -or $version -gt 1023) { throw "no version number for the .cia" } # makerom keeps 6 bits of -major and 4 of -micro, and drops -ver above 15
     & $makerom -f cia -o build\CrazyRunner.cia -major ($version -shr 4) -micro ($version -band 15) -elf $n\CrazyRunner.elf -rsf $n\cia\app.rsf -icon build\icon.icn -banner build\banner.bnr -target t -exefslogo; Test-Exit "cia"

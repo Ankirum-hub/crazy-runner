@@ -5,6 +5,7 @@
 #include "game.h"
 #include "garage.h"
 #include "menu.h"
+#include "daily.h"
 #include "audio.h"
 #include "places.h"
 #include "../gen/meshes.h"
@@ -14,8 +15,9 @@ typedef enum {
     M_WHEEL,  M_WHEEL_LAST = M_WHEEL + CAR_COUNT - 1, /* M_WHEEL + CarId */
     M_POLICE, M_SEDAN0, M_SEDAN_LAST = M_SEDAN0 + 6, M_TRUCK0, M_TRUCK1, M_TRUCK2, M_RAMP,
     M_PICKUP, M_POUET0, M_POUET1, M_POUET2, M_ESTATE0, M_ESTATE1, M_BOSO0, M_BOSO1, M_DEKO, M_CARGO, M_COACH, M_TANKER, M_RESCUE, M_SWEET, M_CRATE, M_LAND0, M_LAND1, M_LAND2, M_ITASHA0, M_ITASHA1,
+    M_TAXI, M_FARM0, M_FARM1, M_LOGS, M_LOG,
     M_COIN, M_TOWER_A, M_TOWER_B, M_TOWER_C, M_TOWER_D, M_TOWER_E, M_TOWER_F,
-    M_LAMP, M_SIGN, M_SIGN2, M_OVERPASS, M_SAKURA,
+    M_LAMP, M_SIGN, M_SIGN2, M_OVERPASS, M_EXIT_SIGN, M_EXIT_GORE, M_SAKURA,
     M_GIRL, M_GIRL_HEAD, M_GIRL_ARM, M_GIRL_LIDS, /* the driver standing: see add_girl in view.c */
     M_GIRL_SEAT, M_GIRL_SEAT_HEAD,               /* the driver at the wheel of an open car, very light */
     M_GIRL_OFFICE, M_GIRL_OFFICE_ARM, M_GIRL_OFFICE_SEAT, M_GIRL_RACER, M_GIRL_RACER_ARM, M_GIRL_RACER_SEAT,
@@ -24,7 +26,10 @@ typedef enum {
     M_GIRL_IDOL, M_GIRL_IDOL_ARM, M_GIRL_IDOL_SEAT, M_GIRL_IDOL_HAT,
     M_GIRL_DESIGNER, M_GIRL_DESIGNER_ARM, M_GIRL_DESIGNER_SEAT, M_GIRL_DESIGNER_HAT,
     M_GIRL_PRINCESS, M_GIRL_PRINCESS_ARM, M_GIRL_PRINCESS_SEAT, M_GIRL_PRINCESS_HAT,
+    M_GIRL_KIMONO, M_GIRL_KIMONO_ARM, M_GIRL_KIMONO_SEAT, M_GIRL_KIMONO_HAT,
+    M_GIRL_RABBIT, M_GIRL_RABBIT_ARM, M_GIRL_RABBIT_SEAT, M_GIRL_RABBIT_HAT,
     M_SCENE, M_SCENE_LAST = M_SCENE + SRC_SCENE_LAST - SRC_SCENE_FIRST, /* the roadside outside Tokyo, in the order of SRC_SCENE_FIRST */
+    M_WORKS0, M_WORKS1, M_TRENCH, M_PIPE, M_WORKS_SIGN, M_WORKS_MAN, M_WORKS_ARM, /* road works */
     M_ART, M_ART_LAST = M_ART + CAR_COUNT - 1, /* M_ART + CarId: the livery over the bodywork, with the TEX_LIVERY picture */
     M_FAR,                    /* id + M_FAR: the simpler version drawn far away; the same mesh if there is none */
     M_COUNT = M_FAR * 2
@@ -70,7 +75,7 @@ typedef struct { s16 x, y, w, h, u0, v0, u1, v1; u8 r, g, b, a; } Rect; /* a pie
 
 #define MAX_ITEM 320
 #define MAX_RECT 3400
-#define MAX_DYN 16100
+#define MAX_DYN 16760
 #define NEAR_Z 0.6f
 #define FAR_Z 1200.0f
 #define FOV_Y 0.96f       /* radians */
@@ -106,6 +111,18 @@ void view_build(const Game *g, RenderList *rl, const char *start_label);
 /* the 3D picture under the bottom panel, 320 x 240: the chosen car and Hinata while the title screen shows, otherwise nothing
  * (n_item 0). rl needs its own dyn. The platform draws it for one eye. */
 void view_build_low(const Game *g, RenderList *rl);
+#ifdef CR_PC
+/* Windows: everything on one screen, drawn in RenderList.top on a canvas VIEW_H high and view_w wide; bottom stays empty.
+ * The drawing is in view_pc.h. The platform sets view_w and view_keys before view_build. */
+#define VIEW_H 360
+#define RECT_UNIT 4 /* its rectangles count in quarters, so that letters stand evenly on a fine screen */
+extern int view_w;
+enum { PAD_NONE /* keyboard */, PAD_XBOX, PAD_NINTENDO, PAD_PLAYSTATION };
+extern int view_keys;         /* whose buttons the texts show */
+extern float view_shift;      /* how far the 3D picture moves sideways, 1 = half the screen: room for a panel */
+extern bool view_quit;        /* the question before leaving the program */
+extern Rect view_logo;        /* where the title picture goes, a = 0: nowhere */
+#endif
 /* one model alone, for checking its shape; angle in degrees, 0 = from behind */
 void view_model(RenderList *rl, int mesh, float angle, float height);
 #endif

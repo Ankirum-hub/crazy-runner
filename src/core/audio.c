@@ -7,6 +7,7 @@
 #include "song.h"
 #include "voice.h"
 #include "menu.h"
+#include "pack.h"
 
 #define TAU 6.2831853f
 #define MAX_STATION 8
@@ -19,7 +20,9 @@ static float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : 
 
 /* ---- stations --------------------------------------------------------------------- */
 typedef struct { char file[32], title[60], artist[28]; } Clip;
-typedef struct { char name[24], freq[8]; Clip song[MAX_CLIP], host[MAX_CLIP]; int songs, hosts; } Station;
+typedef struct { char file[32], feat[8]; float free_at; } React; /* free_at: not said again before this time */
+#define MAX_REACT 12
+typedef struct { char name[24], freq[8]; Clip song[MAX_CLIP], host[MAX_CLIP]; React react[MAX_REACT]; int songs, hosts, reacts; } Station;
 static Station *stations;
 static int n_station;
 static char dir[64];
@@ -34,7 +37,7 @@ static void field(char *out, size_t n, char **p) { /* next "|" separated field *
 static void load_stations(void) {
     char path[96], line[200], kind[12];
     snprintf(path, sizeof path, "%s/stations.txt", dir);
-    FILE *f = fopen(path, "r");
+    FILE *f = pack_text(path);
     if (!f) return;
     while (fgets(line, sizeof line, f)) {
         char *p = line;
@@ -45,6 +48,10 @@ static void load_stations(void) {
             field(s->name, sizeof s->name, &p); field(s->freq, sizeof s->freq, &p);
         } else if (n_station) {
             Station *s = &stations[n_station - 1];
+            if (!strcmp(kind, "react") && s->reacts < MAX_REACT) {
+                React *r = &s->react[s->reacts++];
+                field(r->file, sizeof r->file, &p); field(r->feat, sizeof r->feat, &p);
+            }
             bool song = !strcmp(kind, "track");
             int *n = song ? &s->songs : &s->hosts;
             if ((!song && strcmp(kind, "host")) || *n == MAX_CLIP) continue;
@@ -59,7 +66,13 @@ static void load_stations(void) {
 #define MAX_MINE 1000
 static char **mine;            /* paths below my_dir */
 static int n_mine, mine_at, my_station = -1; /* mine_at: next one of the shuffled list */
+#ifdef CR_PC
+#define MY_MUSIC_HELP "PUT MP3 FILES IN MUSIC / CRAZY RUNNER"
+static char my_dir[280];
+#else
+#define MY_MUSIC_HELP "COPY MP3 FILES TO /3DS/CRAZYRUNNER/MUSIC"
 static char my_dir[64];
+#endif
 static Clip my_clip[2];        /* two, so that the one on screen is never the one being written */
 static u32 radio_rng = 1;
 
@@ -75,7 +88,7 @@ static void scan(const char *sub, int depth) {
             if ((mine[n_mine] = malloc(strlen(path) + 1))) strcpy(mine[n_mine++], path);
         } else if (depth < 3 && !strchr(e->d_name, '.')) scan(path, depth + 1);
         else if (depth < 3) { /* a folder may have a dot in its name */
-            char full[700];
+            char full[sizeof my_dir + 600];
             snprintf(full, sizeof full, "%s/%s", my_dir, path);
             DIR *t = opendir(full);
             if (t) { closedir(t); scan(path, depth + 1); }
@@ -158,7 +171,7 @@ static void next_mine(void) {
     on_air(&my_clip[slot], false);
 }
 static void next_clip(const Station *s) {
-    bool host = (host_next && s->hosts) || !s->songs;
+    bool host = (host_next && s->hosts && !voice_guest_on()) || !s->songs; /* not over his own words */
     int *last = host ? &last_host : &last_song;
     if (host && !s->hosts) return;
     int k = *last = pick(host ? s->hosts : s->songs, *last);
@@ -272,7 +285,7 @@ static Voice voice[MAX_VOICE];
 #define QUEUE 32
 static struct { u8 id; float rate, vol; } queue[QUEUE];
 static volatile u32 queue_w, queue_r;
-static volatile float to_engine_hz, to_engine_vol, to_engine_load, to_siren_vol, to_wind_vol, to_jet_vol, to_song_vol, to_radio_vol = 0.8f, to_fx_gain = 1, to_voice_gain = 1;
+static volatile float to_engine_hz, to_engine_vol, to_engine_load, to_siren_vol, to_wind_vol, to_song_vol, to_radio_vol = 0.8f, to_fx_gain = 1, to_voice_gain = 1;
 
 static void play(int id, float rate, float vol) {
     if (queue_w - queue_r >= QUEUE) return;
@@ -298,7 +311,7 @@ void audio_mix(s16 *stereo, int frames) {
     int said = voice_mix(hinata, frames);
     float fx_gain = to_fx_gain, voice_gain = to_voice_gain * 1.25f;
     hush = said && voice_gain > 0 ? AUDIO_RATE / 4 : hush > frames ? hush - frames : 0;
-    static float eng_ph, eng_hz = 60, eng_vol, load, sir_ph, sir_vol, sir_t, wind, wind_vol, jet, jet_vol, radio_vol, song_ph, song_t, song_vol;
+    static float eng_ph, eng_hz = 60, eng_vol, load, sir_ph, sir_vol, sir_t, wind, wind_vol, radio_vol, song_ph, song_t, song_vol;
     static u32 r = 9;
     while (queue_r != queue_w) {
         barrier();
@@ -315,14 +328,14 @@ void audio_mix(s16 *stereo, int frames) {
     u32 skip = ring_skip, w = ring_w, rd = ring_r;
     barrier();
     if ((int32_t)(skip - rd) > 0) rd = skip;
-    float hz1 = to_engine_hz, ev1 = to_engine_vol, ld1 = to_engine_load, sv1 = to_siren_vol, wv1 = to_wind_vol, jv1 = to_jet_vol, rv1 = to_radio_vol * (hush ? 0.35f : 1.0f), gv1 = to_song_vol;
+    float hz1 = to_engine_hz, ev1 = to_engine_vol, ld1 = to_engine_load, sv1 = to_siren_vol, wv1 = to_wind_vol, rv1 = to_radio_vol * (hush ? 0.35f : 1.0f), gv1 = to_song_vol;
     /* Japanese patrol cars sweep slowly between about 430 and 870 Hz */
     float sweep = 0.5f - 0.5f * cosf(sir_t * TAU / 4.0f), sir_inc = (430 + 440 * sweep) * WAVE / AUDIO_RATE;
     sir_t += (float)frames / AUDIO_RATE;
     if (sir_t > 4) sir_t -= 4;
     float ease = 1.0f - expf(-(float)frames / (AUDIO_RATE * 0.05f)), k = ease / (float)frames;
     float d_hz = (hz1 - eng_hz) * k, d_ev = (ev1 - eng_vol) * k, d_ld = (ld1 - load) * k, d_sv = (sv1 - sir_vol) * k,
-          d_wv = (wv1 - wind_vol) * k, d_jv = (jv1 - jet_vol) * k, d_rv = (rv1 - radio_vol) * k, d_gv = (gv1 - song_vol) * k;
+          d_wv = (wv1 - wind_vol) * k, d_rv = (rv1 - radio_vol) * k, d_gv = (gv1 - song_vol) * k;
     /* the sweet potato van: a slow tune of our own on a tinny loudspeaker, one note every 0.42 s (0 = hold) */
     static const float SONG[16] = { 440, 0, 523.3f, 587.3f, 523.3f, 0, 440, 392, 440, 0, 0, 329.6f, 392, 440, 0, 0 };
     if (song_vol < 0.001f && gv1 <= 0) song_t = 0; /* each van starts its tune at the beginning */
@@ -333,7 +346,7 @@ void audio_mix(s16 *stereo, int frames) {
     song_t += (float)frames / AUDIO_RATE;
     for (int i = 0; i < frames; i++) {
         float m = 0, l = 0, rr = 0;
-        eng_hz += d_hz; eng_vol += d_ev; load += d_ld; sir_vol += d_sv; wind_vol += d_wv; jet_vol += d_jv; radio_vol += d_rv; song_vol += d_gv;
+        eng_hz += d_hz; eng_vol += d_ev; load += d_ld; sir_vol += d_sv; wind_vol += d_wv; radio_vol += d_rv; song_vol += d_gv;
         if (rd != w) {
             l = ring[rd & (RING - 1)][0] * radio_vol; rr = ring[rd & (RING - 1)][1] * radio_vol;
             rd++;
@@ -357,11 +370,10 @@ void audio_mix(s16 *stereo, int frames) {
             while (song_ph >= WAVE) song_ph -= WAVE;
             m += siren_wave[(int)song_ph] * song_vol * song_env;
         }
-        if (wind_vol > 0.001f || jet_vol > 0.001f) {
+        if (wind_vol > 0.001f) {
             r = r * 1664525u + 1013904223u;
             wind += ((float)(s16)(r >> 16) - wind) * 0.06f;
-            jet += ((float)(s16)(r >> 16) - jet) * 0.30f;
-            m += wind * wind_vol + (jet * 0.5f + wind) * jet_vol;
+            m += wind * wind_vol;
         }
         for (int j = 0; j < MAX_VOICE; j++) {
             Voice *v = &voice[j];
@@ -379,11 +391,83 @@ void audio_mix(s16 *stereo, int frames) {
     ring_r = rd;
 }
 
+/* ---- the host sees the player drive ---------------------------------------------------
+ * After a fine piece of driving the host says a few words over the song. Rarely, never the same words twice in a few
+ * minutes, and never over Hinata, a pursuit or his own announcements. Radio off and MY MUSIC have no host. */
+#define REACT_GAP 60.0f    /* seconds between two remarks */
+#define REACT_AGAIN 300.0f /* before the same words come back */
+#define REACT_ROW 8.0f     /* two passes within this time are "in a row" */
+#define REACT_JUMP 1.0f    /* seconds in the air: a plain jump on the road takes less */
+static float react_clock, react_next;
+static const char *reacting = "";
+static bool react_free(const Station *s) { /* a song is on, and the listener has reached it */
+    return s->reacts && now_clip && !now_host && (int32_t)(ring_r - now_at) >= 0;
+}
+static void react_say(const char *feat) {
+    Station *s = &stations[wanted];
+    int found[MAX_REACT], n = 0;
+    for (int i = 0; i < s->reacts; i++) if (!strcmp(s->react[i].feat, feat) && s->react[i].free_at <= react_clock) found[n++] = i;
+    if (!n) return;
+    static u32 r = 1;
+    r += radio_rng; /* the generator itself belongs to the radio thread */
+    React *c = &s->react[found[rng_int(&r, n)]];
+    char path[112];
+    snprintf(path, sizeof path, "%s/%s", dir, c->file);
+    if (!voice_guest(path)) return;
+    reacting = c->file;
+    c->free_at = react_clock + REACT_AGAIN;
+    react_next = react_clock + REACT_GAP;
+}
+static void react_step(const Game *g) {
+    static const char *feat;           /* seen, and said a moment later if nothing went wrong */
+    static float wait, air, under_at = -99, run_time;
+    static bool under, roof;           /* roof: the last ground touched was a truck */
+    static int on = -1, station = -1;
+    react_clock += STEP;
+    if (g->state != ST_PLAY || g->police > 0 || wanted != station || garage.volume[VOL_RADIO] == 0) voice_guest_stop();
+    station = wanted;
+    if (!voice_guest_on()) reacting = "";
+    if (g->state == ST_PAUSE) return;
+    if (g->state != ST_PLAY || g->time < run_time || g->police > 0 || g->safe > 0 || g->events & (EV_SCRAPE | EV_SMASH)) {
+        /* nothing to praise while the car is protected, or after a bump */
+        feat = NULL; air = 0; under_at = -99; under = roof = false; on = -1;
+        run_time = g->state == ST_PLAY ? g->time : 0;
+        return;
+    }
+    run_time = g->time;
+    if (under && !g->under) {
+        if (react_clock - under_at < REACT_ROW) { feat = "under"; wait = 0.5f; under_at = -99; }
+        else under_at = react_clock;
+    }
+    under = g->under;
+    if (!g->grounded) air += STEP;
+    else {
+        int below = -1; /* the truck under the wheels */
+        for (int i = 0; i < MAX_OB && g->y > 2; i++) {
+            const Obstacle *o = &g->ob[i];
+            if (o->type != OB_TRUCK || o->fly > 0) continue;
+            const Shape *k = obstacle_shape(o);
+            if (fabsf(o->s - g->t) < k->hl + PLAYER_HL && fabsf(o->x - g->x) < k->hw + PLAYER_HW) below = i;
+        }
+        if (roof && below >= 0 && below != on) { feat = "roof"; wait = 0.5f; }
+        else if (air >= REACT_JUMP) { feat = "jump"; wait = 0.5f; }
+        roof = g->y > 2 && (roof || below >= 0);
+        if (below >= 0) on = below;
+        air = 0;
+    }
+    if (feat && (wait -= STEP) <= 0) {
+        if (g->time > 10 && react_clock >= react_next && wanted >= 0 && garage.volume[VOL_RADIO] > 0 && react_free(&stations[wanted])) react_say(feat);
+        feat = NULL; /* old news otherwise */
+    }
+}
+const char *audio_reaction(void) { return reacting; }
+
 /* ---- game side --------------------------------------------------------------------- */
 void audio_step(const Game *g) {
     static int gear, combo;
     static float since_coin, rpm = 0.4f;
     voice_step(g);
+    react_step(g);
     u32 e = g->events;
     if (e & EV_COIN) { /* quick runs of coins climb the scale */
         static const float SCALE[8] = { 1, 1.122f, 1.26f, 1.335f, 1.498f, 1.682f, 1.888f, 2 };
@@ -414,9 +498,7 @@ void audio_step(const Game *g) {
     rpm += (want - rpm) * 0.16f;
     to_engine_hz = 14 + 46 * rpm; /* wave = two crank turns: 1700 to 7200 rpm */
     to_engine_load = drive ? clampf(rpm * 1.1f, 0, 1) : 0.1f;
-    bool fly = drive && g->jet > 0;
-    to_jet_vol = fly ? 0.45f * clampf(g->jet * 3, 0, 1) : 0;
-    to_engine_vol = fly ? 0.05f : drive ? 0.15f + 0.05f * rpm : dead && g->end == END_BUSTED ? 0.10f : 0;
+    to_engine_vol = drive ? 0.15f + 0.05f * rpm : dead && g->end == END_BUSTED ? 0.10f : 0;
     to_wind_vol = drive ? clampf((v - 25) / 60, 0, 1) * 0.35f : 0;
     to_siren_vol = drive || dead ? g->police_near * 0.17f : 0;
     float song = 0;
@@ -428,7 +510,7 @@ void audio_step(const Game *g) {
     /* the options; squared, because the ear hears steps of the level and not of the wave */
     float gain[VOL_COUNT];
     for (int i = 0; i < VOL_COUNT; i++) { gain[i] = (float)garage.volume[i] / VOL_MAX; gain[i] *= gain[i]; }
-    to_fx_gain = gain[VOL_FX]; to_voice_gain = gain[VOL_VOICE];
+    to_fx_gain = gain[VOL_FX]; to_voice_gain = gain[voice_guest_on() ? VOL_RADIO : VOL_VOICE]; /* a host follows the volume of the radio */
     to_radio_vol = (g->state == ST_PAUSE ? menu_page(g) == MP_OPTIONS ? 0.72f : 0.35f : dead ? 0.55f : title ? 0.80f : 0.72f) * gain[VOL_RADIO];
 }
 
@@ -459,7 +541,7 @@ void audio_hud(RadioHud *h, float dt) {
     snprintf(h->station, sizeof h->station, "%s%s%s", stations[st].name, stations[st].freq[0] ? " " : "", stations[st].freq);
     const Clip *c = clip;
     if (st == my_station) {
-        if (!n_mine) snprintf(h->line, sizeof h->line, "COPY MP3 FILES TO /3DS/CRAZYRUNNER/MUSIC");
+        if (!n_mine) snprintf(h->line, sizeof h->line, MY_MUSIC_HELP);
         else snprintf(h->line, sizeof h->line, "%s", c ? c->title : failures >= n_mine ? "NO SONG COULD BE READ" : "TUNING...");
     } else if (!c) snprintf(h->line, sizeof h->line, "TUNING...");
     else if (!host) /* no subtitles for the hosts */

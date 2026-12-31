@@ -1,7 +1,7 @@
 #include "cars.h"
 
 const Car CARS[CAR_COUNT] = {
-    /*                 key          brand      model           turn jump coins price paint */
+    /*                 key          brand      model           turn score coins price paint */
     [CAR_HORIZON31] = { "horizon31", "ANKI",    "HORIZON 31",   3, 3, 3,    0, 0 },
     [CAR_MINIMO]    = { "minimo",    "TANAKA",  "MINIMO",       2, 3, 4,  500, 1 },
     [CAR_R12]       = { "r12",       "REN~",    "12 TURBO",     2, 4, 3,  800, 3 },
@@ -9,21 +9,21 @@ const Car CARS[CAR_COUNT] = {
     [CAR_BITE]      = { "bite",      "TANAKA",  "BITE",         5, 2, 2, 1500, 9 },
     [CAR_MATATA]    = { "matata",    "NATSUMI", "MATATA",       5, 3, 2, 2000, 5 },
     [CAR_HORIZON32] = { "horizon32", "ANKI",    "HORIZON 32",   4, 3, 3, 3000, 10 },
-    [CAR_HORIZON33] = { "horizon33", "ANKI",    "HORIZON 33 500L", 5, 5, 5, 100000, 11 },
-    [CAR_HORIZON34] = { "horizon34", "ANKI",    "HORIZON 34",   4, 4, 3, 10000, 4 },
-    [CAR_RAVEN]     = { "raven",     "BORSCHT", "DARK RAVEN",   5, 4, 2, 18000, 2 },
+    [CAR_HORIZON33] = { "horizon33", "ANKI",    "HORIZON 33 500L", 5, 5, 5, 80000, 11 },
+    [CAR_HORIZON34] = { "horizon34", "ANKI",    "HORIZON 34",   4, 4, 3, 8000, 4 },
+    [CAR_RAVEN]     = { "raven",     "BORSCHT", "DARK RAVEN",   5, 4, 2, 14500, 2 },
     [CAR_LADY]      = { "lady",      "ANKI",    "PRETTYLADY 30", 3, 3, 4, 5000, 3 },
-    [CAR_PESTO]     = { "pesto",     "FIORINNA", "PESTOROSSO",  4, 4, 4, 25000, 5 },
-    [CAR_E112]      = { "b112",      "BURITTO", "112",          5, 4, 3, 40000, 4 },
+    [CAR_PESTO]     = { "pesto",     "FIORINNA", "PESTOROSSO",  4, 4, 4, 20000, 5 },
+    [CAR_E112]      = { "b112",      "BURITTO", "112",          5, 4, 3, 32000, 4 },
     [CAR_DORITO]    = { "dorito",    "NATSUMI", "DORITO",       4, 4, 2, 4000, 9 },
-    [CAR_SPACE]     = { "space",     "NATSUMI", "SPACE",        3, 5, 3, 8000, 1 },
-    [CAR_GTO]       = { "gto",       "TOTOCAT", "1000 GTO",     3, 3, 5, 15000, 1 },
-    [CAR_B119]      = { "b119",      "BORSCHT", "119",          5, 2, 3, 6000, 12 },
-    [CAR_GT45]      = { "gt45",      "FIORINNA", "GT45",        5, 5, 2, 50000, 5 },
-    [CAR_COACH]     = { "coach",     "TORINO",  "COACH",        3, 5, 4, 30000, 1 },
-    [CAR_B53]       = { "b53",       "BURITTO", "53",           2, 5, 5, 75000, 14 },
-    [CAR_SOUL]      = { "soul",      "ROLI-POLI", "GOLD SOUL",  2, 4, 5, 20000, 13 },
-    [CAR_XNS]       = { "xns",       "TANAKA",  "XNS",          5, 3, 3, 12000, 5 },
+    [CAR_SPACE]     = { "space",     "NATSUMI", "SPACE",        3, 4, 3, 6500, 1 },
+    [CAR_GTO]       = { "gto",       "TOTOCAT", "1000 GTO",     3, 3, 5, 12000, 1 },
+    [CAR_B119]      = { "b119",      "BORSCHT", "119",          5, 2, 4, 6000, 12 },
+    [CAR_GT45]      = { "gt45",      "FIORINNA", "GT45",        5, 5, 2, 40000, 5 },
+    [CAR_COACH]     = { "coach",     "TORINO",  "COACH",        3, 5, 4, 24000, 1 },
+    [CAR_B53]       = { "b53",       "BURITTO", "53",           2, 5, 5, 60000, 14 },
+    [CAR_SOUL]      = { "soul",      "ROLI-POLI", "GOLD SOUL",  2, 4, 5, 16000, 13 },
+    [CAR_XNS]       = { "xns",       "TANAKA",  "XNS",          5, 3, 3, 9500, 5 },
 };
 _Static_assert(CAR_COUNT <= CAR_MAX, "Garage.owned is too small");
 
@@ -40,8 +40,9 @@ int car_step(int car, int dir) {
 
 static float level(const float *k, int v) { return k[v < 1 ? 0 : v > 5 ? 4 : v - 1]; }
 float car_turn(int car) { return level((const float[5]){ 0.78f, 0.89f, 1, 1.11f, 1.22f }, CARS[car].turn); }
-float car_jump(int car) { return level((const float[5]){ 0.90f, 0.95f, 1, 1.07f, 1.14f }, CARS[car].jump); }
-float car_coins(int car) { return level((const float[5]){ 0.60f, 0.80f, 1, 1.25f, 1.50f }, CARS[car].coins); }
+static const float GAIN[5] = { 0.60f, 0.80f, 1, 1.25f, 1.50f }; /* the same scale for points and coins */
+float car_score(int car) { return level(GAIN, CARS[car].score); }
+float car_coins(int car) { return level(GAIN, CARS[car].coins); }
 
 const Paint PAINTS[PAINT_COUNT] = { /* invented names */
     { "SHUTTER GREY", { 124, 122, 119 } }, { "PAPER WHITE", { 232, 232, 236 } }, { "ASPHALT BLACK", { 44, 44, 56 } },

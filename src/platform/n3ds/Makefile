@@ -34,7 +34,7 @@ include $(DEVKITARM)/3ds_rules
 TARGET		:=	CrazyRunner
 APP_TITLE	:=	Crazy Runner
 APP_DESCRIPTION	:=	Endless highway runner
-APP_AUTHOR	:=	Sacha
+APP_AUTHOR	:=	A GAME BY ANKI
 BUILD		:=	build
 SOURCES		:=	. ../../core ../../gen
 DATA		:=	data

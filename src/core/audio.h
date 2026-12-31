@@ -17,6 +17,7 @@ bool audio_init(const char *radio_dir, const char *voice_dir, const char *music_
 void audio_exit(void);                  /* once both threads have stopped */
 void audio_step(const Game *g);
 void audio_tune(int step);              /* -1 or +1; "off" sits between the last station and the first */
+const char *audio_reaction(void);       /* the file a host is saying about the driving, "" when none; for the tests */
 int audio_station(void);                /* to save: -1 = off */
 bool audio_decode(void);                /* false: enough is ready, wait a little */
 void audio_mix(s16 *stereo, int frames);

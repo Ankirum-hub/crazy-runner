@@ -1,0 +1,3 @@
+#!/bin/sh
+# The browser that paint_ui.py and the liveries need, on a Linux machine: BROWSER_EXE=tools/linux/chrome
+exec "${CHROME:-/opt/pw-browsers/chromium}" --no-sandbox "$@"

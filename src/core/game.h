@@ -1,12 +1,16 @@
 /* Crazy Runner - rules and simulation. No platform code, no drawing.
  *
  * All traffic drives at TRAFFIC_SPEED, so obstacles and coins live in one "traffic frame":
- * an entity's distance to the player is entity.s - game.t. Rows can never collide. */
+ * an entity's distance to the player is entity.s - game.t. Rows can never collide.
+ * Road works stand still, so in that frame they come backwards at TRAFFIC_SPEED (stand_still in game.c). They are placed
+ * so that no vehicle reaches them while they can be seen: see spawn_works. */
 #ifndef CR_GAME_H
 #define CR_GAME_H
+#include <math.h>
 #include "types.h"
 #include "road.h"
 #include "cars.h"
+#include "exits.h"
 
 #define STEP (1.0f / 60.0f)
 #define LANE_W 3.6f
@@ -31,11 +35,13 @@
 #define PLAYER_FLAT_H 0.55f
 #define POLICE_TIME 7.0f      /* a second scrape within this time = busted */
 #define SPAWN_AHEAD 235.0f
-#define JET_TIME 7.0f         /* bonuses, in seconds */
-#define MAGNET_TIME 10.0f
+#define MAGNET_TIME 10.0f     /* bonuses, in seconds */
 #define TURBO_TIME 6.0f
 #define TURBO_SPEED 1.4f       /* times the normal speed */
-#define JET_Y 8.0f            /* cruising height of the flying car */
+#define LOG_CLEAR 0.98f       /* a fallen trunk lies on the walls of the road: free height under it */
+#define LOG_R 0.32f
+#define TAXI_TURN 0.6f        /* seconds a taxi takes to change lane */
+#define STOMP_TIME 0.8f
 #define LETTERS "REPAIR"         /* letters found on the road, in this order; the whole word gives a wrench */
 #define LETTERS_LEN 6
 
@@ -43,18 +49,24 @@ typedef enum { OB_NONE, OB_SEDAN, OB_TRUCK, OB_RAMP, OB_PICKUP } ObType;
 /* What a vehicle looks like and how it behaves, within its type. K_PLAIN: the ordinary one of the type. */
 typedef enum { K_PLAIN, K_POUET, K_ESTATE, K_BOSO /* weaves */, K_CRATE /* fallen from a truck */, /* OB_SEDAN: jump over */
                K_DEKO, K_CARGO, K_COACH /* long */, K_TANKER /* slippery roof */, K_SWEET /* low, drops coins */, /* OB_TRUCK */
-               K_RESCUE /* small ramp */, /* OB_RAMP */ K_LAND /* tall 4x4 */, /* OB_PICKUP: pass under */ K_COUNT } Kind;
+               K_RESCUE /* small ramp */, /* OB_RAMP */ K_LAND /* tall 4x4 */, /* OB_PICKUP: pass under */
+               K_TAXI /* OB_SEDAN, changes lane without warning */, K_FARM /* OB_PICKUP, crop sprayer on tall wheels */,
+               K_LOGS /* OB_TRUCK, loses its load: */, K_LOG /* OB_SEDAN, a trunk across the whole road: jump, or flatten under it */,
+               K_WORKS /* closed lane, OB_TRUCK */, K_TRENCH /* jump, OB_SEDAN */, K_PIPE /* pass under, OB_PICKUP */, /* road works: they stand still */
+               K_COUNT } Kind;
 typedef struct { float hl, hw, top; } Shape; /* half length, half width, height of the roof */
 typedef struct {
     u8 type, color, bumped;
     float s, x, fly;          /* fly: seconds since it was knocked away, 0 = driving */
     u8 kind;
-    float from_s, from_x;     /* K_CRATE: where it falls from; K_BOSO: from_x = middle of its path */
+    float from_s, from_x;     /* K_CRATE, K_LOG: where it falls from; K_BOSO: from_x = middle of its path; K_TAXI: from_x = lane it leaves; K_WORKS: where its arrow points, -1 left, 1 right, 0 both */
+    float to_x, turn_at;      /* K_TAXI: the lane it takes, and Game.time when it starts; 0 = not decided yet, -1 = stays */
 } Obstacle;
-typedef enum { PW_NONE, PW_JET, PW_MAGNET, PW_TURBO, PW_SAVED /* only a message: the extra life was used */,
-               PW_LETTER /* the next letter of LETTERS */, PW_WRENCH, PW_REPAIRED /* messages */, PW_COUNT } PowerType;
+typedef enum { PW_NONE, PW_MAGNET, PW_TURBO, PW_SAVED /* only a message: the extra life was used */,
+               PW_LETTER /* the next letter of LETTERS */, PW_WRENCH, PW_REPAIRED, PW_DETOUR /* messages */, PW_COUNT } PowerType;
 typedef struct { u8 type; float s, x, y; } Power;
-typedef struct { bool on; u8 value; float s, x, y; } Coin;
+typedef struct { bool on; u8 value; float s, x, y; bool still, side; } Coin; /* still: belongs to road works; side: on the small road of an exit, x from the middle of that road */
+typedef struct { bool on, first; u8 free; float s; } Site; /* one line of road works. first: with the sign and the guard before it; free: bit l = nothing in lane l */
 typedef struct { float x, y, z, vx, vy, vz, life; Rgb c; } Spark; /* player-relative */
 
 typedef struct { float steer; bool jump, duck, start; } Input; /* jump, start: pressed this step */
@@ -68,6 +80,8 @@ enum { EV_JUMP = 1, EV_COIN = 2, EV_SCRAPE = 4, EV_CRASH = 8, EV_BUSTED = 16, EV
 #define MAX_COIN 256
 #define MAX_SPARK 32
 #define MAX_POWER 4
+#define MAX_SITE 6
+#define WORKS_SEEN 230.0f      /* how far road works can be seen: nothing drives through them within that distance */
 
 typedef struct Game {
     State state;
@@ -89,10 +103,9 @@ typedef struct Game {
     float yaw, roll, pitch, spin;
     float high, crowd;        /* for the camera: height of the ground under the car, trucks blocking the view (0..1) */
     /* bonuses: seconds left */
-    float jet, magnet, turbo;
+    float magnet, turbo;
     float boost;              /* 1, up to TURBO_SPEED with the turbo */
     float safe;               /* while positive, vehicles in the way are knocked aside */
-    bool glide;               /* coming down softly after the jet */
     int life;                 /* extra life of the turbo: survives one crash, ends with it */
     Power power[MAX_POWER];
     float next_power, popup;  /* time of the next bonus; seconds left of the message */
@@ -104,7 +117,13 @@ typedef struct Game {
     int repairs;              /* wrenches used in this run */
     int milestones;           /* wrenches won with the points of all runs, counted when the run ends */
     bool can_repair;          /* crashed with a wrench in stock, or the coins to buy one: set by garage_bank */
+    int bought;               /* wrenches bought after a crash in this run: each one is dearer, see garage_crash_price */
     bool buy_sure;            /* no wrench: asked once whether to pay for one */
+    Exit exit;                /* the way out of the highway, ahead or taken: see exits.h */
+    u8 hit_type, hit_kind;    /* the obstacle that ended the run: see game_tip */
+    float hold;               /* seconds until the road moves again after a pause */
+    float top_speed;          /* m/s, for the end of the run */
+    int stomp; float stomp_time; /* points of the last bounce on a roof, and how long they are still shown */
     /* pursuit */
     float police, police_near; /* seconds left; 0..1 eased, for drawing */
     /* world */
@@ -116,6 +135,11 @@ typedef struct Game {
     int last_open;            /* the lane that leads out of the last row: the next one can be reached from it */
     int last_special;
     double points;            /* the score before it is rounded: see game_earn */
+    float first_high;         /* place (Obstacle.s) of the first vehicle of the run to pass under, 0 = none yet: view.c shows how */
+    Site site[MAX_SITE];      /* road works: see works.h */
+    float next_works;         /* a time */
+    int last_works;
+    int held;                 /* for the tests: steps of vehicles stopped before road works */
     /* result */
     int car;                  /* CarId; stays from one run to the next */
     int coins, picked, score, best; /* coins: what the run earns; picked: before the car's coin quality, for the score */
@@ -130,19 +154,27 @@ typedef struct Game {
 void game_init(Game *g, u32 seed, int best);
 void game_start(Game *g, u32 seed, bool demo);
 void game_step(Game *g, const Input *in);
+void game_resume(Game *g); /* leaves the pause: 3, 2, 1, then the road moves again */
+#define RESUME_BEAT 0.6f      /* seconds each figure stays */
+const char *game_tip(const Game *g); /* after a crash or an arrest: what would have saved the run */
 void game_record(Game *g); /* the score becomes the best one if it is higher; also for a run given up in the pause */
 void game_repair(Game *g); /* after a crash: the run goes on (garage_repair pays for it) */
 static inline float game_velocity(const Game *g) { return g->speed * g->speed_mul * g->boost; }
 float game_speed(float time);  /* m/s after so many seconds of driving */
 /* The score follows the speed: a metre, a coin or a jump is worth what the speedometer says, 1 at the start of a run,
- * 2 at twice that speed. The turbo triples it. */
-static inline float game_rate(const Game *g) { return g->speed * g->speed_mul / SPEED_START * (g->turbo > 0 ? 3.0f : 1.0f); }
+ * 2 at twice that speed, times the score quality of the car. The turbo triples the score and doubles the coins (chosen by Sacha). */
+static inline float game_rate(const Game *g) { return g->speed * g->speed_mul / SPEED_START * car_score(g->car) * (g->turbo > 0 ? 3.0f : 1.0f); }
+static inline int game_coin_rate(const Game *g) { return g->turbo > 0 ? 2 : 1; }
 void game_earn(Game *g, float points); /* the only way to score */
 static inline float lane_x(int l) { return ((float)l - (LANES - 1) * 0.5f) * LANE_W; }
 int lane_at(float x);         /* the lane nearest to x */
+static inline bool obstacle_still(const Obstacle *o) { return o->kind >= K_WORKS && o->kind <= K_PIPE; }
 const Shape *obstacle_shape(const Obstacle *o);
 float obstacle_x(const Obstacle *o, float time); /* where it is, or will be */
-float crate_fall(const Game *g, const Obstacle *o); /* 0 = still in the truck, 1 = on the road */
+float crate_fall(const Game *g, const Obstacle *o); /* K_CRATE, K_LOG: 0 = still in the truck, 1 = on the road */
+float coin_x(const Game *g, const Coin *c); /* across the road the car is on; far away if the coin is on another one */
+/* enough road ahead for the crates, trunks and taxis at any speed */
+static inline float spawn_ahead(const Game *g) { return fmaxf(SPAWN_AHEAD, (game_velocity(g) - TRAFFIC_SPEED) * 3.6f); }
 float ramp_height(const Shape *k, float local); /* local z from the truck's centre */
 void bot_drive(const Game *g, Input *in);
 #endif

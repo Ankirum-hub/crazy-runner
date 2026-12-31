@@ -4,11 +4,17 @@
 #define CR_PLACES_H
 #include "types.h"
 
-typedef enum { PL_TOKYO, PL_COUNTRY, PL_FUJI, PL_TOWN, PL_HOKKAIDO, PL_OSAKA, PL_SEA, PL_ITO, PL_KYOTO, PL_COUNT } PlaceId; /* order of PLACES in tools/paint_places.py */
+typedef enum { PL_TOKYO, PL_COUNTRY, PL_FUJI, PL_TOWN, PL_HOKKAIDO, PL_OSAKA, PL_SEA, PL_ITO, PL_KYOTO,
+    PL_HIMEJI, PL_NAGOYA, PL_MORIOKA, PL_HAKODATE, /* north */
+    PL_AOMORI, PL_SHIRAKAWA, PL_HARUNA, /* peaks */
+    PL_SHIKOKU, PL_FUKUOKA, PL_NAGASAKI, PL_KAGOSHIMA, PL_OKINAWA, /* south */
+    PL_YOKOHAMA, PL_WANGAN, PL_HAMAMATSU, /* Pacific coast */
+    PL_COUNT } PlaceId; /* order of PLACES in tools/paint_places.py */
 typedef enum { TM_NIGHT, TM_DAWN, TM_DUSK, TM_STORM /* rain at night, snow in the north */, TM_COUNT } TimeId;
 typedef struct { u8 place, time; } Stop;
 
 #define LEG_LEN 280      /* segments of road in a leg, tunnel included; even */
+enum { SEA_BRIDGE_FROM = 96, SEA_BRIDGE_TO = 200, SEA_PYLON_1 = 112, SEA_PYLON_2 = 180 }; /* the great bridge of PL_SEA, in segments of its leg */
 #define TUNNEL_LEN 40    /* the last ones; longer than the eye can see inside */
 
 /* The first leg is always Tokyo at night. Then the other places come in an order drawn for this run, Tokyo again, and so on. */

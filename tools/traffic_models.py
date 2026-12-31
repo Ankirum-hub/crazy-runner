@@ -5,10 +5,11 @@ build_models.py calls build(tools, far) twice, for the near and the far versions
 import math
 
 
-def build(B, far):
+def build(B, far, country=False):
+    """country: only the vehicles whose pictures are in cars2.png, because the atlas is full"""
     T, C, PAINT, MATTE, GLOSS, METAL, UNLIT = B.T, B.C, B.PAINT, B.MATTE, B.GLOSS, B.METAL, B.UNLIT
     C.update(rubber=((40, 38, 54), MATTE), silver_low=((158, 152, 150), GLOSS), gun_low=((104, 106, 120), GLOSS), navy_low=((34, 34, 54), GLOSS),
-             pipe=((40, 40, 52), GLOSS), lens_yellow=((255, 208, 56), UNLIT))
+             pipe=((40, 40, 52), GLOSS), lens_yellow=((255, 208, 56), UNLIT), straw=((236, 200, 120), MATTE), tan=((226, 168, 128), MATTE))
 
     def colour(mat):
         return mat if mat == PAINT else C[mat][0]
@@ -73,7 +74,7 @@ def build(B, far):
             m.box(-hw - .012, hw + .012, y1 - .075, y1 - .02, a - .012 if s < 0 else a, b if s < 0 else b + .012, strip, 0)
 
     # --- TOTOCAT ROYAL: long, formal, thick rear pillar, chrome ---------------------------------------
-    def royal(name, taxi=False, itasha=""):
+    def royal(name, taxi=False, itasha="", green=False):
         m = B.model(name)
         body(m, [(-2.04, .75, .34, .80, .865), (-1.94, .80, .25, .855, .915), (-1.2, .81, .22, .865, .92), (.84, .81, .22, .835, .89),
                  (1.86, .795, .24, .765, .82), (2.03, .76, .30, .72, .765)], "ITASHA_SIDE_" + itasha if itasha else "SIDE_ROYAL", "white" if itasha else PAINT, "white" if itasha else PAINT if taxi else "silver_low", (.84, 1.9),
@@ -87,13 +88,22 @@ def build(B, far):
         face(m, "FRONT_ROYAL", .735, .47, .72, 2.045)
         arches(m, (-1.24, 1.26), .29, .325, .372, .755, .834, PAINT)
         wheels(m, .732, (-1.24, 1.26), .29, .10, "WHEEL_ROYAL")
-        mirrors(m, .90, .52, PAINT if taxi else "white")
+        if green:  # city taxi: mirrors out on the wings, a cream band with its name, a larger lantern
+            for s in (-1, 1):
+                if not far:
+                    m.tube([(s * .70, .84, 1.30), (s * .84, 1.00, 1.34)], .022, "chrome", 3, 0)
+                m.box(*sorted((s * .74, s * .93)), .97, 1.09, 1.30, 1.40, "chrome", .014)
+                m.panel([(s * .834, .585, -.80), (s * .834, .585, .86), (s * .818, .76, .86), (s * .818, .76, -.80)], T("TAXI_BAND", "x", *((.86, -.80) if s < 0 else (-.80, .86)), .585, .76, cap=GLOSS), (s, 0, 0))
+            m.panel([(-.34, .955, -1.575), (.34, .955, -1.575), (.34, 1.045, -1.44), (-.34, 1.045, -1.44)], T("TAXI_REAR", "z", -.34, .34, .955, 1.045, cap=UNLIT), (0, .5, -1))
+        else:
+            mirrors(m, .90, .52, PAINT if taxi else "white")
         if not far:
             for s in (-1, 1):  # chrome along the windows
                 m.tube([(s * .726, .895, -1.40), (s * .726, .895, .80)], .013, "chrome", 3, 0)
             m.box(-.07, .07, .825, .90, 1.93, 1.96, "chrome", 0)
         if taxi:
-            m.box(-.21, .21, 1.28, 1.45, -.46, -.26, T("TAXI", "z", -.21, .21, 1.28, 1.45, cap=UNLIT), .02, top=(.03, .02, .02))
+            w, h = (.30, 1.52) if green else (.21, 1.45)
+            m.box(-w, w, 1.28, h, -.46, -.26, lambda n, c: T("TAXI", "z", *((w, -w) if n.z > 0 else (-w, w)), 1.28, h, cap=UNLIT), .02, top=(.03, .02, .02))
         return m
 
     # --- TOTOCAT ARROW: low and sleek, wide lamps, small spoiler, grey skirts -------------------------
@@ -237,15 +247,17 @@ def build(B, far):
         raised(m, (-1.42, 1.46))
         return m
 
-    royal("ROYAL")
-    royal("ROYAL_TAXI", True)
-    royal("ITASHA_1", itasha="1")
-    royal("ITASHA_2", itasha="2")
-    arrow("ARROW", PAINT, "gun_low", "SIDE_ARROW")
-    arrow("PATROL", "white", "navy_low", "SIDE_PATROL", True)
-    sentinel("SENTINEL")
-    pickup("PICKUP")
-    land("LAND")
+    if not country:
+        royal("ROYAL")
+        royal("ROYAL_TAXI", True)
+        royal("TAXI", True, green=True)
+        royal("ITASHA_1", itasha="1")
+        royal("ITASHA_2", itasha="2")
+        arrow("ARROW", PAINT, "gun_low", "SIDE_ARROW")
+        arrow("PATROL", "white", "navy_low", "SIDE_PATROL", True)
+        sentinel("SENTINEL")
+        pickup("PICKUP")
+        land("LAND")
 
     # ======== trucks, coaches and the special ones =====================================================
     TL = 6.0  # half length of the trucks
@@ -427,16 +439,113 @@ def build(B, far):
         wheels(m, .655, (-1.02, 1.02), .27, .09, "WHEEL_STEEL")
         mirrors(m, .90, .78, "chrome", .60)
 
-    for k in "ABC":
-        truck("TRUCK_" + k, k)
-    truck("DEKO", "D", True)
-    truck("CARGO", "E")
-    coach("COACH")
-    tanker("TANKER")
-    carrier("RAMP")
-    rescue("RESCUE")
-    sweet("SWEET")
-    crate("CRATE")
-    pouet("POUET")
-    sentinel("ESTATE", True)
-    arrow("BOSO", PAINT, "gun_low", "SIDE_ARROW", boso=True)
+    if not country:
+        for k in "ABC":
+            truck("TRUCK_" + k, k)
+        truck("DEKO", "D", True)
+        truck("CARGO", "E")
+        coach("COACH")
+        tanker("TANKER")
+        carrier("RAMP")
+        rescue("RESCUE")
+        sweet("SWEET")
+        crate("CRATE")
+        pouet("POUET")
+        sentinel("ESTATE", True)
+        arrow("BOSO", PAINT, "gun_low", "SIDE_ARROW", boso=True)
+        return
+
+    # --- TANAKA AGRI: a crop sprayer that walks over the rice on tall thin wheels: flatten and pass under --------
+    def farm(name):
+        m = B.model(name)
+        m.box(-1.06, 1.06, 1.22, 1.38, -2.02, 1.50, "dark", .02)                                  # frame: 1.13 m free below, as PICKUP_CLEAR
+        m.panel([(-1.10, 1.13, -2.05), (1.10, 1.13, -2.05), (1.10, 1.24, -2.05), (-1.10, 1.24, -2.05)], T("HAZARD", "z", -1.2, 1.2, 1.13, 1.24, cap=UNLIT), (0, 0, -1))
+        tank = T("FARM_TAG", "z", -.80, .80, 1.42, 1.98, cap=UNLIT)                               # the tank carries the name
+        m.box(-.86, .86, 1.38, 2.04, -1.98, -.80, lambda n, c: tank if n.z < -.7 else "cream", .035, top=(.06, .02, .06), bevel=.08)
+        m.cyl("y", .42, 2.08, -1.40, .17, .06, "dark", 8, ink=.012)
+        m.panel([(-.78, 2.02, -1.90), (-.36, 2.02, -1.90), (-.36, 2.40, -1.90), (-.78, 2.40, -1.90)], T("SLOW", "z", -.78, -.36, 2.02, 2.40, cap=UNLIT), (0, 0, -1))
+        m.sym(.88, 1.05, 1.42, 1.60, -2.04, -1.92, "red", .015)
+        m.box(-.46, .46, 1.38, 2.10, .52, 2.12, PAINT, .035, top=(.05, 0, .16), bevel=.07)        # bonnet
+        m.panel([(-.36, 1.46, 2.13), (.36, 1.46, 2.13), (.36, 1.94, 2.01), (-.36, 1.94, 2.01)], "black", (0, 0, 1))
+        for x in (-.24, .24):
+            m.cyl("z", x, 1.80, 2.09, .10, .05, "lamp", 7, ink=.014)
+        m.sym(.60, 1.06, 1.38, 1.52, -.72, .62, PAINT, .02, bevel=.03)                            # steps beside the seat
+        # the driver: blue overall, towel, straw hat
+        m.box(-.25, .25, 1.40, 2.16, -.56, -.20, "blue", .025, top=(.05, .04, .04), bevel=.05)
+        m.ball(0, 2.32, -.38, .17, 1.0, "tan", 1, .02)
+        m.cyl("y", 0, 2.42, -.38, .34, .025, "straw", 9, ink=.016)
+        m.cyl("y", 0, 2.51, -.38, .19, .07, "straw", 8, ink=.012, r2=.14)
+        for s in (-1, 1):  # canopy on four posts
+            m.tube([(s * .72, 1.50, -.74), (s * .72, 2.78, -.74)], .035, "pipe", 4, .010)
+            m.tube([(s * .72, 1.50, .52), (s * .72, 2.78, .44)], .035, "pipe", 4, .010)
+        m.box(-.88, .88, 2.76, 2.90, -1.02, .66, lambda n, c: "white" if n.y > .7 else PAINT, .035, top=(.06, .06, .06), bevel=.03)
+        m.cyl("y", .62, 2.98, -.80, .09, .08, "orange", 7, ink=.014)                              # beacon
+        # booms folded along both sides, rising to the front
+        for s in (-1, 1):
+            lo, hi = lambda t: (s * 1.14, 1.50 + 1.02 * t, -2.06 + 4.1 * t), lambda t: (s * 1.14, 1.74 + .96 * t, -2.06 + 4.1 * t)
+            m.tube([lo(0), lo(1)], .035, "yellow", 4, .014)
+            m.tube([hi(0), hi(1)], .035, "yellow", 4, .014)
+            if not far:
+                for k in range(8):
+                    m.tube([lo(k / 8), hi((k + .5) / 8), lo((k + 1) / 8)], .018, "yellow", 3, 0)
+        if not far:
+            m.tube([(.30, 2.02, 1.20), (.30, 2.50, 1.20), (.30, 2.58, 1.10)], .045, "pipe", 5, .010)
+        for z in (-1.32, 1.36):  # one leg above each wheel
+            m.sym(1.06, 1.16, .74, 1.46, z - .13, z + .13, PAINT, .018, top=(0, .03, .03))
+            m.sym(1.02, 1.36, 1.68, 1.74, z - .44, z + .44, PAINT, .018, top=(0, .10, .10))       # mudguards
+        wheels(m, 1.27, (-1.32, 1.36), .80, .11, "WHEEL_FARM", 14)
+        n = 6 if far else 14
+        for z in (-1.32, 1.36):  # seen from under the frame as well
+            for s in (-1, 1):
+                ring = [(s * 1.16, .80 + .80 * math.sin(2 * math.pi * (k + .5) / n), z + .80 * math.cos(2 * math.pi * (k + .5) / n)) for k in range(n)]
+                m.panel(ring, T("WHEEL_FARM", "x", z - .80, z + .80, 0, 1.60), (-s, 0, 0))
+
+    # --- NATSUMI timber truck: nine cedar trunks, flat enough on top to drive on (3.2 m) -------------------------
+    bark = lambda n, z0, z1, y, r: T("BARK", "x", z0, z1, y - r, y + r) if abs(n.x) > .6 else T("BARK", "y", -1.25, 1.25, z0, z1)
+
+    def timber(name):
+        m, dice = B.model(name), B.random.Random(5)
+        z1 = TL - 2.45
+        m.box(-.95, .95, .52, .92, -TL + .05, TL - .6, "dark", .02)
+        m.box(-1.20, 1.20, .52, .80, -TL - .06, -TL + .12, "dark", .025)
+        tail(m, -TL - .07)
+        for row in range(3):
+            for col in (-1, 0, 1):
+                r, back = .40 - .02 * ((row + col) % 2), dice.uniform(0, .5)
+                x, y, z0 = col * .80, 1.32 + row * .74, -TL + .06 + back
+                y = 3.20 - r if row == 2 else y
+                m.cyl("z", x, y, (z0 + z1) / 2, r, (z1 - z0) / 2, T("LOG_END", "z", x - r, x + r, y - r, y + r, (226, 212, 206), UNLIT), 6 if far else 8, ink=.02 if far else .03,
+                      side=lambda n, c, y=y, r=r, z0=z0: bark(n, z0, z1, y, r))
+        for z in (-4.7, -1.2, 2.3):  # stakes, and a strap over the load
+            m.sym(1.20, 1.28, .80, 2.98, z - .06, z + .06, "yellow", .018)
+        for z in (-2.9, .6):
+            m.box(-1.0, 1.0, 3.18, 3.215, z - .07, z + .07, "orange", 0)
+        m.panel([(-.62, .60, -TL - .075), (.62, .60, -TL - .075), (.62, .76, -TL - .075), (-.62, .76, -TL - .075)], T("LOGS_TAG", "z", -.62, .62, .60, .76, cap=UNLIT), (0, 0, -1))
+        m.box(-1.16, 1.16, .92, 3.12, z1 + .06, z1 + .16, "grey", .025)                            # headboard
+        m.sym(1.02, 1.18, .40, .84, -2.6, 2.9, "grey", .02, bevel=.04)
+        cab(m, TL - 2.1, TL, 2.75, PAINT)
+        wheels(m, 1.02, (-4.6, -3.5, 4.6), .48, .17, "WHEEL_TRUCK")
+
+    # a trunk across the whole road, its middle at the origin: view.c lays it on the two walls and stretches it to their distance
+    def log(name):
+        m, L, r = B.model(name), 7.5, .32
+        n, parts = (6, 1) if far else (9, 6)
+        ring = [(r * math.cos(2 * math.pi * (k + .5) / n), r * math.sin(2 * math.pi * (k + .5) / n)) for k in range(n)]
+        zs = [-L + 2 * L * k / parts for k in range(parts + 1)]
+        pts = [(x, y, z) for x in zs for z, y in ring]
+        f = [(a * n + k, a * n + (k + 1) % n, a * n + n + (k + 1) % n, a * n + n + k) for a in range(parts) for k in range(n)] + [tuple(range(n)), tuple(range(parts * n, parts * n + n))]
+        step = 2 * L / parts
+
+        def skin(q, c):
+            if abs(q.x) > .8:
+                return T("LOG_END", "x", -r, r, -r, r)
+            x0 = -L + step * math.floor((c.x + L) / step)
+            return T("BARK", "z", x0, x0 + step, -r, r) if abs(q.z) > .6 else T("BARK", "y", x0, x0 + step, -r, r)
+        m.part(pts, f, skin, .035, 0, 60)
+        if not far:
+            for x, a in ((-5.2, .7), (-1.9, 2.4), (2.6, 1.2), (5.6, 3.9)):  # stumps of branches
+                m.tube([(x, 0, 0), (x + .10, .46 * math.sin(a), .46 * math.cos(a))], [.09, .06], "tan", 5, .014)
+
+    farm("FARM")
+    timber("LOGS")
+    log("LOG")
