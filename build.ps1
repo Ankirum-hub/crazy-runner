@@ -74,9 +74,9 @@ if ($What -in "test", "all") {
     if (Select-String -Path src\platform\n3ds\*.c -Pattern "^[^*]*C3D_TexBind\(.*NULL") { throw "C3D_TexBind must never get NULL" }
     gcc -std=c11 -O2 -Wall -Wextra tests/test_core.c $core -o build/test_core.exe -lm; Test-Exit "test build"
     # the test includes game.c itself
-    gcc -std=c11 -O2 -Wall -Wextra tests/test_works.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/garage.c src/core/menu.c src/core/outfits.c src/core/places.c src/core/daily.c -o build/test_works.exe -lm; Test-Exit "works test build"
+    gcc -std=c11 -O2 -Wall -Wextra tests/test_works.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/garage.c src/core/menu.c src/core/outfits.c src/core/places.c src/core/daily.c src/core/career.c -o build/test_works.exe -lm; Test-Exit "works test build"
     $tests += Start-Test "test_works" @()
-    gcc -std=c11 -O2 -Wall -Wextra tests/test_street.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/garage.c src/core/menu.c src/core/outfits.c src/core/places.c src/core/daily.c -o build/test_street.exe -lm; Test-Exit "street test build"
+    gcc -std=c11 -O2 -Wall -Wextra tests/test_street.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/garage.c src/core/menu.c src/core/outfits.c src/core/places.c src/core/daily.c src/core/career.c -o build/test_street.exe -lm; Test-Exit "street test build"
     $tests += Start-Test "test_street" @()
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_ways.c src/core/game.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/places.c -o build/test_ways.exe -lm; Test-Exit "ways test build"
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_streak.c src/core/game.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/places.c -o build/test_streak.exe -lm; Test-Exit "streak test build"
