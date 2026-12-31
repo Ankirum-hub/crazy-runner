@@ -223,6 +223,10 @@ float exit_room(const Game *g, float s) {
     if (e->state != EX_AHEAD || met(g, s) > (float)e->from * SEG_LEN) return 1e6f;
     return meet(g, (float)(e->from - e->lane) * SEG_LEN) - s;
 }
+bool exit_near(const Game *g, float metres) {
+    const Exit *e = &g->exit;
+    return e->state == EX_ON || (e->state == EX_AHEAD && (float)(e->from - e->lane) * SEG_LEN - g->dist < metres);
+}
 /* the driver of the demo and of the tests takes two exits out of three; returns true while it has to do with one */
 bool exit_bot(const Game *g, float *x, bool *jump) {
     const Exit *e = &g->exit;

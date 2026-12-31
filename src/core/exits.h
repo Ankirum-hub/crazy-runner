@@ -41,6 +41,7 @@ void exit_step(struct Game *g, float dt);        /* once the car has moved: sign
 void exit_edges(struct Game *g, float *left, float *right, float dt);
 bool exit_row(struct Game *g);                   /* true: next_row was in the way of an exit and has been moved */
 float exit_room(const struct Game *g, float s);  /* metres of traffic that fit between s and the exit */
+bool exit_near(const struct Game *g, float metres); /* no room for anything that stands still on the next metres of road */
 bool exit_bot(const struct Game *g, float *x, bool *jump);
 int exit_reach(const struct Game *g);            /* the highway must exist up to this segment */
 
