@@ -165,7 +165,7 @@ Rosalina (L + bas + SELECT), puis « Miscellaneous options », puis « Dump DSP 
 - `src/gen` : modèles et textures exportés par `tools/build_models.py`. Ne pas modifier à la main.
 - `tools/traffic_models.py`, `tools/paint_traffic.py` : les véhicules du trafic. Leurs dimensions et leur comportement sont dans
   `obstacle_shape` et `spawn_special` (`src/core/game.c`), leur aspect dans `LOOK` (`src/core/view.c`).
-- `tests` : `test_core.c`, `shots.ps1` (captures Windows), `models.ps1` (un modèle seul), `gpu_cost.c` (travail demandé
+- `tests` : `test_core.c`, `test_room.c` (chaque image tient dans la place prévue par `view.h`, sorties comprises), `shots.ps1` (captures Windows), `models.ps1` (un modèle seul), `gpu_cost.c` (travail demandé
   à la puce graphique de la 3DS, que l'émulateur ne montre pas), `emu3ds.ps1` (essai dans Azahar).
 
 Un portage consiste à écrire un nouveau dossier dans `src/platform`. Les textures sont

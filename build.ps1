@@ -60,6 +60,8 @@ if ($What -in "test", "all") {
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_ways.c src/core/game.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/places.c -o build/test_ways.exe -lm; Test-Exit "ways test build"
     foreach ($k in 0..3) { Copy-Item build/test_ways.exe "build/test_ways$k.exe"; $tests += Start-Test "test_ways$k" @("$k", "4") }
     $tests += Start-Test "test_core" @()
+    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_room.c src/core/view.c src/gen/meshes.c $core -o build/test_room.exe -lm; Test-Exit "room test build"
+    $tests += Start-Test "test_room" @()
     gcc -std=gnu11 -O2 -Wall -c src/core/decoders.c -o build/decoders.o; Test-Exit "decoder build"
     $dec = "src/core/song.c", "src/core/voice.c", "build/decoders.o"
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_audio.c src/core/audio.c $dec $core -o build/test_audio.exe -lm; Test-Exit "audio test build"

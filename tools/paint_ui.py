@@ -36,7 +36,7 @@ const DRAW={ // in a square of 24
  FLAG(g){g.fillRect(3,1,3,22);poly(g,[6,2,22,2,17.5,8,22,14,6,14])},
  CUP(g){g.beginPath();g.moveTo(6,1.5);g.lineTo(18,1.5);g.lineTo(18,8);g.arc(12,8,6,0,Math.PI);g.closePath();g.fill();g.lineWidth=2.2;g.beginPath();g.arc(6,6,3.6,.5,TAU-1.2,false);g.stroke();g.beginPath();g.arc(18,6,3.6,-2,2.6,false);g.stroke();g.fillRect(10.4,13,3.2,6);g.fillRect(6,19,12,3.5)},
  EXIT(g){g.fillRect(16.5,1,4.6,22);g.lineWidth=4.6;g.beginPath();g.moveTo(18.8,20);g.lineTo(8,9.2);g.stroke();poly(g,[2,3.2,14,3.2,2,15.2])}, // the lane that leaves to the left
- DEGUCHI(g){const r=(x,y,w,h)=>g.fillRect(x/3*2,6+y/3*2,w/3*2,h/3*2); // "exit" in Japanese, in 36ths: two letters of 17
+ DEGUCHI(g){const r=(x,y,w,h)=>g.fillRect(x/3*2,2.3+y/3*2,w/3*2,h/3*2); // "exit" in Japanese, in 36ths: two letters of 17
    r(7,0,3,17);r(2,2,2.6,6);r(12.4,2,2.6,6);r(2,6,13,2.6);r(0.6,10,2.6,7);r(13.8,10,2.6,7);r(0.6,14.6,15.8,2.6);
    r(20,2,2.8,15);r(32,2,2.8,15);r(20,2,14.8,2.6);r(20,12.6,14.8,2.6)},
  MAGNET(g){g.lineWidth=6;g.beginPath();g.moveTo(5,23);g.lineTo(5,11);g.arc(12,11,7,Math.PI,0);g.lineTo(19,23);g.stroke();g.globalCompositeOperation='destination-out';g.fillRect(0,16,24,2.2)},

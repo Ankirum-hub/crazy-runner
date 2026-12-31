@@ -214,7 +214,7 @@ static void build_roadside(int i, int id, float s, int place, int k, u32 zone, u
 /* everything along one segment outside the cities, apart from the road itself */
 static void build_country(int i, int id, float s, int place, int k, float curve, const Biome *b) {
     const Land *l = &LAND[place];
-    bool pair = i - (id & 1) >= BACK + 8; /* pieces of two segments start nearer than in the city: less to draw */
+    bool pair = i - (id & 1) >= BACK + 8 && alike(i - (id & 1)); /* pieces of two segments start nearer than in the city: less to draw */
     u32 dice = hash_u32((u32)id * 2654435761u);
     field_id = id;
     reach = pair && i + 2 < NODES ? 2 : 1;
@@ -274,7 +274,7 @@ static const Rgb TUBE_FOG = { 74, 48, 44 };
 static void build_tube(int i, int id, float s) {
     static const float SHAPE[8][2] = { { TUBE_HW, 4.4f }, { TUBE_HW, 6.6f }, { TUBE_HW * 0.924f, 9.33f }, { TUBE_HW * 0.707f, 11.64f }, { TUBE_HW * 0.383f, 13.19f }, { 0, 13.73f }, { 0, 0 }, { 0, 0 } };
     static const Rgb BAND[5] = { { 128, 118, 128 }, { 112, 102, 116 }, { 92, 84, 104 }, { 76, 70, 94 }, { 66, 62, 86 } }, SODIUM = { 255, 178, 92 }, LAMP = { 255, 226, 160 };
-    bool pair = i - (id & 1) >= BACK + 4;
+    bool pair = i - (id & 1) >= BACK + 4 && alike(i - (id & 1));
     reach = pair && i + 2 < NODES ? 2 : 1;
     layer = L_WORLD;
     if (!pair || !(id & 1)) for (int side = -1; side <= 1; side += 2) {

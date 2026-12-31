@@ -31,6 +31,7 @@ static const struct { u16 src; Rgb paint; } INST[M_FAR] = {
     [M_TOWER_D] = { SRC_TOWER_D, { 0, 0, 0 } },      [M_TOWER_E] = { SRC_TOWER_E, { 0, 0, 0 } },
     [M_TOWER_F] = { SRC_TOWER_F, { 0, 0, 0 } },      [M_LAMP] = { SRC_LAMP, { 0, 0, 0 } },
     [M_SIGN] = { SRC_SIGN, { 0, 0, 0 } },            [M_SIGN2] = { SRC_SIGN2, { 0, 0, 0 } },
+    [M_EXIT_SIGN] = { SRC_EXIT_SIGN, { 0, 0, 0 } },  [M_EXIT_GORE] = { SRC_EXIT_GORE, { 0, 0, 0 } },
     [M_OVERPASS] = { SRC_OVERPASS, { 0, 0, 0 } },    [M_SAKURA] = { SRC_SAKURA, { 0, 0, 0 } },
     [M_GIRL] = { SRC_GIRL, { 0, 0, 0 } },            [M_GIRL_HEAD] = { SRC_GIRL_HEAD, { 0, 0, 0 } },
     [M_GIRL_ARM] = { SRC_GIRL_ARM, { 0, 0, 0 } },    [M_GIRL_LIDS] = { SRC_GIRL_LIDS, { 0, 0, 0 } },
@@ -199,7 +200,7 @@ static Node *node; /* the road being built: see exit_view.h */
 static float node0; /* distance from the player to node[0] */
 static RenderList *out;
 
-const int LAYER_AT[L_COUNT + 1] = { 0, 240, 960, 3560, 9960, 11260, 12460, 13860, MAX_DYN };
+const int LAYER_AT[L_COUNT + 1] = { 0, 240, 960, 3860, 10260, 11560, 12760, 14160, MAX_DYN };
 const s16 VIEW_WHITE[2] = { (UV_WHITE_U0 + UV_WHITE_U1) / 2, (UV_WHITE_V0 + UV_WHITE_V1) / 2 };
 typedef struct { s16 u0, v0, u1, v1; } Uv;
 #define UV(name) ((Uv){ UV_##name })
@@ -334,7 +335,7 @@ static Item *add(int mesh, float s, float x, float y, Pose p) {
         m.m[k][2] = F[k] * p.sz;
         m.m[k][3] = o[k];
     }
-    return place(mesh, &m, s, mesh == SC(PORTAL) ? 120 : mesh == M_OVERPASS || mesh == SC(SE_PYLON) ? 47 : mesh > M_SCENE && mesh <= M_SCENE_LAST ? 18 : mesh == M_SIGN || mesh == M_SIGN2 ? 14 : 9);
+    return place(mesh, &m, s, mesh == SC(PORTAL) ? 120 : mesh == M_OVERPASS || mesh == SC(SE_PYLON) ? 47 : mesh > M_SCENE && mesh <= M_SCENE_LAST ? 18 : mesh == M_SIGN || mesh == M_SIGN2 || mesh == M_EXIT_SIGN ? 14 : 9);
 }
 static void on_model(const Mat34 *m, float x, float y, float z, float *p) {
     for (int k = 0; k < 3; k++) p[k] = m->m[k][0] * x + m->m[k][1] * y + m->m[k][2] * z + m->m[k][3];
@@ -574,6 +575,7 @@ static bool lane_here(int i);
 static bool side_of_highway(int i, int side);
 static bool left_side(int i);
 static bool clear_of_exit(int i);
+static bool alike(int i);
 /* paint on the road: the two edges, and dashes between the lanes. Far away `reach` is 2 and only even segments come here */
 static void lane_lines(int i, int id, Rgb c) {
     if (!lane_here(i)) strip(i, -LINE - 0.18f, 0.02f, -LINE, 0.02f, c);
@@ -630,7 +632,7 @@ static void build_road(const Game *g, const Biome *b) {
         }
         layer = L_WORLD;
         /* far away, one piece of wall and ground covers two segments: the even one draws, the odd one has nothing to do */
-        bool pair = i - (id & 1) >= BACK + 16;
+        bool pair = i - (id & 1) >= BACK + 16 && alike(i - (id & 1));
         reach = pair && i + 2 < NODES ? 2 : 1;
         if (!pair || !(id & 1)) {
         lane_lines(i, id, b->line);
@@ -698,6 +700,7 @@ static void build_road(const Game *g, const Biome *b) {
         }
     }
     (void)W;
+    build_exit_signs(&g->exit, base);
     node = highway_at[NODES - 2] != EXIT_NO ? highway : path;
     build_tube_end();
     node = path;
@@ -1156,13 +1159,13 @@ static int build_exit_sign(const Game *g, int y) {
     char s[16];
     if (t > EXIT_NOTICE || to < 0) return y;
     bool now_ = to < (float)g->exit.lane * SEG_LEN * 0.8f, blink = now_ && ((int)(g->state_time * 6) & 1);
-    rounded(4, y, 100, 40, 5, INK, 255); rounded(5, y + 1, 98, 38, 4, WHITE, 255); rounded(7, y + 3, 94, 34, 3, BOARD, 255);
-    icon(UI_DEGUCHI36, 31, y - 4, WHITE);
-    icon(UI_EXIT24, 7, y + 8, blink ? YELLOW : WHITE);
-    text("EXIT", 97, y + 10, 1, RIGHT, false, WHITE);
+    rounded(4, y, 108, 36, 5, INK, 255); rounded(5, y + 1, 106, 34, 4, WHITE, 255); rounded(7, y + 3, 102, 30, 3, BOARD, 255);
+    icon(UI_DEGUCHI36, 36, y + 3, WHITE);
+    icon(UI_EXIT24, 9, y + 6, blink ? YELLOW : WHITE);
+    text("EXIT", 105, y + 8, 1, RIGHT, false, WHITE);
     snprintf(s, sizeof s, "%dM", ((int)to + 9) / 10 * 10);
-    text(s, 97, y + 23, 1, RIGHT, false, YELLOW);
-    return y + 43;
+    text(s, 105, y + 20, 1, RIGHT, false, YELLOW);
+    return y + 39;
 }
 static void build_top(const Game *g, const char *label) {
     char s[48];
