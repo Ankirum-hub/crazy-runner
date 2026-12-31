@@ -10,5 +10,7 @@ typedef struct {
 } Pad;
 void pad_init(void);
 void pad_read(Pad *p);
+void pad_rumble(float low, float high, int ms); /* Xbox pads: the slow and the fast motor, 0..1. A weak shake does not cut a strong one; 0, 0, 0 stops */
+void pad_exit(void);      /* the motors stop */
 bool pad_parse(int vendor, int product, const u8 *r, int n, u32 *held, float *x, float *y); /* one report; for the tests too */
 #endif

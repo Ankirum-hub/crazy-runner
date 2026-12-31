@@ -4,6 +4,7 @@
 #include <windows.h>
 #include <mmsystem.h>
 #include <shlobj.h>
+#include <shellapi.h>
 #include <fcntl.h>
 #include <io.h>
 #include <stdlib.h>
@@ -97,20 +98,28 @@ static DWORD WINAPI radio_main(void *unused) {
     }
     return 0;
 }
+static char folder[MAX_PATH + 20]; /* the player's own songs */
 static bool begin(const char *music, int station, u32 seed) { return ready = audio_init("radio", "voice", music, station, seed); }
 void sound_init(void) {
     int station = 0;
-    char music[MAX_PATH + 20] = "";
+    char *music = folder;
     FILE *f = fopen("radio.txt", "r");
     if (f) { if (fscanf(f, "%d", &station) != 1) station = 0; fclose(f); }
     if (SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_MYMUSIC, NULL, 0, music))) {
-        strcat(music, "/Crazy Runner");
+        strcat(music, "\\Crazy Runner");
         CreateDirectoryA(music, NULL); /* made here so that the player finds it */
     }
     if (!begin(music[0] ? music : NULL, station, (u32)GetTickCount())) return;
     need = CreateEventA(NULL, FALSE, FALSE, NULL);
     mixer = CreateThread(NULL, 0, mixer_main, NULL, 0, NULL);
     radio = CreateThread(NULL, 0, radio_main, NULL, 0, NULL);
+}
+bool sound_open_folder(void) {
+    if (!folder[0]) return false;
+    CreateDirectoryA(folder, NULL); /* again, if it was deleted */
+    char quoted[sizeof folder + 2];
+    snprintf(quoted, sizeof quoted, "\"%s\"", folder); /* there are spaces in it */
+    return (INT_PTR)ShellExecuteA(NULL, "open", "explorer.exe", quoted, NULL, SW_SHOWNORMAL) > 32;
 }
 void sound_exit(void) {
     if (!ready) return;

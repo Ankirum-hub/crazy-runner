@@ -4,6 +4,7 @@
 #include "../../core/audio.h"
 void sound_init(void);               /* radio.txt is read and written in the current folder */
 void sound_exit(void);
+bool sound_open_folder(void); /* the player's own songs, in the Explorer */
 void sound_step(const Game *g);
 void sound_tune(int step);
 void sound_hud(RadioHud *hud, float dt);

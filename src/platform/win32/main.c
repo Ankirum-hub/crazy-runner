@@ -18,6 +18,7 @@
 #include <mmsystem.h>
 #include "../../core/view.h"
 #include "pad.h"
+#include "keys.h"
 #include "sound.h"
 #include "../../core/voice.h"
 
@@ -27,6 +28,9 @@ static HGLRC rc;
 static int win_w = 1280, win_h = 720;
 static bool quit, fullscreen, focused = true;
 static bool down[256], hit[256];
+static int mouse_x = -1, mouse_y;   /* in the window, -1 = elsewhere */
+static bool clicked;
+static float mouse_rest = 99;       /* seconds since it moved: a still pointer is hidden */
 static WINDOWPLACEMENT placement = { .length = sizeof(WINDOWPLACEMENT) };
 
 static Vtx *mesh_v[M_COUNT];
@@ -71,14 +75,14 @@ static u32 pressed(float dt) { /* what was pressed since the last picture, for t
     if (hit[VK_SPACE]) b |= menus ? PB_A : title ? PB_START : 0;
     if (hit[VK_ESCAPE]) b |= title ? PB_SELECT : game.state == ST_PLAY ? PB_START : PB_B;
     if (hit[VK_BACK]) b |= title ? 0 : PB_B;
-    if (hit['P'] && (game.state == ST_PLAY || game.state == ST_PAUSE)) b |= PB_START;
+    if (keys_any(hit, PK_PAUSE) && (game.state == ST_PLAY || game.state == ST_PAUSE)) b |= PB_START;
     if (hit['O'] && title) b |= PB_B;
-    if (hit[VK_TAB] || hit['G']) b |= PB_X;
-    if (hit['L'] && (title || garage_page)) b |= PB_Y;
-    if (hit['R'] && game.state == ST_DEAD) b |= PB_Y;
+    if (keys_any(hit, PK_GARAGE)) b |= PB_X;
+    if (keys_any(hit, PK_LIVERY) && (title || garage_page)) b |= PB_Y;
+    if (keys_any(hit, PK_REPAIR) && game.state == ST_DEAD) b |= PB_Y;
     if (hit['D'] && garage_page) b |= PB_START;
-    if (hit['1'] || hit[VK_NUMPAD1]) b |= PB_L;
-    if (hit['2'] || hit[VK_NUMPAD2]) b |= PB_R;
+    if (keys_any(hit, PK_RADIO_PREV)) b |= PB_L;
+    if (keys_any(hit, PK_RADIO_NEXT)) b |= PB_R;
     /* directions: also the stick, and again while held */
     static u32 was;
     static float wait;
@@ -99,6 +103,92 @@ static u32 pressed(float dt) { /* what was pressed since the last picture, for t
     was = dir;
     return b;
 }
+/* ---- the options that only this version has: see view_pc_api.h ---- */
+static void rumble(float low, float high, int ms) { if (pc_page.rumble && view_keys == PAD_XBOX) pad_rumble(low, high, ms); }
+static void feel(void) { /* after each step of the game */
+    const u32 e = game.events;
+    if (game.demo || (game.state != ST_PLAY && game.state != ST_DEAD)) return;
+    if (e & EV_CRASH) rumble(1, 0.7f, 450);
+    else if (e & EV_BUSTED) rumble(0.7f, 0.7f, 500);
+    else if (e & EV_SMASH) rumble(0.7f, 0.4f, 180);
+    else if (e & EV_SCRAPE) rumble(0.5f, 0.4f, 220);
+    else if (e & (EV_LAND | EV_STOMP)) rumble(0.35f, 0.15f, 110);
+}
+static void save_keys(void) { keys_save("controls.txt"); }
+static void option_ok(void) { /* the row under the cursor, one of ours */
+    game.ui_events |= EV_FLAT;
+    pc_page.note = PN_NONE;
+    if (menu.row == OPT_CONTROLS) { pc_page.controls = true; pc_page.row = pc_page.slot = 0; }
+    else if (menu.row == OPT_RUMBLE) { pc_page.rumble = !pc_page.rumble; save_keys(); rumble(0.6f, 0.4f, 250); }
+    else if (menu.row == OPT_MUSIC && !sound_open_folder()) { pc_page.note = PN_FOLDER; pc_page.note_left = 3; }
+}
+/* Before the menus of the console: true if the press was for one of our pages. */
+static bool options_input(u32 b) {
+    if (view_quit || menu_page(&game) != MP_OPTIONS) { pc_page.controls = pc_page.wait = false; return false; }
+    if (pc_page.controls) {
+        if (pc_page.wait) { if (b & PB_B) pc_page.wait = false; return true; } /* B of a pad: keys come by keys_page_key */
+        int a = b & PB_UP ? KA_UP : b & PB_DOWN ? KA_DOWN : b & PB_LEFT ? KA_LEFT : b & PB_RIGHT ? KA_RIGHT : b & PB_A ? KA_OK : b & (PB_B | PB_START) ? KA_BACK : hit[VK_DELETE] ? KA_REMOVE : KA_NONE;
+        if (a) game.ui_events |= EV_FLAT;
+        if (keys_page(a)) save_keys();
+        return true;
+    }
+    if (b & (PB_UP | PB_DOWN)) {
+        int at = 0;
+        while (at < OPT_ROWS - 1 && OPT_ORDER[at] != menu.row) at++;
+        menu.row = OPT_ORDER[(at + (b & PB_UP ? OPT_ROWS - 1 : 1)) % OPT_ROWS];
+        game.ui_events |= EV_FLAT;
+        return true;
+    }
+    if (menu.row < OPT_CONTROLS || !(b & (PB_A | PB_LEFT | PB_RIGHT))) return false;
+    if (b & PB_A || menu.row == OPT_RUMBLE) option_ok();
+    return true;
+}
+
+/* ---- the mouse, in the menus: what can be clicked was noted by the last picture ---- */
+static const Zone *under_mouse(float *x, float *y) {
+    float k = (float)win_w / (float)view_w;
+    *x = (float)mouse_x / k; *y = ((float)mouse_y - ((float)win_h - VIEW_H * k) / 2) / k;
+    return mouse_x < 0 ? NULL : view_zone_at(*x, *y);
+}
+static u32 mouse_input(bool moved) { /* returns the buttons it stands for */
+    static const u16 CAP[9] = { 0, PB_A, PB_B, PB_X, PB_Y, PB_L, PB_R, PB_START, PB_SELECT };
+    float x, y;
+    const Zone *z = under_mouse(&x, &y);
+    bool click = clicked, used;
+    clicked = false;
+    if (click && pc_page.wait) { pc_page.wait = false; return 0; }
+    if (!z || (!click && !moved)) return 0;
+    int v = z->value;
+    if (z->kind == Z_PAGE) { /* a page of the console */
+        v = menu_touch(&game, (int)x - z->x, (int)y - z->y);
+        if (!click) { if (v >= MA_ROW && v < MA_LEVEL && menu.row != v - MA_ROW) { menu.row = v - MA_ROW; menu.sure = false; } return 0; }
+        if (v) garage_done(menu_act(&game, v, &used));
+        return 0;
+    }
+    if (z->kind == Z_ROW || (z->kind == Z_MENU && v >= MA_LEVEL)) menu.row = z->kind == Z_ROW ? v : (v - MA_LEVEL) / 10;
+    if (!click) return 0;
+    switch (z->kind) {
+    case Z_CAP: return CAP[v];
+    case Z_MENU: garage_done(menu_act(&game, v, &used)); return 0;
+    case Z_GARAGE: garage_done(garage_act(&game, v)); return 0;
+    case Z_TAB: for (int n = (v - (garage.wardrobe ? 1 : garage.tools ? 2 : 0) + 3) % 3; n > 0; n--) garage_done(garage_act(&game, GA_SWAP)); return 0;
+    case Z_ROW:
+        if (v >= OPT_CONTROLS) option_ok(); else if (v == OR_CREDITS) garage_done(menu_act(&game, MA_OK, &used));
+        return 0;
+    case Z_KEY: pc_page.row = v / 10; pc_page.slot = v % 10; keys_page(KA_OK); return 0;
+    case Z_PRESET: pc_page.row = PK_COUNT; pc_page.slot = v; if (keys_page(KA_OK)) save_keys(); game.ui_events |= EV_FLAT; return 0;
+    case Z_REMOVE: if (keys_page(KA_REMOVE)) save_keys(); return 0;
+    default: return 0;
+    }
+}
+static void show_pointer(void) { /* hidden after a while, and at once when a run begins on the full screen */
+    static HCURSOR arrow, hand;
+    float x, y;
+    if (!arrow) { arrow = LoadCursor(NULL, IDC_ARROW); hand = LoadCursor(NULL, IDC_HAND); }
+    const Zone *z = under_mouse(&x, &y);
+    SetCursor(mouse_rest > 2.5f || (fullscreen && game.state == ST_PLAY) ? NULL : z && z->kind != Z_PAGE ? hand : arrow);
+}
+
 /* True if the press was for a menu and not for the game. */
 static bool menu_input(u32 b) {
     if (view_quit) {
@@ -106,6 +196,7 @@ static bool menu_input(u32 b) {
         if (b & (PB_B | PB_SELECT)) view_quit = false;
         return true;
     }
+    if (options_input(b)) return true;
     bool used;
     int m = b & PB_UP ? MA_UP : b & PB_DOWN ? MA_DOWN : b & PB_LEFT ? MA_LEFT : b & PB_RIGHT ? MA_RIGHT : b & PB_A ? MA_OK : b & PB_B ? MA_BACK : b & PB_START ? MA_START : MA_NONE;
     garage_done(menu_act(&game, m, &used));
@@ -136,7 +227,6 @@ static bool menu_input(u32 b) {
 static void toggle_fullscreen(void) {
     DWORD style = (DWORD)GetWindowLongPtrA(win, GWL_STYLE);
     fullscreen = !fullscreen;
-    ShowCursor(!fullscreen);
     if (fullscreen) {
         MONITORINFO mi = { .cbSize = sizeof mi };
         GetWindowPlacement(win, &placement);
@@ -150,12 +240,23 @@ static void toggle_fullscreen(void) {
         SetWindowPos(win, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
     }
 }
+static void save_all(void);
 static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     switch (m) {
     case WM_DESTROY: case WM_CLOSE: quit = true; return 0;
+    case WM_ENDSESSION: if (w) save_all(); return 0; /* Windows is shutting down: nothing runs after this */
+    case WM_MOUSEMOVE:
+        if ((short)LOWORD(l) == mouse_x && (short)HIWORD(l) == mouse_y) return 0; /* Windows repeats itself */
+        if (mouse_x < 0) { TRACKMOUSEEVENT t = { sizeof t, TME_LEAVE, h, 0 }; TrackMouseEvent(&t); }
+        mouse_x = (short)LOWORD(l); mouse_y = (short)HIWORD(l); mouse_rest = 0;
+        return 0;
+    case WM_MOUSELEAVE: mouse_x = -1; return 0;
+    case WM_LBUTTONDOWN: mouse_x = (short)LOWORD(l); mouse_y = (short)HIWORD(l); mouse_rest = 0; clicked = true; return 0;
+    case WM_MOUSEACTIVATE: if (LOWORD(l) == HTCLIENT) return MA_ACTIVATEANDEAT; break; /* the click that brings the window back does nothing else */
+    case WM_SETCURSOR: if (LOWORD(l) == HTCLIENT) { show_pointer(); return TRUE; } break;
     case WM_SIZE: win_w = LOWORD(l) ? LOWORD(l) : 1; win_h = HIWORD(l) ? HIWORD(l) : 1; return 0;
     case WM_SETFOCUS: focused = true; return 0;
-    case WM_KILLFOCUS: focused = false; memset(down, 0, sizeof down); return 0;
+    case WM_KILLFOCUS: focused = false; memset(down, 0, sizeof down); clicked = false; pad_rumble(0, 0, 0); return 0;
     case WM_SYSKEYDOWN: if (w == VK_RETURN) { if (!(l & (1 << 30))) toggle_fullscreen(); return 0; } break;
     case WM_SYSCOMMAND: if ((w & 0xFFF0) == SC_KEYMENU || (w & 0xFFF0) == SC_SCREENSAVE || (w & 0xFFF0) == SC_MONITORPOWER) return 0; break;
     case WM_KEYDOWN:
@@ -536,13 +637,19 @@ static void write_bmp(const char *path) {
     free(px);
 }
 
+static Taps taps; /* emptied by each step of the game */
 static void read_input(Input *in) {
-    float x = (down[VK_RIGHT] || down['D'] ? 1.0f : 0) - (down[VK_LEFT] || down['A'] || down['Q'] ? 1.0f : 0) + pad.x;
+    keys_tap(&taps, hit);
+    bool left = keys_any(down, PK_LEFT), right = keys_any(down, PK_RIGHT);
+    float x = (float)right - (float)left + pad.x + (left || right ? 0 : taps.steer);
     if (pad.held & PB_LEFT) x -= 1;
     if (pad.held & PB_RIGHT) x += 1;
-    in->jump = hit[VK_SPACE] || hit[VK_UP] || hit['W'] || hit['Z'] || (pad.hit & (PB_A | PB_UP));
-    in->duck = down[VK_DOWN] || down['S'] || down[VK_CONTROL] || (pad.held & (PB_B | PB_DOWN)) || pad.y < -0.75f;
-    in->start = hit[VK_RETURN] || hit[VK_ESCAPE] || hit['P'] || (pad.hit & PB_START);
+    taps.jump |= (pad.hit & (PB_A | PB_UP)) != 0;
+    taps.flat |= (pad.hit & (PB_B | PB_DOWN)) != 0;
+    taps.start |= (pad.hit & PB_START) != 0;
+    in->jump = taps.jump;
+    in->duck = taps.flat || keys_any(down, PK_FLAT) || (pad.held & (PB_B | PB_DOWN)) || pad.y < -0.75f;
+    in->start = taps.start;
     in->steer = x < -1 ? -1 : x > 1 ? 1 : x;
 }
 
@@ -567,6 +674,22 @@ static void sound_test(int frame) {
     sound_step(&game);
 }
 
+static int saved;       /* the best score in the file */
+static bool playing;    /* the save folder is open */
+static void save_all(void) {
+    if (!playing) return;
+    if (game.state == ST_PLAY || game.state == ST_PAUSE) game_record(&game); /* closed in the middle of a run: its score counts too */
+    if (game.best != saved) save_best(saved = game.best);
+    FILE *f = fopen("screen.txt", "w");
+    if (f) { fprintf(f, "%d\n", fullscreen); fclose(f); }
+    garage_bank(&game); garage_done(GR_SAVE);
+}
+static int key_letter(int vk) { return (int)MapVirtualKeyA((UINT)vk, MAPVK_VK_TO_CHAR) & 0xFFFF; }
+static void keyboard(void) {
+    enum { SCAN_W = 0x11, SCAN_A = 0x1E, SCAN_S = 0x1F, SCAN_D = 0x20 }; /* places on the keyboard, whatever is written there */
+    keys_init((int)MapVirtualKeyA(SCAN_W, MAPVK_VSC_TO_VK), (int)MapVirtualKeyA(SCAN_A, MAPVK_VSC_TO_VK), (int)MapVirtualKeyA(SCAN_S, MAPVK_VSC_TO_VK), (int)MapVirtualKeyA(SCAN_D, MAPVK_VSC_TO_VK), key_letter);
+}
+
 int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     (void)prev; (void)cmd; (void)show;
     bool test = __argc >= 2 && !strncmp(__argv[1], "--", 2), shot = __argc >= 5 && !strcmp(__argv[1], "--shot");
@@ -584,6 +707,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     if (getenv("CR_KEYS")) view_keys = atoi(getenv("CR_KEYS")) & 3; /* tests: whose buttons */
     if (getenv("CR_RADIO")) { snprintf(view_radio.station, sizeof view_radio.station, "HORIZON FM 88.1"); snprintf(view_radio.line, sizeof view_radio.line, "SUNLIT TURNPIKE - FREEVIBEVAULT"); view_radio.popup = (float)atoi(getenv("CR_RADIO")); }
     view_quit = getenv("CR_QUIT") != NULL;
+    keyboard();
+    if (getenv("CR_CONTROLS")) { int letters = 0; pc_page.controls = true; sscanf(getenv("CR_CONTROLS"), "%d %d %d", &pc_page.row, &pc_page.slot, &letters); keys_preset(letters & 1); pc_page.wait = letters & 2; } /* tests: with CR_MENU="2 0 0" */
     view_detail = 3; /* large screen */
     garage_load("build/none", 0); /* factory paints; the player's own garage comes with load_best */
     upload();
@@ -701,12 +826,15 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     wcscat(home, home[0] ? L"\\CrazyRunner" : L"CrazyRunner");
     CreateDirectoryW(home, NULL);
     if (!SetCurrentDirectoryW(home)) MessageBoxA(NULL, "The save folder cannot be opened: nothing will be kept.", "Crazy Runner", MB_ICONWARNING);
-    int saved = load_best(), full = 1;
+    int full = 1;
+    saved = load_best();
+    keys_load("controls.txt");
     FILE *f = fopen("screen.txt", "r");
     if (f) { if (fscanf(f, "%d", &full) != 1) full = 1; fclose(f); }
     for (int i = 0; i < CAR_COUNT; i++) repaint(M_CAR + i);
     game_init(&game, GetTickCount(), saved);
     game.car = garage.car; game.letters = garage.letters;
+    playing = true;
     timeBeginPeriod(1);
     pad_init();
     sound_init();
@@ -731,25 +859,40 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
         if (hit[VK_F3]) stats = !stats;
         pad_read(&pad);
         if (!focused) { int kind = pad.kind; memset(&pad, 0, sizeof pad); pad.kind = kind; }
+        if (pc_page.wait) /* the page CONTROLS wants a key: nothing else hears it */
+            for (int i = 1; i < 256; i++) if (hit[i]) { if (keys_page_key(i)) save_keys(); game.ui_events |= EV_FLAT; memset(hit, 0, sizeof hit); pad.hit = 0; break; }
         for (int i = 0; i < 256; i++) if (hit[i]) view_keys = PAD_NONE;
         if (pad.hit || fabsf(pad.x) > 0.5f || fabsf(pad.y) > 0.5f) view_keys = pad.kind;
         if (!pad.kind) view_keys = PAD_NONE;
+        static int seen_x, seen_y;
+        bool moved = mouse_x != seen_x || mouse_y != seen_y;
+        seen_x = mouse_x; seen_y = mouse_y; mouse_rest += (float)dt;
+        pad.hit |= mouse_input(moved);
         u32 b = pressed((float)dt);
+        if (pc_page.wait) b &= PB_B;
         if (b & PB_L) sound_tune(-1);
         if (b & PB_R) sound_tune(1);
-        bool jump = in.jump, start = in.start; /* keep presses that no step has used yet */
-        if (menu_input(b)) { memset(&in, 0, sizeof in); past = game; }
-        else { read_input(&in); in.jump |= jump; in.start |= start; }
+        if (menu_input(b)) { memset(&in, 0, sizeof in); memset(&taps, 0, sizeof taps); past = game; }
+        else read_input(&in); /* with the presses that no step has used yet */
+        if (pc_page.note_left > 0 && (pc_page.note_left -= (float)dt) <= 0) pc_page.note = PN_NONE;
         memset(hit, 0, sizeof hit);
-        if ((!focused || (had_pad && !pad.kind)) && game.state == ST_PLAY) in.start = true; /* also when the pad runs out of battery */
+        if ((!focused || (had_pad && !pad.kind)) && game.state == ST_PLAY) taps.start = in.start = true; /* also when the pad runs out of battery */
         had_pad = pad.kind;
         if (game.state != ST_PLAY && game.state != ST_PAUSE && game.state != ST_DEAD) garage_daily(&game);
         for (acc += dt > 0.1 ? 0.1 : dt; acc >= STEP; acc -= STEP) {
             past = game;
             game_step(&game, &in);
             sound_step(&game);
+            feel();
             in.jump = in.start = false;
+            if (taps.flat || taps.steer != 0) { memset(&taps, 0, sizeof taps); memset(hit, 0, sizeof hit); read_input(&in); in.jump = in.start = false; } /* a tap lasts one step, a key held goes on */
+            memset(&taps, 0, sizeof taps);
         }
+        if (game.state == ST_PAUSE) pad_rumble(0, 0, 0);
+        static bool pointer;
+        bool on = mouse_rest <= 2.5f && !(fullscreen && game.state == ST_PLAY);
+        if (on != pointer && mouse_x >= 0) show_pointer(); /* Windows only asks when it moves */
+        pointer = on;
         if (game.best != saved) save_best(saved = game.best);
         if (game.state == ST_DEAD) { if (garage_bank(&game)) garage_done(GR_SAVE); garage_daily(&game); }
         if (IsIconic(win)) { Sleep(30); continue; }
@@ -759,13 +902,15 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
         view_debug[0] = 0;
         if (stats) snprintf(view_debug, sizeof view_debug, "FPS %.0f   %d X %d", fps, win_w, win_h);
         canvas();
+        float zx, zy;
+        under_mouse(&zx, &zy);
+        view_mouse_x = mouse_rest > 2.5f || mouse_x < 0 ? -1 : zx; view_mouse_y = zy;
         view_build(between(&past, &game, (float)(acc / STEP)), &rl, "START");
         draw();
         present();
     }
-    f = fopen("screen.txt", "w");
-    if (f) { fprintf(f, "%d\n", fullscreen); fclose(f); }
-    garage_bank(&game); garage_done(GR_SAVE);
+    save_all();
+    pad_exit();
     sound_exit();
     return 0;
 }

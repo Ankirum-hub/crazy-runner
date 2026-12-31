@@ -13,6 +13,7 @@ BEGIN
             VALUE "FileDescription", "Crazy Runner"
             VALUE "ProductName", "Crazy Runner"
             VALUE "CompanyName", "ANKI"
+            VALUE "LegalCopyright", "A GAME BY ANKI"
         END
     END
     BLOCK "VarFileInfo"

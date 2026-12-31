@@ -86,6 +86,8 @@ if ($What -in "test", "all") {
     $tests += Start-Test "test_music" @("tests/music", "assets/romfs/radio")
     gcc -std=gnu11 -O2 -Wall -Wextra -DCR_PC tests/test_pad.c src/platform/win32/pad.c -o build/test_pad.exe -lhid -lsetupapi -lm; Test-Exit "pad test build"
     $tests += Start-Test "test_pad" @()
+    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_keys.c src/platform/win32/keys.c -o build/test_keys.exe; Test-Exit "key test build"
+    $tests += Start-Test "test_keys" @()
     Wait-Tests $tests
 }
 if ($What -in "win", "all") {
@@ -105,7 +107,7 @@ if ($What -in "win", "all") {
     windres src/platform/win32/app.rc -o build/app.o; Test-Exit "resources"
     gcc -std=gnu11 -O2 -Wall -c src/core/decoders.c -o build/decoders.o; Test-Exit "decoder build"
     $w = "src/platform/win32"
-    gcc -std=gnu11 -O2 -Wall -Wextra -DCR_PC -mwindows $w/main.c $w/sound.c $w/pad.c build/app.o src/core/view.c src/core/audio.c src/core/song.c src/core/voice.c build/decoders.o src/gen/meshes.c $core -o build/CrazyRunner.exe -static -lopengl32 -lgdi32 -luser32 -lgdiplus -lshlwapi -lwinmm -lhid -lsetupapi -lshell32 -lole32 -lm; Test-Exit "Windows build"
+    gcc -std=gnu11 -O2 -Wall -Wextra -DCR_PC -mwindows $w/main.c $w/sound.c $w/pad.c $w/keys.c build/app.o src/core/view.c src/core/audio.c src/core/song.c src/core/voice.c build/decoders.o src/gen/meshes.c $core -o build/CrazyRunner.exe -static -lopengl32 -lgdi32 -luser32 -lgdiplus -lshlwapi -lwinmm -lhid -lsetupapi -lshell32 -lole32 -lm; Test-Exit "Windows build"
     "OK build\CrazyRunner.exe"
 }
 if ($What -in "3ds", "release", "all") {
@@ -122,7 +124,7 @@ if ($What -in "3ds", "release", "all") {
     $n = "src\platform\n3ds"
     # never the 3D banner (-ci cia\banner.cgfx): it crashed the HOME menu of a real console on 26 December 2026
     & $bannertool makebanner -i $n\cia\banner.png -a $n\cia\banner.wav -o build\banner.bnr | Out-Null; Test-Exit "banner"
-    & $bannertool makesmdh -s "Crazy Runner" -l "Endless highway runner" -p "Sacha" -i $n\icon.png -f visible,allow3d,recordusage -o build\icon.icn | Out-Null; Test-Exit "icon"
+    & $bannertool makesmdh -s "Crazy Runner" -l "Endless highway runner" -p "A GAME BY ANKI" -i $n\icon.png -f visible,allow3d,recordusage -o build\icon.icn | Out-Null; Test-Exit "icon"
     $version = [int](& "C:\Program Files\Git\cmd\git.exe" -C $PSScriptRoot rev-list --count HEAD) # grows with each commit: the same number twice may leave the old icon in the HOME menu
     if ($version -lt 1 -or $version -gt 1023) { throw "no version number for the .cia" } # makerom keeps 6 bits of -major and 4 of -micro, and drops -ver above 15
     & $makerom -f cia -o build\CrazyRunner.cia -major ($version -shr 4) -micro ($version -band 15) -elf $n\CrazyRunner.elf -rsf $n\cia\app.rsf -icon build\icon.icn -banner build\banner.bnr -target t -exefslogo; Test-Exit "cia"

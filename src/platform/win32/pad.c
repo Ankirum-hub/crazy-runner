@@ -10,6 +10,10 @@
 typedef struct { DWORD packet; WORD buttons; BYTE lt, rt; SHORT lx, ly, rx, ry; } XState;
 typedef DWORD(WINAPI *XGet)(DWORD, XState *);
 static XGet x_get;
+typedef struct { WORD low, high; } XShake;
+typedef DWORD(WINAPI *XSet)(DWORD, XShake *);
+static XSet x_set;
+static volatile LONG shake, shake_end, over; /* low motor in the upper half; end: GetTickCount */
 typedef struct { volatile LONG kind, held, hit; volatile float x, y; } Slot;
 static Slot slot[2]; /* 0: XInput, 1: the others */
 
@@ -27,13 +31,14 @@ static void dead_zone(float *x, float *y) {
 static DWORD WINAPI xbox_main(void *unused) {
     (void)unused;
     int at = -1, next = 0;
+    LONG sent = 0;
     for (;;) {
         XState s;
         if (at < 0) { /* asking for an empty place is slow: one at a time */
             if (x_get((DWORD)next, &s) == 0) at = next;
             else { next = (next + 1) & 3; Sleep(250); continue; }
         }
-        if (x_get((DWORD)at, &s)) { at = -1; gone(&slot[0]); continue; }
+        if (x_get((DWORD)at, &s)) { at = -1; sent = 0; gone(&slot[0]); continue; }
         static const struct { WORD x; u32 b; } MAP[] = { { 0x1000, PB_A }, { 0x2000, PB_B }, { 0x4000, PB_X }, { 0x8000, PB_Y }, { 0x100, PB_L }, { 0x200, PB_R }, { 0x10, PB_START },
             { 0x20, PB_SELECT }, { 1, PB_UP }, { 2, PB_DOWN }, { 4, PB_LEFT }, { 8, PB_RIGHT } };
         u32 held = 0;
@@ -41,6 +46,12 @@ static DWORD WINAPI xbox_main(void *unused) {
         float x = s.lx / 32767.0f, y = s.ly / 32767.0f;
         dead_zone(&x, &y);
         put(&slot[0], PAD_XBOX, held, x, y);
+        LONG want = over || (LONG)(GetTickCount() - (DWORD)shake_end) >= 0 ? 0 : shake;
+        if (want != sent && x_set) {
+            XShake v = { (WORD)((u32)want >> 16), (WORD)want };
+            if (x_set((DWORD)at, &v) == 0) sent = want;
+        }
+        if (over) { over = 2; return 0; }
         Sleep(4);
     }
     return 0;
@@ -165,8 +176,22 @@ void pad_init(void) {
     HMODULE m = LoadLibraryA("xinput1_4.dll");
     if (!m) m = LoadLibraryA("xinput9_1_0.dll");
     if (m) x_get = (XGet)(void *)GetProcAddress(m, "XInputGetState");
+    if (m) x_set = (XSet)(void *)GetProcAddress(m, "XInputSetState");
     if (x_get) CreateThread(NULL, 0, xbox_main, NULL, 0, NULL);
     CreateThread(NULL, 0, hid_main, NULL, 0, NULL);
+}
+void pad_rumble(float low, float high, int ms) {
+    LONG v = (LONG)((u32)(low * 65535) << 16 | (u32)(high * 65535));
+    DWORD now = GetTickCount();
+    bool busy = (LONG)(now - (DWORD)shake_end) < 0;
+    if (ms && busy && (u32)shake >> 16 > (u32)v >> 16) return;
+    shake = v;
+    shake_end = (LONG)(now + (DWORD)ms);
+}
+void pad_exit(void) {
+    if (!slot[0].kind) return;
+    over = 1;
+    for (int i = 0; i < 50 && over == 1; i++) Sleep(2);
 }
 void pad_read(Pad *p) {
     memset(p, 0, sizeof *p);
