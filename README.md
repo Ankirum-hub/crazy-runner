@@ -40,7 +40,7 @@ l'écran titre pour quitter.
   saute les trous ; les deux autres voies restent ouvertes au sol.
 - **Radio** : six stations (city pop, eurobeat, jungle, jazz, classique, J-pop) et leurs animateurs japonais, une station « MY MUSIC » pour tes propres morceaux, et la position « off ». La station choisie est gardée.
 - **Bonus** : le jet fait voler la voiture 7 s, l'aimant au bout d'un bras articulé sur le toit attire les
-  pièces 10 s, le turbo va 1,4 fois plus vite et double les pièces 6 s, avec une vie supplémentaire tant qu'il dure.
+  pièces 10 s, le turbo va 1,4 fois plus vite, triple le score et double les pièces 6 s, avec une vie supplémentaire tant qu'il dure.
 - **Clé à molette** : après un accident, elle répare la voiture et la course continue (Y ou l'écran tactile, R sous Windows). Les clés s'accumulent.
   On en gagne une avec les six lettres R E P A I R trouvées sur la route (une fois par jour, à la date de la console ; les lettres restent d'une course à l'autre),
   et une tous les 300 000 points cumulés. Au garage : 3 000 pièces. Juste après un accident : 3 000, puis 6 000, 12 000… dans la même course (`garage_crash_price`).

@@ -144,8 +144,8 @@ void game_repair(Game *g); /* after a crash: the run goes on (garage_repair pays
 static inline float game_velocity(const Game *g) { return g->speed * g->speed_mul * g->boost; }
 float game_speed(float time);  /* m/s after so many seconds of driving */
 /* The score follows the speed: a metre, a coin or a jump is worth what the speedometer says, 1 at the start of a run,
- * 2 at twice that speed, times the score quality of the car. The turbo doubles the coins, not the score. */
-static inline float game_rate(const Game *g) { return g->speed * g->speed_mul / SPEED_START * car_score(g->car); }
+ * 2 at twice that speed, times the score quality of the car. The turbo triples the score and doubles the coins (chosen by Sacha). */
+static inline float game_rate(const Game *g) { return g->speed * g->speed_mul / SPEED_START * car_score(g->car) * (g->turbo > 0 ? 3.0f : 1.0f); }
 static inline int game_coin_rate(const Game *g) { return g->turbo > 0 ? 2 : 1; }
 void game_earn(Game *g, float points); /* the only way to score */
 static inline float lane_x(int l) { return ((float)l - (LANES - 1) * 0.5f) * LANE_W; }
