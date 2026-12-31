@@ -1,6 +1,7 @@
 """Pictures of Aomori, Shirakawa-go and Mount Haruna, for paint_places.py, whose shapes it uses, like paint_places_north.py."""
 import math, random
 import numpy as np
+import paint_places_north_rich as rich
 
 PLACES = ["AOMORI", "SHIRAKAWA", "HARUNA"]
 SNOWY = {"SHIRAKAWA": ("NIGHT", "STORM")}  # hours with the cold colours of the north
@@ -162,7 +163,7 @@ def shirakawa():
     treeline((40, 60, 86), (74, 100, 122), (190, 208, 232), 315, snow=(238, 244, 255))
     c = cell("CEDAR", 64, 128, (40, 60, 80), 0)
     conifer(c, 32, 128, 126, 56, (34, 54, 76), (62, 90, 106), (110, 140, 146), R, SNOW)
-    c = cell("GABLE", 128, 128, (118, 86, 74))  # front of the house: four floors of paper windows under the point
+    c = cell("FRONT", 128, 128, (118, 86, 74))  # front of the house: four floors of paper windows under the point
     for k in range(33):
         c.rect(k * 4, 0, k * 4 + .8, 128, (92, 66, 62))
     for y, n, w in ((97, 5, 20), (68, 4, 17), (43, 2, 18), (22, 1, 15)):
@@ -302,7 +303,7 @@ def haruna():
     c = cell("LANTERN", 24, 40, (255, 222, 150)); c.rect(0, 0, 24, 4, INK); c.rect(0, 36, 24, 40, INK); c.frame(0, 0, 24, 40, 1.4, INK); c.vtext("伊香保", 12, 5, 35, 9.6, (180, 36, 44), .03)
 
 
-PAINT = dict(AOMORI=aomori, SHIRAKAWA=shirakawa, HARUNA=haruna)
+PAINT = rich.wrap(dict(AOMORI=aomori, SHIRAKAWA=shirakawa, HARUNA=haruna))
 
 # ---- skies --------------------------------------------------------------------------------------------------------
 ORB = dict(AOMORI=880, SHIRAKAWA=440, HARUNA=800)

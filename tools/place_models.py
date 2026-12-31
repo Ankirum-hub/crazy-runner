@@ -381,7 +381,7 @@ bay.use(globals()); PLACE.update(bay.PLACE)
 
 # replaced by the richer models: no longer written, the console has little memory
 GONE = set("""CO_FARM CO_FARM2 CO_KURA CO_CEDARS CO_BAMBOO CO_SHRINE CO_VENDING FU_RYOKAN FU_PINE FU_PINES TO_SHOPS TO_HOME TO_HOME2 HO_BARN HO_HOUSE
-    SE_HOUSE IT_HOTEL KY_MACHIYA KY_MACHIYA2 KY_MAPLE KY_MAPLES KY_GINKGO""".split())
+    SE_HOUSE IT_HOTEL KY_MACHIYA KY_MACHIYA2 KY_MAPLE KY_MAPLES KY_GINKGO MO_APPLE""".split())
 
 
 def build(ns, page, new):

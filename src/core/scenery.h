@@ -197,7 +197,7 @@ static void build_country(int i, int id, float s, int place, int k, float curve,
         for (hand = -1; hand <= 1; hand += 2) {
             edge = hand < 0 ? EDGE : OTHER + 0.4f;
             if (!side_of_highway(i, (int)hand)) continue;
-            build_ground(i, place, k, hash_u32((u32)(id / ZONE_LEN) * 2 + (hand > 0) + 77) & 3);
+            build_ground(i, place, k, zone_at(id, place, k));
         }
         node = highway;
         if (on_bridge(place, k)) { /* main cables and what hangs from them */
@@ -219,7 +219,7 @@ static void build_country(int i, int id, float s, int place, int k, float curve,
     for (hand = -1; hand <= 1; hand += 2) {
         edge = hand < 0 ? EDGE : OTHER + 0.4f;
         if (!side_of_highway(i, (int)hand)) continue;
-        build_roadside(i, id, s, place, k, hash_u32((u32)(id / ZONE_LEN) * 2 + (hand > 0) + 77) & 3, hand < 0 ? dice : dice >> 12);
+        build_roadside(i, id, s, place, k, zone_at(id, place, k), hand < 0 ? dice : dice >> 12);
     }
     if (k == 24 && clear_of_exit(i)) add(l->sign, s, -EDGE - 3.4f, 0, PLAIN);
     if (place == PL_SEA && (k == SEA_PYLON_1 || k == SEA_PYLON_2)) add(SC(SE_PYLON), s, 0, 0, PLAIN);

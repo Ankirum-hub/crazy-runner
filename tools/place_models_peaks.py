@@ -1,5 +1,6 @@
 """Models of the roadside of Aomori, Shirakawa-go and Mount Haruna, for place_models.py, like place_models_north.py."""
 import math
+import place_models_north_rich as more
 import place_models_north as north
 
 
@@ -27,7 +28,6 @@ def nebuta(m, cell):
 def aomori(new):
     m = new("AO_HERO"); nebuta(m, "HERO")
     m = new("AO_DEMON"); nebuta(m, "DEMON")
-    m = new("AO_DANCERS"); picture(m, "DANCERS", -4.8, 4.8, 0, 3.0, 0)
     m = new("AO_GOLDFISH")  # lanterns between two poles
     for x in (-3.4, 3.4):
         m.tube([(x, 0, 0), (x, 5.6, 0)], .09, "trunk", 4, .03)
@@ -65,7 +65,7 @@ def gassho(m, w, d, h, rise, x=0.0, z=0.0, along="z"):
     p = [G(a, y, b) for b in (-d, d) for a, y in ((-w, 0), (w, 0), (w, h), (0, h + rise * .95), (-w, h))]
     def pick(n, c):
         k = abs(n.z if along == "z" else n.x)
-        return T("GABLE", face, mid - w * 1.08, mid + w * 1.08, 0, h + rise, cap=_n.UNLIT) if k > .6 else "dark" if n.y < -.5 else T("SIDE", side, lo, hi, 0, h, SHADE, _n.UNLIT)
+        return T("FRONT", face, mid - w * 1.08, mid + w * 1.08, 0, h + rise, cap=_n.UNLIT) if k > .6 else "dark" if n.y < -.5 else T("SIDE", side, lo, hi, 0, h, SHADE, _n.UNLIT)
     m.part(p, [(0, 1, 2, 3, 4), (5, 6, 7, 8, 9)] + [(k, (k + 1) % 5, 5 + (k + 1) % 5, 5 + k) for k in range(5)], pick, .09)
     over, e, t = d + 1.2, w + 1.5, .95  # the two slopes, a metre thick
     for s in (-1, 1):
@@ -77,7 +77,6 @@ def shirakawa(new):
     m = new("SG_HOUSE"); gassho(m, 5.4, 6.5, 2.7, 8.6)
     m = new("SG_HOUSE2"); gassho(m, 5.0, 7.5, 2.6, 7.8, along="x")
     m = new("SG_HOUSES"); gassho(m, 5.6, 6.5, 2.7, 9.0); gassho(m, 3.4, 4.2, 2.0, 5.2, x=10.6, z=-1.5)
-    m = new("SG_CEDARS"); group(m, "CEDAR", ((-4.8, 2, 6.0, 12), (-1.0, -2.5, 7.4, 15.5), (3.0, 1.5, 6.6, 13.5), (6.4, -1.4, 5.4, 11)), .25)
     m = new("SG_CEDAR"); cards(m, "CEDAR", 0, 0, 6.4, 13)
     m = new("SG_LAMPS")  # snow huts with a candle
     for x, z, h in ((-1.9, 0, 1.5), (0, -.5, 1.8), (1.9, .2, 1.4)):
@@ -106,8 +105,6 @@ def shirakawa(new):
 # ---- Mount Haruna -----------------------------------------------------------------------------------------
 def haruna(new):
     m = new("HR_MAPLE"); cards(m, "MAPLE", 0, 0, 8.4, 8.4)
-    m = new("HR_MAPLES"); group(m, "MAPLE", ((-3.8, 1.5, 9.0, 9.0), (3.4, -1.2, 8.4, 8.0)))
-    m = new("HR_CEDARS"); group(m, "CEDAR", ((-4.6, 2, 7, 13), (-1.4, -2.5, 8.4, 16), (2.2, 1.5, 7.6, 14.5), (5.6, -1.4, 6.4, 12)), .25)
     m = new("HR_CHEVRON")
     for x in (-2.0, 2.0):
         m.tube([(x, 0, .1), (x, 1.6, .1)], .09, "grey", 4, .03)
@@ -118,9 +115,6 @@ def haruna(new):
     for x in (-5.4, 5.3):
         m.tube([(x, 0, .1), (x, 5.8, .1)], .06, "white", 4, .02); picture(m, "BANNER", x, x + 1.4, 1.6, 5.6, 0)
     m = new("HR_TOFU"); house(m, 5.4, 4, 5.8, 2.2, "TOFU", "TOFU", "ROOF", over=.6)
-    m = new("HR_INN"); house(m, 6.4, 4.6, 7.4, 2.6, "INN", "INN", "ROOF", over=.9)
-    for x in (-5, 5):
-        m.box(x - .5, x + .5, 2.0, 3.7, -5.5, -4.7, lambda n, c: T("LANTERN", "z", x - .5, x + .5, 2.0, 3.7, cap=_n.UNLIT) if abs(n.z) > .5 else "lamp", .05)
     m = new("HR_STEPS")  # the long stone steps between the inns
     m.part([(-3, 0, -9), (3, 0, -9), (3, 9, 9), (-3, 9, 9), (-3, 0, 9), (3, 0, 9)], [(0, 1, 2, 3), (2, 3, 4, 5), (0, 3, 4), (1, 2, 5), (0, 1, 5, 4)], lambda n, c: T("STEPS", "z", -3, 3, 0, 9) if n.y > .3 else "concrete", .08)
     for s in (-1, 1):
@@ -135,4 +129,4 @@ def haruna(new):
     board(new("HR_SIGN"))
 
 
-PLACE = dict(AOMORI=aomori, SHIRAKAWA=shirakawa, HARUNA=haruna)
+PLACE = more.wrap(dict(AOMORI=aomori, SHIRAKAWA=shirakawa, HARUNA=haruna))
