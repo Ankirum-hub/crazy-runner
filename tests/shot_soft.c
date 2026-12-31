@@ -225,9 +225,17 @@ int main(int argc, char **argv) {
     if (g.state == ST_DEAD && g.end == END_NONE) { g.end = END_CRASH; g.hit_type = OB_TRUCK; g.state_time = 1.5f; g.score = 41250; garage_bank(&g); }
     if (getenv("CR_CAR")) garage.shown = atoi(getenv("CR_CAR"));
     if (getenv("CR_OWN")) { garage.car = g.car = atoi(getenv("CR_OWN")); garage.owned |= 1u << garage.car; }
+    for (int i = M_CAR; i <= M_CAR_LAST; i++) view_mesh_vertices(i, mv[i]);
     garage.compare = getenv("CR_COMPARE") != NULL;
     if (getenv("CR_LIVERY")) garage.livery[garage.shown] = (u8)atoi(getenv("CR_LIVERY"));
     if (getenv("CR_PAGE")) { int p = atoi(getenv("CR_PAGE")); garage.wardrobe = p == 1; garage.tools = p == 2; menu.sure = p == 3; menu.row = p == 3 ? PR_QUIT : 0; g.hold = p == 4 ? 1 : 0; if (p == 5) { g.turbo = 4; g.life = 1; } if (p == 6) { g.stomp = 140; g.stomp_time = 0.7f; } }
+    if (getenv("CR_FEAT")) sscanf(getenv("CR_FEAT"), "%d %d %d", &garage_test_feat[1], &garage_test_feat[2], &garage_test_feat[3]);
+    if (getenv("CR_GACHA")) { /* "capsules coins prizes [seconds prize]": the capsule machine; seconds since a capsule was opened */
+        int n = 0, c = 0, p = 0, k = 0; float t = -1;
+        sscanf(getenv("CR_GACHA"), "%d %d %d %f %d", &n, &c, &p, &t, &k);
+        garage.capsules = n; garage.capsules_won = n; garage.capsule_coins = c; garage.prizes = (u32)p; garage.gacha = g.state == ST_GARAGE;
+        if (t >= 0) { garage.opened = true; garage.opened_at = g.state_time - t; garage.prize = k; garage.prizes |= k < 0 ? 0 : 1u << k; }
+    }
     if (getenv("CR_DAILY")) { /* "day done [page]": the challenge of that day, how far it is; page 1: its own page, 2: just reached */
         int day = 0, n = 0, p = 0; sscanf(getenv("CR_DAILY"), "%d %d %d", &day, &n, &p);
         daily_reset(); daily.day = day; daily.kept = n; menu.page = p == 1 ? MP_DAILY : MP_NONE;

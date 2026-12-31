@@ -360,6 +360,7 @@ PAGE = "cars2"
 exec(compile(open(os.path.join(ROOT, "tools", "player_cars2.py"), encoding="utf-8").read(), "player_cars2.py", "exec"))
 PAGE = "cars"  # the challenge cars, with the helpers of both files
 exec(compile(open(os.path.join(ROOT, "tools", "player_cars3.py"), encoding="utf-8").read(), "player_cars3.py", "exec"))
+exec(compile(open(os.path.join(ROOT, "tools", "gacha_models.py"), encoding="utf-8").read(), "gacha_models.py", "exec"))
 PAGE = "atlas"
 
 def coin():

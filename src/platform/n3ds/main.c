@@ -365,7 +365,7 @@ static bool garage_input(u32 kd) {
     if (game.state != ST_GARAGE) {
         if (!(kd & KEY_X) && !((kd & KEY_TOUCH) && garage_touch_open(&game, t.px, t.py))) return false;
         if (!garage_open(&game)) return false;
-        garage_done(GR_SAVE);
+        garage_done(GR_SAVE | garage_act(&game, GA_NONE));
         return true;
     }
     int a = kd & KEY_LEFT ? GA_LEFT : kd & KEY_RIGHT ? GA_RIGHT : kd & KEY_UP ? GA_PAINT_PREV : kd & KEY_DOWN ? GA_PAINT_NEXT :

@@ -403,14 +403,14 @@ int main(int argc, char **argv) {
           garage_test_feat[win] = need - 1; g.state = ST_TITLE; garage_open(&g); CHECK(!need || !garage_owns(c), "not yet");
           garage_test_feat[win] = need; g.state = ST_TITLE; garage_open(&g);
           CHECK(garage_owns(c) && garage.shown == c && garage_fresh() < 0 && garage.car == CAR_HORIZON31 && garage.coins == 9999, "won, and shown first");
-          CHECK(garage_act(&g, GA_OK) == GR_SAVE && garage.car == c, "and driven"); garage.car = 0;
+          CHECK(garage_act(&g, GA_NONE) == GR_REPAINT && garage_act(&g, GA_OK) == GR_SAVE && garage.car == c, "its colours come back, and it can be chosen"); garage.car = 0;
           garage_test_feat[win] = 0; g.state = ST_TITLE; garage_open(&g); CHECK(garage_owns(c), "for good");
       }
       garage.owned = 1; garage.coins = 0; for (int c = 0; c < CAR_COUNT; c++) if (!CARS[c].win) garage.owned |= 1u << c;
       CHECK(garage_goal() == -1, "no coins to save for them");
       garage = keep; g.car = garage.car; g.state = ST_GARAGE; for (int k = 0; k < 3; k++) garage_act(&g, GA_LEFT);
       CHECK(garage.shown == CAR_HORIZON33, "then the dearest"); }
-    { u32 seen = 0; int c = CAR_HORIZON33, last = -1;
+    { u32 seen = 0; int c = CAR_COP, last = -1;
       for (int i = 0; i < CAR_COUNT; i++) { c = car_step(c, 1); CHECK((CARS[c].win ? i >= CAR_COUNT - 3 : CARS[c].price >= last) && car_place(c) == i && car_step(car_step(c, 1), -1) == c, "by price: %s", CARS[c].key); last = CARS[c].price; seen |= 1u << c; }
       CHECK(seen == (1u << CAR_COUNT) - 1, "every car once"); }
     { Garage keep = garage; /* the arrows of the title screen: the cars that were bought, by price as well */
@@ -423,7 +423,8 @@ int main(int argc, char **argv) {
     CHECK(garage.owned == 1 && garage_note(&g) == NOTE_POOR, "not enough coins");
     garage_act(&g, GA_DRIVE);
     CHECK(g.state == ST_GARAGE && garage_note(&g) == NOTE_LOCKED, "cannot drive what is not bought");
-    garage_act(&g, GA_RIGHT); garage_act(&g, GA_RIGHT); garage_act(&g, GA_OK);
+    for (int k = 0; k < 5; k++) garage_act(&g, GA_RIGHT); /* past the challenge cars and the first one */
+    garage_act(&g, GA_OK);
     CHECK(garage.coins == 620 && garage_note(&g) == NOTE_SURE, "asks before buying");
     garage_act(&g, GA_PAINT_NEXT); garage_act(&g, GA_OK);
     CHECK(garage.coins == 620, "doing something else cancels the purchase");
@@ -465,6 +466,38 @@ int main(int argc, char **argv) {
     garage.livery[CAR_BITE] = 200; garage_save("build"); garage_load("build", 0);
     CHECK(garage.livery[CAR_BITE] == 0, "a livery this version does not know is left out");
 
+    { Garage keep = garage; int n = garage_prize_count(), seen = 0; /* the capsules */
+      memset(&garage, 0, sizeof garage); garage.owned = garage.clothes = 1;
+      CHECK(garage_capsule_price() == 500, "the first one is near");
+      game_init(&g, 3, 777); game_start(&g, 3, false); g.coins = 499; garage_bank(&g); CHECK(!garage.capsules && garage.capsule_coins == 499, "almost");
+      g.coins = 500; garage_bank(&g); garage_bank(&g); CHECK(garage.capsules == 1 && garage.capsule_coins == 0 && garage_capsule_price() == 750 && garage.coins == 500, "won, and the coins stay");
+      g.coins += 750 + 1000 + 5; garage_bank(&g); CHECK(garage.capsules == 3 && garage.capsule_coins == 5, "several in one run");
+      g.demo = true; g.coins += 9999; garage_bank(&g); CHECK(garage.capsules == 3, "not in the demo"); g.demo = false; g.coins = g.banked;
+      g.state = ST_TITLE; garage_open(&g); for (int k = 0; k < 3; k++) garage_act(&g, GA_SWAP);
+      CHECK(garage.gacha && !garage.tools && !garage.wardrobe && !garage.compare, "the page after the tools");
+      garage.capsules = n + 2;
+      for (int k = 0; k < n; k++) {
+          int coins = garage.coins; bool had[32]; for (int i = 0; i < n; i++) had[i] = garage_prize_owned(i);
+          g.ui_events = 0;
+          CHECK(garage_act(&g, GA_OK) == GR_SAVE && garage.prize >= 0 && !had[garage.prize] && garage_prize_owned(garage.prize) && garage.coins == coins, "never twice the same");
+          seen |= 1 << garage.prize;
+          int left = garage.capsules; garage_act(&g, GA_NONE); CHECK(!(g.ui_events & EV_POWER), "no sound before it opens");
+          if (k & 1) garage_act(&g, GA_OK); else g.state_time += CAPSULE_SHOW + 0.01f;
+          CHECK(garage.capsules == left && garage_opening(&g) >= CAPSULE_SHOW, "the show ends, or is cut short");
+          garage_act(&g, GA_NONE); CHECK(g.ui_events & EV_POWER, "then the sound"); g.ui_events = 0; garage_act(&g, GA_NONE); CHECK(!g.ui_events, "once");
+      }
+      CHECK(seen == (1 << n) - 1 && garage_prizes_owned() == n, "everything can be won");
+      { int coins = garage.coins; garage_act(&g, GA_OK); CHECK(garage.prize == -1 && garage.coins == coins + CAPSULE_COINS && garage.capsules == 1, "then coins"); }
+      garage.capsule_coins = 77; garage_save("build"); memset(&garage, 0, sizeof garage); garage_load("build", 0);
+      CHECK(garage.capsules == 1 && garage.capsule_coins == 77 && garage.capsules_won == 3 && garage_prizes_owned() == n, "saved: %d %d %d %d", garage.capsules, garage.capsule_coins, garage.capsules_won, garage_prizes_owned());
+      g.state = ST_TITLE; garage_open(&g); for (int k = 0; k < 3; k++) garage_act(&g, GA_SWAP);
+      garage.capsules = 0; CHECK(!garage_act(&g, GA_OK) && !garage.opened, "nothing to open");
+      CHECK(!garage_act(&g, GA_SWAP) && !garage.gacha && !garage.wardrobe, "round to the cars"); for (int k = 0; k < 3; k++) garage_act(&g, GA_SWAP);
+      garage_act(&g, GA_BACK); CHECK(!garage.gacha && g.state == ST_GARAGE, "back"); for (int k = 0; k < 3; k++) garage_act(&g, GA_SWAP);
+      CHECK(garage_act(&g, GA_DRIVE) == GR_SAVE && !garage.gacha && g.state == ST_PLAY, "drives from there");
+      garage.capsules = 0; garage.capsules_won = 0; garage.capsule_coins = 0; g.coins = 0; g.banked = 0; g.coins = 9000000; garage_bank(&g);
+      CHECK(garage.capsules == CAPSULE_MAX && garage_capsule_price() == 3250 && garage.capsule_coins <= 3250, "the box can be full");
+      garage = keep; g.car = garage.car; g.state = ST_GARAGE; }
     { /* a save of the version published on 26 December 2026, where the second quality was the jump: everything stays */
         enum { PUBLISHED = 22 };
         static const char *const KEYS[PUBLISHED] = { "horizon31", "minimo", "r12", "p520", "bite", "matata", "horizon32", "horizon33", "horizon34", "raven", "lady",
@@ -533,8 +566,8 @@ int main(int argc, char **argv) {
     CHECK(garage.wrenches == 2 && garage.coins == 7 && garage_note(&g) == NOTE_POOR && (int)garage.owned == owned, "they stack, until the coins run out");
     garage.wrenches = WRENCH_MAX; garage.coins = 9 * WRENCH_PRICE; garage_act(&g, GA_OK); garage_act(&g, GA_OK);
     CHECK(garage.wrenches == WRENCH_MAX && garage.coins == 9 * WRENCH_PRICE, "a full box costs nothing");
-    garage_act(&g, GA_SWAP);
-    CHECK(g.state == ST_GARAGE && !garage.tools && !garage.wardrobe, "back to the cars");
+    garage_act(&g, GA_SWAP); garage_act(&g, GA_SWAP);
+    CHECK(g.state == ST_GARAGE && !garage.tools && !garage.gacha && !garage.wardrobe, "past the capsules, back to the cars");
     garage.wrenches = 0;
 
     /* title screen: the chosen car on the bottom screen */

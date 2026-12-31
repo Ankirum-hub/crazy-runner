@@ -50,6 +50,11 @@ static bool read_file(const char *path) {
             int v[VOL_COUNT] = { a, b, c };
             for (int i = 0; i < VOL_COUNT; i++) if (v[i] >= 0 && v[i] <= VOL_MAX) garage.volume[i] = (u8)v[i];
         }
+        else if (sscanf(line, "capsules %d %d %d", &a, &b, &c) == 3) {
+            garage.capsules = a < 0 ? 0 : a > CAPSULE_MAX ? CAPSULE_MAX : a;
+            garage.capsules_won = b < 0 ? 0 : b;
+            garage.capsule_coins = c < 0 ? 0 : c > COINS_MAX ? COINS_MAX : c;
+        } else if (sscanf(line, "prizes %d", &a) == 1) garage.prizes = (u32)a; /* MERGE: goes with the prizes of capsules.h */
         else if (daily_read(line)) continue;
         else if (!strncmp(line, "end", 3)) complete = true;
     }
@@ -81,6 +86,7 @@ bool garage_save(const char *dir) {
     for (int i = 0; i < OUTFIT_COUNT; i++) if (garage_has_outfit(i)) fprintf(f, "outfit %s\n", OUTFITS[i].key);
     fprintf(f, "wrenches %d\nletters %d\nword %d\ntotal %d\n", garage.wrenches, garage.letters, garage.word_day, garage.total);
     fprintf(f, "volume %d %d %d\n", garage.volume[VOL_RADIO], garage.volume[VOL_FX], garage.volume[VOL_VOICE]);
+    fprintf(f, "capsules %d %d %d\nprizes %d\n", garage.capsules, garage.capsules_won, garage.capsule_coins, (int)garage.prizes);
     daily_write(f);
     fprintf(f, "end\n");
     bool ok = !ferror(f);
@@ -116,8 +122,8 @@ void garage_daily(Game *g) {
     g->word_done = garage.word_day == garage.run_day; /* another day, even an earlier one if the clock was wrong: letters again */
 }
 /* ---- challenge cars ---- */
-/* MERGE: one line for each count, where the branch of the thread that owns it is in:
- * rival beaten at Mount Haruna (1), stamps_count() of stamps.h, garage.shaken. */
+/* MERGE: the three counts live in other branches:
+ * case WIN_RIVAL: have = garage_beat_rival(RIVAL_HOME); case WIN_STAMPS: have = stamps_count(); case WIN_POLICE: have = garage_shaken(); */
 int garage_test_feat[4];
 int garage_feat(int win, int *need) {
     static const int NEED[4] = { 0, 1, 24, 50 };
@@ -127,7 +133,7 @@ int garage_feat(int win, int *need) {
     return have < 0 ? 0 : have > NEED[win] ? NEED[win] : have;
 }
 void garage_feat_text(int win, char *s, size_t n) {
-    static const char *const TEXT[4] = { "", "BEAT THE RIVAL AT MOUNT HARUNA", "COLLECT ALL 24 STAMPS", "SHAKE OFF 50 PATROLS" };
+    static const char *const TEXT[4] = { "", "BEAT THE HARUNA RIVAL", "COLLECT ALL 24 STAMPS", "SHAKE OFF 50 PATROLS" };
     snprintf(s, n, "%s", TEXT[win]);
 }
 int garage_fresh(void) {
@@ -145,6 +151,7 @@ static bool win_cars(void) { /* true = one more, save */
     }
     return more;
 }
+static void earn_capsules(int coins);
 bool garage_bank(Game *g) {
     if (g->demo) return false;
     int coins = g->coins - g->banked, points = g->score - g->banked_score, won = g->won - g->banked_won;
@@ -153,6 +160,7 @@ bool garage_bank(Game *g) {
         g->banked = g->coins; g->banked_score = g->score; g->banked_won = g->won;
         garage.coins += coins;
         if (garage.coins > COINS_MAX) garage.coins = COINS_MAX;
+        earn_capsules(coins);
         garage.letters = g->letters;
         garage_add_wrench(won);
         if (won > 0) garage.word_day = garage.run_day ? garage.run_day : today(); /* a run past midnight counts for the day it started */
@@ -191,7 +199,7 @@ bool garage_repair(Game *g) {
 }
 static void note(const Game *g, GarageNote n, float seconds) { garage.note = n; garage.note_until = g->state_time + seconds; }
 GarageNote garage_note(const Game *g) { return g->state_time < garage.note_until ? garage.note : NOTE_NONE; }
-static void show(const Game *g, int car) { garage.shown = car; garage.fresh &= ~(1u << car); garage.shown_at = g->state_time; garage.note = NOTE_NONE; }
+static void show(const Game *g, int car) { garage.shown = car; garage.reveal |= garage.fresh >> car & 1; garage.fresh &= ~(1u << car); garage.shown_at = g->state_time; garage.note = NOTE_NONE; }
 
 static void try_on(const Game *g, int o) { garage.tried = o; garage.shown_at = g->state_time; garage.note = NOTE_NONE; }
 int garage_outfit(void) { return garage.wardrobe ? garage.tried : garage.outfit; }
@@ -211,9 +219,11 @@ bool garage_open(Game *g) {
     garage_bank(g);
     g->state = ST_GARAGE;
     g->state_time = 0;
-    garage.wardrobe = garage.tools = garage.compare = false;
+    garage.wardrobe = garage.tools = garage.compare = garage.gacha = garage.opened = false;
     win_cars(); /* the bank is closed on the title screen */
-    show(g, garage_fresh() >= 0 ? garage_fresh() : garage.car); /* a car just won comes first */
+    int won = garage_fresh();
+    show(g, won >= 0 ? won : garage.car); /* a car just won comes first */
+    if (won >= 0) { note(g, NOTE_BOUGHT, 4); g->ui_events |= EV_POWER; }
     return true;
 }
 static int wardrobe_act(Game *g, int action) {
@@ -249,12 +259,14 @@ static int tools_act(Game *g, int action) {
         return GR_SAVE;
     case GA_BACK: case GA_SWAP:
         garage.tools = false;
+        garage.gacha = action == GA_SWAP;
         show(g, garage.shown);
         g->ui_events |= EV_FLAT;
         return 0;
     default: return 0;
     }
 }
+#include "capsules.h"
 /* The title screen shows the chosen car on the bottom screen: what belongs to the player changes there at once. */
 static int title_act(Game *g, int action) {
     int c = garage.car, n = c, dir = action == GA_LEFT ? -1 : 1;
@@ -265,7 +277,8 @@ static int title_act(Game *g, int action) {
     case GA_LEFT: case GA_RIGHT:
         do n = car_step(n, dir); while (!garage_owns(n));
         if (n == c) { garage_open(g); garage_act(g, action); return GR_SAVE; } /* only one car: the garage shows the others */
-        garage.car = garage.shown = g->car = n;
+        show(g, n);
+        garage.car = g->car = n;
         g->ui_events |= EV_FLAT;
         return GR_SAVE;
     case GA_LIVERY: garage.livery[c] = (u8)((garage.livery[c] + 1) % LIVERY_COUNT); g->ui_events |= EV_FLAT; return GR_REPAINT | GR_SAVE;
@@ -293,13 +306,14 @@ static int compare_act(Game *g, int action) {
     default: return 0; /* its colours are not in sight */
     }
 }
-int garage_act(Game *g, int action) {
+static int act(Game *g, int action) {
     int c = garage.shown;
     if (g->state == ST_TITLE) return title_act(g, action);
     if (g->state != ST_GARAGE) return 0;
     if (action != GA_NONE && action != GA_OK && garage.note == NOTE_SURE) garage.note = NOTE_NONE; /* no accidental purchase */
     if (garage.wardrobe && action != GA_DRIVE) return wardrobe_act(g, action);
     if (garage.tools && action != GA_DRIVE) return tools_act(g, action);
+    if (garage.gacha && action != GA_DRIVE) return gacha_act(g, action);
     bool colour = action == GA_PAINT_PREV || action == GA_PAINT_NEXT || (action >= GA_PAINT && action < GA_PAINT + PAINT_COUNT);
     if (colour && livery_is_team(garage.livery[c])) return 0; /* the squares are hidden, as on the title screen */
     if (garage_mystery(c) && (colour || action == GA_LIVERY || action == GA_COMPARE)) return 0; /* nothing to see yet */
@@ -331,11 +345,11 @@ int garage_act(Game *g, int action) {
         garage.compare = false; /* nothing left to compare it with */
         return GR_SAVE;
     case GA_DRIVE: /* she keeps what she wore if the outfit tried on is not bought */
-        if ((garage.wardrobe || garage.tools) && !garage_owns(c)) c = garage.car;
+        if ((garage.wardrobe || garage.tools || garage.gacha) && !garage_owns(c)) c = garage.car;
         if (!garage_owns(c)) { note(g, NOTE_LOCKED, 2.5f); g->ui_events |= EV_POWER_END; return 0; }
         garage.car = g->car = c;
         if (garage.wardrobe && garage_has_outfit(garage.tried)) garage.outfit = garage.tried;
-        garage.wardrobe = garage.tools = garage.compare = false;
+        garage.wardrobe = garage.tools = garage.compare = garage.gacha = garage.opened = false;
         game_start(g, rng_next(&g->rng), false);
         return GR_SAVE;
     case GA_BACK:
@@ -346,6 +360,11 @@ int garage_act(Game *g, int action) {
         if (action >= GA_PAINT && action < GA_PAINT + PAINT_COUNT) { garage.paint[c] = (u8)(action - GA_PAINT); return GR_REPAINT; }
         return 0;
     }
+}
+int garage_act(Game *g, int action) {
+    int todo = act(g, action);
+    if (garage.reveal) { garage.reveal = false; todo |= GR_REPAINT; } /* its real colours */
+    return todo;
 }
 
 static bool in(int x, int y, int x0, int y0, int w, int h) { return x >= x0 && x < x0 + w && y >= y0 && y < y0 + h; }
@@ -358,7 +377,7 @@ int garage_touch(int x, int y) {
     if (garage.wardrobe) {
         for (int i = 0; i < OUTFIT_COUNT; i++)
             if (in(x, y, GB_WEAR_X + i % 2 * GB_WEAR_STEP_X, GB_WEAR_Y + i / 2 * GB_WEAR_STEP_Y, GB_WEAR_W, GB_WEAR_H)) return GA_OUTFIT + i;
-    } else if (!garage.tools) {
+    } else if (!garage.tools && !garage.gacha) {
     if (in(x, y, 0, GB_ARROW_Y, GB_ARROW_W, GB_ARROW_H)) return GA_LEFT;
     if (in(x, y, 320 - GB_ARROW_W, GB_ARROW_Y, GB_ARROW_W, GB_ARROW_H)) return GA_RIGHT;
     if (in(x, y, GB_PAINT_X, GB_PAINT_Y - 3, GB_PAINT_STEP * PAINT_COUNT, GB_PAINT_SIZE + 6)) return GA_PAINT + (x - GB_PAINT_X) / GB_PAINT_STEP;

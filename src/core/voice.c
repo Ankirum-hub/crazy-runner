@@ -136,7 +136,7 @@ void voice_step(const Game *g) {
             car = garage.shown;
             livery = garage.livery[car];
             snprintf(id, sizeof id, "car_%s", CARS[car].key);
-            soon(id, 0.3f, false);
+            if (garage_mystery(car)) next[0] = 0; else soon(id, 0.3f, false); /* she keeps the secret */
         } else if (garage.livery[car] != livery) {
             livery = garage.livery[car];
             snprintf(id, sizeof id, "livery_%s", LIVERIES[livery].file);
@@ -148,7 +148,8 @@ void voice_step(const Game *g) {
             static GarageNote last;
             note_until = garage.note_until;
             next[0] = 0;
-            if (garage.note != last || !speaking()) voice_say(wardrobe && garage.note == NOTE_BOUGHT ? "dressed" : SAY[garage.note]);
+            if (garage_mystery(garage.shown) && !wardrobe && !garage.tools) last = NOTE_NONE; /* not for sale: her lines speak of buying */
+            else if (garage.note != last || !speaking()) voice_say(wardrobe && garage.note == NOTE_BOUGHT ? "dressed" : SAY[garage.note]);
             last = garage.note;
         }
     } else if (state == ST_PLAY) {

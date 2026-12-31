@@ -22,9 +22,16 @@ typedef struct {
     int run_day;              /* day the current run started, not saved */
     int total;                /* points of all the runs together, for the milestones */
     u8 volume[VOL_COUNT];     /* 0 = silent, VOL_MAX = as mixed */
+    int capsules, capsules_won, capsule_coins; /* to open; how many so far; coins of the road put aside for the next one */
+    u32 prizes;               /* MERGE: goes with the prizes of capsules.h */
     /* the garage screen */
     bool wardrobe;            /* her clothes instead of the cars */
     bool tools;               /* the page that sells wrenches; never together with wardrobe */
+    bool gacha;               /* the page of the capsule machine; never together with the others */
+    bool opened, cheered;     /* there: a capsule was opened, its prize was announced */
+    int prize;                /* what was in it, -1 = coins */
+    float opened_at;
+    bool reveal;              /* the car shown has just stopped being a dark shape */
     bool compare;             /* the page that puts the car shown next to the player's own; never together with these two */
     int tried;                /* the outfit she tries on there, owned or not */
     int shown;                /* the car on the turntable, owned or not */
@@ -54,6 +61,18 @@ int garage_goal(void);        /* the cheapest car the savings do not reach yet, 
 static inline bool garage_mystery(int car) { return CARS[car].win && !garage_owns(car); }
 int garage_feat(int win, int *need); /* CarWin: how far the player is, up to need */
 void garage_feat_text(int win, char *s, size_t n); /* "SHAKE OFF 50 PATROLS" */
+/* the capsules: see capsules.h */
+#define CAPSULE_COINS 1500    /* in a capsule once nothing is left to win */
+#define CAPSULE_MAX 99
+#define CAPSULE_SHOW 2.3f     /* seconds from the button to the open capsule */
+int garage_capsule_price(void); /* coins to pick up on the road for the next one */
+int garage_prize_count(void);
+bool garage_prize_owned(int i);
+void garage_prize_give(int i);
+const char *garage_prize_name(int i);
+const char *garage_prize_kind(int i);
+int garage_prizes_owned(void);
+float garage_opening(const Game *g); /* seconds since a capsule was opened, -1 = none */
 int garage_fresh(void);       /* a car just won, to announce; -1 = none */
 extern int garage_test_feat[4]; /* tests: how far, instead of the real count; 0 = the real one */
 bool garage_repair(Game *g);  /* after a crash: uses a wrench, or buys one at the second press, and the run goes on; true = save */
@@ -61,7 +80,7 @@ int garage_milestone(int k);  /* points of all runs together that give wrench nu
 int garage_next_milestone(void);
 bool garage_touch_repair(const Game *g, int x, int y);
 
-typedef enum { GA_NONE, GA_LEFT, GA_RIGHT, GA_PAINT_PREV, GA_PAINT_NEXT, GA_OK, GA_BACK, GA_DRIVE, GA_LIVERY, GA_SWAP /* next page: cars, wardrobe, tools */, GA_OPEN /* title: the garage */, GA_COMPARE /* opens and closes the comparison */,
+typedef enum { GA_NONE, GA_LEFT, GA_RIGHT, GA_PAINT_PREV, GA_PAINT_NEXT, GA_OK, GA_BACK, GA_DRIVE, GA_LIVERY, GA_SWAP /* next page: cars, wardrobe, tools, capsules */, GA_OPEN /* title: the garage */, GA_COMPARE /* opens and closes the comparison */,
                GA_PAINT = 100, GA_OUTFIT = 200 } GarageAction; /* GA_PAINT + n: that paint, GA_OUTFIT + n: that outfit */
 enum { GR_REPAINT = 1, GR_SAVE = 2 }; /* what the platform has to do: copy the shown car's vertices again, save */
 bool garage_open(Game *g);    /* from the title or after a run */

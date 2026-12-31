@@ -76,7 +76,7 @@ et mènent aux crédits. Règles dans `src/core/menu.c`, dessin dans `build_menu
 
 Dès le lancement, l'écran du bas montre la voiture choisie et Hinata dans leur atelier (`view_build_low`) : on y change de voiture
 parmi celles déjà achetées, de couleur et de livrée. Avec une seule voiture, les flèches ouvrent le garage sur les suivantes.
-Dans le garage, X passe des voitures à la garde-robe puis aux outils, où les clefs à molette se vendent (`WRENCH_PRICE`).
+Dans le garage, X passe des voitures à la garde-robe puis aux outils, où les clefs à molette se vendent (`WRENCH_PRICE`), et aux capsules.
 COMPARE met la voiture montrée à côté de la sienne, qualité par qualité (100 % = HORIZON 31) ; la meilleure valeur est encadrée. Dessin : `build_compare_bottom` et `pc_compare`.
 
 ![Garage](docs/preview/garage.png)
@@ -109,6 +109,14 @@ Haut et Bas sa couleur, A achète (avec confirmation) ou choisit, START démarre
 | FIORINNA GT45 | 5 | 5 | 2 | 40 000 |
 | BURITTO 53 | 2 | 5 | 5 | 60 000 |
 | ANKI Horizon 33 500L | 5 | 5 | 5 | 80 000 |
+| TOTOCAT 86 | 5 | 4 | 3 | défi : battre le rival du mont Haruna |
+| TANAKA Capybara Van | 3 | 4 | 5 | défi : les 24 timbres |
+| TOTOCAT Arrow Patrol | 4 | 5 | 3 | défi : semer 50 patrouilles |
+
+Les voitures de défi ne se vendent pas : le garage n'en montre qu'une ombre et l'exploit à faire (`garage_feat`, `src/core/garage.c`).
+
+La page CAPSULES suit les outils : une machine à capsules, une surprise par capsule et jamais deux fois la même. Les capsules se gagnent
+avec les pièces ramassées sur la route (500, puis 250 de plus à chaque fois, 3 250 au plus) et ne se vendent pas. Règles : `src/core/capsules.h`.
 
 3 est la conduite de l'Horizon 31. Le robot gagne environ 200 pièces en 1 minute et 520 en 2 minutes (`tests/earnings.c`).
 « Score » multiplie tous les points de la course et « Pièces » la valeur des pièces, avec la même échelle : x0,6, x0,8, x1, x1,25 et x1,5.
