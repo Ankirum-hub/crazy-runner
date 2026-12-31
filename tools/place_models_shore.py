@@ -196,7 +196,6 @@ def nagasaki(new):
     rich.both(new, "NG_SLIP", slip)
     m = new("NG_FLOAT")  # five paper lanterns drifting together
     for x, z, h in ((-2.2, .6, 1.5), (-.6, -.8, 1.7), (1.0, .5, 1.5), (2.4, -.5, 1.6), (.2, 1.8, 1.4)): flat(m, "FLOAT", x - h * .38, x + h * .38, 0, h, z, False)
-    roadwall(new, "NG_WALL") if "WALL" in rich.cells() else None
 
 
 # ---- Kagoshima ---------------------------------------------------------------------------------------------------
@@ -314,7 +313,8 @@ def wangan(new):
     def castle(m, far):  # neon castle hotel
         m.box(-6, 6, 0, 12, -5, 5, lambda n, c: face("CASTLE", n, -6, 6, 0, 13, -6, 6, cap=UNLIT) if abs(n.y) < .5 else "grey", .08)
         for x, z, h in ((-6, -5, 14.5), (6, -5, 14.5), (0, 1, 17.5)):
-            m.cyl("y", x, h / 2, z, 1.7, h / 2, "cream", 8, .07); m.cyl("y", x, h + 2, z, 2.2, 2.0, ("blue", "blue", "flap")[z > 0 and 2 or 0], 8, .07, r2=.08); m.cyl("y", x, h - .5, z, 1.8, .2, "red", 8, 0)
+            m.cyl("y", x, h / 2, z, 1.7, h / 2, "cream", 8, .07); m.cyl("y", x, h + 2, z, 2.2, 2.0, ("blue", "blue", "flap")[z > 0 and 2 or 0], 8, .07, r2=.08)
+            if not far: m.cyl("y", x, h - .5, z, 1.8, .2, "red", 8, 0)
     rich.both(new, "WG_CASTLE", castle)
 
     def rack(m, far):  # pipes of the refinery on their steel frame, two columns
@@ -323,11 +323,12 @@ def wangan(new):
             for z in (-6.6, 6.6): m.box(x - .25, x + .25, 0, 2.6, z - .25, z + .25, "grey", .04)
         for x, z, h, r in ((-2.6, 0, 21, 1.4), (2.4, 2, 16, 1.8)):
             m.cyl("y", x, h / 2 + 3, z, r, h / 2 - 3, "grey", 8, .08)
-            for y in (.45, .62, .8, 1.0): m.cyl("y", x, h * y, z, r + .45, .12, "sodium" if y == 1.0 else "dark", 8, .03)
+            for y in (1.0,) if far else (.45, .62, .8, 1.0): m.cyl("y", x, h * y, z, r + .45, .12, "sodium" if y == 1.0 else "dark", 8, .03)
     rich.both(new, "WG_RACK", rack)
 
     def stack(m, far):  # striped chimney
-        for k in range(6): m.cyl("y", 0, 3.5 + k * 7, 0, 1.9 - k * .16, 3.5, "flap" if k % 2 else "white", 8, .09, r2=1.75 - k * .16)
+        n = 3 if far else 6; h = 21 / n
+        for k in range(n): m.cyl("y", 0, h + k * h * 2, 0, 1.9 - k * .96 / n, h, "flap" if k % 2 else "white", 8, .09, r2=1.75 - k * .96 / n)
         for y in (21, 41.6): m.box(-1.9, 1.9, y, y + .4, -1.9, 1.9, "red", 0)
     rich.both(new, "WG_STACK", stack)
     m = new("WG_PLANE")  # airliner, gear down, coming in over the road; nose towards +z
