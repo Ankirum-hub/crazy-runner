@@ -110,7 +110,7 @@ int main(void) {
         int done = 0, crash = 0, scrape_n = 0, walls = 0;
         test_speed = V[v];
         for (u32 seed = 1; seed <= 6; seed++) {
-            memset(&g, 0, sizeof g); g.car = CARS_[c]; game_start(&g, seed * 31, false); g.time = 100; g.exit.next = 1e9f;
+            memset(&g, 0, sizeof g); g.car = CARS_[c]; game_start(&g, seed * 31, false); g.time = 100; g.exit.next = g.next_toll = 1e9f;
             float aware = 0; int lane = -1, passed = 0; u32 dice = seed;
             for (int i = 0; i < 60 * 40 && g.state == ST_PLAY; i++) {
                 bool any = false;

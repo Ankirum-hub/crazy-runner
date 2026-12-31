@@ -70,7 +70,7 @@ static float search(u32 seed, float start, bool wall, float *lanes, float *kmh) 
                 continue;
             }
             if (g.ob[k].type && (was[k].type != g.ob[k].type || was[k].s != g.ob[k].s) && n_seen < 20000) seen[at[k] = n_seen++].o = g.ob[k];
-            else if (g.ob[k].type && g.ob[k].kind == K_TAXI) seen[at[k]].o = g.ob[k]; /* the lane it takes is known later */
+            else if (g.ob[k].type && (g.ob[k].kind == K_TAXI || g.ob[k].signals)) seen[at[k]].o = g.ob[k]; /* the lane it takes, or when it starts, is known later */
             was[k] = g.ob[k];
         }
     }

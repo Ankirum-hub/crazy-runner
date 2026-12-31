@@ -10,8 +10,8 @@ static int crash_kind(const Obstacle *o, bool from_behind) {
     }
     if (o->type == OB_PICKUP) return o->kind == K_PIPE ? CR_HOP : CR_PANCAKE;
     if (o->type == OB_SEDAN) return CR_FLIP;
-    if (!from_behind) return CR_SLIDE;
-    return o->type == OB_RAMP ? CR_TOW : CR_STUCK;
+    if (o->type == OB_RAMP) return CR_TOW;
+    return from_behind ? CR_STUCK : CR_SLIDE;
 }
 static void start_crash(Game *g, Obstacle *o) { /* after finish() */
     g->hit_ob = (int)(o - g->ob);
@@ -76,7 +76,9 @@ static bool step_crash(Game *g) {
         ease(&g->tumble, -0.95f + 0.05f * sinf(t * 16) * expf(-t), 0.18f);
         g->y = -0.25f * smooth(t * 3); g->vy = 0;
         return true;
-    default: return false;
+    default: /* the plain hop, on the spot in front of what stands still */
+        if (o->type && obstacle_still(o)) { g->speed_mul = 0; g->boost = 1; ease(&g->t, o->s - k->hl - PLAYER_HL, 0.3f); }
+        return false;
     }
     if (g->crash == CR_STUCK || g->crash == CR_TOW) { ease(&g->squash, 0, 0.12f); ease(&g->tumble, 0, 0.12f); g->grounded = g->y <= 0; g->speed_mul = approach(g->speed_mul, 0, STEP); }
     if (!g->grounded) {

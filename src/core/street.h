@@ -3,7 +3,8 @@
  * its row wants it, so the way through (tests/test_ways.c) is the same as without them. */
 
 /* ---- indicators and brakes ---------------------------------------------------------- */
-#define SIGNAL_CLEAR 1.45f    /* seconds before the player gets there, even with the turbo, when all is over */
+#define SIGNAL_CLEAR 0.95f    /* seconds before the player gets there when all is over */
+#define WAITING 1e9f          /* turn_at, brake_at: planned, starts when the player comes near enough to see it */
 static float smooth(float t) { t = clampf(t, 0, 1); return t * t * (3 - 2 * t); }
 float obstacle_lead(const Obstacle *o, float time) { return o->brake_at > 0 && o->fly <= 0 ? BRAKE_LEAD * (1 - smooth((time - o->brake_at) / BRAKE_TIME)) : 0; }
 int obstacle_signal(const Obstacle *o, float time) {
@@ -38,17 +39,26 @@ static void plan_signals(Game *g) {
         o->planned = true;
         if (o->type == OB_RAMP || (o->kind && o->kind != K_POUET && o->kind != K_ESTATE && o->kind != K_LAND && o->kind != K_DEKO && o->kind != K_CARGO)) continue;
         u32 h = hash_u32(g->route ^ (u32)(int)(o->s * 8) * 2654435761u);
-        float over = g->time + (o->s - g->t) / fast - SIGNAL_CLEAR - (float)(h >> 8 & 63) / 63 * 0.5f; /* latest end */
+        float left = (o->s - g->t) / fast - SIGNAL_CLEAR;
         if (h % 100 < 30) {
-            float at = over - SIGNAL_TURN;
-            if (at - g->time < 0.25f) continue; /* too fast to see it */
+            if (left < SIGNAL_TURN + 0.5f) continue; /* too fast to see it */
             int lane = lane_at(o->x), from = lane + (h >> 16 & 1 ? 1 : -1);
             for (int k = 0; k < 2; k++, from = 2 * lane - from) {
                 if (from < 0 || from >= LANES || !lane_clear(g, o, lane_x(from), 0)) continue;
-                o->signals = true; o->from_x = lane_x(from); o->to_x = o->x; o->turn_at = at; o->x = o->from_x;
+                o->signals = true; o->from_x = lane_x(from); o->to_x = o->x; o->turn_at = WAITING; o->x = o->from_x;
                 break;
             }
-        } else if (h % 100 < 48 && over - BRAKE_TIME > g->time && lane_clear(g, o, o->x, BRAKE_LEAD)) o->brake_at = over - BRAKE_TIME;
+        } else if (h % 100 < 48 && left > BRAKE_TIME + 0.3f && lane_clear(g, o, o->x, BRAKE_LEAD)) o->brake_at = WAITING;
+    }
+}
+static void start_signals(Game *g) {
+    float rel = fmaxf(game_velocity(g) - TRAFFIC_SPEED, 12);
+    for (int i = 0; i < MAX_OB; i++) {
+        Obstacle *o = &g->ob[i];
+        if (!o->type || (o->brake_at < WAITING && (!o->signals || o->turn_at < WAITING))) continue;
+        float left = (o->s - g->t) / rel - SIGNAL_CLEAR - 0.05f * (float)(o->color % 8); /* never the same moment */
+        if (o->signals && left < SIGNAL_TURN + SIGNAL_LEAD) o->turn_at = g->time + fmaxf(0, fminf(SIGNAL_LEAD, left - SIGNAL_TURN));
+        if (o->brake_at >= WAITING && left < BRAKE_TIME) o->brake_at = g->time;
     }
 }
 

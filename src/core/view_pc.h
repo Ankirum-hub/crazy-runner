@@ -213,8 +213,8 @@ static void pc_result(const Game *g) {
     char s[96];
     rounded(x, y, w, h, 10, INK, 225);
     const char *what = crash_title(g);
-    int big = strlen(what) > 10 ? 4 : 5;
-    text(what, W / 2, y + (big == 5 ? 9 : 13), big, CENTER, true, crash ? YELLOW : RED);
+    int big = what[strspn(what, "ABCDEGHOPRSTU!")] ? 3 : 5; /* see view.c */
+    text(what, W / 2, y + (big == 5 ? 9 : 20), big, CENTER, true, crash ? YELLOW : RED);
     text(game_tip(g), W / 2, y + 52, 1, CENTER, false, CYAN);
     snprintf(s, sizeof s, "SCORE %d", g->score); text(s, W / 2, y + 66, 3, CENTER, false, WHITE);
     if (g->new_best) text("NEW BEST!", W / 2, y + 93, 2, CENTER, true, PINK);

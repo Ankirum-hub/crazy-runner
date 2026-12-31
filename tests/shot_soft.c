@@ -204,12 +204,12 @@ int main(int argc, char **argv) {
             g.ob[0] = (Obstacle){ .type = (u8)v[0], .kind = (u8)v[1], .s = g.t + 25, .x = lane_x(1), .from_x = v[1] == K_BOSO ? lane_x(1) : 0, .planned = true };
             g.ob[1] = (Obstacle){ .type = OB_TRUCK, .s = g.t + 50, .x = lane_x(3), .planned = true };
             Input in = { 0 };
-            if (v[0] == OB_RAMP) g.ob[0].s = g.t + 4; /* taken from the side */
+            if (v[0] == OB_RAMP) g.ob[0].s = g.t; /* taken from the side */
             for (int i = 0; i < 300 && g.state == ST_PLAY; i++) { if (v[0] == OB_RAMP) g.x = lane_x(1) + 0.7f; else g.x = lane_x(1); game_step(&g, &in); }
             for (int i = 0; i < (int)(v[2] * 60); i++) game_step(&g, &in);
             found = g.state == ST_DEAD;
         } else for (int i = 0; i < 60 * 400 && !found; i++) {
-            Input in; bot_drive(&g, &in); g.invuln = 1;
+            Input in; bot_drive(&g, &in); g.invuln = 1; if (!strcmp(what, "turn") || !strcmp(what, "brake")) { g.life = 1; g.police = 0; }
             if (!strcmp(what, "toll")) g.police = 0;
             if (!strcmp(what, "block")) { g.next_toll = g.next_works = g.time + 20; if (!g.block) { g.block = 1; g.chase = 2; } g.police = g.chase_len = 12; g.police_near = 1; }
             if (!strcmp(what, "ram")) { g.next_toll = g.next_works = g.time + 20; if (g.police < 2) { g.chase = 2; g.police = g.chase_len = 12; g.block = 0; g.ram_t = 0; } g.police_near = 1; }

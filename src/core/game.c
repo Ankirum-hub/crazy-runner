@@ -484,6 +484,8 @@ const char *game_tip(const Game *g) {
     case K_WORKS: return "ROAD WORKS: THE ARROWS SHOW THE WAY THROUGH";
     case K_TRENCH: return "ROAD WORKS: JUMP OVER THE TRENCH";
     case K_PIPE: return "ROAD WORKS: FLATTEN TO PASS UNDER THE PIPE";
+    case K_BLOCK_CAR: return "ROAD BLOCK: JUMP OVER THE CARS OR TAKE THE GAP";
+    case K_BLOCK_BUS: return "ROAD BLOCK: NEVER INTO THE BUS, TAKE THE GAP";
     default: break;
     }
     switch (g->hit_type) {
@@ -747,6 +749,7 @@ static void step_play(Game *g, const Input *in, float dt) {
     }
     while (!exit_row(g) && g->next_row - g->t < spawn_ahead(g)) spawn_row(g);
     plan_signals(g);
+    start_signals(g);
     step_horns(g, dt);
     step_sites(g);
 

@@ -12,7 +12,7 @@ static void vehicle_lamps(const Game *g, const Obstacle *o, float s, float hl, f
         for (int d = -1; d <= 1; d += 2) {
             if (!upset && d != turn) continue;
             Node rear = sample(s - hl - 0.16f);
-            at_side(&rear, o->x + (float)d * (lx + 0.12f), ly + 0.02f, 0.75f + far, AMBER_RGB, 255);
+            at_side(&rear, o->x + (float)d * (lx + 0.12f), ly + 0.02f, 1.15f + far, AMBER_RGB, 255);
             at_side(&rear, o->x + (float)d * (lx + 0.12f), ly + 0.02f, 0.30f + far * 0.5f, (Rgb){ 255, 236, 170 }, 255);
             if (s < 90) { layer = L_BEAM; lay(s - hl - 2.0f, s - hl + 1.6f, o->x + (float)d * (lx + 0.9f) - 1.1f, o->x + (float)d * (lx + 0.9f) + 1.1f, 0.045f, UV(POOL), AMBER_RGB, 120, 1); }
         }
@@ -134,7 +134,7 @@ static void build_crash(const Game *g, const Mat34 *car) {
         float s = 1.8f, x = g->x, y, again = fmodf(t + 0.13f * (float)(k % 5), 1.3f);
         thrown(k + 20 * (int)(t / 1.3f), again, &s, &x, &y);
         Node m = sample(s);
-        at(&m, x, y + 1.2f, e); sprite(e, 0.30f * (1.3f - again), 0.30f * (1.3f - again), t * 5 + (float)k, UV(STAR), NEON[k & 3], 255);
+        at(&m, x, y + 1.2f, e); sprite(e, 0.55f * (1.3f - again), 0.55f * (1.3f - again), t * 5 + (float)k, UV(STAR), NEON[k & 3], 255);
     }
     if (g->hit_kind == K_COACH && o->type) for (int k = 0; k < 2; k++) { /* everybody takes a photograph */
         int shot = (int)(t * 2.4f + 0.5f * (float)k);

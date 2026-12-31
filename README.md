@@ -63,8 +63,13 @@ gardées dans `controls.txt`, testées par `tests/test_keys.c`.
 - **Défi du jour** : le même pour tout le monde à une date donnée (`src/core/daily.c`). 300 pièces le lundi, le mardi et le jeudi, 800 le
   mercredi et le vendredi, une clé le samedi et le dimanche ; une seule récompense par jour, versée à la fin de la course. Le bandeau de l'écran
   titre ouvre sa page (écran tactile ; sous Windows la souris ou C, touche réglable `PK_MORE`).
-- **Police** : un premier frottement l'attire ; un second dans les 7 secondes et tu es arrêté. Un choc de
-  face termine la partie.
+- **Péage (料金所)** : quatre files, annoncées en haut de l'écran. La file violette (EXPRESS) donne un turbo, la verte est ouverte et pleine de
+  pièces, les rouges sont fermées par une barrière : la casser ralentit et attire la police. Elle se saute, ou se passe en s'aplatissant.
+- **Trafic** : clignotant avant de changer de voie, feux stop en freinant, et des klaxons différents selon le véhicule quand tu lui coupes la route. Seuls les taxis verts tournent sans clignotant.
+- **Police** : un premier frottement l'attire ; un second avant la fin de la poursuite (7 secondes, puis 11 et 14) et tu es arrêté. Un choc de
+  face termine la partie. Dès la deuxième poursuite, une voiture vient à ta hauteur et te pousse d'une voie : écarte-toi ou saute (100 points).
+  Ensuite la police barre la route : passe par la voie ouverte (300 points et poursuite finie). Les patrouilles semées s'additionnent dans la sauvegarde (`garage_shaken`).
+- **Accidents** : chaque véhicule a le sien (`src/core/crash.h`).
 
 ## Menus
 
@@ -187,7 +192,7 @@ Rosalina (L + bas + SELECT), puis « Miscellaneous options », puis « Dump DSP 
 - `src/gen` : modèles et textures exportés par `tools/build_models.py`. Ne pas modifier à la main.
 - `tools/traffic_models.py`, `tools/paint_traffic.py` : les véhicules du trafic. Leurs dimensions et leur comportement sont dans
   `obstacle_shape` et `spawn_special` (`src/core/game.c`), leur aspect dans `LOOK` (`src/core/view.c`).
-- `tests` : `test_core.c`, `test_room.c` (chaque image tient dans la place prévue par `view.h`, sorties comprises), `shots.ps1` (captures Windows), `models.ps1` (un modèle seul), `gpu_cost.c` (travail demandé
+- `tests` : `test_core.c`, `test_street.sh` (péages, police, klaxons, accidents), `test_room.c` (chaque image tient dans la place prévue par `view.h`, sorties comprises), `shots.ps1` (captures Windows), `models.ps1` (un modèle seul), `gpu_cost.c` (travail demandé
   à la puce graphique de la 3DS, que l'émulateur ne montre pas), `emu3ds.ps1` (essai dans Azahar).
 
 Un portage consiste à écrire un nouveau dossier dans `src/platform`. Les textures sont

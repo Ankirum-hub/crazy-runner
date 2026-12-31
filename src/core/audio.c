@@ -212,8 +212,11 @@ bool audio_decode(void) {
 
 /* ---- sound effects: drawn once at start-up, then only copied -------------------------- */
 enum { S_COIN, S_JUMP, S_FLAT, S_LAND, S_LAUNCH, S_STOMP, S_SCRAPE, S_CRASH, S_BUSTED, S_POWER, S_SMASH, S_POWER_END,
-       S_SHIFT, S_TUNE, S_COUNT };
-static const float SECONDS[S_COUNT] = { 0.28f, 0.22f, 0.24f, 0.20f, 0.50f, 0.30f, 0.45f, 1.50f, 1.20f, 0.60f, 0.70f, 0.45f, 0.22f, 0.45f };
+       S_SHIFT, S_TUNE,
+       S_HORN /* one for each Horn */, S_GATE = S_HORN + 5, S_LUNGE, S_COUNT };
+#include "horns.h"
+static const float SECONDS[S_COUNT] = { 0.28f, 0.22f, 0.24f, 0.20f, 0.50f, 0.30f, 0.45f, 1.50f, 1.20f, 0.60f, 0.70f, 0.45f, 0.22f, 0.45f,
+    HORN_SECONDS };
 static s16 *fx[S_COUNT];
 static int fx_len[S_COUNT];
 
@@ -254,6 +257,7 @@ static void make_fx(int id) {
             v = (low - low2) * sinf(clampf(u * 6, 0, 1) * TAU / 4) * (1 - u) * (0.75f + 0.25f * sinf(t * 310)); break;
         case S_TUNE: low += (white - low) * 0.5f; f = 600 + 900 * sinf(t * 23) * sinf(t * 7); ph += f / AUDIO_RATE; /* between two stations */
             v = low * 0.45f + sinf(ph * TAU) * 0.10f; v *= clampf((1 - u) * 5, 0, 1); break;
+        default: v = horn_wave(id, t, white, &low); break;
         }
         if (i > fx_len[id] - 200) v *= (float)(fx_len[id] - i) / 200.0f;
         fx[id][i] = (s16)(clampf(v, -1, 1) * 32000);
@@ -486,6 +490,12 @@ void audio_step(const Game *g) {
     if (e & EV_POWER) play(S_POWER, 1, 0.45f);
     if (e & EV_SMASH) play(S_SMASH, 1.2f, 0.65f);
     if (e & EV_POWER_END) play(S_POWER_END, 1, 0.40f);
+    if (e & EV_HONK && g->horn) { /* no two of a kind sound quite the same */
+        static u32 r = 5;
+        play(S_HORN + g->horn - HN_TINY, 0.94f + 0.12f * rng_float(&r), g->horn == HN_TINY ? 0.26f : 0.32f);
+    }
+    if (e & EV_TOLL) play(S_GATE, 1, 0.45f);
+    if (e & EV_LUNGE) play(S_LUNGE, 1, 0.40f);
 
     bool drive = g->state == ST_PLAY, dead = g->state == ST_DEAD, title = g->state == ST_TITLE;
     float v = game_velocity(g);

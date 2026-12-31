@@ -1452,8 +1452,8 @@ CONSOLE static void build_top(const Game *g, const char *label) {
         bool crash = g->end == END_CRASH;
         rect(0, 30, TOP_W, 158, INK, 180);
         const char *what = crash_title(g);
-        int big = strlen(what) > 11 ? 4 : 5; /* what kind of accident */
-        text(what, TOP_W / 2, big == 5 ? 30 : 34, big, CENTER, true, crash ? YELLOW : RED);
+        int big = what[strspn(what, "ABCDEGHOPRSTU!")] ? 3 : 5; /* the largest letters: only these are drawn, see tools/paint_ui.py */
+        text(what, TOP_W / 2, big == 5 ? 30 : 41, big, CENTER, true, crash ? YELLOW : RED);
         text(game_tip(g), TOP_W / 2, 71, 1, CENTER, false, CYAN);
         snprintf(s, sizeof s, "SCORE %d", g->score);
         text(s, TOP_W / 2, 83, 3, CENTER, false, WHITE);
