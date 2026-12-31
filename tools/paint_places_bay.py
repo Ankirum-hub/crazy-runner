@@ -297,6 +297,7 @@ def hamamatsu():
 
 
 PAINT = dict(YOKOHAMA=yokohama, WANGAN=wangan, HAMAMATSU=hamamatsu)
+import paint_places_shore as shore; PAINT = {p: shore.add(p, f) for p, f in PAINT.items()}
 
 # ---- skies -------------------------------------------------------------------------------------------------------
 GRADS = dict(
