@@ -1585,11 +1585,11 @@ static void build_wardrobe_bottom(const Game *g) {
 }
 static void build_garage_bottom(const Game *g) {
     static const Rgb PANEL = { 36, 28, 58 }, HEAD = { 58, 42, 92 }, OFF = { 62, 52, 88 };
-    static const char *const WHAT[3] = { "TURN", "JUMP", "COINS" };
+    static const char *const WHAT[3] = { "TURN", "SCORE", "COINS" };
     char s[64];
     int id = garage.shown;
     const Car *c = &CARS[id];
-    const int level[3] = { c->turn, c->jump, c->coins };
+    const int level[3] = { c->turn, c->score, c->coins };
     bool mine = garage_owns(id), sure = garage_note(g) == NOTE_SURE;
     panel = out->bottom; panel_n = &out->n_bottom;
     rect(0, 0, BOT_W, BOT_H, PANEL, 255);

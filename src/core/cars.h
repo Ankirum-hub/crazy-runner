@@ -11,7 +11,7 @@ typedef enum { CAR_HORIZON31, CAR_MINIMO, CAR_R12, CAR_P520, CAR_BITE, CAR_MATAT
 typedef struct {
     const char *key;          /* name in the save file: never change it */
     const char *brand, *model; /* capitals only; "~" is drawn as E with an acute accent */
-    u8 turn, jump, coins;     /* 1..5; 3 is the Horizon 31, the reference */
+    u8 turn, score, coins;    /* 1..5; 3 is the Horizon 31, the reference */
     int price;                /* coins, 0 = owned from the start */
     u8 paint;                 /* factory paint */
 } Car;
@@ -22,7 +22,7 @@ int car_step(int car, int dir); /* the next one in the garage (dir 1) or the one
 
 /* what the qualities do; exactly 1 at 3 */
 float car_turn(int car);      /* times the sideways speed */
-float car_jump(int car);      /* times the take-off speed of a jump (ramps throw every car alike) */
+float car_score(int car);     /* times the points of the run */
 float car_coins(int car);     /* times the value of a coin */
 
 /* Drawings over the bodywork (itasha, racing teams): 0 = none. Saved by number: add new ones at the end. "file" names src/gen/livery_<file>.png */

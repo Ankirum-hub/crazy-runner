@@ -48,7 +48,7 @@ static void coin_line(Game *g, float s, int n, float step, int lane, float y, in
 }
 /* The path of a well-timed jump over something centred on s. */
 static void coin_arc(Game *g, float s, int lane, float rel) {
-    float v = JUMP_V * car_jump(g->car), half = v / GRAVITY;
+    float v = JUMP_V, half = v / GRAVITY;
     for (int k = -2; k <= 2; k++) {
         float t = (float)k * half * 0.42f;
         add_coin(g, s + t * rel, lane_x(lane), 0.6f + v * v / (2 * GRAVITY) - 0.5f * GRAVITY * t * t, 1);
@@ -464,7 +464,7 @@ static void step_play(Game *g, const Input *in) {
     /* jump and gravity */
     g->jump_buffer = in->jump ? 0.12f : g->jump_buffer - dt;
     if (g->jump_buffer > 0 && g->grounded && !g->under) {
-        g->vy = JUMP_V * car_jump(g->car); g->grounded = g->on_ramp = false; g->jump_buffer = 0; g->duck_time = 0;
+        g->vy = JUMP_V; g->grounded = g->on_ramp = false; g->jump_buffer = 0; g->duck_time = 0;
         g->events |= EV_JUMP;
     }
     if (g->jet > 0) {
@@ -537,7 +537,8 @@ static void step_play(Game *g, const Input *in) {
 
     if (g->police > 0) g->police -= dt;
     if (g->turbo > 0) g->bonus += 2 * v * dt; /* score x3 */
-    g->score = (int)(g->dist + g->bonus) + g->picked * 10;
+    int points = (int)(g->dist + g->bonus) + g->picked * 10;
+    g->score = (int)(points * (double)car_score(g->car) + 0.001); /* the car's score quality, on everything */
 }
 
 void game_step(Game *g, const Input *in) {

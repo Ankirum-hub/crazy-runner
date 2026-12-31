@@ -1,7 +1,7 @@
 #include "cars.h"
 
 const Car CARS[CAR_COUNT] = {
-    /*                 key          brand      model           turn jump coins price paint */
+    /*                 key          brand      model           turn score coins price paint */
     [CAR_HORIZON31] = { "horizon31", "ANKI",    "HORIZON 31",   3, 3, 3,    0, 0 },
     [CAR_MINIMO]    = { "minimo",    "TANAKA",  "MINIMO",       2, 3, 4,  500, 1 },
     [CAR_R12]       = { "r12",       "REN~",    "12 TURBO",     2, 4, 3,  800, 3 },
@@ -40,8 +40,9 @@ int car_step(int car, int dir) {
 
 static float level(const float *k, int v) { return k[v < 1 ? 0 : v > 5 ? 4 : v - 1]; }
 float car_turn(int car) { return level((const float[5]){ 0.78f, 0.89f, 1, 1.11f, 1.22f }, CARS[car].turn); }
-float car_jump(int car) { return level((const float[5]){ 0.90f, 0.95f, 1, 1.07f, 1.14f }, CARS[car].jump); }
-float car_coins(int car) { return level((const float[5]){ 0.60f, 0.80f, 1, 1.25f, 1.50f }, CARS[car].coins); }
+static const float GAIN[5] = { 0.60f, 0.80f, 1, 1.25f, 1.50f }; /* the same scale for points and coins */
+float car_score(int car) { return level(GAIN, CARS[car].score); }
+float car_coins(int car) { return level(GAIN, CARS[car].coins); }
 
 const Paint PAINTS[PAINT_COUNT] = { /* invented names */
     { "SHUTTER GREY", { 124, 122, 119 } }, { "PAPER WHITE", { 232, 232, 236 } }, { "ASPHALT BLACK", { 44, 44, 56 } },
