@@ -696,7 +696,10 @@ def kyoto():
                 c.rect(x + 1, r * 8 + 1, x + 16, r * 8 + 8, R.choice(((152, 146, 154), (126, 120, 136))))
 
 
+import paint_places_rich as rich; rich.setup(globals())
 PAINT = dict(COUNTRY=country, FUJI=fuji, TOWN=town, HOKKAIDO=hokkaido, OSAKA=osaka, SEA=sea, ITO=ito, KYOTO=kyoto)
+
+PAINT.update({p: (lambda f=f, old=PAINT[p]: f(old)) for p, f in dict(COUNTRY=rich.country, TOWN=rich.town).items()})
 
 # ---- skies ----------------------------------------------------------------------------------------------
 # from top to horizon; the last colour is also the fog of the place

@@ -217,7 +217,7 @@ def pack(page="atlas", W=SIZE, H=SIZE):
         at = places(sorted(boxes, key=order), W, H)
         if isinstance(at, dict):
             break
-    assert isinstance(at, dict), page + " is full at " + at
+    assert isinstance(at, dict), page + " is full at " + at + " (%d %%)" % (100 * sum(w * h for _, w, h in boxes) / (W * H))
     out = np.zeros((H, W, 4), np.float32)
     for name, (x, y) in at.items():
         c = PAGES[page][name]

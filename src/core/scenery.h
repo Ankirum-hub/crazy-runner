@@ -68,6 +68,9 @@ static void wires(int i, int k, float x, float y) { /* between two poles, 5 segm
         ribbon(i, i + 2, a, h, a, h - 0.55f, 0.05f, WIRE); ribbon(i + 2, i + 3, a, h - 0.55f, a, h - 0.55f, 0.05f, WIRE); ribbon(i + 3, i + 5, a, h - 0.55f, a, h, 0.05f, WIRE);
     }
 }
+static float clock_now; /* seconds, for what moves */
+static bool is_rich(int place);
+static void rich_ground(int i, int place, u32 zone);
 /* ground on one side; id is even or reach is 1 */
 static void build_ground(int i, int place, int k, u32 zone) {
     const Land *l = &LAND[place];
@@ -105,9 +108,9 @@ static void build_ground(int i, int place, int k, u32 zone) {
         if (place == PL_ITO) backdrop(i, 4, e + hand * 32, gy, gy + 17, UV(ITO_TREES));
         if (place == PL_KYOTO) backdrop(i, 4, e + hand * 36, gy, gy + 13, UV(KYOTO_TREES));
     }
+    if (is_rich(place)) rich_ground(i, place, zone);
     if (place == PL_FUJI && !lake && zone != 1 && i < 22) backdrop(i, 2, e + hand * 1.4f, -0.9f, 1.5f, UV(FUJI_SUSUKI));
 }
-static float clock_now; /* seconds, for what moves */
 static void steam(int i, float x, float y) { /* over hot water */
     for (int k = 0; k < 3; k++) {
         float t = fmodf(clock_now * 0.22f + (float)k / 3, 1), e[3];
@@ -116,12 +119,14 @@ static void steam(int i, float x, float y) { /* over hot water */
         sprite(e, 0.7f + 1.3f * t, 0.6f + 1.1f * t, (float)k, UV(PUFF), bio->fog, (int)(150 * (1 - t)));
     }
 }
+#include "scenery_rich.h"
 /* models on one side; q: dice of this segment */
 static void build_roadside(int i, int id, float s, int place, int k, u32 zone, u32 q) {
     float gy = LAND[place].gy, more = (float)(q >> 4 & 7);
     int n = id + (hand > 0 ? 3 : 0);
     bool left = hand < 0;
     if (k < 4 || k > LEG_LEN - TUNNEL_LEN - 6) return; /* the hill of the tunnel stands there */
+    if (is_rich(place)) { rich_roadside(i, s, place, n, k, zone, q, more); return; }
     switch (place) {
     case PL_COUNTRY:
         if (left && !(k % 5)) { stand(SC(POLE), s, 3.6f, gy); if (s < 90) { layer = L_WORLD; wires(i, k, hand * (edge + 3.6f), gy); } }

@@ -36,6 +36,8 @@ def house(m, w, d, h, rise, front, side, roof, x=0.0, z=0.0, y=0.0, over=.7, alo
 
     def pick(n, c):
         if n.y < -.5 or n.y < .1:
+            if n.y > -.5 and "GABLE" in rich.cells():  # painted end wall, where the page has one
+                return T("GABLE", "x", z - b, z + b, t, t + rise) if along == "x" else T("GABLE", "z", x - a, x + a, t, t + rise)
             return "cream" if n.y > -.5 else "dark"
         if along == "x":
             return T(roof, "z", x - a, x + a, t, t + rise)
@@ -368,19 +370,23 @@ def kyoto(new):
 
 
 PLACE = dict(COUNTRY=country, FUJI=fuji, TOWN=town, HOKKAIDO=hokkaido, OSAKA=osaka, SEA=sea, ITO=ito, KYOTO=kyoto)
+import place_models_rich as rich; rich.setup(globals())
 
 
 def build(ns, page, new):
     global _n
     _n = ns
+    rich.begin(ns)
     PLACE[page](new)
+    if page in rich.PLACE:
+        rich.PLACE[page](new)
 
 
 def shared(ns, new):
     """on the main texture: poles, mouth of a tunnel"""
     global _n
     _n = ns
-    pole(new("POLE"))
+    rich.begin(ns); rich.both(new, "POLE", lambda m, far: pole(m))
     m = new("PORTAL")  # concrete face with two round openings under a wooded hill; the wide one is TUBE_HW in scenery.h
     arch = lambda cx, r, wall, n, h: [(cx - r, -1)] + [(cx - r * math.cos(math.pi * k / n), wall + (h * math.sin(math.pi * k / n)) * TUNNEL_FLAT) for k in range(n + 1)] + [(cx + r, -1)]
     a, b = arch(0, 9.55, 6.6, 8, 7.75), arch(14.4, 4.3, 6.6, 8, 4.3)

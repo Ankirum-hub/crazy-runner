@@ -133,6 +133,9 @@ static const u16 FAR_SRC[SRC_COUNT] = { /* 0 = none */
     [SRC_ITASHA_1] = SRC_ITASHA_1_FAR, [SRC_ITASHA_2] = SRC_ITASHA_2_FAR,
     [SRC_COACH] = SRC_COACH_FAR, [SRC_TANKER] = SRC_TANKER_FAR, [SRC_RESCUE] = SRC_RESCUE_FAR, [SRC_SWEET] = SRC_SWEET_FAR,
     [SRC_COIN] = SRC_COIN_FAR, [SRC_LAMP] = SRC_LAMP_FAR, [SRC_SAKURA] = SRC_SAKURA_FAR,
+#define X(name) [SRC_##name] = SRC_##name##_FAR,
+    SRC_SCENE_FAR(X)
+#undef X
 };
 float view_detail = 1;
 const Mesh *view_mesh(int id) {
