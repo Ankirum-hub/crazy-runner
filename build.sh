@@ -1,0 +1,92 @@
+#!/bin/bash
+# Builds Crazy Runner on a Mac; build.ps1 does the same on Windows. Usage: ./build.sh [win|3ds|release|test|models|all]
+# Tools: in $CR_TOOLS (default: ../outils), and devkitPro in /opt/devkitpro.
+set -eo pipefail
+cd "$(dirname "$0")"
+WHAT="${1:-all}"
+T="${CR_TOOLS:-$(cd .. && pwd)/outils}"
+export PATH="$T/bin:$T/mamba/envs/dev/bin:$PATH"
+HOSTCC="${HOSTCC:-zig cc}"
+WINCC="${WINCC:-$T/llvm-mingw/bin/x86_64-w64-mingw32-gcc}"
+BLENDER="${BLENDER:-$T/Blender.app/Contents/MacOS/Blender}"
+MAKEROM="${MAKEROM:-$T/bin/makerom}"
+BANNERTOOL="${BANNERTOOL:-$T/bin/bannertool}"
+CORE="src/core/game.c src/core/road.c src/core/bot.c src/core/cars.c src/core/garage.c src/core/menu.c src/core/outfits.c src/core/places.c"
+N=src/platform/n3ds
+mkdir -p build
+fail() { echo "FAILED: $*" >&2; exit 1; }
+is() { local w; for w in "$@"; do [ "$WHAT" = "$w" ] && return 0; done; return 1; }
+
+if is models; then "$BLENDER" --background --factory-startup --python-exit-code 1 --python tools/build_models.py; fi
+
+if is test all; then
+    # the real 3DS freezes when a shader output is written in part or more than once; the emulator does not
+    for f in $N/*.v.pica; do
+        sed 's/;.*//; s/^[[:space:]]*//; s/[[:space:]]*$//' "$f" > build/shader.txt
+        for o in $(awk '$1 == ".out" { print $2 }' build/shader.txt); do
+            w=$(grep -E "^[A-Za-z0-9_]+[[:space:]]+$o([^A-Za-z0-9_]|$)" build/shader.txt || true)
+            if [ "$(printf '%s' "$w" | grep -c .)" != 1 ] || printf '%s' "$w" | grep -qE "^[A-Za-z0-9_]+[[:space:]]+$o\."; then
+                fail "$(basename "$f"): shader output $o must be written whole, exactly once"
+            fi
+        done
+    done
+    echo "shader outputs OK"
+    # C3D_TexBind reads the texture before using it: NULL stops the real console, the emulator does not mind
+    if grep -nE '^[^*]*C3D_TexBind\(.*NULL' $N/*.c; then fail "C3D_TexBind must never get NULL"; fi
+    G="$HOSTCC -std=gnu11 -O2 -Wall"; DEC="src/core/song.c src/core/voice.c build/decoders.o"
+    # builds two by two: the machine has two real cores
+    $G -c src/core/decoders.c -o build/decoders.o & a=$!
+    $HOSTCC -std=c11 -O2 -Wall -Wextra tests/test_core.c $CORE -o build/test_core -lm & b=$!
+    wait $a || fail "decoder build"; wait $b || fail "test build"
+    $G -Wextra tests/test_ways.c src/core/game.c src/core/road.c src/core/bot.c src/core/cars.c -o build/test_ways -lm || fail "ways test build"
+    $G -Wextra tests/test_audio.c src/core/audio.c $DEC $CORE -o build/test_audio -lm & a=$!
+    $G -Wextra tests/test_songs.c build/decoders.o -o build/test_songs -lm & b=$!
+    wait $a || fail "audio test build"; wait $b || fail "song test build"
+    $G -Wextra tests/test_voice.c src/core/audio.c $DEC $CORE -o build/test_voice -lm & a=$!
+    $G -Wextra tests/test_music.c $DEC $CORE -o build/test_music -lm & b=$!
+    wait $a || fail "voice test build"; wait $b || fail "my music test build"
+    names=(); pids=(); bad=""
+    start() { local n=$1 log="$1_${#pids[@]}"; shift; "build/$n" "$@" > "build/$log.log" 2>&1 & names+=("$log"); pids+=($!); }
+    finish() { # waits for those that run, shows what they say, notes those that fail
+        local i code
+        for i in "${!pids[@]}"; do
+            code=0; wait "${pids[$i]}" || code=$?
+            cat "build/${names[$i]}.log"; [ $code = 0 ] || bad="$bad ${names[$i]}($code)"
+        done
+        names=(); pids=()
+    }
+    start test_audio assets/romfs/radio build/audio_test.wav
+    start test_songs assets/romfs/radio
+    start test_voice assets/romfs/radio assets/romfs/voice build/voice_test.wav
+    start test_music tests/music assets/romfs/radio
+    finish
+    # the two long ones, shared between the processors
+    n=$(sysctl -n hw.ncpu 2>/dev/null || nproc)
+    for k in $(seq 0 $((n - 1))); do start test_core "$k" "$n"; done; finish
+    for k in $(seq 0 $((n - 1))); do start test_ways "$k" "$n"; done; finish
+    [ -z "$bad" ] || fail "$bad"
+fi
+
+if is win all; then
+    $WINCC -std=gnu11 -O2 -Wall -Wextra -mwindows src/platform/win32/main.c src/core/view.c src/gen/meshes.c $CORE -o build/CrazyRunner.exe \
+        -static -lopengl32 -lgdi32 -luser32 -lgdiplus -lshlwapi -lm
+    echo "OK build/CrazyRunner.exe"
+fi
+
+if is 3ds release all; then
+    export DEVKITPRO="${DEVKITPRO:-/opt/devkitpro}"; export DEVKITARM="${DEVKITARM:-$DEVKITPRO/devkitARM}"
+    export PATH="$DEVKITPRO/tools/bin:$PATH"
+    [ -d "$DEVKITARM" ] || fail "devkitARM is missing in $DEVKITARM"
+    rm -f $N/CrazyRunner.3dsx # make does not notice new songs
+    make -C $N -j3
+    cp $N/CrazyRunner.3dsx build/; echo "OK build/CrazyRunner.3dsx"
+    # never the 3D banner (-ci cia/banner.cgfx): it crashed the HOME menu of a real console on 26 December 2026
+    "$BANNERTOOL" makebanner -i $N/cia/banner.png -a $N/cia/banner.wav -o build/banner.bnr
+    "$BANNERTOOL" makesmdh -s "Crazy Runner" -l "Endless highway runner" -p "Sacha" -i $N/icon.png -f visible,allow3d,recordusage -o build/icon.icn
+    v=$(git rev-list --count HEAD) # grows with each commit: the same number twice may leave the old icon in the HOME menu
+    { [ "$v" -ge 1 ] && [ "$v" -le 1023 ]; } || fail "no version number for the .cia"
+    "$MAKEROM" -f cia -o build/CrazyRunner.cia -major $((v >> 4)) -micro $((v & 15)) -elf $N/CrazyRunner.elf -rsf $N/cia/app.rsf \
+        -icon build/icon.icn -banner build/banner.bnr -target t -exefslogo
+    echo "OK build/CrazyRunner.cia (version $v)"
+fi
+if is release; then mkdir -p 3ds; cp build/CrazyRunner.3dsx build/CrazyRunner.cia 3ds/; echo "OK 3ds/"; fi
