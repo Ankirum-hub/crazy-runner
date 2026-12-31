@@ -151,7 +151,7 @@ void voice_step(const Game *g) {
         if (saved) { next[0] = 0; voice_say("saved"); quiet = QUIET; }
         else if (wrench) { soon("wrench", 0.35f, false); quiet = QUIET; }
         else if (quiet <= 0 && !speaking() && !next[0]) {
-            const char *id = e & EV_POWER ? (g->popup_type == PW_JET ? "jet" : g->popup_type == PW_MAGNET ? "magnet" : g->popup_type == PW_TURBO ? "turbo" :
+            const char *id = e & EV_POWER ? (g->popup_type == PW_DETOUR ? "exit" : g->popup_type == PW_MAGNET ? "magnet" : g->popup_type == PW_TURBO ? "turbo" :
                 g->popup_type == PW_LETTER && g->letters == LETTERS_LEN - 1 ? "letter_last" : NULL) /* the other letters pass in silence */ : e & EV_SCRAPE ? "police" : NULL;
             if (id) { soon(id, 0.35f, false); quiet = QUIET; }
         }

@@ -36,7 +36,9 @@ l'écran titre pour quitter.
 - **Convoi** : après une rampe, les toits de camions se suivent en quinconce. Change de toit par le côté ou
   saute les trous ; la troisième voie reste toujours libre au sol.
 - **Radio** : six stations (city pop, eurobeat, jungle, jazz, classique, J-pop) et leurs animateurs japonais, une station « MY MUSIC » pour tes propres morceaux, et la position « off ». La station choisie est gardée.
-- **Bonus** : le jet fait voler la voiture 7 s, l'aimant au bout d'un bras articulé sur le toit attire les
+- **Sortie d'autoroute (出口)** : un panneau vert l'annonce. Serre à gauche quand la voie de sortie s'ouvre et la voiture part quelques
+  secondes sur une petite route sans trafic, pleine de pièces, avant de revenir sur l'autoroute. Reste sur la route pour ne pas la prendre.
+- **Bonus** : l'aimant au bout d'un bras articulé sur le toit attire les
   pièces 10 s, le turbo va 1,4 fois plus vite et triple le score 6 s, avec une vie supplémentaire tant qu'il dure.
 - **Clé à molette** : après un accident, elle répare la voiture et la course continue (Y ou l'écran tactile, R sous Windows). Les clés s'accumulent.
   On en gagne une avec les six lettres R E P A I R trouvées sur la route (une fois par jour, à la date de la console ; les lettres restent d'une course à l'autre),

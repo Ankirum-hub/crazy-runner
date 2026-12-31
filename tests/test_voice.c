@@ -59,8 +59,9 @@ int main(int argc, char **argv) {
     printf("%d lines, %.0f s\n", n, (double)all);
     /* the scene */
     check(audio_init(argv[1], argv[2], NULL, 0, 5), "init");
-    static const char *const NEED[] = { "title", "garage", "pause", "options", "resume", "go", "sure", "bought", "poor", "locked", "choose", "jet", "magnet", "turbo", "saved", "police", "crash", "busted", "best", "wardrobe", "dressed", "letter_last", "wrench", "repaired" };
+    static const char *const NEED[] = { "title", "garage", "pause", "options", "resume", "go", "sure", "bought", "poor", "locked", "choose", "magnet", "turbo", "saved", "police", "crash", "busted", "best", "wardrobe", "dressed", "letter_last", "wrench", "repaired" };
     for (size_t i = 0; i < sizeof NEED / sizeof *NEED; i++) check(voice_has(NEED[i]), NEED[i]);
+    if (!voice_has("exit")) printf("NOTE no line \"exit\"\n");
     for (int i = 0; i < CAR_COUNT; i++) { snprintf(s, sizeof s, "car_%s", CARS[i].key); if (!voice_has(s)) printf("NOTE no line \"%s\": Hinata does not say this name, see tools/voice/lines.txt\n", s); }
     for (int i = 1; i < LIVERY_COUNT; i++) { snprintf(s, sizeof s, "livery_%s", LIVERIES[i].file); if (!voice_has(s)) printf("NOTE no line \"%s\"\n", s); }
     for (int i = 0; i < OUTFIT_COUNT; i++) { snprintf(s, sizeof s, "outfit_%s", OUTFITS[i].key); if (!voice_has(s)) printf("NOTE no line \"%s\"\n", s); }
@@ -95,7 +96,7 @@ int main(int argc, char **argv) {
     g.letters = 3; g.power[0] = (Power){ PW_LETTER, g.t + 1, g.x, g.y + 0.6f }; run(1); check(g.letters == 4 && !said[0], "ordinary letters are silent");
     g.power[0] = (Power){ PW_LETTER, g.t + 1, g.x, g.y + 0.6f }; run(1); heard("last letter", "ONE LETTER", NULL);
     g.power[0] = (Power){ PW_LETTER, g.t + 1, g.x, g.y + 0.6f }; run(3); check(g.won == 1, "wrench won"); heard("wrench", "WRENCH", NULL);
-    garage.wrenches = 1; g.safe = g.jet = g.y = g.support = 0; g.glide = false; g.life = 0; g.grounded = true;
+    garage.wrenches = 1; g.safe = g.y = g.support = 0; g.life = 0; g.grounded = true;
     memset(g.ob, 0, sizeof g.ob); g.ob[0] = (Obstacle){ .type = OB_TRUCK, .s = g.t + 20, .x = g.x };
     run(3); check(g.state == ST_DEAD && g.end == END_CRASH, "crash"); said[0] = 0;
     garage_bank(&g); check(garage_repair(&g), "repair"); run(1); heard("repair", "REPAIRED", "FIXED"); check(g.state == ST_PLAY, "the run goes on");

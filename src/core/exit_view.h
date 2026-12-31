@@ -1,0 +1,216 @@
+/* Part of view.c: the exits of the highway (exits.h). The highway and the small road are two chains of nodes, each worked out
+ * exactly from the point where they part or meet, so nothing moves when the car passes from one to the other. */
+
+#define FAR_GAP 1e6f
+static Node path[NODES], other[NODES], lane_edge[NODES]; /* what the car drives on; the other road; the highway moved aside by its extra lane */
+static Node *highway = path, *small_road = other;
+static int highway_at[NODES], small_at[NODES]; /* segment of each road at this node: EXIT_NO, -1 = none */
+static float lane_open[NODES];  /* 0..1: the extra lane */
+static float between[NODES];    /* metres of ground between the two roads, negative while they touch */
+static bool two_roads;
+
+static Node walk(Node n, Seg s) { /* the end of a segment that starts at n */
+    float h = n.h + s.curve * SEG_LEN * 0.5f;
+    return (Node){ n.x + sinf(h) * SEG_LEN, n.y + s.grade * SEG_LEN, n.z + cosf(h) * SEG_LEN, n.h + s.curve * SEG_LEN, s.grade };
+}
+static Node walk_back(Node n, Seg s) { /* the start of the segment that ends at n */
+    float h = n.h - s.curve * SEG_LEN * 0.5f;
+    return (Node){ n.x - sinf(h) * SEG_LEN, n.y - s.grade * SEG_LEN, n.z - cosf(h) * SEG_LEN, n.h - s.curve * SEG_LEN, s.grade };
+}
+static Node aside(Node n, float x) { n.x += cosf(n.h) * x; n.z -= sinf(n.h) * x; return n; }
+/* the node of the path at index k, which may lie outside the picture */
+static Node path_node(const Game *g, int first, int k) {
+    Node n = path[k < 0 ? 0 : k > NODES - 1 ? NODES - 1 : k];
+    for (int i = 0; i > k; i--) n = walk_back(n, path_seg(g, first + i - 1));
+    for (int i = NODES - 1; i < k; i++) n = walk(n, path_seg(g, first + i));
+    return n;
+}
+static void put(int k, Node n) { if (k >= 0 && k < NODES) other[k] = n; }
+static void build_exit(const Game *g, int first) {
+    const Exit *e = &g->exit;
+    bool on = e->state == EX_ON;
+    highway = on ? other : path; small_road = on ? path : other;
+    two_roads = false;
+    int a = e->from - first, b = exit_end(e) - first; /* where they part, where they meet */
+    for (int i = 0; i < NODES; i++) {
+        int id = first + i, u = id - e->from;
+        highway_at[i] = exit_highway(e, id);
+        small_at[i] = (on || e->state == EX_AHEAD || e->state == EX_MISSED) && u >= 0 && u < e->len ? u : -1;
+        lane_open[i] = exit_wide(e, id);
+        between[i] = FAR_GAP;
+        two_roads |= small_at[i] >= 0;
+    }
+    if (!on && two_roads) { /* the small road, seen from the highway */
+        Node n = aside(path_node(g, first, a), -EXIT_GAP);
+        for (int u = 0; u <= e->len && a + u < NODES; u++) { put(a + u, n); n = walk(n, exit_seg(e, u)); }
+    }
+    if (on) { /* the highway, seen from the small road */
+        if (a + e->seen >= -1) {
+            Node n = aside(path_node(g, first, a), EXIT_GAP), m = n;
+            for (int u = 0; u <= e->seen + 1 && a + u < NODES; u++) { put(a + u, n); n = walk(n, *road_seg(&g->road, e->from - e->shift + u)); }
+            for (int u = -1; a + u >= 0; u--) { m = walk_back(m, *road_seg(&g->road, e->from - e->shift + u)); put(a + u, m); }
+        }
+        if (b - e->seen < NODES) {
+            int hw = e->from - e->shift + e->skip;
+            Node n = aside(path_node(g, first, b), EXIT_GAP), m = n;
+            for (int u = 0; b + u < NODES; u++) { put(b + u, n); n = walk(n, *road_seg(&g->road, hw + u)); }
+            for (int u = -1; u >= -e->seen && b + u >= 0; u--) { m = walk_back(m, *road_seg(&g->road, hw + u)); put(b + u, m); }
+        }
+    }
+    for (int i = 0; i < NODES; i++) {
+        lane_edge[i] = aside(highway[i], -lane_open[i] * (EXIT_GAP + SIDE_WIDE - EDGE));
+        bool small_here = small_at[i] >= 0 || (i && small_at[i - 1] >= 0), highway_here = highway_at[i] != EXIT_NO || (i && highway_at[i - 1] != EXIT_NO);
+        if (!small_here || !highway_here) continue;
+        float dx = highway[i].x - small_road[i].x, dz = highway[i].z - small_road[i].z;
+        between[i] = sqrtf(dx * dx + dz * dz) - EDGE - SIDE_WIDE;
+    }
+}
+/* the left side of the highway at segment i: moved aside by the extra lane; false where the small road takes its place */
+static bool lane_here(int i) { return lane_open[i] > 0 || lane_open[i + 1] > 0; }
+static bool left_side(int i) { node = lane_here(i) && small_at[i] < 0 ? lane_edge : highway; return small_at[i] < 0; }
+static bool side_of_highway(int i, int side) { /* chooses the nodes for what stands on that side */
+    node = highway;
+    return side > 0 || left_side(i);
+}
+static bool clear_of_exit(int i) { return !lane_here(i) && (small_at[i] < 0 || between[i] > 4) && (i < 1 || small_at[i - 1] < 0 || between[i] > 4); }
+
+/* Which nodes something at distance s stands on, and how far across. False: out of sight, on a road that is not drawn there. */
+static bool stands_on(const Game *g, float s, bool side, float *x) {
+    const Exit *e = &g->exit;
+    int i = (int)((s - node0) / SEG_LEN);
+    if (i < 0) i = 0;
+    if (i > NODES - 2) i = NODES - 2;
+    node = path;
+    if (!side) { node = highway; return highway_at[i] != EXIT_NO; }
+    if (e->state == EX_ON) return true;
+    if (e->state != EX_AHEAD && e->state != EX_MISSED) return false;
+    if (g->dist + s < (float)e->from * SEG_LEN) { *x -= EXIT_GAP; return e->state == EX_AHEAD; }
+    node = other;
+    return small_at[i] >= 0;
+}
+
+/* a piece of asphalt from nodes a (x0 to x1) to nodes b, with the picture of the highway at its own scale */
+static void asphalt(int i, const Node *a, float x0, const Node *b, float x1, const Node *c, float x2, const Node *d, float x3, int id) {
+    float p[4][3];
+    at(a, x0, 0, p[0]); at(b, x1, 0, p[1]); at(c, x2, 0, p[2]); at(d, x3, 0, p[3]);
+    layer = L_ROAD;
+    Vtx *o = room(6);
+    if (!o) return;
+    int v1 = (4 - (id & 3)) * 512, v0 = v1 - 512, u0 = 620;
+    float k = 2048 / (2 * EDGE), w0 = hypotf(p[1][0] - p[0][0], p[1][2] - p[0][2]) * k, w1 = hypotf(p[2][0] - p[3][0], p[2][2] - p[3][2]) * k;
+    Rgb k0 = glow_tint[i], k1 = glow_tint[i + 1];
+    o[0] = o[3] = vtx(p[0], k0, 255, u0, v1); o[1] = vtx(p[1], k0, 255, u0 + (int)w0, v1);
+    o[2] = o[4] = vtx(p[2], k1, 255, u0 + (int)w1, v0); o[5] = vtx(p[3], k1, 255, u0, v0);
+}
+static void build_exit_lane(int i, int id, const Biome *b) { /* between the highway and its rail that moves aside */
+    asphalt(i, &lane_edge[i], -EDGE, &highway[i], -EDGE, &highway[i + 1], -EDGE, &lane_edge[i + 1], -EDGE, id);
+    layer = L_WORLD;
+    node = lane_edge;
+    strip(i, -EDGE + 0.45f, 0.02f, -EDGE + 0.63f, 0.02f, b->line);
+}
+static void ground_between(int i, Rgb c) { /* from the shoulder of the highway to the small road */
+    float g0 = between[i], g1 = between[i + 1], p[4][3];
+    if (g0 <= 0.01f && g1 <= 0.01f) return;
+    bool paved = g1 < 5;
+    float y = paved ? 0 : -0.06f;
+    at(&highway[i], -EDGE, g0 < 5 ? 0 : -0.06f, p[0]); at(&small_road[i], SIDE_WIDE + fminf(0, g0), 0, p[1]);
+    at(&small_road[i + 1], SIDE_WIDE + fminf(0, g1), 0, p[2]); at(&highway[i + 1], -EDGE, y, p[3]);
+    if (paved) c = (Rgb){ 74, 72, 106 };
+    layer = L_WORLD;
+    quad2(p[0], p[1], p[2], p[3], tint(c, glow_tint[i]), tint(c, glow_tint[i + 1]));
+    if (paved && g1 > 0.4f && g0 > 0) { /* white bars where nobody drives */
+        float q[4][3];
+        for (int k = 0; k < 3; k++) for (int j = 0; j < 4; j++) q[0][k] = p[0][k] + (p[3][k] - p[0][k]) * 0.2f, q[1][k] = p[1][k] + (p[2][k] - p[1][k]) * 0.5f,
+            q[2][k] = p[1][k] + (p[2][k] - p[1][k]) * 0.72f, q[3][k] = p[0][k] + (p[3][k] - p[0][k]) * 0.42f;
+        for (int j = 0; j < 4; j++) q[j][1] += 0.02f;
+        quad(q[0], q[1], q[2], q[3], tint(bio->line, glow_tint[i]));
+    }
+}
+static void street_lamp(int i, float s, float y, float x0, int side, const Biome *b);
+static Node ground_level[NODES]; /* the small road without its way down: where the ground of a city lies */
+
+static void build_small_road(const Game *g, int i, int id, float s, const Biome *b) {
+    const Exit *e = &g->exit;
+    static const Rgb PAVEMENT = { 112, 110, 146 }, KERB = { 160, 158, 186 };
+    int u = small_at[i];
+    float g0 = between[i], g1 = between[i + 1], r0 = SIDE_WIDE + fminf(0, g0), r1 = SIDE_WIDE + fminf(0, g1);
+    bool beside = highway_at[i] != EXIT_NO, ramp = u < e->turn + 2 || u >= e->len - e->turn - 2, town = city();
+    bool right = !beside || g0 > 0.6f; /* there is something between the roads */
+    node = small_road;
+    asphalt(i, &node[i], -SIDE_WIDE, &node[i], r0, &node[i + 1], r1, &node[i + 1], -SIDE_WIDE, id);
+    if (beside) ground_between(i, town ? b->ground : LAND[now.place].verge);
+    node = small_road;
+    layer = L_WORLD;
+    strip(i, -SIDE_WIDE + 0.42f, 0.02f, -SIDE_WIDE + 0.56f, 0.02f, b->line);
+    if (g0 > -0.4f) strip(i, SIDE_WIDE - 0.56f, 0.02f, SIDE_WIDE - 0.42f, 0.02f, b->line);
+    if (!(id & 1) && s < 170) strip(i, -0.06f, 0.02f, 0.06f, 0.02f, b->line);
+    bool pair = i - (id & 1) >= BACK + 8 && small_at[i + 1] >= 0;
+    float gap = beside ? g0 : FAR_GAP; /* room on the right for what stands there */
+    field_id = id;
+    reach = pair && !ramp ? 2 : 1;
+    if (reach == 2 && (id & 1)) goto models;
+    if (town) {
+        ground_level[i] = node[i]; ground_level[i].y += exit_sunk(e, (float)u);
+        ground_level[i + reach] = node[i + reach]; ground_level[i + reach].y += exit_sunk(e, (float)(u + reach));
+        for (int side = -1; side <= 1; side += 2) {
+            float f = (float)side;
+            if (side > 0 && !right) continue;
+            node = small_road;
+            if (ramp) {
+                panel_strip(i, f * SIDE_WIDE, 0, 0.98f, UV(WALL));
+                strip(i, f * SIDE_WIDE, 0.98f, f * (SIDE_WIDE + 0.4f), 0.98f, b->wall_top);
+            } else {
+                strip(i, f * SIDE_WIDE, 0, f * SIDE_WIDE, 0.14f, KERB); strip(i, f * SIDE_WIDE, 0.14f, f * (SIDE_WIDE + 2.4f), 0.14f, PAVEMENT);
+                strip(i, f * (SIDE_WIDE + 2.4f), 0.14f, f * (SIDE_WIDE + 2.4f), -0.4f, KERB);
+            }
+            if (side > 0 && beside) continue;
+            node = ground_level;
+            strip(i, f * (SIDE_WIDE + (ramp ? 0.4f : 2.4f)), -7, f * 170, -7, b->ground);
+        }
+    } else {
+        for (hand = -1; hand <= 1; hand += 2) {
+            if (hand > 0 && !right) continue;
+            edge = SIDE_WIDE;
+            layer = L_PLACE;
+            if (ramp) panel_strip(i, hand * (SIDE_WIDE + 0.05f), 0, 0.98f, LAND[now.place].rail);
+            if (now.place == PL_HOKKAIDO) { Uv t = UV(HOKKAIDO_DRIFT); snow_edge(i, hand * (SIDE_WIDE + 0.05f), hand * (SIDE_WIDE - 0.7f), t); }
+            if (hand > 0 && beside) continue;
+            build_ground(i, now.place, 50, hash_u32((u32)(id / ZONE_LEN) * 2 + (hand > 0) + 311) & 3);
+        }
+    }
+models:
+    reach = 1;
+    node = small_road;
+    if (s < -10) return;
+    u32 q = hash_u32((u32)id * 2654435761u);
+    if (town) {
+        if (!(id % 6)) { int side = id % 12 ? 1 : -1; if (side < 0 || gap > 5) street_lamp(i, s, 0.1f, SIDE_WIDE + 0.8f, side, b); }
+        bool low = exit_sunk(e, (float)u) > 0.8f * e->drop;
+        for (int side = -1; side <= 1; side += 2) {
+            u32 k = side < 0 ? q : q >> 12;
+            if (side > 0 && gap < 34) continue;
+            node = small_road;
+            if (now.place == PL_TOKYO && low && !((id + (side > 0)) & 1)) { /* a quiet street under the cherry trees */
+                Pose t = PLAIN;
+                t.yaw = (float)(k & 15) * 0.4f; t.sx = t.sy = t.sz = 0.86f + 0.04f * (float)(k >> 4 & 7);
+                add(M_SAKURA, s, (float)side * (SIDE_WIDE + 2.9f), -0.1f, t);
+            }
+            if ((id + (side > 0 ? 2 : 0)) % 3) continue;
+            ground_level[i] = node[i]; ground_level[i].y += exit_sunk(e, (float)u);
+            ground_level[i + 1] = node[i + 1]; ground_level[i + 1].y += exit_sunk(e, (float)(u + 1));
+            node = ground_level;
+            add(now.place == PL_OSAKA ? SC(OS_BLOCK) + (int)(k % 5) : M_TOWER_A + (int)(k % 6), s, (float)side * (SIDE_WIDE + 12.5f + (float)(k >> 3 & 3) * 1.2f), 0, PLAIN);
+        }
+        node = small_road;
+        return;
+    }
+    if (!(id % 12)) street_lamp(i, s, 0.1f, SIDE_WIDE + 0.9f, -1, b);
+    int mid = e->len / 2 - u; /* a tunnel of gates over the road */
+    bool gates = now.place == PL_KYOTO && mid > -9 && mid <= 9;
+    if (gates && !(mid % 3)) add(SC(KY_TORII), s, 0, -0.1f, (Pose){ 0, 0, 0, 3.1f, 1.72f, 1.03f });
+    for (hand = -1; hand <= 1 && !gates; hand += 2) {
+        if (hand > 0 && gap < 40) continue;
+        edge = SIDE_WIDE + 0.4f;
+        build_roadside(i, id, s, now.place, 10 + u % 80, hash_u32((u32)(id / ZONE_LEN) * 2 + (hand > 0) + 311) & 3, hand < 0 ? q : q >> 12);
+    }
+}

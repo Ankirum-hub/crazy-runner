@@ -75,7 +75,7 @@ dressed_1|happy|わあ、かわいい！ありがとう！|WOW, SO CUTE! THANK Y
 dressed_2|happy|どう？似合うかな？|WELL? DOES IT SUIT ME?
 
 # during a run: short
-jet_1|quick|飛んでる！|WE'RE FLYING!
+exit_1|quick|寄り道しよう！|LET'S TAKE A DETOUR!
 magnet_1|quick|コイン、おいで！|COME HERE, COINS!
 turbo_1|quick|ターボ、全開！|FULL TURBO!
 saved_1|quick|あぶなーい！助かった！|THAT WAS CLOSE!

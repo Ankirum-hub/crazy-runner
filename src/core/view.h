@@ -70,7 +70,7 @@ typedef struct { s16 x, y, w, h, u0, v0, u1, v1; u8 r, g, b, a; } Rect; /* a pie
 
 #define MAX_ITEM 320
 #define MAX_RECT 3400
-#define MAX_DYN 16100
+#define MAX_DYN 16460
 #define NEAR_Z 0.6f
 #define FAR_Z 1200.0f
 #define FOV_Y 0.96f       /* radians */
