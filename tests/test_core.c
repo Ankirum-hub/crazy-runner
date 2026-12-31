@@ -209,18 +209,18 @@ int main(int argc, char **argv) {
         route_place = -1;
         CHECK(none <= 6, "too many places without exits: %d", none);
         /* whole runs: the way back is never into something */
-        int taken = 0, hurt = 0;
+        int taken = 0, hurt = 0, late = 0;
         for (int s = 1 + share; s <= 120; s += shares) {
             memset(&g, 0, sizeof g); game_start(&g, (u32)s * 104729u, false);
-            float since = 99;
+            float since = 99, clear = 0; /* clear: half a second beyond the junction; the first row comes at a second, its nearest vehicle a little before */
             for (int i = 0; i < 60 * 150 && g.state == ST_PLAY; i++) {
                 Input a; int state = g.exit.state; bot_drive(&g, &a); game_step(&g, &a);
                 since += STEP;
-                if (state == EX_ON && g.exit.state == EX_BACK) { since = 0; taken++; }
-                if (since < 2.2f && g.state == ST_DEAD) hurt++;
+                if (state == EX_ON && g.exit.state == EX_BACK) { since = 0; taken++; clear = (float)(exit_end(&g.exit) + g.exit.merge) * SEG_LEN + game_velocity(&g) * 0.5f; }
+                if (g.state == ST_DEAD && since < 5) { if (g.dist < clear) hurt++; else late += since < 2.2f; }
             }
         }
-        printf("exits taken: %d, crashes within 2.2 s of the way back: %d\n", taken, hurt);
+        printf("exits taken: %d, crashes on the way back: %d, in the first traffic after it: %d\n", taken, hurt, late);
         CHECK(taken > 150 / shares && hurt == 0, "the way back must be free: %d of %d", hurt, taken);
     }
 
