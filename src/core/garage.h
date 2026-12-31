@@ -43,6 +43,7 @@ void garage_daily(Game *g);   /* to call while no run is going on: are there let
 extern int garage_test_day;   /* tests: the day to believe in, 0 = the clock */
 #define WRENCH_PRICE 3000 /* chosen by Sacha */
 #define WRENCH_MAX 99
+#define COINS_MAX 9999999
 bool garage_add_wrench(int n); /* false when the box is full; save afterwards */
 int garage_crash_price(const Game *g); /* of a wrench bought after a crash: doubles each time within a run */
 int garage_goal(void);        /* the cheapest car the savings do not reach yet, -1 = none */

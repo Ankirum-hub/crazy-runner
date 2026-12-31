@@ -1,7 +1,7 @@
 /* Part of view.c, Windows only: the buttons inside a text, as they look on the keyboard or on the pad in use. */
 #include "../gen/ui_pc_uv.h"
 #include "view_pc_api.h"
-char view_key[PK_COUNT][PK_SLOTS][8] = { { "<" }, { ">" }, { "SPACE" }, { "DOWN" }, { "P" }, { "1" }, { "2" }, { "TAB" }, { "L" }, { "R" } };
+char view_key[PK_COUNT][PK_SLOTS][8] = { { "<" }, { ">" }, { "SPACE" }, { "DOWN" }, { "P" }, { "1" }, { "2" }, { "TAB" }, { "L" }, { "R" }, { "C" } };
 #define K_SELECT "\10"
 static const char *key_b = "ESC", *key_y = "L", *key_start = "ENTER"; /* these two keys depend on the page */
 static const char *cap_name(char ch) {

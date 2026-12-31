@@ -142,6 +142,38 @@ static bool pc_help(const Game *g) { /* the first seconds of a run: at the foot,
     }
     return true;
 }
+/* ---- the challenge of the day, see daily.h ---- */
+static int pc_daily_line(void) { /* during a run, under the score; returns where the next line goes */
+    Challenge c = daily_challenge(daily.day);
+    char s[40], n[24];
+    bool done = daily.given || daily.reached;
+    if (done) snprintf(s, sizeof s, "TODAY'S CHALLENGE: DONE!"); else daily_text(&c, s, sizeof s);
+    daily_count(&c, n, sizeof n);
+    int w = text_w(s, 1), all = done ? w : w + 10 + text_w(n, 1);
+    pc_glass(-8, 72, all + 30, 18);
+    glyphs(s, 12, 77, 1, false, done ? POWER_RGB[PW_SAVED] : WHITE);
+    if (!done) glyphs(n, 22 + w, 77, 1, false, CYAN);
+    return 94;
+}
+static void pc_daily_band(int y) { /* title screen, under the purse; opens the page */
+    const Rgb green = POWER_RGB[PW_SAVED];
+    Challenge c = daily_challenge(daily.day);
+    char s[40];
+    daily_text(&c, s, sizeof s);
+    int wide = text_w(s, 1) + 24, least = view_w > 560 ? 160 : 142; /* a narrow window has Hinata close by */
+    const int x = view_w - (wide > least ? wide : least);
+    int at = x + 10;
+    pc_glass(x, y, view_w - x + 8, 52);
+    zone(x, y, view_w - x, 52, Z_MENU, MA_DAILY);
+    if (!view_keys) { int w = cap_letters(view_key[PK_MORE][0], UF_1) + 9; if (w < 13) w = 13; key_cap(view_key[PK_MORE][0], at, y + 13, 13, w); at += w + 5; }
+    glyphs("TODAY", at, y + 9, 1, false, daily.given ? green : PINK);
+    if (daily.given) text("DONE!", view_w - 14, y + 6, 2, RIGHT, true, green); else daily_reward(&c, view_w - 14, y + 6);
+    glyphs(s, x + 10, y + 25, 1, false, WHITE);
+    daily_count(&c, s, sizeof s);
+    int w = text_w(s, 1);
+    daily_bar(x + 10, y + 38, view_w - 14 - x - 10 - w - 6, 8, (float)daily_progress() / (float)c.goal, daily.given ? green : CYAN);
+    glyphs(s, view_w - 14 - w, y + 38, 1, false, CYAN);
+}
 static void pc_status(const Game *g) {
     static const char *const NAME[4] = { "", "JET", "MAGNET", "TURBO" };
     char s[48];
@@ -160,7 +192,7 @@ static void pc_status(const Game *g) {
     snprintf(s, sizeof s, "BEST %d", g->best); text(s, W - 14, 48, 1, RIGHT, false, PINK);
     if (g->state == ST_DEAD) return;
     float left[4] = { 0, g->jet / JET_TIME, g->magnet / MAGNET_TIME, g->turbo / TURBO_TIME };
-    int y = 74;
+    int y = daily.day ? pc_daily_line() : 74;
     for (int k = 1; k < 4; k++) {
         if (left[k] <= 0) continue;
         pc_glass(-8, y, 148, 23);
@@ -191,7 +223,14 @@ static void pc_result(const Game *g) {
     }
     if (wrenches) snprintf(s, sizeof s, "+%d WRENCH%s THIS RUN!", wrenches, wrenches > 1 ? "ES" : "");
     else snprintf(s, sizeof s, "NEXT WRENCH IN %d POINTS", garage_next_milestone() - garage.total);
-    text(s, W / 2, y + 160, 1, CENTER, false, wrenches ? POWER_RGB[PW_WRENCH] : CYAN);
+    if (daily.reached) { /* what the challenge of the day paid, beside the wrenches or in place of the next one */
+        Challenge c = daily_challenge(daily.day);
+        char won[48];
+        snprintf(won, sizeof won, "CHALLENGE DONE: +%d %s", c.wrenches ? c.wrenches : c.coins, c.wrenches ? "WRENCH" : "COINS");
+        int all = text_w(won, 1) + (wrenches ? 15 + text_w(s, 1) : 0);
+        glyphs(won, W / 2 - all / 2, y + 160, 1, false, POWER_RGB[PW_SAVED]);
+        if (wrenches) glyphs(s, W / 2 - all / 2 + all - text_w(s, 1), y + 160, 1, false, POWER_RGB[PW_WRENCH]);
+    } else text(s, W / 2, y + 160, 1, CENTER, false, wrenches ? POWER_RGB[PW_WRENCH] : CYAN);
     int at = y + 177;
     if (g->can_repair) {
         bool buy = garage.wrenches <= 0; /* a wrench may be bought on the spot, asked twice */
@@ -257,28 +296,28 @@ static void pc_key_list(int x, int y, const char *key, const char *what) {
     glyphs(what, x + 44, y - 4, 1, false, WHITE);
 }
 static void pc_controls(void) {
-    static const char *const WHAT[PK_COUNT] = { "STEER LEFT", "STEER RIGHT", "JUMP", "FLATTEN", "PAUSE", "RADIO, PREVIOUS", "RADIO, NEXT", "GARAGE, NEXT PAGE", "LIVERY", "REPAIR" };
-    static const char PAD[PK_COUNT] = { 0, 0, K_A[0], K_B[0], K_START[0], K_L[0], K_R[0], K_X[0], K_Y[0], K_Y[0] };
+    static const char *const WHAT[PK_COUNT] = { "STEER LEFT", "STEER RIGHT", "JUMP", "FLATTEN", "PAUSE", "RADIO, PREVIOUS", "RADIO, NEXT", "GARAGE, NEXT PAGE", "LIVERY", "REPAIR", "CHALLENGE, COMPARE" };
+    static const char PAD[PK_COUNT] = { 0, 0, K_A[0], K_B[0], K_START[0], K_L[0], K_R[0], K_X[0], K_Y[0], K_Y[0], 0 };
     const PcMenu *p = &pc_page;
     const int w = 480, x = (view_w - w) / 2, y = 8, col = x + 150, step = 70;
     char s[48];
     pc_sheet(x, y, w, 344, "CONTROLS");
     glyphs("KEYBOARD", col, y + 33, 1, false, CYAN); glyphs("PAD", x + 384, y + 33, 1, false, CYAN);
     for (int a = 0; a < PK_COUNT; a++) {
-        int at = y + 44 + a * 19, mid = at + 9;
-        if (a == p->row) rounded(x + 6, at, w - 12, 18, 4, PC_HEAD, 255);
+        int at = y + 44 + a * 17, mid = at + 8;
+        if (a == p->row) rounded(x + 6, at, w - 12, 17, 4, PC_HEAD, 255);
         glyphs(WHAT[a], x + 16, mid - 4, 1, false, a == p->row ? YELLOW : WHITE);
         for (int i = 0; i < PK_SLOTS; i++) {
             const char *k = view_key[a][i];
             int kx = col + i * step, kw = cap_letters(k, UF_1) + 13;
             bool on = a == p->row && i == p->slot;
-            if (on) rounded(kx - 2, at + 1, step - 6, 16, 4, p->wait ? PINK : YELLOW, 255);
-            else rounded(kx - 2, at + 1, step - 6, 16, 4, INK, 90);
+            if (on) rounded(kx - 2, at + 1, step - 6, 15, 4, p->wait ? PINK : YELLOW, 255);
+            else rounded(kx - 2, at + 1, step - 6, 15, 4, INK, 90);
             if (on && p->wait) glyphs("...", kx + 25, mid - 5, 1, false, INK);
             else if (*k) key_cap(k, kx + (step - 10 - kw) / 2, mid, 13, kw);
-            zone(kx - 2, at + 1, step - 6, 16, Z_KEY, 10 * a + i);
+            zone(kx - 2, at + 1, step - 6, 15, Z_KEY, 10 * a + i);
         }
-        if (!PAD[a]) { glyphs("STICK", x + 384, mid - 4, 1, false, WHITE); continue; }
+        if (!PAD[a]) { if (a <= PK_RIGHT) glyphs("STICK", x + 384, mid - 4, 1, false, WHITE); continue; }
         int kind = view_keys;
         if (!kind) view_keys = PAD_XBOX; /* no pad in hand: the usual one */
         cap(PAD[a], x + 384, mid, 13, cap_w(PAD[a], 1));
@@ -318,6 +357,13 @@ static void pc_menu(const Game *g, MenuPage page) { /* the page of the console's
     rounded(-4, -4, BOT_W + 8, BOT_H + 8, 6, INK, 255);
     zone(0, 0, BOT_W, BOT_H, Z_PAGE, 0);
     build_menu(g, page, "START");
+    if (page == MP_DAILY) {
+        rect(0, GB_BUTTON_Y, BOT_W, GB_BUTTON_H, PC_PANEL, 255);
+        int x = pc_back(GB_BACK_X, GB_BUTTON_Y) + 10;
+        key_start = "ENTER";
+        button(x, GB_BUTTON_Y, BOT_W - 10 - x, GB_BUTTON_H, K_START " DRIVE", YELLOW, INK);
+        zone(x, GB_BUTTON_Y, BOT_W - 10 - x, GB_BUTTON_H, Z_CAP, K_START[0]);
+    }
     if (page == MP_CREDITS) { /* its row of buttons again, wide enough for the names of the keys */
         rect(0, GB_BUTTON_Y, BOT_W, GB_BUTTON_H, PC_PANEL, 255);
         int x = pc_back(GB_BACK_X, GB_BUTTON_Y) + 10;
@@ -346,6 +392,13 @@ static void pc_hud(const Game *g) {
         if (g->popup > 0) {
             if (g->popup_type == PW_LETTER) word_tiles(W / 2 - 59, 44, 2, g->letters, g->popup > 1.4f && ((int)(g->popup * 5) & 1));
             else text(SAY[g->popup_type], W / 2, 44, 3, CENTER, true, POWER_RGB[g->popup_type]);
+        }
+        if (daily.reached && g->time < daily.reached_at + 3) { /* the goal of the day, and what it pays */
+            Challenge c = daily_challenge(daily.day);
+            int at = g->popup > 0 ? 74 : 44;
+            pc_glass(W / 2 - 92, at - 4, 184, 42);
+            text("CHALLENGE DONE!", W / 2, at + 1, 2, CENTER, true, POWER_RGB[PW_SAVED]);
+            daily_reward(&c, W / 2 + (c.wrenches ? 22 : 30), at + 20);
         }
         if (g->police > 0) {
             if ((int)(g->state_time * LAMP_RATE) & 1) text("POLICE!", W / 2, 12, 2, CENTER, true, RED);
@@ -380,6 +433,7 @@ static bool pc_title(const Game *g, RenderList *rl) {
     snprintf(s, sizeof s, "%d", garage.coins); text(s, W - 14, 17, 2, RIGHT, true, YELLOW); coin_icon(W - 14 - width(s, 2, true) - 18, 17);
     snprintf(s, sizeof s, "BEST SCORE %d", g->best); text(s, W - 14, 38, 1, RIGHT, false, CYAN);
     if (garage.wrenches > 0) { snprintf(s, sizeof s, "WRENCHES %d", garage.wrenches); text(s, W - 14, 52, 1, RIGHT, false, WHITE); }
+    if (daily.day) pc_daily_band(garage.wrenches > 0 ? 70 : 56);
     icon(UI_SIGN_BY, W - 83, 199, INK); icon(UI_SIGN_BY, W - 84, 198, YELLOW);
     icon(UI_SIGN_ANKI, W - 82, 200, INK); icon(UI_SIGN_ANKI, W - 84, 198, PINK);
     const bool team = livery_is_team(garage.livery[garage.car]); /* no colour to choose then */

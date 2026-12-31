@@ -3,7 +3,7 @@
 #include <string.h>
 
 enum { BACK = 8, TAB = 9, ENTER = 13, SHIFT = 16, CTRL = 17, ALT = 18, ESC = 27, SPACE = 32, LEFT = 37, UP, RIGHT, DOWN, DEL = 46, NUM0 = 96, F1 = 112, F3 = 114, F11 = 122 };
-static const char *const WORD[PK_COUNT] = { "left", "right", "jump", "flatten", "pause", "radio-", "radio+", "garage", "livery", "repair" };
+static const char *const WORD[PK_COUNT] = { "left", "right", "jump", "flatten", "pause", "radio-", "radio+", "garage", "livery", "repair", "more" };
 static int key[PK_COUNT][PK_SLOTS], wasd[4] = { 'W', 'A', 'S', 'D' };
 static int (*writes)(int);
 
@@ -31,14 +31,14 @@ static void tidy(void) { /* no gap before a key, and the names */
 void keys_preset(bool letters) {
     const int w = wasd[0], a = wasd[1], s = wasd[2], d = wasd[3];
     const int set[PK_COUNT][PK_SLOTS] = { { letters ? a : LEFT, letters ? LEFT : a }, { letters ? d : RIGHT, letters ? RIGHT : d }, { SPACE, letters ? w : UP, letters ? UP : w }, { letters ? s : DOWN, letters ? DOWN : s, CTRL },
-        { 'P' }, { '1', NUM0 + 1 }, { '2', NUM0 + 2 }, { TAB, 'G' }, { 'L' }, { 'R' } };
+        { 'P' }, { '1', NUM0 + 1 }, { '2', NUM0 + 2 }, { TAB, 'G' }, { 'L' }, { 'R' }, { 'C' } };
     memcpy(key, set, sizeof key);
     tidy();
 }
 void keys_init(int up, int left, int down, int right, int (*letter)(int)) {
     const int k[4] = { up, left, down, right };
     bool ok = true; /* a layout may have no plain letter there, or one that has another job */
-    for (int i = 0; i < 4; i++) ok = ok && k[i] >= 'A' && k[i] <= 'Z' && !strchr("PGLR", k[i]);
+    for (int i = 0; i < 4; i++) ok = ok && k[i] >= 'A' && k[i] <= 'Z' && !strchr("PGLRC", k[i]);
     for (int i = 0; i < 4; i++) for (int j = 0; j < i; j++) ok = ok && k[i] != k[j];
     for (int i = 0; ok && i < 4; i++) wasd[i] = k[i];
     for (int i = 0; i < 4; i++) pc_page.letters[i] = (char)wasd[i];

@@ -194,6 +194,11 @@ int main(int argc, char **argv) {
     if (getenv("CR_CAR")) garage.shown = atoi(getenv("CR_CAR"));
     if (getenv("CR_LIVERY")) garage.livery[garage.shown] = (u8)atoi(getenv("CR_LIVERY"));
     if (getenv("CR_PAGE")) { int p = atoi(getenv("CR_PAGE")); garage.wardrobe = p == 1; garage.tools = p == 2; menu.sure = p == 3; menu.row = p == 3 ? PR_QUIT : 0; g.hold = p == 4 ? 1 : 0; if (p == 5) { g.turbo = 4; g.life = 1; } if (p == 6) { g.stomp = 140; g.stomp_time = 0.7f; } }
+    if (getenv("CR_DAILY")) { /* "day done [page]": the challenge of that day, how far it is; page 1: its own page, 2: just reached */
+        int day = 0, n = 0, p = 0; sscanf(getenv("CR_DAILY"), "%d %d %d", &day, &n, &p);
+        daily_reset(); daily.day = day; daily.kept = n; menu.page = p == 1 ? MP_DAILY : MP_NONE;
+        daily.given = n >= daily_challenge(day).goal && p != 2; daily.reached = p == 2; daily.reached_at = g.time;
+    }
     const bool console = getenv("CR_CONSOLE") != NULL; /* the two screens of the 3DS side by side */
     view_build(&g, &rl, console ? "START" : "ENTER");
     load(TEX_ATLAS, "atlas", true); load(TEX_ROAD, "road", true); load(TEX_MATCAP, "matcap", false); load(TEX_CARS, "cars", true); load(TEX_CARS2, "cars2", true); load(TEX_UI, "ui", false);
@@ -216,14 +221,24 @@ int main(int argc, char **argv) {
     if (console) { /* top: 760 x 456 on the left; bottom: 460 x 345 on the right */
         static float top[PH][PW][3];
         memcpy(top, fb, sizeof fb); memset(fb, 0, sizeof fb);
-        rects(rl.bottom, rl.n_bottom, 0, 0, 3);
+        static RenderList home;
+        home = rl;
+        view_build_low(&g, &rl); /* the car and Hinata behind the title screen's buttons */
+        if (rl.n_item) {
+            memset(zb, 0, sizeof zb);
+            snprintf(name, sizeof name, "sky_%s", PLACE_FILE[rl.place]); load(TEX_SKY + rl.place, name, false);
+            for (int l = L_SKY; l <= L_BEAM; l++) draw_layer(l);
+            for (int i = 0; i < rl.n_item; i++) draw_item(&rl.item[i]);
+            draw_layer(L_SMOKE); draw_layer(L_GLOW);
+        }
+        rects(home.bottom, home.n_bottom, (W - BOT_W * 3) / 2, 0, 3);
         static float low[PH][PW][3];
         memcpy(low, fb, sizeof fb);
         for (int y = 0; y < PH; y++) for (int x = 0; x < PW; x++) {
             const int X = x / SS, Y = y / SS, bx = X - 790, by = Y - 135, ty = Y - 100;
             const float *p = NULL;
             if (X < 780 && ty >= 0 && ty < 468) p = top[(int)((float)ty * 720 / 468) * SS + y % SS][40 * SS + (int)((float)X * 1200 / 780) * SS + x % SS];
-            else if (bx >= 0 && by >= 0 && bx < 480 && by < 360) p = low[by * 2 * SS + y % SS][bx * 2 * SS + x % SS];
+            else if (bx >= 0 && by >= 0 && bx < 480 && by < 360) p = low[by * 2 * SS + y % SS][(W - BOT_W * 3) / 2 * SS + bx * 2 * SS + x % SS];
             for (int c = 0; c < 3; c++) fb[y][x][c] = p ? p[c] : 0.09f;
         }
     }

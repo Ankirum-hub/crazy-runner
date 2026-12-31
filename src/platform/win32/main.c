@@ -67,6 +67,7 @@ static void garage_done(int todo) {
     if (todo & GR_SAVE) garage_save(".");
 }
 #define DIRS (PB_UP | PB_DOWN | PB_LEFT | PB_RIGHT)
+#define PB_MORE 4096 /* PK_MORE, which no button of a pad stands for: the challenge of the day on the title screen; free in the garage */
 static Pad pad;
 static u32 pressed(float dt) { /* what was pressed since the last picture, for the menus */
     bool garage_page = game.state == ST_GARAGE, title = game.state == ST_TITLE && !menu_page(&game) && !view_quit, menus = menu_page(&game) || view_quit || garage_page;
@@ -80,6 +81,7 @@ static u32 pressed(float dt) { /* what was pressed since the last picture, for t
     if (keys_any(hit, PK_GARAGE)) b |= PB_X;
     if (keys_any(hit, PK_LIVERY) && (title || garage_page)) b |= PB_Y;
     if (keys_any(hit, PK_REPAIR) && game.state == ST_DEAD) b |= PB_Y;
+    if (keys_any(hit, PK_MORE) && (title || garage_page || menu_page(&game) == MP_DAILY)) b |= PB_MORE;
     if (hit['D'] && garage_page) b |= PB_START;
     if (keys_any(hit, PK_RADIO_PREV)) b |= PB_L;
     if (keys_any(hit, PK_RADIO_NEXT)) b |= PB_R;
@@ -198,7 +200,7 @@ static bool menu_input(u32 b) {
     }
     if (options_input(b)) return true;
     bool used;
-    int m = b & PB_UP ? MA_UP : b & PB_DOWN ? MA_DOWN : b & PB_LEFT ? MA_LEFT : b & PB_RIGHT ? MA_RIGHT : b & PB_A ? MA_OK : b & PB_B ? MA_BACK : b & PB_START ? MA_START : MA_NONE;
+    int m = b & PB_UP ? MA_UP : b & PB_DOWN ? MA_DOWN : b & PB_LEFT ? MA_LEFT : b & PB_RIGHT ? MA_RIGHT : b & PB_A ? MA_OK : b & PB_B ? MA_BACK : b & PB_START ? MA_START : b & PB_MORE ? MA_DAILY : MA_NONE;
     garage_done(menu_act(&game, m, &used));
     if (used) return true;
     if (game.state == ST_TITLE) {
@@ -787,6 +789,13 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
             if (game.state == ST_PLAY) game.state = ST_PAUSE;
             menu = (Menu){ (MenuPage)page, row, sure != 0 };
         }
+        if (getenv("CR_DAILY")) { /* tests: "day done [page]", the same as in tests/shot_soft.c; page 1: its own page, 2: just reached */
+            int day = 0, n = 0, p = 0;
+            sscanf(getenv("CR_DAILY"), "%d %d %d", &day, &n, &p);
+            daily_reset(); daily.day = day; daily.kept = n;
+            if (p == 1) menu.page = MP_DAILY;
+            daily.given = n >= daily_challenge(day).goal && p != 2; daily.reached = p == 2; daily.reached_at = game.time;
+        }
         load_livery();
         view_build(&game, &rl, getenv("CR_LABEL") ? getenv("CR_LABEL") : "ENTER"); /* tests: START shows the texts of the console */
         if (getenv("CR_BENCH")) { /* tests: milliseconds per picture over ten seconds of driving, all work done */
@@ -882,6 +891,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
         for (acc += dt > 0.1 ? 0.1 : dt; acc >= STEP; acc -= STEP) {
             past = game;
             game_step(&game, &in);
+            daily_step(&game);
             sound_step(&game);
             feel();
             in.jump = in.start = false;

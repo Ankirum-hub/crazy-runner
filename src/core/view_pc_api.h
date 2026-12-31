@@ -4,7 +4,7 @@
 #include "types.h"
 
 /* ---- the keyboard: what can be given another key. The rules are in src/platform/win32/keys.c ---- */
-enum { PK_LEFT, PK_RIGHT, PK_JUMP, PK_FLAT, PK_PAUSE, PK_RADIO_PREV, PK_RADIO_NEXT, PK_GARAGE, PK_LIVERY, PK_REPAIR, PK_COUNT };
+enum { PK_LEFT, PK_RIGHT, PK_JUMP, PK_FLAT, PK_PAUSE, PK_RADIO_PREV, PK_RADIO_NEXT, PK_GARAGE, PK_LIVERY, PK_REPAIR, PK_MORE /* title screen: the challenge of the day; garage: COMPARE */, PK_COUNT };
 #define PK_SLOTS 3
 extern char view_key[PK_COUNT][PK_SLOTS][8]; /* names of the keys, "" = none; the hints show the first one */
 
