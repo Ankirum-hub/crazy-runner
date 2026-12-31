@@ -85,14 +85,18 @@ if ($What -in "test", "all") {
     $tests += Start-Test "test_room" @()
     gcc -std=gnu11 -O2 -Wall -c src/core/decoders.c -o build/decoders.o; Test-Exit "decoder build"
     $dec = "src/core/song.c", "src/core/voice.c", "build/decoders.o"
-    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_audio.c src/core/audio.c $dec $core -o build/test_audio.exe -lm; Test-Exit "audio test build"
+    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_audio.c src/core/audio.c src/core/engine.c $dec $core -o build/test_audio.exe -lm; Test-Exit "audio test build"
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_songs.c build/decoders.o -o build/test_songs.exe -lm; Test-Exit "song test build"
     $tests += Start-Test "test_audio" @("assets/romfs/radio", "build/audio_test.wav")
     $tests += Start-Test "test_songs" @("assets/romfs/radio")
-    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_voice.c src/core/audio.c $dec $core -o build/test_voice.exe -lm; Test-Exit "voice test build"
+    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_voice.c src/core/audio.c src/core/engine.c $dec $core -o build/test_voice.exe -lm; Test-Exit "voice test build"
     $tests += Start-Test "test_voice" @("assets/romfs/radio", "assets/romfs/voice", "build/voice_test.wav")
-    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_react.c src/core/audio.c $dec $core -o build/test_react.exe -lm; Test-Exit "reaction test build"
+    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_react.c src/core/audio.c src/core/engine.c $dec $core -o build/test_react.exe -lm; Test-Exit "reaction test build"
     $tests += Start-Test "test_react" @("assets/romfs/radio", "assets/romfs/voice")
+    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_talk.c src/core/audio.c src/core/engine.c $dec $core -o build/test_talk.exe -lm; Test-Exit "small talk test build"
+    $tests += Start-Test "test_talk" @("assets/romfs/radio", "assets/romfs/voice")
+    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_engine.c src/core/engine.c src/core/cars.c -o build/test_engine.exe -lm; Test-Exit "engine test build"
+    $tests += Start-Test "test_engine" @("build/engines.wav")
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_music.c $dec $core -o build/test_music.exe -lm; Test-Exit "my music test build"
     $tests += Start-Test "test_music" @("tests/music", "assets/romfs/radio")
     gcc -std=gnu11 -O2 -Wall -Wextra -DCR_PC tests/test_pad.c src/platform/win32/pad.c -o build/test_pad.exe -lhid -lsetupapi -lm; Test-Exit "pad test build"
@@ -118,7 +122,7 @@ if ($What -in "win", "all") {
     windres src/platform/win32/app.rc -o build/app.o; Test-Exit "resources"
     gcc -std=gnu11 -O2 -Wall -c src/core/decoders.c -o build/decoders.o; Test-Exit "decoder build"
     $w = "src/platform/win32"
-    gcc -std=gnu11 -O2 -Wall -Wextra -DCR_PC -mwindows $w/main.c $w/sound.c $w/pad.c $w/keys.c build/app.o src/core/view.c src/core/audio.c src/core/song.c src/core/voice.c build/decoders.o src/gen/meshes.c $core -o build/CrazyRunner.exe -static -lopengl32 -lgdi32 -luser32 -lgdiplus -lshlwapi -lwinmm -lhid -lsetupapi -lshell32 -lole32 -lm; Test-Exit "Windows build"
+    gcc -std=gnu11 -O2 -Wall -Wextra -DCR_PC -mwindows $w/main.c $w/sound.c $w/pad.c $w/keys.c build/app.o src/core/view.c src/core/audio.c src/core/engine.c src/core/song.c src/core/voice.c build/decoders.o src/gen/meshes.c $core -o build/CrazyRunner.exe -static -lopengl32 -lgdi32 -luser32 -lgdiplus -lshlwapi -lwinmm -lhid -lsetupapi -lshell32 -lole32 -lm; Test-Exit "Windows build"
     "OK build\CrazyRunner.exe"
 }
 if ($What -in "3ds", "release", "all") {

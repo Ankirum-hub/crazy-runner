@@ -3,6 +3,17 @@
 
 int route_place = -1, route_time = -1;
 
+const char *place_key(int place) {
+    static const char *const KEY[PL_COUNT] = {
+        [PL_TOKYO] = "tokyo", [PL_COUNTRY] = "country", [PL_FUJI] = "fuji", [PL_TOWN] = "town",
+        [PL_HOKKAIDO] = "hokkaido", [PL_OSAKA] = "osaka", [PL_SEA] = "sea", [PL_ITO] = "ito",
+        [PL_KYOTO] = "kyoto", [PL_HIMEJI] = "himeji", [PL_NAGOYA] = "nagoya", [PL_MORIOKA] = "morioka",
+        [PL_HAKODATE] = "hakodate", [PL_AOMORI] = "aomori", [PL_SHIRAKAWA] = "shirakawa", [PL_HARUNA] = "haruna",
+        [PL_SHIKOKU] = "shikoku", [PL_FUKUOKA] = "fukuoka", [PL_NAGASAKI] = "nagasaki", [PL_KAGOSHIMA] = "kagoshima",
+        [PL_OKINAWA] = "okinawa", [PL_YOKOHAMA] = "yokohama", [PL_WANGAN] = "wangan", [PL_HAMAMATSU] = "hamamatsu",
+    };
+    return KEY[place] ? KEY[place] : ""; /* a new place without its line passes in silence */
+}
 static int hour(u32 seed, int leg, int place) {
     /* mostly night: the game keeps its nocturnal look. No hour but the night comes twice in a row. */
     static const u8 DRAW[10] = { TM_NIGHT, TM_NIGHT, TM_NIGHT, TM_NIGHT, TM_STORM, TM_STORM, TM_DUSK, TM_DUSK, TM_DAWN, TM_DAWN };
