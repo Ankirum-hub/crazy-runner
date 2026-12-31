@@ -1,5 +1,7 @@
 /* Pictures of the game without a graphics card: the same sums as src/platform/win32/main.c, done by the processor. For
  * Linux machines; see tests/shots.sh, which prepares the textures. Usage: shot_soft out.ppm steps seed ["place hour" [segment]]
+ * In the environment: CR_OUTFIT=n Hinata's clothes, CR_CAR=n, CR_MODEL="mesh angle height" one model alone, CR_WARDROBE="coins car outfit steps"
+ * the wardrobe, CR_LOW=1 only the lower screen, large.
  * segment: how far into the leg of the road (0 to LEG_LEN) the car is put after the bot has driven `steps`. */
 #include "../src/core/view.h"
 #include <math.h>
@@ -181,13 +183,24 @@ int main(int argc, char **argv) {
     game_init(&g, seed, 12345);
     game_start(&g, seed, false);
     for (int i = 0; i < steps; i++) { Input in = { 0 }; bot_drive(&g, &in); game_step(&g, &in); }
+    if (getenv("CR_OUTFIT")) garage.outfit = garage.tried = atoi(getenv("CR_OUTFIT")) % OUTFIT_COUNT;
+    if (getenv("CR_CAR")) g.car = garage.car = atoi(getenv("CR_CAR")) % CAR_COUNT;
     if (argc > 5) { /* moves the car along its leg; the road itself has no memory of where it starts */
         int seg = (int)floorf(g.dist / SEG_LEN), want = seg - route_at(seg) + atoi(argv[5]);
         while (want < seg) want += LEG_LEN;
         while (g.dist < (float)want * SEG_LEN) { Input in = { 0 }; bot_drive(&g, &in); g.invuln = 1; game_step(&g, &in); if (g.state != ST_PLAY) { fprintf(stderr, "crashed on the way\n"); return 1; } }
         g.invuln = 0;
     }
-    view_build(&g, &rl, "ENTER");
+    int a[4]; float at[2];
+    if (getenv("CR_WARDROBE") && sscanf(getenv("CR_WARDROBE"), "%d %d %d %d", a, a + 1, a + 2, a + 3) == 4) {
+        Input none = { 0 };
+        garage.coins = a[0]; g.state = ST_TITLE;
+        garage_open(&g); garage.shown = a[1] % CAR_COUNT;
+        garage_act(&g, GA_SWAP); garage_act(&g, GA_OUTFIT + a[2]);
+        for (int i = 0; i < a[3]; i++) game_step(&g, &none);
+    }
+    if (getenv("CR_MODEL") && sscanf(getenv("CR_MODEL"), "%d %f %f", a, at, at + 1) == 3) view_model(&rl, a[0], at[0], at[1]);
+    else view_build(&g, &rl, "ENTER");
     load(TEX_ATLAS, "atlas", true); load(TEX_ROAD, "road", true); load(TEX_MATCAP, "matcap", false); load(TEX_CARS, "cars", true); load(TEX_CARS2, "cars2", true); load(TEX_UI, "ui", false);
     char name[64];
     for (int i = 0; i <= rl.n_item; i++) { /* a place may use the models of another */
@@ -202,6 +215,7 @@ int main(int argc, char **argv) {
     draw_layer(L_SMOKE); draw_layer(L_GLOW);
     if (!getenv("CR_NOHUD")) {
         float k = 3, q = H * .27f / BOT_H, pad = H * .02f;
+        if (getenv("CR_LOW")) { q = (float)H / BOT_H; pad = 0; } else
         rects(rl.top, rl.n_top, (W - TOP_W * k) / 2, 0, k);
         rects(rl.bottom, rl.n_bottom, pad, H - BOT_H * q - pad, q);
     }
