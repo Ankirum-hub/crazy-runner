@@ -14,6 +14,8 @@ COLOURS = dict(
     kimono=((255, 200, 206), 0), kimono_check=((208, 74, 112), 0), petal=((236, 92, 134), 0), hakama=((122, 34, 66), 0), hakama_dark=((86, 20, 46), 0), cream=((250, 242, 222), 0), boot=((92, 52, 34), 1),
     sky=((120, 206, 246), 0), candy=((255, 128, 176), 0), gold=((255, 208, 72), 0), hose=((236, 222, 224), 0),
     ivory=((244, 234, 214), 0), ivory_dark=((206, 190, 164), 0), ink=((34, 32, 40), 0), silk=((26, 140, 128), 0), red=((196, 30, 44), 1),
+    furi=((20, 116, 122), 0), furi_mid=((18, 82, 104), 0), furi_low=((22, 52, 86), 0), furi_dark=((12, 58, 74), 0), blossom=((255, 226, 234), 0), blossom_red=((226, 62, 88), 0), cord=((206, 40, 58), 0), brocade=((168, 40, 66), 0),
+    obi=((246, 234, 212), 0), obi_shade=((226, 206, 178), 0), obi_gold=((206, 158, 66), 0), obi_pink=((240, 150, 170), 0),
     royal=((34, 68, 190), 0), royal_light=((66, 116, 238), 0), royal_dark=((18, 32, 104), 0), gem=((110, 206, 255), 1), ruby=((232, 38, 84), 1))
 
 
@@ -234,6 +236,17 @@ def build(model, C, h):
         q.tube([(s * .074, .36, .100), (s * .092, .478, .030), (s * .060, .40, -.100), (s * .035, .10, -.120)], .020, "apron", 4, .012)
         slab(q, [(s * .006, .130, -.126), (s * .105, .185, -.134), (s * .115, .080, -.134), (s * .006, .100, -.126)], .016, "apron", .014)
 
+    def collars(m, R, over, low=9):
+        """crossed collars on the shape R: white under, `over` on top; her left side lies on the right one. low: number of points, fewer under a high obi"""
+        for s, d, y in ((1, .013, 0), (-1, .018, 0)):
+            L = [(-s * .046, 1.302), (-s * .036, 1.278), (-s * .022, 1.255), (-s * .006, 1.232), (s * .008, 1.205), (s * .020, 1.165), (s * .030, 1.11), (s * .038, 1.045)]
+            for (x0, y0), (x1, y1) in zip(L[:low], L[1:low]):
+                for mat, o, w in (("cream", .000, .012), (over, .012, .022)):
+                    m.panel(on(R, [(x0 - s * o, y0), (x0 - s * (o + w), y0), (x1 - s * (o + w), y1), (x1 - s * o, y1)], d), mat, F)
+            if s == 1:
+                m.panel(on(R, [(-.040, 1.300), (.040, 1.300), (.006, 1.238), (-.006, 1.238)], .010), "skin", F)
+        m.tube([(-.058, 1.296, .046), (-.066, 1.318, -.010), (-.040, 1.332, -.062), (.040, 1.332, -.062), (.066, 1.318, -.010), (.058, 1.296, .046)], .014, over, 5, .012)
+
     # --- hakama: pink kimono in checks, very dark grey hakama tied high, laced boots, as for a graduation ---------------
     b = model("GIRL_HAKAMA")
     KIMONO = [(.96, .124, .096, 0), (1.03, .121, .093, .002), (1.10, .131, .101, .005), (1.17, .139, .105, .006), (1.235, .140, .094, .001), (1.285, .102, .068, -.006), (1.31, .066, .052, -.010)]
@@ -247,15 +260,7 @@ def build(model, C, h):
         slab(b, [(s * .004, 1.030, .122), (s * .050, 1.046, .118), (s * .052, 1.000, .120), (s * .004, 1.008, .124)], .012, "bottom_dark", .014)
         slab(b, [(s * .002, 1.010, .118), (s * .018, 1.010, .118), (s * .034, .800, .146), (s * .010, .790, .150)], .008, "bottom_dark", .012)
     neck(b, 10)
-    # crossed collars: white under, pink over; her left side lies on top
-    for s, d, y in ((1, .013, 0), (-1, .018, 0)):
-        L = [(-s * .046, 1.302), (-s * .036, 1.278), (-s * .022, 1.255), (-s * .006, 1.232), (s * .008, 1.205), (s * .020, 1.165), (s * .030, 1.11), (s * .038, 1.045)]
-        for (x0, y0), (x1, y1) in zip(L, L[1:]):
-            for mat, o, w in (("cream", .000, .012), ("hakama", .012, .022)):
-                b.panel(on(KIMONO, [(x0 - s * o, y0), (x0 - s * (o + w), y0), (x1 - s * (o + w), y1), (x1 - s * o, y1)], d), mat, F)
-        if s == 1:
-            b.panel(on(KIMONO, [(-.040, 1.300), (.040, 1.300), (.006, 1.238), (-.006, 1.238)], .010), "skin", F)
-    b.tube([(-.058, 1.296, .046), (-.066, 1.318, -.010), (-.040, 1.332, -.062), (.040, 1.332, -.062), (.066, 1.318, -.010), (.058, 1.296, .046)], .014, "hakama", 5, .012)
+    collars(b, KIMONO, "hakama")
 
     def petals(m, P, to):
         """five-petal flowers lying on the cloth; P: centre, radius"""
@@ -483,3 +488,120 @@ def build(model, C, h):
     ball(c, 0, base + .066, .112, .027, "ruby", .014)
     gild(c, .6)
     h.shrink(c)
+
+    # --- kimono: furisode of the new year. Peacock green going to night blue at the hem, cherry blossoms, ivory obi with fine golden lines and a plump bow,
+    #     long hanging sleeves, white tabi in sandals, flowers in the hair. The hakama above is trousers over a short kimono; this is one long robe
+    b = model("GIRL_KIMONO")
+    ROBE = [(.80, .158, .120, 0), (.90, .150, .114, 0), (1.03, .136, .106, .002), (1.12, .139, .107, .005), (1.18, .141, .106, .005), (1.235, .140, .094, .001), (1.285, .102, .068, -.006), (1.31, .066, .052, -.010)]
+    LONG = [(.050, .148, .126, .004), (.17, .149, .127, .004), (.33, .153, .129, .003), (.55, .159, .131, .002), (.72, .163, .130, 0), (.86, .154, .118, 0)]
+    rings(b, ROBE, "furi", 16, .026, 60)
+    rings(b, LONG, [m for m in ("furi_low", "furi_low", "furi_mid", "furi", "furi") for k in range(20)] + ["furi_low", "furi"], 20, .026, 60)
+    neck(b, 10)
+    collars(b, ROBE, "furi_dark", 6)
+    on_long = lambda y, a, d: sheet(LONG, y, a, d)
+    edge = [(.855, .10), (.72, .02), (.55, -.08), (.33, -.20), (.17, -.28), (.052, -.33)]    # her left side crosses over: its edge runs down the front
+    for (y0, a0), (y1, a1) in zip(edge, edge[1:]):
+        for w0, w1, mat, d in ((0, .085, "furi_dark", .007), (-.022, 0, "gold", .006)):
+            b.panel([on_long(y0, a0 + w0, d), on_long(y0, a0 + w1, d), on_long(y1, a1 + w1, d), on_long(y1, a1 + w0, d)], mat, F)
+    OBI = [(.955, .153, .121, .001), (1.05, .150, .120, .003), (1.135, .151, .118, .005)]
+    rings(b, [(.905, .160, .124, 0), (.940, .163, .127, 0), (.958, .152, .118, 0)], "furi", 16, .016, 60)            # the fold under the obi
+    def blossom(m, at, r, mat, to, heart="gold"):
+        """five petals with a notch, on a surface: at(u, v) = the point u to the side and v up from the middle"""
+        for j in range(5):
+            a = 2 * math.pi * j / 5 + .3
+            P = [(0, 0), (.62, -.52), (1, -.20), (.84, 0), (1, .20), (.62, .52)]
+            pts = [at(r * d * math.sin(a + t), r * d * math.cos(a + t)) for d, t in P]
+            m.panel([pts[0], pts[1], pts[2], pts[3]], mat, to)
+            m.panel([pts[0], pts[3], pts[4], pts[5]], mat, to)
+        m.panel([at(r * .26 * math.sin(k * math.pi / 2), r * .26 * math.cos(k * math.pi / 2)) for k in range(4)], heart, to)
+    rings(b, OBI, "obi", 20, .024, 60)
+    rings(b, [(1.128, .150, .116, .005), (1.142, .152, .118, .005), (1.158, .144, .110, .005)], "blossom_red", 20, .012, 60)      # silk scarf along the top
+    for y, t in ((.968, .004), (.982, .0018), (1.108, .0018), (1.122, .004)):                                       # fine woven lines
+        rings(b, [(y - t, .1540, .1220, .003), (y + t, .1540, .1220, .003)], "obi_gold", 20, 0, 60)
+    for a, y, r, mat in ((.36, 1.076, .030, "blossom_red"), (-.44, 1.012, .031, "blossom_red"), (.80, 1.012, .024, "obi_pink"), (-.90, 1.078, .025, "obi_pink"), (1.25, 1.076, .026, "blossom_red"), (-1.35, 1.014, .026, "blossom_red")):
+        blossom(b, lambda u, v: sheet(OBI, y + v, a + u / .150, .007), r, mat, (math.sin(a), 0, math.cos(a)), "obi_gold")
+    rings(b, [(1.039, .157, .125, .003), (1.051, .157, .125, .003)], "furi_dark", 20, .008, 60)                     # cord, its knot with two tassels
+    n0 = len(b.v)
+    for s in (-1, 1):
+        b.tube([(s * .004, 1.045, .132), (s * .026, 1.062, .134), (s * .040, 1.045, .131), (s * .004, 1.043, .134)], .006, "furi_dark", 4, .006)
+    ball(b, 0, 1.045, .136, .011, "obi_gold", .008)
+    lift(b, n0, .5)
+
+    def bow(m, y, z, k, ink):
+        """the obi tied at the back like a plump bow: two layers of rounded wings, a fold over the middle, two short ends. k: size"""
+        for s in (-1, 1):
+            def wing(P, z0, t, mat, edge):
+                slab(m, [(s * x * k, y + v * k, z0 - w) for x, v, w in P], t, mat, ink)
+                (x0, v0, w0), (x1, v1, w1), (x2, v2, w2) = P[2:5]      # golden line along the outer end
+                for (p, q, w), (p2, q2, w3) in (((x0, v0, w0), (x1, v1, w1)), ((x1, v1, w1), (x2, v2, w2))):
+                    m.panel([(s * p * .90 * k, y + q * .90 * k, z0 - w - t - .003), (s * p2 * .90 * k, y + q2 * .90 * k, z0 - w3 - t - .003), (s * p2 * .84 * k, y + q2 * .84 * k, z0 - w3 - t - .003), (s * p * .84 * k, y + q * .84 * k, z0 - w - t - .003)], edge, (0, 0, -1))
+            slab(m, [(s * .010 * k, y - .030 * k, z), (s * .074 * k, y - .040 * k, z), (s * .098 * k, y - .180 * k, z - .012), (s * .060 * k, y - .196 * k, z - .014), (s * .026 * k, y - .186 * k, z - .012)], .014, "obi", ink)
+            m.panel([(s * .036 * k, y - .160 * k, z - .0275), (s * .088 * k, y - .152 * k, z - .0275), (s * .090 * k, y - .163 * k, z - .0285), (s * .035 * k, y - .171 * k, z - .0285)], "obi_gold", (0, 0, -1))
+            wing([(.010, .020, 0), (.080, .040, 0), (.158, .020, 0), (.172, -.040, 0), (.146, -.094, 0), (.070, -.074, 0), (.010, -.030, 0)], z - .004, .018, "obi_shade", "obi_gold")
+            wing([(.010, .034, 0), (.074, .086, 0), (.146, .090, 0), (.166, .040, 0), (.150, -.018, 0), (.076, -.022, 0), (.010, -.020, 0)], z - .024, .022, "obi", "obi_gold")
+            for x, v, r in ((.098, .036, .026),):
+                blossom(m, lambda u, w: (s * x * k + u, y + v * k + w, z - .050), r * k, "blossom_red", (0, 0, -1), "obi_gold")
+        slab(m, [(-.024 * k, y + .058 * k, z - .012), (.024 * k, y + .058 * k, z - .012), (.032 * k, y + .008 * k, z - .012), (.024 * k, y - .046 * k, z - .012), (-.024 * k, y - .046 * k, z - .012), (-.032 * k, y + .008 * k, z - .012)], .046, "blossom_red", ink)
+    bow(b, 1.040, -.124, 1, .018)
+
+    hem = lambda y, a, d=.012: lambda u, v: on_long(max(.052, min(.858, y + v)), a + u / .150, d + .004 * (abs(u) + abs(v) < .012))
+    for y, a, r, mat in ((.150, .42, .062, "blossom"), (.270, .74, .050, "blossom_red"), (.120, .98, .046, "blossom"), (.390, .52, .040, "blossom"), (.105, -.62, .044, "blossom_red"), (.230, -.86, .054, "blossom"), (.500, .86, .030, "blossom_red"),
+                         (.140, 1.75, .056, "blossom_red"), (.290, 2.15, .050, "blossom"), (.130, 2.75, .058, "blossom"), (.250, 3.35, .048, "blossom_red"), (.130, 3.95, .054, "blossom"), (.310, 4.35, .046, "blossom"), (.150, 4.85, .046, "blossom_red")):
+        blossom(b, hem(y, a), r, mat, (math.sin(a), 0, math.cos(a)))
+
+    def sleeve(m, L, mats, ink=.022):
+        """hanging sleeve from loops of four corners, top to bottom, one colour for each stretch"""
+        m.part([p for q in L for p in q], [(k * 4 + j, k * 4 + (j + 1) % 4, k * 4 + 4 + (j + 1) % 4, k * 4 + 4 + j) for k in range(len(L) - 1) for j in range(4)] + [(0, 1, 2, 3), tuple(len(L) * 4 - 4 + j for j in range(4))],
+               [q for q in mats for j in range(4)] + [mats[0], mats[-1]], ink, 0, 40)
+    n0 = len(b.v)
+    b.tube(LEFT[:4], [.032, .054, .055, .052], "furi", 10, .022)
+    loop = lambda x, y, w, z0, z1: [(x - w, y, z0), (x + w, y, z0), (x + w, y, z1), (x - w, y, z1)]
+    sleeve(b, [loop(-.178, 1.13, .044, .052, -.056), loop(-.198, 1.00, .044, .062, -.090), loop(-.217, .875, .040, .090, -.118), loop(-.222, .845, .034, .022, -.128), loop(-.228, .66, .028, .016, -.140), loop(-.232, .50, .026, .014, -.144), loop(-.234, .400, .024, .010, -.142)],
+           ["furi", "furi", "furi", "furi", "furi_mid", "furi_low"])
+    b.tube([(-.2145, .872, .045), (-.217, .832, .051)], .031, "cream", 8, .012)
+    h.hand(b, *h.LEFT_HAND)
+    lift(b, n0, .75)
+    side = lambda y, z: lambda u, v: (-.2635 + (y + v - .5) * .02, y + v, z + u)
+    for y, z, r, mat in ((.480, -.040, .046, "blossom"), (.590, -.090, .038, "blossom_red"), (.690, -.040, .030, "blossom")):
+        blossom(b, side(y, z), r, mat, (-1, 0, 0))
+    for s, fz in ((-1, .016), (1, -.008)):     # white tabi, sandals with a red strap
+        x = s * .066
+        fo = [(-.050, .030, .026, .080), (.0, .034, .026, .084), (.055, .038, .026, .064), (.110, .037, .026, .052), (.146, .022, .026, .042)]
+        b.part([(x + q * w, y, z + fz) for z, w, y0, y1 in fo for q, y in ((-1, y0), (1, y0), (.72, y1), (-.72, y1))], h.SHOE_FACES, "white2", .020, 0, 40)
+        b.part([(x + q * (w + .006), y, z * 1.06 + fz) for z, w, *_ in fo for q, y in ((-1, 0), (1, 0), (1, .024), (-1, .024))], h.SHOE_FACES, "brocade", .016, 0, 40)
+        for q in (-1, 1):
+            b.tube([(x, .058, .112 + fz), (x + q * .024, .062, .060 + fz), (x + q * .035, .036, .024 + fz)], .006, "cord", 4, 0)
+    gild(b)
+    a = model("GIRL_KIMONO_ARM")
+    a.tube(RIGHT, [.032, .054, .055, .050, .036, .034], "furi", 10, .022)
+    sleeve(a, [[(.058, -.130, .060), (.176, .012, .136), (.166, .016, .108), (.040, -.120, .020)], [(.058, -.250, .060), (.190, -.180, .128), (.180, -.180, .096), (.044, -.250, .020)], [(.060, -.400, .058), (.202, -.385, .116), (.192, -.385, .084), (.048, -.400, .022)],
+               [(.062, -.520, .056), (.206, -.515, .106), (.196, -.515, .076), (.050, -.520, .024)], [(.064, -.610, .054), (.206, -.605, .098), (.196, -.605, .070), (.052, -.610, .026)]], ["furi", "furi", "furi_mid", "furi_low"])
+    a.tube([(.1385, -.002, .125), (.143, .022, .132)], .031, "cream", 8, .012)
+    h.hand(a, *h.RIGHT_HAND)
+    lift(a, 0, .75)
+    flat = lambda x, y, d=.008: lambda u, v: (x + u, y + v, .056 + (x + u - .062) * (.36 - .06 * (-.4 - y)) + d)
+    for x, y, r, mat in ((.150, -.520, .046, "blossom"), (.098, -.430, .036, "blossom_red"), (.152, -.330, .034, "blossom")):
+        blossom(a, flat(x, y), r, mat, F)
+
+    q = seated("GIRL_KIMONO_SEAT", "furi", "furi", "furi_low")
+    rings(q, [(.170, .148, .116, .002), (.325, .146, .114, .004)], "obi", 8, .020, 60)
+    rings(q, [(.236, .152, .120, .003), (.258, .152, .120, .003)], "furi_dark", 8, 0, 60)
+    bow(q, .250, -.124, .95, .020)
+    rings(q, [(.490, .066, .058, -.010), (.545, .058, .052, -.006)], "cream", 6, .012, 60)
+    for s in (-1, 1):                 # the sleeves hang over the seat
+        slab(q, [(s * .186, .300, .120), (s * .200, .290, .010), (s * .206, .060, .000), (s * .196, .060, .120)], .020, "furi_mid", .016)
+    gild(q)
+
+    c = model("GIRL_KIMONO_HAT")      # flowers on one side of the head, golden pendants
+    def flower(x, y, z, r, mat):
+        """a blossom standing out from the hair, turned half to the front and half to the side; seen from behind too"""
+        for d in (0, -.030):
+            blossom(c, lambda u, v: (x + u * .72 + d * .70, y + v, z - u * .70 + d * .72), r, mat, (.70, 0, .72) if d == 0 else (-.70, 0, -.72))
+        rings(c, [(y - r * .55, r * .5, r * .5, z - .012), (y, r * .72, r * .72, z - .012), (y + r * .55, r * .5, r * .5, z - .012)], mat, 6, .020, 80, 0, x - .012)
+    flower(.176, .330, .072, .078, "blossom")
+    flower(.190, .245, .010, .058, "blossom_red")
+    flower(.150, .405, -.010, .056, "blossom_red")
+    for k, (x, z) in enumerate(((.192, .070), (.206, .040), (.206, .008))):
+        c.tube([(x, .235, z), (x + .004, .120 - k * .018, z)], .0055, "gold", 4, .006)
+        ball(c, x + .004, .104 - k * .018, z, .014, "cord", .008)
+    lift(c, 0, .6); gild(c); h.shrink(c)

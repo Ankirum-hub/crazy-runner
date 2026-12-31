@@ -73,11 +73,11 @@ int garage_paint_step(const Game *g, int dir); /* in the pause */
 #define GB_SWAP_W 124
 #define GB_SWAP_H 26
 #define GB_WEAR_X 8            /* the wardrobe: two columns of outfits */
-#define GB_WEAR_Y 36
+#define GB_WEAR_Y 34
 #define GB_WEAR_W 150
-#define GB_WEAR_H 36
+#define GB_WEAR_H 30           /* room for five rows */
 #define GB_WEAR_STEP_X 154
-#define GB_WEAR_STEP_Y 40
+#define GB_WEAR_STEP_Y 33
 #define GB_OK_X 104
 #define GB_OK_W 206
 #define GB_BACK_X 10

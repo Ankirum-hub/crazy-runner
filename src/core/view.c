@@ -58,6 +58,10 @@ static const struct { u16 src; Rgb paint; } INST[M_FAR] = {
     [M_GIRL_PRINCESS_ARM] = { SRC_GIRL_PRINCESS_ARM, { 0, 0, 0 } },
     [M_GIRL_PRINCESS_SEAT] = { SRC_GIRL_PRINCESS_SEAT, { 0, 0, 0 } },
     [M_GIRL_PRINCESS_HAT] = { SRC_GIRL_PRINCESS_HAT, { 0, 0, 0 } },
+    [M_GIRL_KIMONO] = { SRC_GIRL_KIMONO, { 0, 0, 0 } },
+    [M_GIRL_KIMONO_ARM] = { SRC_GIRL_KIMONO_ARM, { 0, 0, 0 } },
+    [M_GIRL_KIMONO_SEAT] = { SRC_GIRL_KIMONO_SEAT, { 0, 0, 0 } },
+    [M_GIRL_KIMONO_HAT] = { SRC_GIRL_KIMONO_HAT, { 0, 0, 0 } },
 };
 /* The model of each car of cars.h. Lengths in metres. */
 typedef struct {
@@ -858,6 +862,7 @@ static const GirlLook GIRL_LOOK[OUTFIT_COUNT] = { /* in the order of OutfitId */
     { M_GIRL_IDOL, M_GIRL_IDOL_ARM, M_GIRL_IDOL_SEAT, M_GIRL_IDOL_HAT },
     { M_GIRL_DESIGNER, M_GIRL_DESIGNER_ARM, M_GIRL_DESIGNER_SEAT, M_GIRL_DESIGNER_HAT },
     { M_GIRL_PRINCESS, M_GIRL_PRINCESS_ARM, M_GIRL_PRINCESS_SEAT, M_GIRL_PRINCESS_HAT },
+    { M_GIRL_KIMONO, M_GIRL_KIMONO_ARM, M_GIRL_KIMONO_SEAT, M_GIRL_KIMONO_HAT },
 };
 static const GirlLook *girl_look(void) { return &GIRL_LOOK[garage_outfit()]; }
 /* a part of her hung at (x, y, z) of its parent, turned by yaw, pitch and roll */
@@ -1586,10 +1591,10 @@ static void build_wardrobe_bottom(const Game *g) {
         bool have = garage_has_outfit(i);
         rounded(x, y, GB_WEAR_W, GB_WEAR_H, 6, i == o ? WHITE : INK, 255);
         rounded(x + 2, y + 2, GB_WEAR_W - 4, GB_WEAR_H - 4, 4, i == garage.outfit ? OFF : HEAD, 255);
-        glyphs(OUTFITS[i].name, x + 8, y + 8, 1, false, WHITE); /* no shadow: it would double the number of rectangles */
+        glyphs(OUTFITS[i].name, x + 8, y + 5, 1, false, WHITE); /* no shadow: it would double the number of rectangles */
         if (have) snprintf(s, sizeof s, i == garage.outfit ? "WEARING IT" : "YOURS");
         else snprintf(s, sizeof s, "%d COINS", OUTFITS[i].price);
-        glyphs(s, x + 8, y + 21, 1, false, have ? CYAN : garage.coins >= OUTFITS[i].price ? YELLOW : RED);
+        glyphs(s, x + 8, y + 17, 1, false, have ? CYAN : garage.coins >= OUTFITS[i].price ? YELLOW : RED);
     }
     if (view_debug[0]) text(view_debug, 50, 28, 1, LEFT, false, YELLOW);
     button(GB_BACK_X, GB_BUTTON_Y, GB_BACK_W, GB_BUTTON_H, K_B " BACK", OFF, WHITE);

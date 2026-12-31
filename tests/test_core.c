@@ -351,7 +351,15 @@ int main(int argc, char **argv) {
     garage_act(&g, GA_SWAP);
     CHECK(garage.wardrobe && garage_outfit() == OUT_UNIFORM, "opens on what she wears");
     garage_act(&g, GA_LEFT); garage_act(&g, GA_OK);
-    CHECK(garage_outfit() == OUT_PRINCESS && garage_note(&g) == NOTE_POOR && garage.clothes == 1, "the dress is too dear");
+    CHECK(garage_outfit() == OUTFIT_COUNT - 1 && garage_note(&g) == NOTE_POOR && garage.clothes == 1, "the last outfit is too dear");
+    for (int o = 0; o < OUTFIT_COUNT; o++) { /* up and down stay in the column and come back, also with a half empty last row */
+        int n = 0;
+        garage_act(&g, GA_OUTFIT + o);
+        do { garage_act(&g, GA_PAINT_NEXT); n++; } while (garage.tried != o && garage.tried % 2 == o % 2 && n < 20);
+        CHECK(garage.tried == o && n == (OUTFIT_COUNT + 1 - o % 2) / 2, "down goes round the column");
+        garage_act(&g, GA_PAINT_NEXT); garage_act(&g, GA_PAINT_PREV);
+        CHECK(garage.tried == o, "up undoes down");
+    }
     garage_act(&g, GA_OUTFIT + OUT_MAID); garage_act(&g, GA_OK);
     CHECK(garage.coins == 2600 && garage_note(&g) == NOTE_SURE, "asks before buying clothes");
     garage_act(&g, GA_LIVERY); garage_act(&g, GA_OK);
@@ -363,9 +371,12 @@ int main(int argc, char **argv) {
     CHECK(g.state == ST_PLAY && g.car == CAR_BITE && garage_outfit() == OUT_UNIFORM, "drives off in the owned outfit and car");
     garage.outfit = OUT_MAID; garage_save("build"); memset(&garage, 0, sizeof garage); garage_load("build", 0);
     CHECK(garage.coins == 600 && garage.clothes == (1u << OUT_UNIFORM | 1u << OUT_MAID) && garage.outfit == OUT_MAID && garage_owns(CAR_BITE) && garage.livery[CAR_BITE] == 3, "clothes are saved with the cars");
+    garage.clothes |= 1u << OUT_KIMONO; garage.outfit = OUT_KIMONO; garage_save("build"); memset(&garage, 0, sizeof garage); garage_load("build", 0);
+    CHECK(garage.clothes == (1u << OUT_UNIFORM | 1u << OUT_MAID | 1u << OUT_KIMONO) && garage.outfit == OUT_KIMONO, "the kimono is saved");
+    garage.clothes &= ~(1u << OUT_KIMONO); garage.outfit = OUT_MAID;
     CHECK(garage_touch(GB_SWAP_X + 5, 10) == GA_SWAP && garage_touch(160, GB_LIVERY_Y + 5) == GA_LIVERY, "touch, cars");
     garage.wardrobe = true;
-    CHECK(garage_touch(20, 45) == GA_OUTFIT && garage_touch(300, 165) == GA_OUTFIT + OUT_PRINCESS && garage_touch(200, 215) == GA_OK, "touch, clothes");
+    CHECK(garage_touch(20, 45) == GA_OUTFIT && garage_touch(300, 150) == GA_OUTFIT + OUT_PRINCESS && garage_touch(20, 180) == GA_OUTFIT + OUT_KIMONO && garage_touch(200, 215) == GA_OK, "touch, clothes");
     garage.wardrobe = false;
 
     /* wrenches for sale: the third page */

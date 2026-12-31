@@ -171,12 +171,13 @@ bool garage_open(Game *g) {
     return true;
 }
 static int wardrobe_act(Game *g, int action) {
-    int o = garage.tried;
+    int o = garage.tried, cells = (OUTFIT_COUNT + 1) / 2 * 2;
     switch (action) {
     case GA_LEFT: try_on(g, (o + OUTFIT_COUNT - 1) % OUTFIT_COUNT); g->ui_events |= EV_FLAT; return 0;
     case GA_RIGHT: try_on(g, (o + 1) % OUTFIT_COUNT); g->ui_events |= EV_FLAT; return 0;
     case GA_PAINT_PREV: case GA_PAINT_NEXT: /* up and down: the other row of the same column */
-        try_on(g, (o + (action == GA_PAINT_NEXT ? 2 : OUTFIT_COUNT - 2)) % OUTFIT_COUNT); g->ui_events |= EV_FLAT; return 0;
+        do o = (o + (action == GA_PAINT_NEXT ? 2 : cells - 2)) % cells; while (o >= OUTFIT_COUNT); /* the last row may be half empty */
+        try_on(g, o); g->ui_events |= EV_FLAT; return 0;
     case GA_OK:
         if (garage_has_outfit(o)) g->ui_events |= EV_COIN;
         else if (buy(g, OUTFITS[o].price)) garage.clothes |= 1u << o;
