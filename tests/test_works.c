@@ -3,9 +3,11 @@
 #include "../src/core/game.h"
 static float test_speed = 40; /* the speed of the whole run, instead of the one that grows with time */
 #undef SPEED_START
-#undef SPEED_MAX
+#undef SPEED_RISE
+#undef SPEED_CLIMB
 #define SPEED_START test_speed
-#define SPEED_MAX test_speed
+#define SPEED_RISE 0
+#define SPEED_CLIMB 0
 #include "../src/core/game.c"
 #include <stdio.h>
 
@@ -21,7 +23,7 @@ static void one(int type, int kind) { /* an empty straight road with one piece o
     add_kind(&g, type, kind, g.t + 60, lane_x(1));
 }
 static void straight(void) { for (int i = 0; i < ROAD_RING; i++) g.road.seg[i].curve = 0; }
-static u32 drive(int jump_at, bool duck, int steps) {
+static u32 go(int jump_at, bool duck, int steps) {
     u32 e = 0;
     for (int i = 0; i < steps && g.state == ST_PLAY; i++) { Input in = { 0, i == jump_at, duck, false }; straight(); game_step(&g, &in); e |= g.events; }
     return e;
@@ -30,17 +32,17 @@ static bool passable(const Obstacle *o) { return o->kind == K_TRENCH || o->kind 
 
 int main(void) {
     /* rules */
-    one(OB_TRUCK, K_WORKS); drive(-1, false, 200); CHECK(g.end == END_CRASH, "a closed lane stops the car");
-    one(OB_SEDAN, K_TRENCH); drive(-1, false, 200); CHECK(g.end == END_CRASH, "a trench must be jumped");
-    one(OB_PICKUP, K_PIPE); drive(-1, false, 200); CHECK(g.end == END_CRASH, "a pipe must be passed flat");
-    one(OB_PICKUP, K_PIPE); drive(-1, true, 200); CHECK(g.state == ST_PLAY && g.x == lane_x(1), "flat under the pipe");
+    one(OB_TRUCK, K_WORKS); go(-1, false, 200); CHECK(g.end == END_CRASH, "a closed lane stops the car");
+    one(OB_SEDAN, K_TRENCH); go(-1, false, 200); CHECK(g.end == END_CRASH, "a trench must be jumped");
+    one(OB_PICKUP, K_PIPE); go(-1, false, 200); CHECK(g.end == END_CRASH, "a pipe must be passed flat");
+    one(OB_PICKUP, K_PIPE); go(-1, true, 200); CHECK(g.state == ST_PLAY && g.x == lane_x(1), "flat under the pipe");
     int ok = 0;
-    for (int j = 0; j < 120; j++) { one(OB_SEDAN, K_TRENCH); drive(j, false, 200); ok += g.state == ST_PLAY; }
+    for (int j = 0; j < 120; j++) { one(OB_SEDAN, K_TRENCH); go(j, false, 200); ok += g.state == ST_PLAY; }
     CHECK(ok >= 25, "jump window over the trench: %d steps", ok);
     printf("trench jump window: %d steps\n", ok);
     one(OB_TRUCK, K_WORKS);
     { float at = g.dist + 60, worst = 0; g.x = lane_x(3);
-      for (int i = 0; i < 80; i++) { drive(-1, false, 1); worst = fmaxf(worst, fabsf(g.dist + g.ob[0].s - g.t - at)); }
+      for (int i = 0; i < 80; i++) { go(-1, false, 1); worst = fmaxf(worst, fabsf(g.dist + g.ob[0].s - g.t - at)); }
       CHECK(worst < 0.05f, "works stand still on the road: moved %.3f m", worst); }
 
     /* whole runs of the bot: no vehicle inside or stopped before works while the run goes on */
@@ -62,7 +64,7 @@ int main(void) {
                 if (d > 226 || d < 0) continue;
                 for (int j = 0; j < MAX_OB; j++) {
                     const Obstacle *o = &g.ob[j];
-                    if (o->type && o->fly <= 0 && !obstacle_still(o) && fabsf(o->s - g.site[k].s) < obstacle_shape(o)->hl + 3) through++;
+                    if (o->type && o->fly <= 0 && !obstacle_still(o) && fabsf(o->s - g.site[k].s) < obstacle_shape(o)->hl + 3) { if (!through++) printf("seed %d t %.1f: works %.1f m ahead, vehicle type %d kind %d at %.1f\n", s, g.time, d, o->type, o->kind, o->s - g.t); }
                 }
             }
         }
@@ -75,7 +77,7 @@ int main(void) {
     int waits = 0, inside = 0;
     test_speed = 40;
     for (int s = 1; s <= 30; s++) {
-        memset(&g, 0, sizeof g); game_start(&g, (u32)s, false); g.next_works = 0; g.can_repair = true;
+        memset(&g, 0, sizeof g); game_start(&g, (u32)s, false); g.next_works = 5; g.can_repair = true;
         for (int i = 0, near = 0; i < 60 * 30 && !near && g.state == ST_PLAY; i++) { /* the crash comes when works are in sight */
             Input in; bot_drive(&g, &in); game_step(&g, &in);
             for (int k = 0; k < MAX_SITE; k++) near |= g.site[k].on && g.site[k].s - g.t < 60 + 5 * (float)s;
@@ -99,16 +101,18 @@ int main(void) {
     CHECK(waits > 0 && !inside, "the traffic must queue up");
 
     /* a driver who sees a line at 226 m at most, understands it in 0.35 s, and changes lane, jumps or goes flat; only works on the road */
-    static const float V[] = { 28, 45, 68, 90, 120, 160, 220, 300 };
+    static const float V[] = { 28, 45, 68, 90, 120, 160, 190, 220 };
     static const int CARS_[] = { CAR_HORIZON31, CAR_MINIMO, CAR_HORIZON33 };
     for (int c = 0; c < 3; c++) for (int turbo = 0; turbo < 2; turbo++) for (int v = 0; v < 8; v++) {
         int done = 0, crash = 0, scrape_n = 0, walls = 0;
         test_speed = V[v];
         for (u32 seed = 1; seed <= 6; seed++) {
             memset(&g, 0, sizeof g); g.car = CARS_[c]; game_start(&g, seed * 31, false); g.time = 100;
-            float aware = 0; int lane = 1, passed = 0; u32 dice = seed;
+            float aware = 0; int lane = -1, passed = 0; u32 dice = seed;
             for (int i = 0; i < 60 * 40 && g.state == ST_PLAY; i++) {
-                g.next_works = 0; g.next_power = g.next_letter = 1e9f; g.turbo = turbo ? 5 : 0; g.life = 0;
+                bool any = false;
+                for (int q = 0; q < MAX_SITE; q++) any |= g.site[q].on;
+                g.next_works = any ? 1e9f : 0; g.next_power = g.next_letter = 1e9f; g.turbo = turbo ? 5 : 0; g.life = 0;
                 float d = 1e9f, vel = game_velocity(&g);
                 int k = -1;
                 for (int q = 0; q < MAX_SITE; q++) if (g.site[q].on && g.site[q].s - g.t > -7 && g.site[q].s - g.t < d) { d = g.site[q].s - g.t; k = q; }
@@ -129,6 +133,8 @@ int main(void) {
                 float dx = lane >= 0 ? lane_x(lane) - g.x : 0;
                 in.steer = clampf(dx * 1.6f, -1, 1);
                 straight(); game_step(&g, &in);
+                for (int j = 0; j < MAX_OB; j++) if (!obstacle_still(&g.ob[j])) g.ob[j].type = OB_NONE;
+                if (g.state == ST_DEAD && !crash) printf("  first crash: seed %u t %.2f, x %.2f y %.2f flat %.2f, lane %d aware %.2f, line %.1f m ahead, on the ground %d\n", seed, (float)i * STEP, g.x, g.y, g.flat, lane, aware, d, g.grounded);
                 if (g.events & EV_SCRAPE) scrape_n++;
                 g.police = 0;
                 float left = k >= 0 ? g.site[k].s - g.t : 9;

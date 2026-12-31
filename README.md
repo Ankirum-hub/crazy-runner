@@ -36,6 +36,8 @@ l'écran titre pour quitter.
 - **Citerne ANKI** : son toit rond glisse et te pousse sur le côté. **Car NATSUMI TOUR** : le plus long toit.
 - **NATSUMI CARGO** : le camion de déménagement perd ses cartons. En toucher un ralentit et attire la police, sans finir la partie.
 - **Camionnette de patates douces** : on l'entend avant de la voir ; elle sème des pièces, mais elle est trop haute pour être sautée.
+- **Travaux** : ils ne bougent pas et barrent les quatre voies. Les flèches au sol montrent le passage : blanches, la voie est libre ;
+  orange, saute la tranchée ; vertes, aplatis-toi sous le tube de béton (1,1 m). Les panneaux lumineux et les lampes rouges ferment les autres voies.
 - **Convoi** : après une rampe, les toits de camions se suivent en quinconce. Change de toit par le côté ou
   saute les trous ; les deux autres voies restent ouvertes au sol.
 - **Radio** : six stations (city pop, eurobeat, jungle, jazz, classique, J-pop) et leurs animateurs japonais, une station « MY MUSIC » pour tes propres morceaux, et la position « off ». La station choisie est gardée.

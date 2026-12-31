@@ -57,8 +57,8 @@ static int works_line(Game *g, float s, bool first, float v, int from, int reach
  * 10 * t metres further. The vehicles before them are overtaken by then; those after them start beyond the place where the
  * works come into view, even with the turbo: nobody is ever seen driving through. Returns the length of the row. */
 static float spawn_works(Game *g, float s, float rel, float hard) {
-    float v = g->speed, at = s + rel * 0.45f, t = (at - g->t) / (v - TRAFFIC_SPEED), first = at + TRAFFIC_SPEED * t;
-    float gap = v * 1.7f, last = first, end = at;
+    float v = g->speed, at = s + rel * 0.45f * breath(rel), t = (at - g->t) / (v - TRAFFIC_SPEED), first = at + TRAFFIC_SPEED * t;
+    float gap = v * 2.1f, last = first, end = at; /* gap: 1.5 s with the turbo */
     float seen_for = WORKS_SEEN / (v * TURBO_SPEED), clear_for = 1.45f + 0.4f * (1 - hard); /* seconds: in sight, and since the last vehicle */
     int reach = lanes_in(g, seen_for), near = lanes_in(g, fminf(seen_for, clear_for));
     g->last_works = (g->last_works + 1 + rng_int(&g->rng, hard > 0.4f ? 3 : 2)) % (hard > 0.4f ? 4 : 3); /* never the same twice in a row */
@@ -75,7 +75,7 @@ static float spawn_works(Game *g, float s, float rel, float hard) {
     for (int k = 0; k < 14; k++)
         still_coin(g, last + v * 0.9f + 4.2f * (float)k, sinf(phase + (float)k * 0.32f) * lane_x(LANES - 1), 0.6f, 1);
     g->next_works = g->time + 17 + 9 * rng_float(&g->rng);
-    return fmaxf(seen - s, end + rel * 0.6f - s);
+    return fmaxf(seen + rel * 0.6f, end + rel * 1.15f * breath(rel)) - s; /* the next row may put a vehicle 0.55 s before its start */
 }
 static void stand_still(Game *g, float dt) {
     float back = TRAFFIC_SPEED * dt;
