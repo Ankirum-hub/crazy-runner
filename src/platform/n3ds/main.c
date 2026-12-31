@@ -16,7 +16,8 @@
 #include "loose_shbin.h"
 #include "ink_shbin.h"
 #include "atlas_t3x.h"
-#define PLACES(X) X(country) X(fuji) X(town) X(hokkaido) X(osaka) X(sea) X(ito) X(kyoto) /* order of PlaceId */
+#define PLACES(X) X(country) X(fuji) X(town) X(hokkaido) X(osaka) X(sea) X(ito) X(kyoto) \
+    X(himeji) X(nagoya) X(morioka) X(hakodate) /* order of PlaceId */
 #include "sky_tokyo_t3x.h"
 #include "place_country_t3x.h"
 #include "sky_country_t3x.h"
@@ -34,6 +35,14 @@
 #include "sky_ito_t3x.h"
 #include "place_kyoto_t3x.h"
 #include "sky_kyoto_t3x.h"
+#include "place_himeji_t3x.h"
+#include "sky_himeji_t3x.h"
+#include "place_nagoya_t3x.h"
+#include "sky_nagoya_t3x.h"
+#include "place_morioka_t3x.h"
+#include "sky_morioka_t3x.h"
+#include "place_hakodate_t3x.h"
+#include "sky_hakodate_t3x.h"
 #include "road_t3x.h"
 #include "matcap_t3x.h"
 #include "cars_t3x.h"
@@ -521,7 +530,8 @@ int main(void) {
         if (++frames > 300) {
 #else
 #if CR_SELFTEST == 4 /* every place in turn, one picture of each */
-        static const u8 HOURS[PL_COUNT] = { TM_NIGHT, TM_STORM, TM_DUSK, TM_NIGHT, TM_STORM, TM_NIGHT, TM_DAWN, TM_DUSK, TM_NIGHT };
+        static const u8 HOURS[PL_COUNT] = { TM_NIGHT, TM_STORM, TM_DUSK, TM_NIGHT, TM_STORM, TM_NIGHT, TM_DAWN, TM_DUSK, TM_NIGHT,
+            TM_NIGHT, TM_NIGHT, TM_DAWN, TM_NIGHT };
         route_place = frames / 95 % PL_COUNT; route_time = HOURS[route_place];
         if (frames % 95 == 93) {
             char name[64];
