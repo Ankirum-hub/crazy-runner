@@ -441,17 +441,17 @@ advert(f, "AD_B", 5.6, 16.6, 6.2, 5.6); blade(f, "SGN_F", 7.5, 7, 6, 12)
 def gantry(name, boards):
     s = model(name)  # high enough to stay out of sight lines from a truck roof
     for q in (-1, 1):
-        s.tube([(q * 7.95, 0, 0), (q * 7.95, 14.0, 0)], .17, "grey", 6, .04)
+        s.tube([(q * 9.75, 0, 0), (q * 9.75, 14.0, 0)], .17, "grey", 6, .04)
     for y in (12.0, 13.6):
-        s.tube([(-7.95, y, 0), (7.95, y, 0)], .09, "grey", 4, .03)
-    for k in range(13):
-        x = -7.4 + k * 1.23
-        s.tube([(x, 12.0 if k % 2 else 13.6, 0), (x + 1.23, 13.6 if k % 2 else 12.0, 0)], .05, "grey", 3, 0)
+        s.tube([(-9.75, y, 0), (9.75, y, 0)], .09, "grey", 4, .03)
+    for k in range(15):
+        x = -9.45 + k * 1.26
+        s.tube([(x, 12.0 if k % 2 else 13.6, 0), (x + 1.26, 13.6 if k % 2 else 12.0, 0)], .05, "grey", 3, 0)
     for cell, x0, x1, y0, y1 in boards:
         s.box(x0, x1, y0, y1, -.42, -.2, lambda n, c: T(cell, "z", x0, x1, y0, y1, cap=UNLIT) if n.z < -.5 else "dark", .05)
 
 
-gantry("SIGN", [("ROAD_A", -5.9, -.4, 11.2, 14.2), ("ROAD_B", .4, 5.9, 11.2, 14.2)])
+gantry("SIGN", [("ROAD_A", -7.1, -1.2, 11.1, 14.3), ("ROAD_B", 1.2, 7.1, 11.1, 14.3)])
 gantry("SIGN2", [("MATRIX", -5.4, 5.4, 11.4, 13.65)])
 
 o = model("OVERPASS")  # another line crossing above
@@ -460,7 +460,7 @@ for s in (-1, 1):
         x0, x1 = -42 + k * 14, -28 + k * 14
         o.panel([(x0, 14.0, s * 4), (x1, 14.0, s * 4), (x1, 16.6, s * 4), (x0, 16.6, s * 4)], T("GIRDER", "z", x0, x1, 14.0, 16.6), (0, 0, s))
 o.panel([(-42, 14.0, -4), (42, 14.0, -4), (42, 14.0, 4), (-42, 14.0, 4)], "night", (0, -1, 0))
-for x in (-10.4, 18.6):
+for x in (-12.2, 20.4):  # outside the rails: EDGE and OTHER in view.c
     o.box(x - .9, x + .9, -8, 13.0, -1.2, 1.2, "concrete", .06, bevel=.12)
     o.box(x - 2.4, x + 2.4, 12.8, 14.0, -1.6, 1.6, "concrete", .06, bevel=.1)
 for k in range(9):

@@ -7,7 +7,7 @@
 #include <string.h>
 
 /* ---- meshes ------------------------------------------------------------------------ */
-static const struct { u8 src; Rgb paint; } INST[M_FAR] = {
+static const struct { u16 src; Rgb paint; } INST[M_FAR] = {
     [M_POLICE] = { SRC_PATROL, { 255, 255, 255 } },
     /* saloons, by how often they are seen */
     [M_SEDAN0] = { SRC_ROYAL, { 240, 240, 244 } },       [M_SEDAN0 + 1] = { SRC_SENTINEL, { 40, 62, 122 } },
@@ -61,7 +61,7 @@ static const struct { u8 src; Rgb paint; } INST[M_FAR] = {
 };
 /* The model of each car of cars.h. Lengths in metres. */
 typedef struct {
-    u8 src, wheel, art;       /* SRC_ ids of the body, of one wheel and of the livery */
+    u16 src, wheel, art;      /* SRC_ ids of the body, of one wheel and of the livery */
     float wx, wy, zf, zr;     /* wheels: half track, height of the axle (= radius), front and rear axle */
     float wxr;                /* half track of the rear wheels where it differs, else 0 */
     float ws;                 /* size of the wheel model: 1 = as modelled */
@@ -126,7 +126,7 @@ static int source(int id) { /* SRC_ id of a mesh, near version */
     if (id >= M_SCENE && id <= M_SCENE_LAST) return SRC_SCENE_FIRST + id - M_SCENE;
     return is_car(id) ? CAR_LOOK[id - M_CAR].src : id >= M_WHEEL && id <= M_WHEEL_LAST ? CAR_LOOK[id - M_WHEEL].wheel : INST[id].src;
 }
-static const u8 FAR_SRC[SRC_COUNT] = { /* 0 = none */
+static const u16 FAR_SRC[SRC_COUNT] = { /* 0 = none */
     [SRC_ROYAL] = SRC_ROYAL_FAR, [SRC_ROYAL_TAXI] = SRC_ROYAL_TAXI_FAR, [SRC_ARROW] = SRC_ARROW_FAR, [SRC_SENTINEL] = SRC_SENTINEL_FAR, [SRC_TRUCK_A] = SRC_TRUCK_A_FAR,
     [SRC_TRUCK_B] = SRC_TRUCK_B_FAR, [SRC_TRUCK_C] = SRC_TRUCK_C_FAR, [SRC_RAMP] = SRC_RAMP_FAR, [SRC_PICKUP] = SRC_PICKUP_FAR, [SRC_LAND] = SRC_LAND_FAR,
     [SRC_POUET] = SRC_POUET_FAR, [SRC_ESTATE] = SRC_ESTATE_FAR, [SRC_BOSO] = SRC_BOSO_FAR, [SRC_DEKO] = SRC_DEKO_FAR, [SRC_CARGO] = SRC_CARGO_FAR,
@@ -187,6 +187,10 @@ static const Biome HOUR[TM_COUNT] = { /* everywhere else; the fog is the foot of
 static const Rgb FOOT[PL_COUNT][TM_COUNT] = PLACE_FOOT;
 
 /* ---- helpers --------------------------------------------------------------------------- */
+/* the road across, in metres from its middle */
+#define EDGE (LANES * LANE_W / 2 + 1.4f) /* the rail on both sides */
+#define LINE (EDGE - 1.3f)               /* the white line along the shoulder */
+#define OTHER (EDGE + 8.6f)              /* far rail of the other carriageway, on the right because Japan drives on the left */
 #define BACK 4
 #define AHEAD 41
 #define NODES (BACK + AHEAD + 1)
@@ -330,7 +334,7 @@ static Item *add(int mesh, float s, float x, float y, Pose p) {
         m.m[k][2] = F[k] * p.sz;
         m.m[k][3] = o[k];
     }
-    return place(mesh, &m, s, mesh == SC(PORTAL) ? 120 : mesh == M_OVERPASS || mesh == SC(SE_PYLON) ? 45 : mesh > M_SCENE && mesh <= M_SCENE_LAST ? 18 : mesh == M_SIGN || mesh == M_SIGN2 ? 12 : 9);
+    return place(mesh, &m, s, mesh == SC(PORTAL) ? 120 : mesh == M_OVERPASS || mesh == SC(SE_PYLON) ? 47 : mesh > M_SCENE && mesh <= M_SCENE_LAST ? 18 : mesh == M_SIGN || mesh == M_SIGN2 ? 14 : 9);
 }
 static void on_model(const Mat34 *m, float x, float y, float z, float *p) {
     for (int k = 0; k < 3; k++) p[k] = m->m[k][0] * x + m->m[k][1] * y + m->m[k][2] * z + m->m[k][3];
@@ -563,6 +567,11 @@ static void build_sky(const Game *g) {
     }
 }
 
+/* paint on the road: the two edges, and dashes between the lanes. Far away `reach` is 2 and only even segments come here */
+static void lane_lines(int i, int id, Rgb c) {
+    strip(i, -LINE - 0.18f, 0.02f, -LINE, 0.02f, c); strip(i, LINE, 0.02f, LINE + 0.18f, 0.02f, c);
+    for (int l = 1; l < LANES && !(id & 1); l++) { float x = lane_x(l) - LANE_W / 2; strip(i, x - 0.08f, 0.02f, x + 0.08f, 0.02f, c); }
+}
 static bool is_park(int id) { return (hash_u32((u32)(id / 22)) & 3) == 0; } /* stretches lined with cherry trees */
 
 #include "scenery.h" /* the rest of the country, tunnels, weather */
@@ -584,13 +593,14 @@ static void build_road(const Game *g, const Biome *b) {
         int k = now_leg >= 0 ? route_at(id) : 0;
         float p[4][3];
         layer = L_ROAD; /* the picture covers four segments */
-        at(&node[i], -7.2f, 0, p[0]); at(&node[i], 7.2f, 0, p[1]); at(&node[i + 1], 7.2f, 0, p[2]); at(&node[i + 1], -7.2f, 0, p[3]);
+        at(&node[i], -EDGE, 0, p[0]); at(&node[i], EDGE, 0, p[1]); at(&node[i + 1], EDGE, 0, p[2]); at(&node[i + 1], -EDGE, 0, p[3]);
         Vtx *o = room(6);
         if (o) {
             int v1 = (4 - (id & 3)) * 512, v0 = v1 - 512;
             Rgb k0 = glow_tint[i], k1 = glow_tint[i + 1];
-            o[0] = o[3] = vtx(p[0], k0, 255, 0, v1); o[1] = vtx(p[1], k0, 255, 2048, v1);
-            o[2] = o[4] = vtx(p[2], k1, 255, 2048, v0); o[5] = vtx(p[3], k1, 255, 0, v0);
+            const int U = (int)((9.0f - EDGE) / 18 * 2048); /* the picture is 18 m wide */
+            o[0] = o[3] = vtx(p[0], k0, 255, U, v1); o[1] = vtx(p[1], k0, 255, 2048 - U, v1);
+            o[2] = o[4] = vtx(p[2], k1, 255, 2048 - U, v0); o[5] = vtx(p[3], k1, 255, U, v0);
         }
         if (tunnel) {
             build_tube(i, id, s);
@@ -600,7 +610,7 @@ static void build_road(const Game *g, const Biome *b) {
         if (now_leg >= 0 && route_leg(id) != now_leg) continue; /* behind, before the tunnel */
         if (!city()) {
             build_country(i, id, s, now.place, k, curve, b);
-            if (s > -10 && !(id % 12)) street_lamps(i, s, 1.0f, 7.4f, b);
+            if (s > -10 && !(id % 12)) street_lamps(i, s, 1.0f, EDGE + 0.2f, b);
             continue;
         }
         layer = L_WORLD;
@@ -608,45 +618,43 @@ static void build_road(const Game *g, const Biome *b) {
         bool pair = i - (id & 1) >= BACK + 16;
         reach = pair && i + 2 < NODES ? 2 : 1;
         if (!pair || !(id & 1)) {
+        lane_lines(i, id, b->line);
         for (int side = -1; side <= 1; side += 2) {
             float f = (float)side;
-            strip(i, f * 5.5f, 0.02f, f * 5.68f, 0.02f, b->line);
-            if (!(id & 1)) strip(i, f * 1.8f - 0.08f, 0.02f, f * 1.8f + 0.08f, 0.02f, b->line);
             bool bend = fabsf(curve) > 0.0012f && curve * f < 0; /* outside of a bend: arrows */
-            panel_strip(i, f * 7.2f, 0, 0.98f, bend && !(id & 1) ? UV(WALL_BEND) : UV(WALL));
-            strip(i, f * 7.2f, 0.98f, f * 7.6f, 0.98f, b->wall_top);
-            if (near) strip(i, f * 7.18f, 0.93f, f * 7.18f, 1.0f, INK);
+            panel_strip(i, f * EDGE, 0, 0.98f, bend && !(id & 1) ? UV(WALL_BEND) : UV(WALL));
+            strip(i, f * EDGE, 0.98f, f * (EDGE + 0.4f), 0.98f, b->wall_top);
+            if (near) strip(i, f * (EDGE - 0.02f), 0.93f, f * (EDGE - 0.02f), 1.0f, INK);
         }
         if (osaka) canal(i, id);
-        if (!park && (hash_u32((u32)(id / 16) + 99) & 1)) panel_strip(i, -7.45f, 0.98f, 2.5f, UV(FENCE));
-        /* the other carriageway, on the right because Japan drives on the left */
-        strip(i, 7.6f, 0.0f, 15.8f, 0.0f, (Rgb){ 56, 56, 86 });
-        strip(i, 11.55f, 0.02f, 11.7f, 0.02f, (id & 1) ? (Rgb){ 56, 56, 86 } : b->line);
-        panel_strip(i, 15.8f, 0, 0.98f, UV(WALL));
-        strip(i, 15.8f, 0.98f, 16.2f, 0.98f, b->wall_top);
+        if (!park && (hash_u32((u32)(id / 16) + 99) & 1)) panel_strip(i, -EDGE - 0.25f, 0.98f, 2.5f, UV(FENCE));
+        strip(i, EDGE + 0.4f, 0.0f, OTHER, 0.0f, (Rgb){ 56, 56, 86 }); /* the other carriageway */
+        if (!(id & 1)) strip(i, EDGE + 4.35f, 0.02f, EDGE + 4.5f, 0.02f, b->line);
+        panel_strip(i, OTHER, 0, 0.98f, UV(WALL));
+        strip(i, OTHER, 0.98f, OTHER + 0.4f, 0.98f, b->wall_top);
         float gy = park ? -0.7f : -7;
-        strip(i, osaka ? -30 : -7.6f, gy, -170, gy, park ? b->park : b->ground);
-        strip(i, osaka ? 38 : 16.2f, gy, 180, gy, park ? b->park : b->ground);
+        strip(i, osaka ? -EDGE - 22.8f : -EDGE - 0.4f, gy, -170, gy, park ? b->park : b->ground);
+        strip(i, osaka ? OTHER + 22.2f : OTHER + 0.4f, gy, 180, gy, park ? b->park : b->ground);
         }
         reach = 1;
 
         if (s < -10) continue;
         /* roadside */
         u32 q = hash_u32((u32)id * 2654435761u);
-        if (!(id % 6)) street_lamps(i, s, 0.9f, 7.4f, b);
+        if (!(id % 6)) street_lamps(i, s, 0.9f, EDGE + 0.2f, b);
         if (now_leg >= 0 && k > LEG_LEN - TUNNEL_LEN - 6) continue; /* the hill of the tunnel */
-        if (osaka && k == 24) add(SC(OS_SIGN), s, -10.0f, 0, PLAIN);
+        if (osaka && k == 24) add(SC(OS_SIGN), s, -EDGE - 2.8f, 0, PLAIN);
         if (id % 47 == 20) add(id % 94 == 20 ? M_SIGN : M_SIGN2, s, 0, 0, PLAIN);
         if (id % 83 == 60) add(M_OVERPASS, s, 0, 0, PLAIN);
         for (int side = -1; side <= 1; side += 2) {
             u32 k = side < 0 ? q : q >> 12; /* dice */
-            float off = side > 0 ? 9.0f : 0;
+            float off = side > 0 ? OTHER + 0.4f : EDGE;
             if (park) {
                 Pose t = PLAIN;
                 t.yaw = (float)(k & 15) * 0.4f; t.sx = t.sy = t.sz = 0.9f + 0.05f * (float)(k >> 4 & 7);
-                if ((id + (side > 0)) & 1) add(M_SAKURA, s, (float)side * (10.6f + off + (float)(k & 3)), -0.6f, t);
+                if ((id + (side > 0)) & 1) add(M_SAKURA, s, (float)side * (3.4f + off + (float)(k & 3)), -0.6f, t);
             } else if ((id + (side > 0 ? 2 : 0)) % 3 == 0) {
-                add(osaka ? SC(OS_BLOCK) + (int)(k % 5) : M_TOWER_A + (int)(k % 6), s, (float)side * (17.0f + off + (float)(k >> 3 & 7) * 1.3f), 0, PLAIN);
+                add(osaka ? SC(OS_BLOCK) + (int)(k % 5) : M_TOWER_A + (int)(k % 6), s, (float)side * (9.8f + off + (float)(k >> 3 & 7) * 1.3f), 0, PLAIN);
             }
         }
     }
@@ -657,8 +665,8 @@ static void build_road(const Game *g, const Biome *b) {
         if (s > 215 || in_tube(s) || (closed && s > tube_from)) continue;
         Pose p = PLAIN;
         p.yaw = 3.1415927f;
-        float x = k & 1 ? 9.7f : 13.7f, e[3];
-        static const u8 OTHER_WAY[6] = { M_SEDAN0, M_POUET1, M_SEDAN0 + 2, M_DEKO, M_SEDAN0 + 4, M_ESTATE0 };
+        float x = EDGE + (k & 1 ? 2.5f : 6.5f), e[3];
+        static const u16 OTHER_WAY[6] = { M_SEDAN0, M_POUET1, M_SEDAN0 + 2, M_DEKO, M_SEDAN0 + 4, M_ESTATE0 };
         int mesh = OTHER_WAY[k];
         float hl = k == 3 ? 6.1f : 2.1f;
         add(mesh, s, x, 0, p);
@@ -840,7 +848,7 @@ static void draw_gear(const Game *g, const Mat34 *m) {
 /* ---- Hinata, the driver ----------------------------------------------------------------------------- */
 #define GIRL_INK 0.45f /* her outline is finer than that of the cars: she is small and her face must stay clear */
 /* her clothes: body and raised arm when she stands, body at the wheel; an empty row = the school uniform */
-typedef struct { u8 body, arm, seat, hat; } GirlLook; /* hat: worn on the head, 0 = none */
+typedef struct { u16 body, arm, seat, hat; } GirlLook; /* hat: worn on the head, 0 = none */
 static const GirlLook GIRL_LOOK[OUTFIT_COUNT] = { /* in the order of OutfitId */
     { M_GIRL, M_GIRL_ARM, M_GIRL_SEAT, 0 }, { M_GIRL_OFFICE, M_GIRL_OFFICE_ARM, M_GIRL_OFFICE_SEAT, 0 },
     { M_GIRL_RACER, M_GIRL_RACER_ARM, M_GIRL_RACER_SEAT, 0 },
@@ -886,7 +894,7 @@ static void add_driver(const Mat34 *car, const float *seat, float steer, float t
     if (look->hat) add_limb(look->hat, &m, 0, 0, 0.56f, 0, yaw, pitch, roll);
 }
 /* OB_ type, then 4 + K_ kind: first mesh, number of versions, tail lamps (distance from the middle, height; 0 = none) */
-typedef struct { u8 mesh, n; float lx, ly; } Look;
+typedef struct { u16 mesh; u8 n; float lx, ly; } Look;
 static const Look LOOK[4 + K_COUNT] = {
     [OB_SEDAN] = { M_SEDAN0, M_SEDAN_LAST - M_SEDAN0 + 1, 0.55f, 0.60f }, [OB_TRUCK] = { M_TRUCK0, 3, 0.98f, 0.66f },
     [OB_RAMP] = { M_RAMP, 1, 1.12f, 0.41f }, [OB_PICKUP] = { M_PICKUP, 1, 1.03f, 1.67f },
@@ -1038,14 +1046,14 @@ static void build_effects(const Game *g) {
         float s = fmodf((float)(q % 400) * 0.1f + 40 * 4000 - g->dist, 40) - 4, a = g->state_time * (1.5f + (float)(k & 3) * 0.5f) + (float)k;
         Node n = sample(s);
         float e[3];
-        at(&n, (float)(q >> 9 & 127) * 0.12f - 7.6f + sinf(a) * 0.5f, 0.6f + (float)(q >> 17 & 63) * 0.09f + cosf(a * 0.7f) * 0.3f, e);
+        at(&n, (float)(q >> 9 & 127) * 0.15f - 9.4f + sinf(a) * 0.5f, 0.6f + (float)(q >> 17 & 63) * 0.09f + cosf(a * 0.7f) * 0.3f, e);
         sprite(e, 0.10f, 0.10f * (0.4f + 0.6f * fabsf(cosf(a))), a, UV(PETAL), (Rgb){ 255, 236, 244 }, 255);
     }
     float fast = (game_velocity(g) - 40) / 26;
     if (fast > 0 && g->state == ST_PLAY) for (int k = 0; k < 16; k++) { /* thin lines at the edges of the view */
         u32 q = hash_u32((u32)k + 900);
         float s = fmodf((float)(q % 600) * 0.1f + 60 * 6000 - g->dist * 1.4f, 60) - 6, len = 3 + 6 * fast;
-        float x = (k & 1 ? 1.0f : -1.0f) * (6.2f + (float)(q >> 8 & 15) * 0.12f), y = g->high + 1.4f + (float)(q >> 13 & 31) * 0.16f, p[4][3];
+        float x = (k & 1 ? 1.0f : -1.0f) * (EDGE - 1.0f + (float)(q >> 8 & 15) * 0.12f), y = g->high + 1.4f + (float)(q >> 13 & 31) * 0.16f, p[4][3];
         Node a = sample(s), b = sample(s + len);
         at(&a, x, y, p[0]); at(&a, x, y + 0.05f, p[1]); at(&b, x, y + 0.05f, p[2]); at(&b, x, y, p[3]);
         layer = L_GLOW;
@@ -1073,8 +1081,8 @@ static void build_camera(const Game *g) {
     Node n = sample(-back), m = sample(7.5f);
     float j = g->shake * 0.22f, jx = sinf(g->state_time * 71) * j, jy = cosf(g->state_time * 83) * j;
     float eye[3], look[3];
-    at(&n, g->x * 0.74f + jx, up + 0.9f * g->police_near + hop + jy, eye);
-    at(&m, g->x * 0.84f, 0.9f + hop, look);
+    at(&n, g->x * 0.80f + jx, up + 0.9f * g->police_near + hop + jy, eye);
+    at(&m, g->x * 0.88f, 0.9f + hop, look);
     look_at(eye, look);
 }
 
@@ -1153,9 +1161,12 @@ static void build_top(const Game *g, const char *label) {
         icon(UI_SIGN_ANKI, TOP_W - 74, 174, INK); icon(UI_SIGN_ANKI, TOP_W - 76, 172, PINK);
         return;
     }
-    rounded(-8, 3, 112, 24, 8, INK, 165); rounded(TOP_W - 82, 3, 90, 24, 8, INK, 165);
+    rounded(-8, 3, 146, 24, 8, INK, 165); rounded(TOP_W - 82, 3, 90, 24, 8, INK, 165);
     snprintf(s, sizeof s, "%07d", g->score);
     text(s, 8, 8, 2, LEFT, true, WHITE);
+    int rate = (int)(game_rate(g) * 10 + 0.5f); /* what a metre is worth: it climbs with the speed */
+    snprintf(s, sizeof s, "X%d.%d", rate / 10, rate % 10);
+    text(s, 133, 12, 1, RIGHT, false, g->turbo > 0 ? POWER_RGB[PW_TURBO] : CYAN);
     snprintf(s, sizeof s, "%d", g->coins);
     text(s, TOP_W - 10, 8, 2, RIGHT, true, YELLOW);
     int cx = TOP_W - 10 - text_w(s, 2) - 16;
@@ -1347,7 +1358,9 @@ static void build_bottom(const Game *g, const char *label) {
         text(view_radio.line, 10, 47, 1, LEFT, false, WHITE);
     }
     float kmh = g->state == ST_PAUSE ? 0 : game_velocity(g) * 3.6f;
-    int lit = (int)(kmh / 250 * 24);
+    float full = 250; /* the bar fills up, then starts again on a longer scale, like the next gear */
+    while (kmh > full) full *= 1.5f;
+    int lit = (int)(kmh / full * 24);
     for (int k = 0; k < 24; k++) { /* rev bar */
         int h = 16 + k * 2;
         Rgb c = k >= lit ? OFF : k < 14 ? CYAN : k < 20 ? YELLOW : RED;

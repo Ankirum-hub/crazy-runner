@@ -10,10 +10,13 @@
 
 #define STEP (1.0f / 60.0f)
 #define LANE_W 3.6f
-#define ROAD_HALF 5.9f        /* where the player's centre stops against the rail */
+#define LANES 4             /* lane 0 is the slow one, on the left */
+#define ROAD_HALF 7.3f        /* where the player's centre stops against the rail: no room to slip past a truck there */
 #define TRAFFIC_SPEED 10.0f
 #define SPEED_START 28.0f
-#define SPEED_MAX 68.0f
+#define SPEED_RISE 40.0f      /* what the first minutes add, quickly then slowly: see game_speed */
+#define SPEED_CLIMB 0.045f    /* and what every second adds for ever (10 km/h a minute): no top speed */
+#define SPEED_TAMED 68.0f     /* from here on the road gets straighter, and bends push no harder */
 #define GRAVITY 24.0f
 #define JUMP_V 10.4f
 #define RAMP_LAUNCH_V 9.2f
@@ -110,13 +113,14 @@ typedef struct Game {
     Spark spark[MAX_SPARK];
     int spark_next;
     float next_row;
-    int last_open, last_special;
+    int last_open;            /* the lane that leads out of the last row: the next one can be reached from it */
+    int last_special;
+    double points;            /* the score before it is rounded: see game_earn */
     /* result */
     int car;                  /* CarId; stays from one run to the next */
     int coins, picked, score, best; /* coins: what the run earns; picked: before the car's coin quality, for the score */
     float coin_part;          /* fraction of a coin still owed */
     int banked, banked_score, banked_won; /* what garage_bank has already counted: a repaired car goes on earning */
-    float bonus;
     bool new_best;
     float shake;
     u32 events, ui_events;    /* ui_events: from the garage, heard at the next step */
@@ -129,6 +133,13 @@ void game_step(Game *g, const Input *in);
 void game_record(Game *g); /* the score becomes the best one if it is higher; also for a run given up in the pause */
 void game_repair(Game *g); /* after a crash: the run goes on (garage_repair pays for it) */
 static inline float game_velocity(const Game *g) { return g->speed * g->speed_mul * g->boost; }
+float game_speed(float time);  /* m/s after so many seconds of driving */
+/* The score follows the speed: a metre, a coin or a jump is worth what the speedometer says, 1 at the start of a run,
+ * 2 at twice that speed. The turbo triples it. */
+static inline float game_rate(const Game *g) { return g->speed * g->speed_mul / SPEED_START * (g->turbo > 0 ? 3.0f : 1.0f); }
+void game_earn(Game *g, float points); /* the only way to score */
+static inline float lane_x(int l) { return ((float)l - (LANES - 1) * 0.5f) * LANE_W; }
+int lane_at(float x);         /* the lane nearest to x */
 const Shape *obstacle_shape(const Obstacle *o);
 float obstacle_x(const Obstacle *o, float time); /* where it is, or will be */
 float crate_fall(const Game *g, const Obstacle *o); /* 0 = still in the truck, 1 = on the road */

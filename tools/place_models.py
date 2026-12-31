@@ -238,11 +238,11 @@ def sea(new):
     for x in (-7, -2.4, 2.4, 7):
         m.box(x - .15, x + .15, .3, .6, -5.4, 5.6, "trunk", 0)
     m = new("SE_PYLON")  # tower of the great bridge: the road and the other carriageway pass between its legs. Its foot is at the road's height
-    for x in (-9.6, 17.8):
+    for x in (-11.4, 19.6):
         m.box(x - 1.0, x + 1.0, -12, 44, -1.3, 1.3, lambda n, c: T("STEEL", "z", x - 1, x + 1, -12, 44) if abs(n.z) > .5 else T("STEEL", "x", -1.3, 1.3, -12, 44, SHADE), .09)
     for y in (16.5, 29, 41):
-        m.box(-8.6, 16.8, y, y + 2, -.9, .9, lambda n, c: T("STEEL", "z", -100, 100, y - 20, y + 30) if abs(n.z) > .5 else "grey", .09)
-    for x in (-9.6, 17.8):
+        m.box(-10.4, 18.6, y, y + 2, -.9, .9, lambda n, c: T("STEEL", "z", -100, 100, y - 20, y + 30) if abs(n.z) > .5 else "grey", .09)
+    for x in (-11.4, 19.6):
         m.box(x - .3, x + .3, 44, 44.6, -.3, .3, "red", 0)
     board(new("SE_SIGN"))
 
@@ -381,9 +381,9 @@ def shared(ns, new):
     global _n
     _n = ns
     pole(new("POLE"))
-    m = new("PORTAL")  # concrete face with two round openings under a wooded hill
-    arch = lambda cx, r, wall, n: [(cx - r, -1)] + [(cx - r * math.cos(math.pi * k / n), wall + (r * math.sin(math.pi * k / n)) * TUNNEL_FLAT) for k in range(n + 1)] + [(cx + r, -1)]
-    a, b = arch(0, 7.75, 6.6, 8), arch(12.6, 4.3, 6.6, 8)
+    m = new("PORTAL")  # concrete face with two round openings under a wooded hill; the wide one is TUBE_HW in scenery.h
+    arch = lambda cx, r, wall, n, h: [(cx - r, -1)] + [(cx - r * math.cos(math.pi * k / n), wall + (h * math.sin(math.pi * k / n)) * TUNNEL_FLAT) for k in range(n + 1)] + [(cx + r, -1)]
+    a, b = arch(0, 9.55, 6.6, 8, 7.75), arch(14.4, 4.3, 6.6, 8, 4.3)
     top = 17.0
     def face(pts, x0, x1, z, mat):
         """wall from x0 to x1 with an opening"""
@@ -393,22 +393,22 @@ def shared(ns, new):
             f = lambda x: x0 + (x1 - x0) * (x - up[0][0]) / (up[-1][0] - up[0][0])
             m.panel([(p[0], p[1], z), (q[0], q[1], z), (f(q[0]), top, z), (f(p[0]), top, z)], mat, (0, 0, -1))
         m.panel([(up[-1][0], -1, z), (x1, -1, z), (x1, top, z), (up[-2][0], up[-2][1], z)], mat, (0, 0, -1))
-    face(a, -12, 7.98, 0, "concrete"); face(b, 7.98, 21, 0, "concrete")
+    face(a, -13.8, 9.78, 0, "concrete"); face(b, 9.78, 22.8, 0, "concrete")
     for pts, w in ((a, .55), (b, .45)):  # lit rim round each opening
         c = (pts[0][0] + pts[-1][0]) / 2
         for p, q in zip(pts[1:-2], pts[2:-1]):
             o = lambda s: (c + (s[0] - c) * (1 + w / 7), s[1] + w * (.35 + .65 * (s[1] - 6.6) / 7), -.12)
             m.panel([(p[0], p[1], -.12), (q[0], q[1], -.12), o(q), o(p)], "cream", (0, 0, -1))
-    m.box(-12.6, 21.6, top, top + .9, -.6, .8, "grey", .1)
+    m.box(-14.4, 23.4, top, top + .9, -.6, .8, "grey", .1)
     # the hill: slopes away on both sides and above
-    R = [(-95, -10, 34), (-58, 13, 22), (-34, 21, 10), (-12, 19, 1.2), (4.5, 27, 7), (21, 19, 1.2), (44, 22, 10), (70, 12, 24), (110, -10, 36)]
+    R = [(-95, -10, 34), (-58, 13, 22), (-35, 21, 10), (-13.8, 19, 1.2), (4.5, 27, 7), (22.8, 19, 1.2), (45, 22, 10), (70, 12, 24), (110, -10, 36)]
     green, deep = "hill", "hill2"
     for (x0, y0, z0), (x1, y1, z1) in zip(R, R[1:]):
-        inner = x0 >= -12 and x1 <= 21
+        inner = x0 >= -13.8 and x1 <= 22.8
         lo = top + .6 if inner else -12
         m.panel([(x0, lo, z0 if not inner else .9), (x1, lo, z1 if not inner else .9), (x1, y1, z1), (x0, y0, z0)], green if (x0 + x1) < 0 or inner else deep, (0, .2, -1))
         m.panel([(x0, y0, z0), (x1, y1, z1), (x1 * 1.05, y1 + 6, z1 + 22), (x0 * 1.05, y0 + 6, z0 + 22)], deep if (x0 + x1) < 0 or inner else green, (0, .8, -1))
-    for s, x in ((-1, -12), (1, 21)):  # walls holding back the slope
+    for s, x in ((-1, -13.8), (1, 22.8)):  # walls holding back the slope
         m.panel([(x, -10, 0), (x, top, 0), (x + s * 10, 8, -9), (x + s * 10, -10, -9)], "concrete", (-s, 0, -.6))
 
 
