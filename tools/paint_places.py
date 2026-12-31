@@ -14,6 +14,8 @@ from paint import Cell, INK, mix, save
 PLACES = ["TOKYO", "COUNTRY", "FUJI", "TOWN", "HOKKAIDO", "OSAKA", "SEA", "ITO", "KYOTO"]  # same order as PlaceId in src/core/places.h
 import paint_places_south as south
 PLACES += list(south.PAINT)
+import paint_places_bay as bay
+PLACES += list(bay.PAINT)
 TIMES = ["NIGHT", "DAWN", "DUSK", "STORM"]
 P = 512
 W = (255, 255, 255)
@@ -700,6 +702,7 @@ def kyoto():
 
 PAINT = dict(COUNTRY=country, FUJI=fuji, TOWN=town, HOKKAIDO=hokkaido, OSAKA=osaka, SEA=sea, ITO=ito, KYOTO=kyoto)
 PAINT.update(south.PAINT)
+PAINT.update(bay.PAINT)
 
 # ---- skies ----------------------------------------------------------------------------------------------
 # from top to horizon; the last colour is also the fog of the place
@@ -721,6 +724,8 @@ HILLS = dict(NIGHT=((56, 66, 120), (38, 46, 94), (24, 30, 66)), DAWN=((150, 160,
 def foot(place, time):
     if south.stops(place, time):
         return south.stops(place, time)[-1][1]
+    if bay.stops(place, time):
+        return bay.stops(place, time)[-1][1]
     return (SNOWY if place == "HOKKAIDO" and time in SNOWY else GRAD)[time][-1][1]
 
 
@@ -729,6 +734,7 @@ def base_sky(place, time, seed):
     c = Cell(1024, 256)
     stops = (SNOWY if place == "HOKKAIDO" and time in SNOWY else GRAD)[time]
     stops = south.stops(place, time) or stops
+    stops = bay.stops(place, time) or stops
     n = 30
     for k in range(n):
         y = 256 * (k + .5) / n
@@ -858,6 +864,9 @@ def sky(place, time):
     c, R = base_sky(place, time, 100 + i)
     if place in south.SKY:
         south.SKY[place](time, c, R); haze(c, place, time, south.HAZE[place])
+        return c.done()
+    if place in bay.SKY:
+        bay.SKY[place](time, c, R); haze(c, place, time, bay.HAZE[place])
         return c.done()
     far, mid, near = HILLS[time]
     if place == "HOKKAIDO":
@@ -994,6 +1003,7 @@ def sea_marks(c, time):
 
 
 south.use(globals())
+bay.use(globals())
 
 
 def paint_one(gen, p):

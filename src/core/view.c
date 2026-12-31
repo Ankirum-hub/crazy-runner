@@ -292,6 +292,7 @@ static void panel_strip(int i, float x, float y0, float y1, Uv t) {
 
 #define SC(name) (M_SCENE + SRC_##name - SRC_SCENE_FIRST)
 static float south_radius(int mesh); /* scenery_south.h */
+static float bay_radius(int mesh); /* scenery_bay.h */
 typedef struct { float yaw, pitch, roll, sx, sy, sz; } Pose;
 static const Pose PLAIN = { 0, 0, 0, 1, 1, 1 };
 static Item *place(int mesh, const Mat34 *m, float s, float radius) {
@@ -332,6 +333,7 @@ static Item *add(int mesh, float s, float x, float y, Pose p) {
         m.m[k][3] = o[k];
     }
     if (south_radius(mesh) > 0) return place(mesh, &m, s, south_radius(mesh));
+    if (bay_radius(mesh) > 0) return place(mesh, &m, s, bay_radius(mesh));
     return place(mesh, &m, s, mesh == SC(PORTAL) ? 120 : mesh == M_OVERPASS || mesh == SC(SE_PYLON) ? 45 : mesh > M_SCENE && mesh <= M_SCENE_LAST ? 18 : mesh == M_SIGN || mesh == M_SIGN2 ? 12 : 9);
 }
 static void on_model(const Mat34 *m, float x, float y, float z, float *p) {

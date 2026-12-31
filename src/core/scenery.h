@@ -22,6 +22,10 @@ static const Land LAND[PL_COUNT] = {
     [PL_NAGASAKI] = { { UV_NAGASAKI_RAIL }, SC(NG_SIGN), -1.0f, { 100, 112, 100 }, { 62, 78, 92 } },
     [PL_KAGOSHIMA] = { { UV_KAGOSHIMA_RAIL }, SC(KG_SIGN), -1.5f, { 106, 104, 108 }, { 88, 90, 96 } },
     [PL_OKINAWA] = { { UV_OKINAWA_RAIL }, SC(OK_SIGN), -1.2f, { 122, 146, 98 }, { 88, 124, 92 } },
+    /* Pacific coast */
+    [PL_YOKOHAMA] = { { UV_YOKOHAMA_RAIL }, SC(YK_SIGN), -0.8f, { 128, 92, 92 }, { 70, 66, 98 } },
+    [PL_WANGAN] = { { UV_WANGAN_RAIL }, SC(WG_SIGN), -0.7f, { 92, 92, 108 }, { 58, 60, 84 } },
+    [PL_HAMAMATSU] = { { UV_HAMAMATSU_RAIL }, SC(HM_SIGN), -1.4f, { 112, 134, 88 }, { 82, 108, 84 } },
 };
 /* a picture on the ground along `reach` segments, from x0 (height y0) to x1 (height y1) */
 static int field_id; /* number of the segment being built */
@@ -77,9 +81,11 @@ static void wires(int i, int k, float x, float y) { /* between two poles, 5 segm
 static float clock_now; /* seconds, for what moves */
 static void steam(int i, float x, float y);
 #include "scenery_south.h"
+#include "scenery_bay.h"
 /* ground on one side; id is even or reach is 1 */
 static void build_ground(int i, int place, int k, u32 zone) {
     if (in_south(place)) { south_ground(i, place, k, zone); return; }
+    if (in_bay(place)) { bay_ground(i, place, k, zone); return; }
     const Land *l = &LAND[place];
     float gy = l->gy, e = hand * edge;
     bool left = hand < 0;
@@ -132,6 +138,7 @@ static void build_roadside(int i, int id, float s, int place, int k, u32 zone, u
     bool left = hand < 0;
     if (k < 4 || k > LEG_LEN - TUNNEL_LEN - 6) return; /* the hill of the tunnel stands there */
     if (in_south(place)) { south_roadside(i, id, s, place, k, zone, q); return; }
+    if (in_bay(place)) { bay_roadside(i, id, s, place, k, zone, q); return; }
     switch (place) {
     case PL_COUNTRY:
         if (left && !(k % 5)) { stand(SC(POLE), s, 3.6f, gy); if (s < 90) { layer = L_WORLD; wires(i, k, hand * (edge + 3.6f), gy); } }
