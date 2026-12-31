@@ -23,6 +23,8 @@ static Game g;
 typedef struct { Obstacle o; } Seen;
 static Seen seen[20000];
 static int n_seen;
+static Seen works[4000]; /* road works, which stand still: s is where they were at the time from_s */
+static int n_works;
 static float at_t[TICKS], at_time[TICKS], push[TICKS];
 static u8 full[TICKS][MODES][CELLS];
 
@@ -41,7 +43,7 @@ static float search(u32 seed, float start, bool wall, float *lanes, float *kmh) 
     memset(&g, 0, sizeof g);
     game_start(&g, seed, false);
     g.time = start; g.next_letter = 1e9f; g.next_power = 1e9f;
-    n_seen = 0;
+    n_seen = n_works = 0;
     static Obstacle was[MAX_OB];
     memset(was, 0, sizeof was);
     for (int i = 0; i < TICKS; i++) {
@@ -56,6 +58,14 @@ static float search(u32 seed, float start, bool wall, float *lanes, float *kmh) 
         }
         at_t[i] = g.t; at_time[i] = g.time;
         for (int k = 0; k < MAX_OB; k++) {
+            if (g.ob[k].type && obstacle_still(&g.ob[k])) {
+                if ((!obstacle_still(&was[k]) || !was[k].type || fabsf(was[k].s - g.ob[k].s) > 5 || was[k].x != g.ob[k].x) && n_works < 4000) {
+                    works[n_works].o = g.ob[k];
+                    works[n_works++].o.from_s = g.time;
+                }
+                was[k] = g.ob[k];
+                continue;
+            }
             if (g.ob[k].type && (was[k].type != g.ob[k].type || was[k].s != g.ob[k].s) && n_seen < 20000) seen[n_seen++].o = g.ob[k];
             was[k] = g.ob[k];
         }
@@ -88,6 +98,13 @@ static float search(u32 seed, float start, bool wall, float *lanes, float *kmh) 
             if (fabsf(o->s - at_t[i]) > 12) continue;
             for (int m = 0; m < MODES; m++) for (int c = 0; c < CELLS; c++)
                 if (full[i][m][c] && hit(o, at_time[i], at_t[i], ((float)c - CELLS / 2) * CELL, m)) full[i][m][c] = 0;
+        }
+        for (int k = 0; k < n_works; k++) {
+            Obstacle o = works[k].o;
+            o.s -= TRAFFIC_SPEED * (at_time[i] - o.from_s);
+            if (at_time[i] < o.from_s || fabsf(o.s - at_t[i]) > 12) continue;
+            for (int m = 0; m < MODES; m++) for (int c = 0; c < CELLS; c++)
+                if (full[i][m][c] && hit(&o, at_time[i], at_t[i], ((float)c - CELLS / 2) * CELL, m)) full[i][m][c] = 0;
         }
         bool any = false;
         for (int m = 0; m < MODES && !any; m++) any = memchr(full[i][m], 1, CELLS) != NULL;
@@ -122,6 +139,7 @@ int main(int argc, char **argv) {
                 int i = (int)(t / DT);
                 for (int q = 0; getenv("WAYS") && q < n_seen; q++) if (fabsf(seen[q].o.s - at_t[i]) < (g.speed - 10) * 1.6f)
                     printf("   %+.2f s  lane %.1f  type %d kind %d\n", (seen[q].o.s - at_t[i]) / (g.speed - 10), obstacle_x(&seen[q].o, at_time[i]) / LANE_W + 1.5f, seen[q].o.type, seen[q].o.kind);
+                for (int q = 0; getenv("WAYS") && q < n_works; q++) { float z = works[q].o.s - TRAFFIC_SPEED * (at_time[i] - works[q].o.from_s) - at_t[i]; if (fabsf(z) < g.speed * 1.6f) printf("   works %+.2f s  lane %.1f  kind %d\n", z / g.speed, works[q].o.x / LANE_W + 1.5f, works[q].o.kind); }
             }
         }
         printf("after %4.0f s of driving, %3.0f km/h: %d runs of %d s, %d without a way, %.1f lanes of %d within reach\n", START[k], kmh, n, SECONDS, shut, open / (float)n, LANES);

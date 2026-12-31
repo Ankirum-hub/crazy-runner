@@ -12,7 +12,8 @@ const Shape *obstacle_shape(const Obstacle *o) {
     static const Shape KIND[K_COUNT] = {
         [K_POUET] = { 1.65f, 0.75f, 1.30f }, [K_ESTATE] = { 1.95f, 0.80f, 1.65f }, [K_BOSO] = { 2.2f, 0.80f, 1.40f }, [K_CRATE] = { 0.45f, 0.45f, 0.85f },
         [K_DEKO] = { 6.0f, 1.2f, TRUCK_H }, [K_CARGO] = { 6.0f, 1.2f, TRUCK_H }, [K_COACH] = { 7.5f, 1.2f, TRUCK_H }, [K_TANKER] = { 6.0f, 1.2f, TRUCK_H },
-        [K_SWEET] = { 1.8f, 0.78f, 2.0f }, [K_RESCUE] = { 3.2f, 1.0f, 1.60f }, [K_LAND] = { 2.35f, 1.2f, 2.75f } };
+        [K_SWEET] = { 1.8f, 0.78f, 2.0f }, [K_RESCUE] = { 3.2f, 1.0f, 1.60f }, [K_LAND] = { 2.35f, 1.2f, 2.75f },
+        [K_WORKS] = { 2.95f, 1.2f, 3.0f }, [K_TRENCH] = { 2.3f, 1.2f, 0.80f }, [K_PIPE] = { 0.9f, 1.2f, 2.68f } };
     return o->kind ? &KIND[o->kind] : &PLAIN[o->type];
 }
 /* the ramp reaches its full height one metre past the middle of the truck */
@@ -40,7 +41,7 @@ static void add_ob(Game *g, int type, float s, int lane) {
 static void add_coin(Game *g, float s, float x, float y, int value) {
     for (int i = 0; i < MAX_COIN; i++)
         if (!g->coin[i].on) {
-            g->coin[i] = (Coin){ true, (u8)value, s, x, y };
+            g->coin[i] = (Coin){ true, (u8)value, s, x, y, false };
             return;
         }
 }
@@ -184,6 +185,8 @@ static float spawn_special(Game *g, float s, float rel, float hard, int open) {
     }
 }
 
+#include "works.h"
+
 /* What happens in the free space before a row. The lanes between the way out of the last row and the way into this one
  * stay empty, so whoever comes from there can always reach it; the others may hold one more vehicle. */
 static void spawn_between(Game *g, float s, float rel, float hard, int from, int to) {
@@ -209,6 +212,7 @@ static void spawn_row(Game *g) {
     if (abs(open - from) > reach) open = from + (open > from ? reach : -reach);
     float p = rng_float(&g->rng);
 
+    if (g->time >= g->next_works) { g->next_row = s + spawn_works(g, s, rel, hard); return; }
     if (g->time < 4 && !g->demo) p = p * 0.24f; /* gentle first rows */
     bool special = (g->time > 6 || g->demo) && chance(g, 0.24f);
     if (!special && p >= 0.79f && (rel * 0.95f / 12.6f > CONVOY_MAX / 3 || reach < 2)) p = 0.61f; /* too fast for a convoy: a wall */
@@ -300,6 +304,7 @@ void game_start(Game *g, u32 seed, bool demo) {
     g->speed_mul = g->boost = 1;
     g->next_power = 6;
     g->next_letter = 9;
+    g->next_works = demo ? 7 : 12;
     g->grounded = true;
     g->next_row = 70;
     g->last_open = 1;
@@ -355,6 +360,11 @@ void game_repair(Game *g) {
     g->safe = g->invuln = 3.0f;          /* what stands in the way is knocked aside */
     g->popup = 1.4f; g->popup_type = PW_REPAIRED;
     g->ui_events |= EV_POWER;
+    for (int k = 0; k < MAX_SITE; k++) /* the queue before the works is gone, the way through is clear again */
+        for (int i = 0; i < MAX_OB && g->site[k].on; i++) {
+            Obstacle *o = &g->ob[i];
+            if (o->type && !obstacle_still(o) && o->s > g->t && o->s < g->site[k].s) o->type = OB_NONE;
+        }
 }
 
 static void scrape(Game *g, float side) {
@@ -416,7 +426,7 @@ static void take_power(Game *g, int type) {
 }
 
 /* ---- collisions ------------------------------------------------------------------ */
-static void collide(Game *g, float moved) {
+static void collide(Game *g, float moved, float dt) {
     float support = 0, lip = RAMP_H, slip = 0;
     bool on_ramp = false, under = false;
     for (int i = 0; i < MAX_OB && g->state != ST_DEAD; i++) {
@@ -427,7 +437,7 @@ static void collide(Game *g, float moved) {
         if (fabsf(dz) >= reach) continue;
         float dx = g->x - o->x, wide = shape->hw + PLAYER_HW;
         if (fabsf(dx) >= wide) continue;
-        bool entered = fabsf(dz + moved) >= reach; /* was still ahead one step ago */
+        bool entered = fabsf(dz + moved + (obstacle_still(o) ? TRAFFIC_SPEED * dt : 0)) >= reach; /* was still ahead one step ago */
         float height = g->flat > 0.6f ? PLAYER_FLAT_H : PLAYER_H;
 
         if (o->type == OB_PICKUP) {
@@ -504,6 +514,7 @@ static void step_play(Game *g, const Input *in, float dt) {
     g->t += moved;
     game_earn(g, v * dt);
     g->road.stretch = fmaxf(1, g->speed / SPEED_TAMED);
+    stand_still(g, dt);
     road_ensure(&g->road, (int)(g->dist / SEG_LEN) + 60);
 
     /* steering: free, with a push towards the outside of bends */
@@ -549,7 +560,7 @@ static void step_play(Game *g, const Input *in, float dt) {
     if (g->invuln > 0) g->invuln -= dt;
     if (g->safe > 0) g->safe -= dt;
     if (g->glide) g->safe = fmaxf(g->safe, 0.1f); /* the landing spot cannot be chosen, so it is forgiven */
-    collide(g, moved);
+    collide(g, moved, dt);
     if (g->state == ST_DEAD) return;
     if (g->grounded) {
         if (g->support < g->y - 0.35f) { g->grounded = false; g->vy = 0; } /* drove off a roof */
@@ -645,6 +656,7 @@ void game_step(Game *g, const Input *in) {
         g->boost = approach(g->boost, 1, STEP * 2);
         g->dist += game_velocity(g) * STEP;
         g->t += (game_velocity(g) - TRAFFIC_SPEED) * STEP;
+        stand_still(g, STEP);
         road_ensure(&g->road, (int)(g->dist / SEG_LEN) + 60);
         if (g->end == END_CRASH && !g->grounded) {
             g->vy -= GRAVITY * 0.7f * STEP;
