@@ -53,6 +53,8 @@ gardées dans `controls.txt`, testées par `tests/test_keys.c`.
 - **Convoi** : après une rampe, les toits de camions se suivent en quinconce. Change de toit par le côté ou
   saute les trous ; les deux autres voies restent ouvertes au sol.
 - **Radio** : six stations (city pop, eurobeat, jungle, jazz, classique, J-pop) et leurs animateurs japonais, une station « MY MUSIC » pour tes propres morceaux, et la position « off ». La station choisie est gardée.
+- **Moteurs** : dix familles (six en ligne, quatre cylindres, kei, rotatif, flat-six, V6, V8, V12, huit en ligne ancien, limousine), chacune avec son ordre d'allumage et son échappement, calculés sans enregistrement (`src/core/engine.c`, une ligne par voiture dans `CAR_ENGINE`).
+- **Hinata** : elle nomme les lieux à la sortie des tunnels et suit le meilleur score, sans jamais couper un animateur (`talk_step` dans `src/core/voice.c`, `tests/test_talk.c`).
 - **Sortie d'autoroute (出口)** : un panneau vert l'annonce. Serre à gauche quand la voie de sortie s'ouvre et la voiture part quelques
   secondes sur une petite route sans trafic, pleine de pièces, avant de revenir sur l'autoroute. Reste sur la route pour ne pas la prendre.
 - **Aire de repos (P)** : toutes les 4 à 5 minutes (la première vers 2 minutes), le panneau est bleu et la sortie traverse un grand parking, à la même vitesse.
@@ -66,6 +68,8 @@ gardées dans `controls.txt`, testées par `tests/test_keys.c`.
 - **Défi du jour** : le même pour tout le monde à une date donnée (`src/core/daily.c`). 300 pièces le lundi, le mardi et le jeudi, 800 le
   mercredi et le vendredi, une clé le samedi et le dimanche ; une seule récompense par jour, versée à la fin de la course. Le bandeau de l'écran
   titre ouvre sa page (écran tactile ; sous Windows la souris ou C, touche réglable `PK_MORE`).
+- **Missions et rang** (`src/core/career.c`) : trois missions en cours, payées 100, 200 ou 400 pièces dès qu'elles sont finies et aussitôt remplacées.
+  Leurs étoiles font monter le rang du pilote, dix rangs de ROOKIE à LEGEND OF THE PASS. La fin de course montre l'objectif le plus proche.
 - **Police** : un premier frottement l'attire ; un second dans les 7 secondes et tu es arrêté. Un choc de
   face termine la partie.
 

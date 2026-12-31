@@ -58,7 +58,7 @@ CFLAGS	+=	$(INCLUDE) -D__3DS__ $(if $(SELFTEST),-DCR_SELFTEST=$(SELFTEST))
 CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions -std=gnu++11
 
 ASFLAGS	:=	-g $(ARCH)
-LDFLAGS	=	-specs=3dsx.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
+LDFLAGS	=	-specs=3dsx.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map) -Wl,--wrap=__system_allocateHeaps
 
 LIBS	:= -lcitro3d -lctru -lm
 

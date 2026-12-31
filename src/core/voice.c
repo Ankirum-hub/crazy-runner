@@ -5,8 +5,9 @@
 #include "menu.h"
 #include "song.h"
 #include "pack.h"
+#include "places.h"
 
-#define MAX_LINE 200
+#define MAX_LINE 320
 #define RING 32768 /* one second, power of two */
 #define BLOCK 1024
 #define barrier() __sync_synchronize()
@@ -62,6 +63,7 @@ int voice_mix(s16 *mono, int frames) {
 }
 static bool busy(void) { return asked != done || ring_r != ring_w; }
 static bool guest; /* the last one who spoke was not Hinata */
+bool voice_busy(void) { return busy(); }
 static bool speaking(void) { return !guest && busy(); }
 
 /* ---- which line ---------------------------------------------------------------------- */
@@ -98,6 +100,47 @@ static void soon(const char *id, float wait, bool after) {
     next_in = wait;
     patient = after;
 }
+/* ---- small talk: the places and the best score ------------------------------------------------
+ * It never cuts anybody, and is dropped when it has waited too long. */
+#define PLACE_GAP 50.0f    /* seconds between two remarks on the places: at high speed they go by faster than that */
+#define RECORD_MIN 5000    /* below this, the best score is not worth a remark during the run */
+static char chat[40];
+static float chat_left;    /* seconds before it is old news */
+static bool held;
+void voice_hold(bool on) { held = on; }
+static void later(const char *id, float keep) { snprintf(chat, sizeof chat, "%s", id); chat_left = keep; }
+static struct { int best, leg; float next_place; bool near, passed; } run;
+static int leg_of(const Game *g) { /* along the highway: a detour does not count, see exits.h */
+    const Exit *e = &g->exit;
+    return route_leg((e->state == EX_ON ? e->from : (int)(g->dist / SEG_LEN)) - e->shift);
+}
+static void talk_new_run(const Game *g) {
+    memset(&run, 0, sizeof run);
+    run.best = g->best;
+    run.leg = leg_of(g);
+    run.next_place = g->time + 20;
+    chat[0] = 0;
+}
+static void talk_step(const Game *g) {
+    int leg = leg_of(g);
+    bool record = run.best >= RECORD_MIN;
+    if (record && !run.passed && g->score > run.best) { run.passed = run.near = true; later("record", 10); }
+    else if (record && !run.near && g->score > run.best * 0.9f) { run.near = true; later("near", 6); }
+    if (leg != run.leg) { /* out of the tunnel */
+        run.leg = leg;
+        if (!chat[0] && g->time >= run.next_place) {
+            char id[40];
+            snprintf(id, sizeof id, "place_%s", place_key(route_stop(g->route, leg).place));
+            later(id, 9);
+        }
+    }
+    if (!chat[0]) return;
+    if ((chat_left -= STEP) <= 0) { chat[0] = 0; return; }
+    if (held || busy() || next[0] || g->police > 0 || g->hold > 0) return;
+    if (!strncmp(chat, "place_", 6)) run.next_place = g->time + PLACE_GAP;
+    voice_say(chat);
+    chat[0] = 0;
+}
 void voice_step(const Game *g) {
     static State state = ST_TITLE;
     static int car = -1, livery, tried;
@@ -117,7 +160,11 @@ void voice_step(const Game *g) {
         switch (state) {
         case ST_GARAGE: voice_say("garage"); car = garage.shown; livery = garage.livery[car]; note_until = garage.note_until; wardrobe = false; break;
         case ST_PAUSE: voice_say("pause"); break;
-        case ST_PLAY: voice_say(was == ST_PAUSE && g->time >= run_time /* not a new run */ ? "resume" : was == ST_DEAD && g->repairs > 0 && g->popup_type == PW_REPAIRED ? "repaired" : "go"); quiet = 4; break;
+        case ST_PLAY: {
+            const char *id = was == ST_PAUSE && g->time >= run_time /* not a new run */ ? "resume" : was == ST_DEAD && g->repairs > 0 && g->popup_type == PW_REPAIRED ? "repaired" : "go";
+            if (!strcmp(id, "go")) talk_new_run(g);
+            voice_say(id); quiet = 4; break;
+        }
         case ST_DEAD: soon(g->end == END_BUSTED ? "busted" : "crash", 0.8f, false); best_said = false; break; /* after the noise */
         case ST_TITLE: break;
         }
@@ -166,9 +213,13 @@ void voice_step(const Game *g) {
                 g->popup_type == PW_LETTER && g->letters == LETTERS_LEN - 1 ? "letter_last" : NULL) /* the other letters pass in silence */ : e & EV_SCRAPE ? "police" : NULL;
             if (id) { soon(id, 0.35f, false); quiet = QUIET; }
         }
+        talk_step(g);
     } else if (state == ST_DEAD && g->new_best && !best_said && !next[0]) {
         best_said = true;
-        soon("best", 0.2f, true);
+        soon(run.best >= RECORD_MIN && g->score >= run.best * 1.5f ? "best_big" : "best", 0.2f, true);
+    } else if (state == ST_DEAD && !best_said && !next[0] && run.best >= RECORD_MIN && g->score >= run.best * 0.9f && g->score <= run.best) {
+        best_said = true;
+        soon("almost", 0.2f, true);
     } else if (state == ST_DEAD && g->milestones > milestones && !next[0]) {
         milestones = g->milestones;
         soon("wrench", 0.2f, true);

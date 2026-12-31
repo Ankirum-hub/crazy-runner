@@ -103,14 +103,20 @@ int main(int argc, char **argv) {
     said[0] = 0;
     if (g.state == ST_PLAY) { while (g.state == ST_PLAY) frame(false); }
     run(6); check(strstr(said, "WE CRASHED") || strstr(said, "OW,") || strstr(said, "OFFICER"), "end of the run"); heard("record", "RECORD", NULL);
-    /* the radio alone, then under her voice */
-    run(3); voice_say("bought_2"); run(0.5f);
-    s16 v[533];
-    while (audio_decode()) {}
-    check(voice_mix(v, 533) == 533, "voice flows");
-    while (voice_caption()[0]) { while (audio_decode()) {} s16 b[1066]; audio_mix(b, 533); }
-    radio_sum = 0; run(0.15f); double low = radio_sum / 9;
-    run(0.5f); radio_sum = 0; run(1); double back = radio_sum / 60;
+    /* the radio under the end of her line, then alone half a second later: ten times, so that a quiet or a loud passage of
+     * the song does not decide, and without the engine and the wind */
+    int fx = garage.volume[VOL_FX]; garage.volume[VOL_FX] = 0;
+    double low = 0, back = 0;
+    for (int k = 0; k < 10; k++) {
+        run(3); voice_say("bought_2"); run(0.5f);
+        s16 v[533];
+        while (audio_decode()) {}
+        check(voice_mix(v, 533) == 533, "voice flows");
+        while (voice_caption()[0]) { while (audio_decode()) {} s16 b[1066]; audio_mix(b, 533); }
+        radio_sum = 0; run(0.15f); low += radio_sum / 90;
+        run(0.35f); radio_sum = 0; run(0.15f); back += radio_sum / 90;
+    }
+    garage.volume[VOL_FX] = fx;
     printf("radio under her voice: level %.0f, alone: %.0f\n", sqrt(low / 1066), sqrt(back / 1066));
     check(low < back * 0.4, "the radio goes down"); check(clipped < total / 500, "clipping");
     check(!voice_say("nothing like this"), "unknown line");
