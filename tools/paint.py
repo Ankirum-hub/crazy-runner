@@ -691,7 +691,7 @@ def paint_sky():
 
 
 def paint_road():
-    """18 m across (twice EDGE in view.c), 24 m along. u: left to right, v up = forward."""
+    """18 m across (a little more than the road in view.c), 24 m along. u: left to right, v up = forward."""
     c = Cell(512, 512, (62, 62, 90))
     R = random.Random(2)
 

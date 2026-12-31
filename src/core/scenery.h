@@ -241,7 +241,7 @@ static void build_country(int i, int id, float s, int place, int k, float curve,
             static const Rgb STEEL = { 196, 204, 224 };
             layer = L_WORLD;
             for (int c = 0; c < 2; c++) {
-                float x = c ? OTHER + 2.0f : -EDGE - 2.4f, y0 = cable_y((float)k), y1 = cable_y((float)(k + reach));
+                float x = c ? OTHER + 2.4f : -EDGE - 2.8f, y0 = cable_y((float)k), y1 = cable_y((float)(k + reach));
                 ribbon(i, i + reach, x, y0, x, y1, 0.55f, STEEL);
                 if (!(id & 1) && y0 > 2 && s < 170) {
                     float p[4][3];
@@ -263,7 +263,7 @@ static void build_country(int i, int id, float s, int place, int k, float curve,
 
 /* ---- tunnel between two places -------------------------------------------------------------------------- */
 #define TUBE_SIGHT 205.0f /* nothing is seen farther than this inside */
-#define TUBE_HW (EDGE + 0.55f) /* half width of the tunnel: the opening of PORTAL in tools/place_models.py */
+#define TUBE_HW 9.55f /* half width of the tunnel: the opening of PORTAL in tools/place_models.py */
 static const Rgb TUBE_FOG = { 74, 48, 44 };
 static void build_tube(int i, int id, float s) {
     static const float SHAPE[8][2] = { { TUBE_HW, 4.4f }, { TUBE_HW, 6.6f }, { TUBE_HW * 0.924f, 9.33f }, { TUBE_HW * 0.707f, 11.64f }, { TUBE_HW * 0.383f, 13.19f }, { 0, 13.73f }, { 0, 0 }, { 0, 0 } };

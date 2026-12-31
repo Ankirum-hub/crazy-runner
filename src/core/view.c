@@ -188,8 +188,8 @@ static const Rgb FOOT[PL_COUNT][TM_COUNT] = PLACE_FOOT;
 
 /* ---- helpers --------------------------------------------------------------------------- */
 /* the road across, in metres from its middle */
-#define EDGE (LANES * LANE_W / 2 + 1.8f) /* the rail on both sides */
-#define LINE (EDGE - 1.7f)               /* the white line along the shoulder */
+#define EDGE (LANES * LANE_W / 2 + 1.4f) /* the rail on both sides */
+#define LINE (EDGE - 1.3f)               /* the white line along the shoulder */
 #define OTHER (EDGE + 8.6f)              /* far rail of the other carriageway, on the right because Japan drives on the left */
 #define BACK 4
 #define AHEAD 41
@@ -598,8 +598,9 @@ static void build_road(const Game *g, const Biome *b) {
         if (o) {
             int v1 = (4 - (id & 3)) * 512, v0 = v1 - 512;
             Rgb k0 = glow_tint[i], k1 = glow_tint[i + 1];
-            o[0] = o[3] = vtx(p[0], k0, 255, 0, v1); o[1] = vtx(p[1], k0, 255, 2048, v1);
-            o[2] = o[4] = vtx(p[2], k1, 255, 2048, v0); o[5] = vtx(p[3], k1, 255, 0, v0);
+            const int U = (int)((9.0f - EDGE) / 18 * 2048); /* the picture is 18 m wide */
+            o[0] = o[3] = vtx(p[0], k0, 255, U, v1); o[1] = vtx(p[1], k0, 255, 2048 - U, v1);
+            o[2] = o[4] = vtx(p[2], k1, 255, 2048 - U, v0); o[5] = vtx(p[3], k1, 255, U, v0);
         }
         if (tunnel) {
             build_tube(i, id, s);
@@ -1160,9 +1161,12 @@ static void build_top(const Game *g, const char *label) {
         icon(UI_SIGN_ANKI, TOP_W - 74, 174, INK); icon(UI_SIGN_ANKI, TOP_W - 76, 172, PINK);
         return;
     }
-    rounded(-8, 3, 112, 24, 8, INK, 165); rounded(TOP_W - 82, 3, 90, 24, 8, INK, 165);
+    rounded(-8, 3, 146, 24, 8, INK, 165); rounded(TOP_W - 82, 3, 90, 24, 8, INK, 165);
     snprintf(s, sizeof s, "%07d", g->score);
     text(s, 8, 8, 2, LEFT, true, WHITE);
+    int rate = (int)(game_rate(g) * 10 + 0.5f); /* what a metre is worth: it climbs with the speed */
+    snprintf(s, sizeof s, "X%d.%d", rate / 10, rate % 10);
+    text(s, 133, 12, 1, RIGHT, false, g->turbo > 0 ? POWER_RGB[PW_TURBO] : CYAN);
     snprintf(s, sizeof s, "%d", g->coins);
     text(s, TOP_W - 10, 8, 2, RIGHT, true, YELLOW);
     int cx = TOP_W - 10 - text_w(s, 2) - 16;
@@ -1354,7 +1358,9 @@ static void build_bottom(const Game *g, const char *label) {
         text(view_radio.line, 10, 47, 1, LEFT, false, WHITE);
     }
     float kmh = g->state == ST_PAUSE ? 0 : game_velocity(g) * 3.6f;
-    int lit = (int)(kmh / 250 * 24);
+    float full = 250; /* the bar fills up, then starts again on a longer scale, like the next gear */
+    while (kmh > full) full *= 1.5f;
+    int lit = (int)(kmh / full * 24);
     for (int k = 0; k < 24; k++) { /* rev bar */
         int h = 16 + k * 2;
         Rgb c = k >= lit ? OFF : k < 14 ? CYAN : k < 20 ? YELLOW : RED;

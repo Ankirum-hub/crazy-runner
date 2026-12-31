@@ -180,6 +180,7 @@ int main(int argc, char **argv) {
     rl.dyn = dyn;
     game_init(&g, seed, 12345);
     game_start(&g, seed, false);
+    if (getenv("CR_TIME")) { g.time = (float)atof(getenv("CR_TIME")); g.speed = game_speed(g.time); g.next_row = 2 * g.speed; } /* as after so many seconds of driving */
     for (int i = 0; i < steps; i++) { Input in = { 0 }; bot_drive(&g, &in); game_step(&g, &in); }
     if (argc > 5) { /* moves the car along its leg; the road itself has no memory of where it starts */
         int seg = (int)floorf(g.dist / SEG_LEN), want = seg - route_at(seg) + atoi(argv[5]);
@@ -187,6 +188,7 @@ int main(int argc, char **argv) {
         while (g.dist < (float)want * SEG_LEN) { Input in = { 0 }; bot_drive(&g, &in); g.invuln = 1; game_step(&g, &in); if (g.state != ST_PLAY) { fprintf(stderr, "crashed on the way\n"); return 1; } }
         g.invuln = 0;
     }
+    if (getenv("CR_STATE")) { g.state = (State)atoi(getenv("CR_STATE")); garage.shown = garage.car; } /* 2 the pause, 4 the garage */
     view_build(&g, &rl, "ENTER");
     load(TEX_ATLAS, "atlas", true); load(TEX_ROAD, "road", true); load(TEX_MATCAP, "matcap", false); load(TEX_CARS, "cars", true); load(TEX_CARS2, "cars2", true); load(TEX_UI, "ui", false);
     char name[64];
