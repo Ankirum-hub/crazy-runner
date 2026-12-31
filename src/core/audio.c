@@ -8,6 +8,8 @@
 #include "voice.h"
 #include "menu.h"
 #include "engine.h"
+#include "daily.h"
+#include "places.h"
 #include "pack.h"
 
 #define TAU 6.2831853f
@@ -213,8 +215,8 @@ bool audio_decode(void) {
 
 /* ---- sound effects: drawn once at start-up, then only copied -------------------------- */
 enum { S_COIN, S_JUMP, S_FLAT, S_LAND, S_LAUNCH, S_STOMP, S_SCRAPE, S_CRASH, S_BUSTED, S_POWER, S_SMASH, S_POWER_END,
-       S_SHIFT, S_GEAR, S_TUNE, S_LINE, S_LOST, S_FEVER, S_BEST, S_COUNT };
-static const float SECONDS[S_COUNT] = { 0.28f, 0.22f, 0.24f, 0.20f, 0.50f, 0.30f, 0.45f, 1.50f, 1.20f, 0.60f, 0.70f, 0.45f, 0.22f, 0.26f, 0.45f, 0.45f, 0.30f, 1.10f, 1.00f };
+       S_SHIFT, S_GEAR, S_TUNE, S_LINE, S_LOST, S_FEVER, S_BEST, S_THUNDER, S_SHELL, S_COUNT };
+static const float SECONDS[S_COUNT] = { 0.28f, 0.22f, 0.24f, 0.20f, 0.50f, 0.30f, 0.45f, 1.50f, 1.20f, 0.60f, 0.70f, 0.45f, 0.22f, 0.26f, 0.45f, 0.45f, 0.30f, 1.10f, 1.00f, 3.40f, 1.60f };
 static s16 *fx[S_COUNT];
 static int fx_len[S_COUNT];
 
@@ -265,6 +267,12 @@ static void make_fx(int id) {
             v = (low * 1.5f + sinf(ph * TAU) * 0.5f) * clampf(f * 900, 0, 1) * expf(-f * 95) * (low2 < 3 ? 1 - 0.28f * low2 : 0); break;
         case S_TUNE: low += (white - low) * 0.5f; f = 600 + 900 * sinf(t * 23) * sinf(t * 7); ph += f / AUDIO_RATE; /* between two stations */
             v = low * 0.45f + sinf(ph * TAU) * 0.10f; v *= clampf((1 - u) * 5, 0, 1); break;
+        case S_THUNDER: low += (white - low) * (0.012f + 0.10f * expf(-t * 3)); low2 += (low - low2) * 0.02f; /* a crack, then it rolls */
+            v = (low * 3.2f * (0.55f + 0.45f * sinf(t * 9 + 2 * sinf(t * 3.1f))) - low2 * 0.8f) * expf(-t * 0.9f) * clampf(t * 30, 0, 1) * clampf((1 - u) * 3, 0, 1); break;
+        case S_SHELL: low += (white - low) * 0.03f; f = 40 + 70 * expf(-t * 12); ph += f / AUDIO_RATE; /* a far thump, then crackling */
+            v = sinf(ph * TAU) * expf(-t * 7) * 0.8f + low * 2.0f * expf(-t * 4);
+            if (t > 0.35f && rng_int(&r, 700) == 0) low2 = 1;
+            low2 *= 0.985f; v += white * low2 * 0.35f * (1 - u); break;
         }
         if (i > fx_len[id] - 200) v *= (float)(fx_len[id] - i) / 200.0f;
         fx[id][i] = (s16)(clampf(v, -1, 1) * 32000);
@@ -461,6 +469,26 @@ static void react_step(const Game *g) {
 const char *audio_reaction(void) { return reacting; }
 
 /* ---- game side --------------------------------------------------------------------- */
+/* thunder after the lightning, fireworks: worked out like the picture, see places.h */
+static void sky_sounds(const Game *g) {
+    static int leg = -1, day; static u32 route; static Air air; static bool shells;
+    if (g->state != ST_PLAY) return;
+    const Exit *e = &g->exit;
+    int seg = e->state == EX_ON ? e->from - e->shift : (int)(g->dist / SEG_LEN) - e->shift, l = route_leg(seg); /* along the highway: see choose_place */
+    if (l != leg || route != g->route || day != daily.day) {
+        leg = l; route = g->route; day = daily.day;
+        air = route_air(route, leg); shells = route_fireworks(route, leg, route_season(route, day));
+    }
+    float muffled = route_tunnel(seg) ? 0.35f : 1;
+    Strike s;
+    if (air == AIR_THUNDER && storm_strike(route, g->time, &s) && s.age >= s.delay && s.age - STEP < s.delay)
+        play(S_THUNDER, 0.85f + 0.1f * (float)(s.shape >> 8 & 3), (1.15f - 0.16f * s.delay) * muffled);
+    if (shells) for (int k = 0; k < 4; k++) {
+        Shell h = firework_shell(route, g->time, k);
+        const float at = SHELL_RISE + 0.35f;
+        if (h.age >= at && h.age - STEP < at) play(S_SHELL, 0.85f + 0.1f * (float)(h.shape >> 8 & 3), 0.28f * muffled);
+    }
+}
 void audio_step(const Game *g) {
     static int combo;
     static float since_coin;
@@ -490,6 +518,8 @@ void audio_step(const Game *g) {
     if (e & EV_POWER) play(S_POWER, 1, 0.45f);
     if (e & EV_SMASH) play(S_SMASH, 1.2f, 0.65f);
     if (e & EV_POWER_END) play(S_POWER_END, 1, 0.40f);
+
+    sky_sounds(g);
 
     bool drive = g->state == ST_PLAY, dead = g->state == ST_DEAD, title = g->state == ST_TITLE;
     float v = game_velocity(g);

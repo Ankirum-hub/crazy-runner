@@ -6,6 +6,7 @@ gcc -std=c11 -O2 -Wall -Wextra tests/test_core.c src/core/{game,road,exits,bot,c
 gcc -std=c11 -O2 -Wall -Wextra tests/test_daily.c src/core/{game,road,exits,bot,cars,garage,menu,outfits,places,daily,career}.c -o build/test_daily -lm && ./build/test_daily || exit 1
 gcc -std=c11 -O2 -Wall -Wextra tests/test_career.c src/core/{game,road,exits,bot,cars,garage,menu,outfits,places,daily,career}.c -o build/test_career -lm && ./build/test_career || exit 1
 gcc -std=gnu11 -O2 -Wall -Wextra tests/test_streak.c src/core/{game,road,exits,bot,cars,places}.c -o build/test_streak -lm && ./build/test_streak || exit 1
+gcc -std=c11 -O2 -Wall -Wextra tests/test_sky.c src/core/{places,road}.c -o build/test_sky -lm && ./build/test_sky || exit 1
 gcc -std=gnu11 -O2 -Wall -Wextra tests/test_ways.c src/core/{game,road,exits,bot,cars,places}.c -o build/test_ways -lm || exit 1
 n=$(nproc); bad=0
 tests/test_works.sh > build/test_works.log & w=$!
