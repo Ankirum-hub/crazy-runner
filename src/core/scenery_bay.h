@@ -86,13 +86,13 @@ static void bay_stay(int i, int k) {
     ribbon(i, j, x0, 0.3f, x1, y1, 0.32f, CABLE);
 }
 static void kite(int i, int mesh, float s, float off, float y, u32 q) { /* flies over its line, tilting with the wind */
-    static const Rgb LINE = { 236, 226, 206 };
+    static const Rgb STRING = { 236, 226, 206 };
     float t = clock_now * 0.9f + (float)(q & 15), x = hand * (edge + off) + sinf(t) * 1.1f;
     y += sinf(t * 1.3f) * 0.6f;
     Pose p = PLAIN;
     p.roll = 0.16f * sinf(t + 0.8f);
     add(mesh, s, x, y, p);
-    if (i + 3 < NODES && s < 150) { layer = L_WORLD; ribbon(i, i + 3, x, y - 1, hand * (edge + off + 3), LAND[PL_HAMAMATSU].gy, 0.06f, LINE); }
+    if (i + 3 < NODES && s < 150) { layer = L_WORLD; ribbon(i, i + 3, x, y - 1, hand * (edge + off + 3), LAND[PL_HAMAMATSU].gy, 0.06f, STRING); }
 }
 static void bay_roadside(int i, int id, float s, int place, int k, u32 zone, u32 q) {
     static const Rgb GOLD = { 255, 206, 130 }, SODIUM = { 255, 166, 80 }, CYAN = { 120, 226, 255 }, UNDER[3] = { { 120, 110, 255 }, { 80, 230, 255 }, { 255, 90, 190 } };
