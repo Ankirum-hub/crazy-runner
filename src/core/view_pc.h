@@ -7,7 +7,7 @@ Zone view_zone[MAX_ZONE];
 int view_n_zone;
 float view_mouse_x = -1, view_mouse_y;
 PcMenu pc_page;
-const u8 OPT_ORDER[OPT_ROWS] = { VOL_RADIO, VOL_FX, VOL_VOICE, OPT_CONTROLS, OPT_RUMBLE, OPT_MUSIC, OR_CREDITS };
+const u8 OPT_ORDER[OPT_ROWS] = { VOL_RADIO, VOL_FX, VOL_VOICE, OPT_RES, OPT_GFX, OPT_CONTROLS, OPT_RUMBLE, OPT_MUSIC, OR_CREDITS };
 static void zone(int x, int y, int w, int h, int kind, int value) {
     if (view_n_zone < MAX_ZONE) view_zone[view_n_zone++] = (Zone){ (s16)(x + origin_x), (s16)(y + origin_y), (s16)w, (s16)h, (u8)kind, (s16)value };
 }
@@ -261,34 +261,43 @@ static void pc_sheet(int x, int y, int w, int h, const char *title) {
     text(title, x + 10, y + 6, 2, LEFT, true, WHITE);
 }
 static void pc_options(void) { /* the volumes and the credits of the console, and what only this version has */
-    static const char *const WHAT[OPT_ROWS] = { "RADIO", "EFFECTS", "HINATA", "CONTROLS", "VIBRATION", "MY MUSIC", "CREDITS" };
+    static const char *const WHAT[OPT_ROWS] = { "RADIO", "EFFECTS", "HINATA", "RESOLUTION", "GRAPHICS", "CONTROLS", "VIBRATION", "MY MUSIC", "CREDITS" };
     const int w = 340, x = (view_w - w) / 2, y = 14;
     const char *hint = "< > VOLUME";
-    pc_sheet(x, y, w, 292, "OPTIONS");
+    char value[32], now_res[48];
+    pc_sheet(x, y, w, 316, "OPTIONS");
     for (int k = 0; k < OPT_ROWS; k++) {
-        int id = OPT_ORDER[k], at = y + 33 + k * 31;
+        int id = OPT_ORDER[k], at = y + 32 + k * 27;
         bool on = id == menu.row;
         const Rgb c = on ? YELLOW : WHITE;
-        if (on) rounded(x + 6, at, w - 12, 30, 8, PC_HEAD, 255);
-        zone(x + 6, at, w - 12, 30, Z_ROW, id);
-        text(WHAT[k], x + 16, at + 8, 2, LEFT, false, c);
+        if (on) rounded(x + 6, at, w - 12, 26, 8, PC_HEAD, 255);
+        zone(x + 6, at, w - 12, 26, Z_ROW, id);
+        text(WHAT[k], x + 16, at + 6, 2, LEFT, false, c);
         if (id < VOL_COUNT) {
             for (int i = 0; i < VOL_MAX; i++) {
-                int h = 9 + i * 4, bx = x + 172 + i * 31;
-                rounded(bx, at + 28 - h, 27, h, 4, INK, 255);
-                rounded(bx + 1, at + 29 - h, 25, h - 2, 3, i >= garage.volume[id] ? PC_OFF : on ? YELLOW : CYAN, 255);
-                zone(bx, at + 1, 27, 28, Z_MENU, MA_LEVEL + 10 * id + i + 1);
+                int h = 8 + i * 15 / (VOL_MAX - 1), bx = x + 172 + i * 31;
+                rounded(bx, at + 25 - h, 27, h, 4, INK, 255);
+                rounded(bx + 1, at + 26 - h, 25, h - 2, 3, i >= garage.volume[id] ? PC_OFF : on ? YELLOW : CYAN, 255);
+                zone(bx, at + 1, 27, 25, Z_MENU, MA_LEVEL + 10 * id + i + 1);
             }
             continue;
         }
-        text(id == OPT_RUMBLE ? pc_page.rumble ? "ON" : "OFF" : id == OPT_MUSIC ? "OPEN FOLDER >" : ">", x + w - 16, at + 8, 2, RIGHT, false, on ? YELLOW : id == OPT_RUMBLE && !pc_page.rumble ? WHITE : CYAN);
+        static const char *const RES[RES_COUNT] = { "AUTO", "720P", "1080P", "1440P", "2160P" };
+        if (id == OPT_RES || id == OPT_GFX) {
+            snprintf(value, sizeof value, "< %s >", id == OPT_RES ? RES[pc_page.resolution] : pc_page.graphics == GFX_HIGH ? "HIGH" : "FAST");
+            text(value, x + w - 16, at + 6, 2, RIGHT, false, on ? YELLOW : CYAN);
+            continue;
+        }
+        text(id == OPT_RUMBLE ? pc_page.rumble ? "ON" : "OFF" : id == OPT_MUSIC ? "OPEN FOLDER >" : ">", x + w - 16, at + 6, 2, RIGHT, false, on ? YELLOW : id == OPT_RUMBLE && !pc_page.rumble ? WHITE : CYAN);
     }
     if (menu.row == OPT_CONTROLS) hint = "SEE AND CHANGE THE KEYS";
+    else if (menu.row == OPT_RES) { snprintf(now_res, sizeof now_res, "NOW %d X %d", pc_page.scene_w, pc_page.scene_h); hint = now_res; }
+    else if (menu.row == OPT_GFX) hint = pc_page.graphics == GFX_HIGH ? "SHADOWS, REFLECTIONS, GLOWING LIGHTS" : "FOR SLOWER COMPUTERS";
     else if (menu.row == OPT_RUMBLE) hint = "FOR XBOX PADS";
     else if (menu.row == OPT_MUSIC) hint = pc_page.note == PN_FOLDER ? "THE FOLDER DID NOT OPEN" : "NEW SONGS PLAY AFTER A RESTART";
     else if (menu.row == OR_CREDITS) hint = "";
-    int end = pc_back(x + 10, y + 255);
-    glyphs(hint, end + 14, y + 268, 1, false, CYAN);
+    int end = pc_back(x + 10, y + 280);
+    glyphs(hint, end + 14, y + 293, 1, false, CYAN);
 }
 static void pc_key_list(int x, int y, const char *key, const char *what) {
     int w = cap_letters(key, UF_1) + 9;

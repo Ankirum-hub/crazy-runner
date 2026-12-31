@@ -117,11 +117,15 @@ static void feel(void) { /* after each step of the game */
     else if (e & (EV_LAND | EV_STOMP)) rumble(0.35f, 0.15f, 110);
 }
 static void save_keys(void) { keys_save("controls.txt"); }
+static bool option_back; /* LEFT was pressed */
+static void graphics_save(void);
 static void option_ok(void) { /* the row under the cursor, one of ours */
     game.ui_events |= EV_FLAT;
     pc_page.note = PN_NONE;
     if (menu.row == OPT_CONTROLS) { pc_page.controls = true; pc_page.row = pc_page.slot = 0; }
     else if (menu.row == OPT_RUMBLE) { pc_page.rumble = !pc_page.rumble; save_keys(); rumble(0.6f, 0.4f, 250); }
+    else if (menu.row == OPT_RES) { pc_page.resolution = (u8)((pc_page.resolution + (option_back ? RES_COUNT - 1 : 1)) % RES_COUNT); graphics_save(); }
+    else if (menu.row == OPT_GFX) { pc_page.graphics = pc_page.graphics == GFX_HIGH ? GFX_FAST : GFX_HIGH; graphics_save(); }
     else if (menu.row == OPT_MUSIC && !sound_open_folder()) { pc_page.note = PN_FOLDER; pc_page.note_left = 3; }
 }
 /* Before the menus of the console: true if the press was for one of our pages. */
@@ -142,7 +146,9 @@ static bool options_input(u32 b) {
         return true;
     }
     if (menu.row < OPT_CONTROLS || !(b & (PB_A | PB_LEFT | PB_RIGHT))) return false;
-    if (b & PB_A || menu.row == OPT_RUMBLE) option_ok();
+    option_back = b & PB_LEFT;
+    if (b & PB_A || menu.row == OPT_RUMBLE || menu.row == OPT_RES || menu.row == OPT_GFX) option_ok();
+    option_back = false;
     return true;
 }
 
@@ -393,23 +399,31 @@ GLF(void, glGenBuffers, GLsizei, GLuint *); GLF(void, glBindBuffer, GLenum, GLui
 GLF(void, glGenFramebuffers, GLsizei, GLuint *); GLF(void, glBindFramebuffer, GLenum, GLuint); GLF(void, glGenRenderbuffers, GLsizei, GLuint *);
 GLF(void, glBindRenderbuffer, GLenum, GLuint); GLF(void, glRenderbufferStorageMultisample, GLenum, GLsizei, GLenum, GLsizei, GLsizei);
 GLF(void, glFramebufferRenderbuffer, GLenum, GLenum, GLenum, GLuint); GLF(GLenum, glCheckFramebufferStatus, GLenum);
+GLF(void, glFramebufferTexture2D, GLenum, GLenum, GLenum, GLuint, GLint); GLF(void, glDisableVertexAttribArray, GLuint);
+GLF(void, glBlendFuncSeparate, GLenum, GLenum, GLenum, GLenum); 
 GLF(void, glBlitFramebuffer, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum);
 static const char *const VS =
     "#version 120\n"
     "attribute vec3 pos; attribute vec4 nrm; attribute vec4 clr; attribute vec2 uv;\n"
-    "uniform mat4 pv, model; uniform vec4 nx, ny, light, fogp, cap;\n"
-    "varying vec4 c; varying vec2 t, m;\n"
+    "uniform mat4 pv, model, sun; uniform vec4 nx, ny, light, fogp, cap, shade;\n" /* sun, shade: see effects.h */
+    "varying vec4 c; varying vec2 t, m; varying vec4 sh;\n"
     "void main() {\n"
-    "  gl_Position = pv * (model * vec4(pos + nrm.xyz * nrm.w * fogp.w, 1.0));\n"
+    "  vec4 at = model * vec4(pos + nrm.xyz * nrm.w * fogp.w, 1.0);\n"
+    "  gl_Position = pv * at;\n"
     "  float unlit = step(2.5, nrm.w);\n"
     "  c.rgb = clr.rgb * mix(light.rgb, vec3(1.0), unlit);\n"
     "  c.a = clamp(fogp.x + fogp.y * gl_Position.w, 0.0, fogp.z) + clr.a * light.w;\n"
     "  t = uv / 2048.0;\n"
+    "  sh = vec4((sun * vec4(at.xyz + (model * vec4(nrm.xyz, 0.0)).xyz * (0.05 / 127.0), 1.0)).xyz, shade.x * mix(1.0, 1.0 - unlit, shade.y));\n"
     "  m = vec2(dot(nx.xyz, nrm.xyz) + nrm.w * cap.x + cap.y, 0.5 - dot(ny.xyz, nrm.xyz));\n"
     "}\n";
 static const char *const FS =
     "#version 120\n"
-    "uniform sampler2D atlas, matcap; uniform vec4 fogc; varying vec4 c; varying vec2 t, m;\n"
+    "uniform sampler2D atlas, matcap; uniform sampler2DShadow moon; uniform vec4 fogc, shade; varying vec4 c; varying vec2 t, m; varying vec4 sh;\n"
+    "float dice(vec2 p) { p = mod(p, 16.0); return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\n"
+    "float cloud(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f);\n"
+    "  return mix(mix(dice(i), dice(i + vec2(1.0, 0.0)), f.x), mix(dice(i + vec2(0.0, 1.0)), dice(i + 1.0), f.x), f.y); }\n"
+    "float lit(vec3 p) { return shadow2D(moon, p).r; }\n"
     "void main() {\n"
     "  vec4 a = texture2D(atlas, t);\n"
     "  if (fogc.w > 0.5) {\n"
@@ -417,10 +431,21 @@ static const char *const FS =
     "    if (cut <= 0.0) discard;\n"
     "    vec4 s = texture2D(matcap, m);\n"
     "    vec3 k = min(a.rgb * c.rgb * s.rgb * 2.0 + s.a, 1.0);\n"
+    "    if (sh.w > 0.0 && abs(sh.x - 0.5) < 0.499 && abs(sh.y - 0.5) < 0.499) {\n"
+    "      const float e = 0.9 / 4096.0;\n"
+    "      float l = (lit(sh.xyz) * 2.0 + lit(sh.xyz + vec3(e, e * 0.4, 0.0)) + lit(sh.xyz + vec3(-e, -e * 0.4, 0.0)) + lit(sh.xyz + vec3(-e * 0.4, e, 0.0)) + lit(sh.xyz + vec3(e * 0.4, -e, 0.0))) / 6.0;\n"
+    "      vec2 far = abs(sh.xy - 0.5); l = mix(l, 1.0, smoothstep(0.42, 0.499, max(far.x, far.y)));\n"
+    "      k *= mix(vec3(1.0), mix(vec3(0.24, 0.20, 0.42), vec3(1.0), l), sh.w);\n" /* violet, as the ink */
+    "    }\n"
+    "    if (shade.z > 0.0) {\n" /* the road: how much it mirrors goes into alpha */
+    "      vec2 q = t * vec2(8.0, 16.0); float pool = cloud(q) * 0.65 + cloud(q * 2.0 + 5.0) * 0.35;\n"
+    "      cut = 1.0 - (shade.z + shade.w * smoothstep(0.42, 0.62, pool)) * (1.0 - c.a);\n"
+    "    }\n"
     "    gl_FragColor = vec4(mix(k, fogc.rgb, c.a), cut);\n"
     "  } else gl_FragColor = a * c;\n"
     "}\n";
-static GLint u_pv, u_model, u_nx, u_ny, u_light, u_fogp, u_cap, u_fogc;
+static GLuint program;
+static GLint u_sun, u_shade, u_pv, u_model, u_nx, u_ny, u_light, u_fogp, u_cap, u_fogc;
 
 static GLuint shader(GLenum kind, const char *src) {
     GLuint s = glCreateShader(kind);
@@ -429,7 +454,8 @@ static GLuint shader(GLenum kind, const char *src) {
     if (!ok) {
         char log[1024] = "";
         glGetShaderInfoLog(s, sizeof log, NULL, log);
-        MessageBoxA(NULL, log, "Crazy Runner", MB_ICONERROR);
+        fprintf(stderr, "%s\n", log);
+        if (__argc < 2) MessageBoxA(NULL, log, "Crazy Runner", MB_ICONERROR); /* tests do not wait for a click */
         exit(1);
     }
     return s;
@@ -440,14 +466,15 @@ static bool graphics_init(void) {
     GET(glAttachShader); GET(glLinkProgram); GET(glUseProgram); GET(glGetUniformLocation); GET(glBindAttribLocation); GET(glUniform1i);
     GET(glUniform4f); GET(glUniformMatrix4fv); GET(glVertexAttribPointer); GET(glEnableVertexAttribArray); GET(glActiveTexture);
     GET(glGenBuffers); GET(glBindBuffer); GET(glBufferData); GET(glGenFramebuffers); GET(glBindFramebuffer); GET(glGenRenderbuffers); GET(glBindRenderbuffer);
-    GET(glRenderbufferStorageMultisample); GET(glFramebufferRenderbuffer); GET(glCheckFramebufferStatus); GET(glBlitFramebuffer);
-    GLuint p = glCreateProgram();
+    GET(glRenderbufferStorageMultisample); GET(glFramebufferRenderbuffer); GET(glCheckFramebufferStatus); GET(glBlitFramebuffer); GET(glFramebufferTexture2D); GET(glDisableVertexAttribArray); GET(glBlendFuncSeparate);
+    GLuint p = program = glCreateProgram();
     glAttachShader(p, shader(0x8B31, VS)); glAttachShader(p, shader(0x8B30, FS));
     glBindAttribLocation(p, 0, "pos"); glBindAttribLocation(p, 1, "nrm"); glBindAttribLocation(p, 2, "clr"); glBindAttribLocation(p, 3, "uv");
     glLinkProgram(p); glUseProgram(p);
     u_pv = glGetUniformLocation(p, "pv"); u_model = glGetUniformLocation(p, "model"); u_nx = glGetUniformLocation(p, "nx");
     u_ny = glGetUniformLocation(p, "ny"); u_light = glGetUniformLocation(p, "light"); u_fogp = glGetUniformLocation(p, "fogp");
     u_cap = glGetUniformLocation(p, "cap"); u_fogc = glGetUniformLocation(p, "fogc");
+    u_sun = glGetUniformLocation(p, "sun"); u_shade = glGetUniformLocation(p, "shade"); glUniform1i(glGetUniformLocation(p, "moon"), 2);
     glUniform1i(glGetUniformLocation(p, "atlas"), 0); glUniform1i(glGetUniformLocation(p, "matcap"), 1);
     for (GLuint k = 0; k < 4; k++) glEnableVertexAttribArray(k);
     ULONG_PTR token;
@@ -475,25 +502,11 @@ static bool graphics_init(void) {
 }
 
 /* ---- drawing ---- */
-static GLuint frame[2], frame_part[3]; /* 0: with samples, 1: plain; colour and depth of the first, colour of the second */
-static bool frame_size(void) { /* buffers as large as the window */
-    static int w, h;
-    if (w == win_w && h == win_h) return true;
-    w = win_w; h = win_h;
-    GLint most = 1;
-    glGetIntegerv(0x8D57 /* MAX_SAMPLES */, &most);
-    if (!frame[0]) { glGenFramebuffers(2, frame); glGenRenderbuffers(3, frame_part); }
-    static const GLenum KIND[3] = { 0x8058 /* RGBA8 */, 0x81A6 /* DEPTH24 */, 0x8058 }, PART[3] = { 0x8CE0 /* COLOR0 */, 0x8D00 /* DEPTH */, 0x8CE0 };
-    bool ok = true;
-    for (int i = 0; i < 3; i++) {
-        glBindFramebuffer(0x8D40, frame[i / 2]);
-        glBindRenderbuffer(0x8D41, frame_part[i]);
-        glRenderbufferStorageMultisample(0x8D41, i < 2 ? most < 8 ? most : 8 : 0, KIND[i], w, h);
-        glFramebufferRenderbuffer(0x8D40, PART[i], 0x8D41, frame_part[i]);
-        if (i) ok = ok && glCheckFramebufferStatus(0x8D40) == 0x8CD5;
-    }
-    return ok;
-}
+static GLuint frame[2], frame_part[3]; /* 0: the scene, with samples; 1: the finished picture. Colour and depth of the first, colour of the second */
+static bool mirroring; /* the road leaves how much it mirrors in alpha */
+static float tall[M_COUNT]; /* height of each model: towers and mountains throw none, or all the road would lie in the dark */
+static bool casting; /* drawing the map of the shadows */
+static float cast_now; /* how dark they are in the picture being drawn */
 static void repaint(int id) { /* copies the vertices of a model again, with its paint */
     view_mesh_vertices(id, mesh_v[id]);
     glBindBuffer(0x8892, mesh_buf[id][0]);
@@ -506,6 +519,7 @@ static void upload(void) {
         mesh_v[i] = malloc(sizeof(Vtx) * (size_t)m->nv);
         glGenBuffers(2, mesh_buf[i]);
         repaint(i);
+        for (int k = 0; k < m->nv; k++) if (m->v[k].y > tall[i]) tall[i] = m->v[k].y;
         glBindBuffer(0x8893, mesh_buf[i][1]);
         glBufferData(0x8893, (ptrdiff_t)sizeof(u16) * (m->ni + m->no), m->i, 0x88E4);
     }
@@ -530,13 +544,16 @@ static void set_mode(bool solid, bool fog, bool add) {
     glUniform4f(u_fogp, -scene->fog_near * k, k, fog ? 1 : 0, 0);
     glUniform4f(u_light, 1, 1, 1, solid ? 0 : 1);
     glUniform4f(u_cap, 0.25f, 0.125f, 0, 0);
-    if (solid) { glDisable(GL_BLEND); glEnable(0x809E /* SAMPLE_ALPHA_TO_COVERAGE */); } else { glEnable(GL_BLEND); glDisable(0x809E); }
-    glBlendFunc(GL_SRC_ALPHA, add ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA);
+    if (solid) { glDisable(GL_BLEND); glEnable(0x809E /* SAMPLE_ALPHA_TO_COVERAGE */); glEnable(0x809F /* and alpha becomes 1 */); } else { glEnable(GL_BLEND); glDisable(0x809E); }
+    glBlendFuncSeparate(GL_SRC_ALPHA, add ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
     glDepthMask(solid);
 }
 static void draw_layer(int l) {
     if (!scene->n[l]) return;
     set_mode(l <= L_WORLD, l >= L_ROAD && l <= L_WORLD, l == L_BEAM || l == L_GLOW);
+    bool road = l == L_ROAD && mirroring;
+    glUniform4f(u_shade, l >= L_ROAD && l <= L_WORLD ? cast_now : 0, 0, road ? scene->pc_wet ? 0.42f : 0.20f : 0, road ? scene->pc_wet ? 0.48f : 0.10f : 0);
+    if (road) { glDisable(0x809E); glDisable(0x809F); } /* its alpha is a measure, not an edge */
     glBindTexture(GL_TEXTURE_2D, tex[l == L_SKY ? TEX_SKY + scene->place : l == L_ROAD ? TEX_ROAD : l == L_PLACE ? TEX_PLACE + scene->place : TEX_ATLAS]);
     pointers(scene->dyn);
     glDrawArrays(GL_TRIANGLES, LAYER_AT[l], scene->n[l]);
@@ -544,11 +561,14 @@ static void draw_layer(int l) {
 static void draw_items(void) {
     const float N = 0.47f / 4 / 127, V = 0.47f / 127, k = 1.0f / (scene->fog_far - scene->fog_near);
     set_mode(true, true, false);
-    glEnable(GL_CULL_FACE); glFrontFace(GL_CCW); glCullFace(GL_BACK);
+    glUniform4f(u_shade, cast_now, 1, 0, 0);
+    if (!casting) glEnable(GL_CULL_FACE);
+    glFrontFace(GL_CCW); glCullFace(GL_BACK);
     for (int i = 0; i < scene->n_item; i++) {
         const Item *it = &scene->item[i];
         const Mesh *m = view_mesh(it->mesh);
         bool art = it->mesh >= M_ART && it->mesh <= M_ART_LAST;
+        if (casting && (art || tall[it->mesh] > 12)) continue;
         set_model(&it->m);
         glBindBuffer(0x8892, mesh_buf[it->mesh][0]); glBindBuffer(0x8893, mesh_buf[it->mesh][1]);
         pointers(NULL);
@@ -557,7 +577,7 @@ static void draw_items(void) {
         glUniform4f(u_ny, it->ny[0] * V, it->ny[1] * V, it->ny[2] * V, 0);
         glUniform4f(u_light, it->light[0], it->light[1], it->light[2], 0);
         glDrawElements(GL_TRIANGLES, m->ni, GL_UNSIGNED_SHORT, NULL);
-        if (it->outline <= 0) continue;
+        if (it->outline <= 0 || casting) continue;
         glUniform4f(u_fogp, -scene->fog_near * k, k, 1, it->outline / (127 * 62));
         glUniform4f(u_cap, 0, 0.875f, 0, 0);
         glUniform4f(u_nx, 0, 0, 0, 0); glUniform4f(u_ny, 0, 0, 0, 0);
@@ -582,6 +602,33 @@ static void rects(const Rect *r, int n, float ox, float oy, float k) {
     pointers(v);
     glDrawArrays(GL_TRIANGLES, 0, n * 6);
 }
+#include "effects.h"
+static bool frame_size(void) { /* buffers as large as the scene and the window */
+    static int w, h, sw, sh, had;
+    float tall_scene = pc_page.resolution ? (float)RES_H[pc_page.resolution] : (float)win_h * auto_scale;
+    if (tall_scene > (float)win_h * 2) tall_scene = (float)win_h * 2; /* more than four points for one pixel is lost work */
+    scene_h = (int)(tall_scene + 0.5f); scene_w = (int)((float)win_w * tall_scene / (float)win_h + 0.5f);
+    GLint most = 1, wide = 4096;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &wide);
+    if (scene_w > wide) { scene_h = (int)((float)scene_h * (float)wide / (float)scene_w); scene_w = wide; }
+    if (scene_h < 1) scene_h = 1;
+    if (scene_w < 1) scene_w = 1;
+    if (w == win_w && h == win_h && sw == scene_w && sh == scene_h && had) return true;
+    w = win_w; h = win_h; sw = scene_w; sh = scene_h; had = 1;
+    glGetIntegerv(0x8D57 /* MAX_SAMPLES */, &most);
+    int want = scene_h > 1200 ? 4 : 8; /* finer points need fewer samples, and 8 of them in 2160p take half a gigabyte */
+    if (!frame[0]) { glGenFramebuffers(2, frame); glGenRenderbuffers(3, frame_part); }
+    static const GLenum KIND[3] = { 0x8058 /* RGBA8 */, 0x81A6 /* DEPTH24 */, 0x8058 }, PART[3] = { 0x8CE0 /* COLOR0 */, 0x8D00 /* DEPTH */, 0x8CE0 };
+    bool ok = true;
+    for (int i = 0; i < 3; i++) {
+        glBindFramebuffer(0x8D40, frame[i / 2]);
+        glBindRenderbuffer(0x8D41, frame_part[i]);
+        glRenderbufferStorageMultisample(0x8D41, i < 2 ? most < want ? most : want : 0, KIND[i], i < 2 ? scene_w : win_w, i < 2 ? scene_h : win_h);
+        glFramebufferRenderbuffer(0x8D40, PART[i], 0x8D41, frame_part[i]);
+        if (i) ok = ok && glCheckFramebufferStatus(0x8D40) == 0x8CD5;
+    }
+    return effects_size() && ok;
+}
 static void draw_scene(const RenderList *what, int w, int h) {
     scene = what;
     float f = 1 / tanf(FOV_Y / 2), asp = (float)w / (float)h;
@@ -592,6 +639,12 @@ static void draw_scene(const RenderList *what, int w, int h) {
         pv[c * 4] = v->m[0][c] * P[0] + v->m[2][c] * view_shift; pv[c * 4 + 1] = v->m[1][c] * P[1];
         pv[c * 4 + 2] = v->m[2][c] * P[2] + (c == 3 ? P[3] : 0); pv[c * 4 + 3] = v->m[2][c];
     }
+    lens[0] = 1 / P[0]; lens[1] = 1 / P[1]; lens[2] = P[2]; lens[3] = P[3];
+    mirroring = effects_on(); cast_now = cast_force = 0;
+    if (mirroring) cast_shadows();
+    cast_now = cast_force;
+    glUniformMatrix4fv(u_sun, 1, 0, cast_mat);
+    glBindFramebuffer(0x8D40, frame[0]);
     glViewport(0, 0, w, h);
     glDepthMask(1);
     glClearColor(scene->clear.r / 255.0f, scene->clear.g / 255.0f, scene->clear.b / 255.0f, 1);
@@ -604,9 +657,12 @@ static void draw_scene(const RenderList *what, int w, int h) {
     draw_layer(L_SMOKE); draw_layer(L_GLOW);
 }
 static void draw(void) { /* leaves the finished picture in frame[1] */
-    glBindFramebuffer(0x8D40, frame[0]);
     glEnable(0x809D /* MULTISAMPLE */);
-    draw_scene(&rl, win_w, win_h);
+    draw_scene(&rl, scene_w, scene_h);
+    glBindFramebuffer(0x8CA8, frame[0]); glBindFramebuffer(0x8CA9, plain.fbo);
+    glBlitFramebuffer(0, 0, scene_w, scene_h, 0, 0, scene_w, scene_h, GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+    finish(frame[1]);
+    glUniform4f(u_shade, 0, 0, 0, 0);
     glDisable(GL_DEPTH_TEST);
     set_mode(false, false, false);
     const float ortho[16] = { 2.0f / (float)win_w, 0, 0, 0, 0, -2.0f / (float)win_h, 0, 0, 0, 0, 1, 0, -1, 1, 0, 1 };
@@ -615,8 +671,6 @@ static void draw(void) { /* leaves the finished picture in frame[1] */
     if (view_logo.a) { glBindTexture(GL_TEXTURE_2D, tex[TEX_LOGO]); rects(&view_logo, 1, 0, y, k); }
     glBindTexture(GL_TEXTURE_2D, tex[TEX_UI]);
     rects(rl.top, rl.n_top, 0, y, k / RECT_UNIT);
-    glBindFramebuffer(0x8CA8, frame[0]); glBindFramebuffer(0x8CA9, frame[1]);
-    glBlitFramebuffer(0, 0, win_w, win_h, 0, 0, win_w, win_h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
 }
 static void present(void) {
     glBindFramebuffer(0x8CA8, frame[1]); glBindFramebuffer(0x8CA9, 0);
@@ -708,7 +762,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     const int size[2] = { win_w, win_h };
     if (!open_window(inst, test)) { MessageBoxA(NULL, "OpenGL is not available.", "Crazy Runner", MB_ICONERROR); return 1; }
     if (test) { win_w = size[0]; win_h = size[1]; } /* larger than the screen if need be */
-    if (!graphics_init() || !canvas()) { MessageBoxA(NULL, "This graphics card is too old: OpenGL 3 is needed.", "Crazy Runner", MB_ICONERROR); return 1; }
+    pc_page.graphics = getenv("CR_GFX") ? (u8)atoi(getenv("CR_GFX")) : GFX_HIGH; /* tests */
+    if (getenv("CR_RES")) pc_page.resolution = (u8)atoi(getenv("CR_RES"));
+    if (!graphics_init() || (effects_init(), glUseProgram(program), !canvas())) { MessageBoxA(NULL, "This graphics card is too old: OpenGL 3 is needed.", "Crazy Runner", MB_ICONERROR); return 1; }
     if (getenv("CR_KEYS")) view_keys = atoi(getenv("CR_KEYS")) & 3; /* tests: whose buttons */
     if (getenv("CR_RADIO")) { snprintf(view_radio.station, sizeof view_radio.station, "HORIZON FM 88.1"); snprintf(view_radio.line, sizeof view_radio.line, "SUNLIT TURNPIKE - FREEVIBEVAULT"); view_radio.popup = (float)atoi(getenv("CR_RADIO")); }
     view_quit = getenv("CR_QUIT") != NULL;
@@ -750,7 +806,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
             for (int i = 0; i < 36000 && !(game.events & mask); i++) { bot_drive(&game, &in); game_step(&game, &in); }
             for (int i = 0; i < atoi(__argv[6]); i++) { bot_drive(&game, &in); game_step(&game, &in); }
         }
-        if (getenv("CR_PLACE")) sscanf(getenv("CR_PLACE"), "%d %d", &route_place, &route_time); /* tests: "place hour" */
+        if (getenv("CR_PLACE")) sscanf(getenv("CR_PLACE"), "%d%*[ ,]%d", &route_place, &route_time); /* tests: "place hour" */
         if (getenv("CR_REPAIR")) { /* tests: "wrenches letters coins", then a crash if the letters are negative */
             int w = 0, l = 0;
             sscanf(getenv("CR_REPAIR"), "%d %d %d", &w, &l, &garage.coins);
@@ -760,7 +816,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
         }
         const char *cars = getenv("CR_GARAGE"); /* tests: "coins car steps" shows the garage */
         int coins, car, wait;
-        if (cars && sscanf(cars, "%d %d %d", &coins, &car, &wait) == 3) {
+        if (cars && sscanf(cars, "%d%*[ ,]%d%*[ ,]%d", &coins, &car, &wait) == 3) {
             garage.coins = coins;
             game.state = ST_TITLE;
             garage_open(&game);
@@ -842,6 +898,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     int full = 1;
     saved = load_best();
     keys_load("controls.txt");
+    graphics_load();
     FILE *f = fopen("screen.txt", "r");
     if (f) { if (fscanf(f, "%d", &full) != 1) full = 1; fclose(f); }
     for (int i = 0; i < CAR_COUNT; i++) repaint(M_CAR + i);
@@ -914,7 +971,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
         load_livery();
         fps += ((float)(1 / (dt > 1e-4 ? dt : 1e-4)) - fps) * 0.05f;
         view_debug[0] = 0;
-        if (stats) snprintf(view_debug, sizeof view_debug, "FPS %.0f   %d X %d", fps, win_w, win_h);
+        if (stats) snprintf(view_debug, sizeof view_debug, "FPS %.0f   %d X %d%s", fps, scene_w, scene_h, effects_on() ? " +" : "");
+        auto_pace(game.state == ST_PLAY || game.state == ST_TITLE ? dt : 1);
+        pc_page.scene_w = scene_w; pc_page.scene_h = scene_h;
         canvas();
         float zx, zy;
         under_mouse(&zx, &zy);

@@ -1841,6 +1841,11 @@ static void choose_place(const Game *g, bool stay) {
     float in = fminf(1, fmaxf(0, (24 - tube_from) / 30)), end = fminf(1, fmaxf(0, (tube_to - 40) / 110));
     out->fog = mix(b.fog, TUBE_FOG, in * end);
     if (tube_from < 0 && tube_to > TUBE_SIGHT) out->clear = out->fog;
+#ifdef CR_PC
+    out->pc_time = now.time; out->pc_turn = g->heading; out->pc_wet = now.time == TM_STORM && now.place != PL_HOKKAIDO;
+    out->pc_open = fminf(1, fmaxf(0, tube_from / 25));
+    if (!stay && g->dist > LEG_LEN * SEG_LEN) out->pc_open = fminf(out->pc_open, fmodf(g->dist, LEG_LEN * SEG_LEN) / 25); /* just out of the last one */
+#endif
 }
 
 #ifdef CR_PC
@@ -1913,6 +1918,9 @@ void view_build_low(const Game *g, RenderList *rl) {
     drive_dist = 0;
     rl->hidden = BOT_H - HOME_FOOT;
     build_nodes(&stage);
+#ifdef CR_PC
+    rl->pc_time = TM_NIGHT; rl->pc_turn = rl->pc_open = 0; rl->pc_wet = false;
+#endif
     static const float EYE[3] = { 0.15f, 1.55f, -6.4f }, TO[3] = { 0.15f, 0.35f, 0 };
     look_at(EYE, TO);
     build_workshop();

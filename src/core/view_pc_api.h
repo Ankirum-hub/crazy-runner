@@ -19,8 +19,10 @@ extern float view_mouse_x, view_mouse_y; /* what lies under it is framed; x < 0:
 const Zone *view_zone_at(float x, float y); /* the last one drawn there, NULL = nothing */
 
 /* ---- pages the console does not have ---- */
-enum { OPT_CONTROLS = 10, OPT_RUMBLE, OPT_MUSIC }; /* rows of the options besides those of menu.h, in menu.row */
-#define OPT_ROWS 7
+enum { OPT_CONTROLS = 10, OPT_RUMBLE, OPT_MUSIC, OPT_RES, OPT_GFX }; /* rows of the options besides those of menu.h, in menu.row */
+#define OPT_ROWS 9
+enum { RES_AUTO /* as the window */, RES_720, RES_1080, RES_1440, RES_2160, RES_COUNT };
+enum { GFX_FAST, GFX_HIGH }; /* without or with the effects of effects.h */
 extern const u8 OPT_ORDER[OPT_ROWS];               /* from top to bottom */
 typedef enum { PN_NONE, PN_KEPT, PN_LAST, PN_FOLDER } PcNote;
 typedef struct {
@@ -29,6 +31,8 @@ typedef struct {
     bool wait;                /* the next key pressed takes this place */
     PcNote note;
     float note_left;          /* seconds */
+    u8 resolution, graphics;  /* RES_, GFX_ */
+    int scene_w, scene_h;     /* what the scene has now, set by the platform */
     bool rumble;              /* the pad shakes */
     char letters[5];          /* the keys where a QWERTY keyboard has W, A, S, D */
 } PcMenu;

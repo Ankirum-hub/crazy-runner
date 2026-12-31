@@ -95,6 +95,12 @@ typedef struct {
     int n_item;
     Rect top[MAX_RECT], bottom[MAX_RECT];
     int n_top, n_bottom;
+#ifdef CR_PC /* for src/platform/win32/effects.h */
+    int pc_time;              /* TimeId of what is in sight */
+    float pc_turn;            /* where the road goes, radians: moon and sun stay where they are */
+    float pc_open;            /* 1 under the sky, 0 in a tunnel */
+    bool pc_wet;              /* rain lies on the road */
+#endif
 } RenderList;
 
 extern const int LAYER_AT[L_COUNT + 1];
