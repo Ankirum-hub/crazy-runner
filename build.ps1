@@ -1,4 +1,4 @@
-# Builds Crazy Runner. Usage: .\build.ps1 [win|3ds|release|test|models|liveries|ui|radio|voice|all]
+# Builds Crazy Runner. Usage: .\build.ps1 [win|3ds|release|test|models|hd|liveries|ui|radio|voice|all]
 param([string]$What = "all")
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
@@ -35,6 +35,22 @@ if ($What -eq "ui") { # letters, icons and round corners of the 2D screens -> sr
     $env:UI_FONT = (Get-ChildItem "$(Split-Path $bl)\*\datafiles\fonts\Inter.woff2" | Select-Object -First 1).FullName
     & $py.FullName tools/paint_ui.py; Test-Exit "ui"
 }
+if ($What -eq "hd") { # the same pictures three times finer, for Windows -> src\hd (after models, liveries and ui; a few minutes)
+    $bl = if ($env:BLENDER) { $env:BLENDER } else { "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" }
+    $py = Get-ChildItem "$(Split-Path $bl)\*\python\bin\python.exe" | Select-Object -First 1
+    $env:UI_FONT = (Get-ChildItem "$(Split-Path $bl)\*\datafiles\fonts\Inter.woff2" | Select-Object -First 1).FullName
+    & $py.FullName tools/paint_ui.py hd; Test-Exit "ui"
+    $env:CR_HD = "3"
+    & $py.FullName tools/liveries/hd.py src/hd build/hd_traffic; Test-Exit "liveries"
+    foreach ($group in ("MAIN", "COUNTRY", "FUJI", "TOWN", "HOKKAIDO"), ("OSAKA", "SEA", "ITO", "KYOTO")) {
+        $jobs = foreach ($name in $group) {
+            $p = Start-Process $bl -ArgumentList "--background --factory-startup --python-exit-code 1 --python tools/paint_hd.py -- src/hd $name" -NoNewWindow -PassThru -RedirectStandardOutput "build\hd_$name.log"
+            $null = $p.Handle; @{ name = $name; process = $p }
+        }
+        foreach ($j in $jobs) { $j.process.WaitForExit(); if ($j.process.ExitCode -ne 0) { throw "hd $($j.name) failed, see build\hd_$($j.name).log" } }
+    }
+    Remove-Item Env:\CR_HD
+}
 if ($What -in "radio", "voice") { # songs in music\ and lines in tools\radio\hosts.txt -> assets\romfs\radio; Hinata: tools\voice\lines.txt -> assets\romfs\voice
     $bl = if ($env:BLENDER) { $env:BLENDER } else { "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" }
     $py = Get-ChildItem "$(Split-Path $bl)\*\python\bin\python.exe" | Select-Object -First 1
@@ -68,10 +84,28 @@ if ($What -in "test", "all") {
     $tests += Start-Test "test_voice" @("assets/romfs/radio", "assets/romfs/voice", "build/voice_test.wav")
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_music.c $dec $core -o build/test_music.exe -lm; Test-Exit "my music test build"
     $tests += Start-Test "test_music" @("tests/music", "assets/romfs/radio")
+    gcc -std=gnu11 -O2 -Wall -Wextra -DCR_PC tests/test_pad.c src/platform/win32/pad.c -o build/test_pad.exe -lhid -lsetupapi -lm; Test-Exit "pad test build"
+    $tests += Start-Test "test_pad" @()
     Wait-Tests $tests
 }
 if ($What -in "win", "all") {
-    gcc -std=gnu11 -O2 -Wall -Wextra -mwindows src/platform/win32/main.c src/core/view.c src/gen/meshes.c $core -o build/CrazyRunner.exe -static -lopengl32 -lgdi32 -luser32 -lgdiplus -lshlwapi -lm; Test-Exit "Windows build"
+    # songs and voice in one file, which goes inside the program: count, { name[56], offset, size } each, then the files
+    $files = @(Get-ChildItem assets\romfs\radio, assets\romfs\voice -File)
+    $out = New-Object IO.MemoryStream; $bw = New-Object IO.BinaryWriter $out
+    $at = 4 + 64 * $files.Count
+    $bw.Write([uint32]$files.Count)
+    foreach ($f in $files) {
+        $name = [Text.Encoding]::UTF8.GetBytes("$($f.Directory.Name)/$($f.Name)")
+        if ($name.Length -gt 55) { throw "name too long: $($f.Name)" }
+        $bw.Write($name); $bw.Write((New-Object byte[] (56 - $name.Length))); $bw.Write([uint32]$at); $bw.Write([uint32]$f.Length)
+        $at += $f.Length
+    }
+    foreach ($f in $files) { $bw.Write([IO.File]::ReadAllBytes($f.FullName)) }
+    [IO.File]::WriteAllBytes("$PSScriptRoot\build\sounds.pack", $out.ToArray())
+    windres src/platform/win32/app.rc -o build/app.o; Test-Exit "resources"
+    gcc -std=gnu11 -O2 -Wall -c src/core/decoders.c -o build/decoders.o; Test-Exit "decoder build"
+    $w = "src/platform/win32"
+    gcc -std=gnu11 -O2 -Wall -Wextra -DCR_PC -mwindows $w/main.c $w/sound.c $w/pad.c build/app.o src/core/view.c src/core/audio.c src/core/song.c src/core/voice.c build/decoders.o src/gen/meshes.c $core -o build/CrazyRunner.exe -static -lopengl32 -lgdi32 -luser32 -lgdiplus -lshlwapi -lwinmm -lhid -lsetupapi -lshell32 -lole32 -lm; Test-Exit "Windows build"
     "OK build\CrazyRunner.exe"
 }
 if ($What -in "3ds", "release", "all") {

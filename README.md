@@ -13,16 +13,19 @@ de vingt véhicules, des pièces et la police.
 | Action | Windows | Manette Xbox | 3DS |
 | --- | --- | --- | --- |
 | Tourner | Flèches, Q/D ou A/D | Stick ou croix | Stick ou croix |
-| Sauter | Espace ou Haut | A | A ou Haut |
+| Sauter | Espace, Haut, Z ou W | A | A ou Haut |
 | S'aplatir | Bas, S ou Ctrl | B ou Bas | B ou Bas |
-| Démarrer, pause | Entrée | Start | START ou écran tactile |
-| Changer de radio | | | L et R |
-| Écran titre : voiture, couleur, livrée | Gauche/Droite, Haut/Bas, Y | | les mêmes, ou écran tactile |
-| Menu de pause : ligne, valider, couleur de la voiture | Haut/Bas, Espace, Gauche/Droite | | Haut/Bas, A, Gauche/Droite ou écran tactile |
-| Options (écran titre), retour au menu (fin de partie) | B | | B ou écran tactile |
-| Garage (écran titre et fin de partie) | G | | X ou écran tactile |
+| Démarrer | Entrée | Start ou A | START ou écran tactile |
+| Pause | Échap, P ou Entrée | Start | START |
+| Changer de radio | 1 et 2 | LB et RB | L et R |
+| Écran titre : voiture, couleur, livrée | Gauche/Droite, Haut/Bas, L | les mêmes, Y | les mêmes, ou écran tactile |
+| Menu de pause : ligne, valider, couleur de la voiture | Haut/Bas, Entrée, Gauche/Droite | Haut/Bas, A, Gauche/Droite | Haut/Bas, A, Gauche/Droite ou écran tactile |
+| Options (écran titre), retour au menu (fin de partie) | O, puis Échap | B | B ou écran tactile |
+| Garage (écran titre et fin de partie), page suivante | Tab ou G | X | X ou écran tactile |
 
-Windows : F11 pour le plein écran. 3DS : SELECT affiche les images par seconde et la charge ; L+R sur
+Windows : le jeu s'ouvre en plein écran, F11 ou Alt+Entrée pour une fenêtre (le choix est gardé), F3 pour les images par seconde.
+Les manettes Xbox, Switch Pro, PS4 et PS5 marchent sans réglage, et l'écran montre leurs boutons ; A confirme et B annule là où ils
+sont écrits. Partie, garage et réglages sont dans `%APPDATA%\CrazyRunner`, « MY MUSIC » lit le dossier `Musique\Crazy Runner`. 3DS : SELECT affiche les images par seconde et la charge ; L+R sur
 l'écran titre pour quitter.
 
 - **Camion** : à éviter, ou à prendre par le toit.
@@ -156,7 +159,10 @@ Rosalina (L + bas + SELECT), puis « Miscellaneous options », puis « Dump DSP 
   `view.c` fabrique la liste de ce qu'il faut dessiner, `bot.c` conduit pendant la démo et les tests.
 - `src/platform/win32`, `src/platform/n3ds` : fenêtre, commandes, affichage de la liste, sauvegarde.
 - `src/core/audio.c` : radio, moteur, sirène et bruitages, sans code propre à une machine. `src/platform/n3ds/sound.c`
-  le branche sur la 3DS. Windows n'a pas encore de son.
+  le branche sur la 3DS, `src/platform/win32/sound.c` sur Windows, où les morceaux et la voix sont dans le programme.
+- Windows seulement (`CR_PC`) : `src/core/view_pc.h` place tout sur un seul écran, `src/core/view_pc_keys.h` dessine les touches et les
+  boutons, `src/platform/win32/pad.c` lit les manettes, et `src/hd` contient les mêmes textures trois fois plus fines (`build.ps1 hd`,
+  à relancer quand une texture de `src/gen` change).
 - `src/gen` : modèles et textures exportés par `tools/build_models.py`. Ne pas modifier à la main.
 - `tools/traffic_models.py`, `tools/paint_traffic.py` : les véhicules du trafic. Leurs dimensions et leur comportement sont dans
   `obstacle_shape` et `spawn_special` (`src/core/game.c`), leur aspect dans `LOOK` (`src/core/view.c`).

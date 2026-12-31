@@ -1,11 +1,13 @@
 """Paints the letters, icons and round corners of the 2D screens: src/gen/ui.png (white, only the alpha counts) and
 src/gen/ui_uv.h. Run by "build.ps1 ui" with any Python 3; needs Chrome or Edge, and the Inter font that comes with Blender.
+With "hd": the same layout four times finer for Windows (src/hd/ui.png), plus a few signs that only Windows needs (src/gen/ui_pc_uv.h).
 Every size is drawn 8 times larger, set on whole pixels, then averaged: the 3DS shows one texel per pixel."""
 import base64, json, os, re, struct, subprocess, sys, tempfile, shutil, zlib
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "liveries"))
 from render import CANDIDATES
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SIZE = 512
+K = 4 if "hd" in sys.argv else 1  # texels per pixel of the console
 ALL = "".join(map(chr, range(33, 91))) + "~"
 DIGITS = "0123456789"
 # name: height of a capital in pixels, slanted, characters, weight, width, space between letters
@@ -13,15 +15,16 @@ SETS = [("1", 8, 0, ALL, 640, .84, .9), ("2", 14, 0, ALL, 700, .80, 1.2), ("2S",
         ("4S", 28, 1, DIGITS, 850, .80, 2), ("5S", 35, 1, "ABCDEGHOPRSTU!", 900, .82, 2), ("7S", 49, 1, DIGITS, 900, .80, 3), ("KEY", 11, 0, ALL, 750, .88, 1)]
 ICONS = [("WRENCH", (14, 28, 80)), ("COIN", (14,)), ("STICK", (26,)), ("UP", (14,)), ("DOWN", (14,)), ("FLAG", (12,)), ("CUP", (12,)), ("JET", (12,)), ("MAGNET", (12,)), ("BOLT", (12,)), ("NOTE", (12,))]
 RADII = (2, 3, 4, 6, 7, 8, 9, 10, 12, 13, 14)
+EXTRA = [(n, z) for n in ("CROSS", "CIRCLE", "SQUARE", "TRIANGLE") for z in (12, 16)]  # buttons of a PlayStation pad
 PAGE = r"""<meta charset="utf-8"><style>@font-face{font-family:UI;src:url(data:font/woff2;base64,%FONT%);font-weight:100 900}</style><pre id="o"></pre><script>
-const N=%SIZE%,S=8,SETS=%SETS%,ICONS=%ICONS%,RADII=%RADII%,A=new Uint8Array(N*N),out={glyph:{},icon:{},corner:{}};
-let px=3,py=0,row=2;for(let y=0;y<2;y++)for(let x=0;x<2;x++)A[y*N+x]=255; // the plain spot
+const K=%K%,N=%SIZE%*K,S=8,Q=S/K,EXTRA=%EXTRA%,SETS=%SETS%,ICONS=%ICONS%,RADII=%RADII%,A=new Uint8Array(N*N),out={glyph:{},fine:{},icon:{},corner:{}};
+let px=3,py=0,row=2;for(let y=0;y<2*K;y++)for(let x=0;x<2*K;x++)A[y*N+x]=255; // the plain spot
 function cell(w,h,draw,power){ // draws in units of one final pixel
-  if(px+w+1>N){px=0;py+=row+1;row=0}
+  if(px+w+1>N/K){px=0;py+=row+1;row=0}
   const c=document.createElement('canvas');c.width=w*S;c.height=h*S;const g=c.getContext('2d');g.scale(S,S);g.fillStyle=g.strokeStyle='#fff';draw(g);
   const d=g.getImageData(0,0,w*S,h*S).data;
-  if(py+h>N)throw 'full';
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let t=0;for(let j=0;j<S;j++)for(let i=0;i<S;i++)t+=d[((y*S+j)*w*S+x*S+i)*4+3];A[(py+y)*N+px+x]=Math.round(255*Math.pow(t/(S*S*255),power))}
+  if(py+h>N/K)throw 'full';
+  for(let y=0;y<h*K;y++)for(let x=0;x<w*K;x++){let t=0;for(let j=0;j<Q;j++)for(let i=0;i<Q;i++)t+=d[((y*Q+j)*w*S+x*Q+i)*4+3];A[(py*K+y)*N+px*K+x]=Math.round(255*Math.pow(t/(Q*Q*255),K>1?1:power))}
   const at=[px,py,w,h];px+=w+1;row=Math.max(row,h);return at}
 const TAU=Math.PI*2;
 function poly(g,p){g.beginPath();for(let i=0;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.closePath();g.fill()}
@@ -38,7 +41,11 @@ const DRAW={ // in a square of 24
  JET(g){poly(g,[12,0.5,15,8,23,16,23,19,15,16.5,14.5,20,18,23,6,23,9.5,20,9,16.5,1,19,1,16,9,8])},
  MAGNET(g){g.lineWidth=6;g.beginPath();g.moveTo(5,23);g.lineTo(5,11);g.arc(12,11,7,Math.PI,0);g.lineTo(19,23);g.stroke();g.globalCompositeOperation='destination-out';g.fillRect(0,16,24,2.2)},
  BOLT(g){poly(g,[14.5,0.5,3.5,13.5,11,13.5,8.5,23.5,20.5,9.5,13,9.5])},
- NOTE(g){g.beginPath();g.ellipse(7,19,5,4,-.3,0,TAU);g.fill();g.fillRect(9.4,2,2.6,17);poly(g,[9.4,1,20,4.5,20,10,9.4,6.5])}};
+ NOTE(g){g.beginPath();g.ellipse(7,19,5,4,-.3,0,TAU);g.fill();g.fillRect(9.4,2,2.6,17);poly(g,[9.4,1,20,4.5,20,10,9.4,6.5])},
+ CROSS(g){g.lineWidth=3.4;g.lineCap='round';g.beginPath();g.moveTo(5,5);g.lineTo(19,19);g.moveTo(19,5);g.lineTo(5,19);g.stroke()},
+ CIRCLE(g){ring(g,12,12,8.2,3.2)},
+ SQUARE(g){g.lineWidth=3.2;g.strokeRect(4.6,4.6,14.8,14.8)},
+ TRIANGLE(g){g.lineWidth=3;g.lineJoin='round';g.beginPath();g.moveTo(12,3.6);g.lineTo(21,19);g.lineTo(3,19);g.closePath();g.stroke()}};
 document.fonts.load('700 40px UI').then(()=>{
  if(!document.fonts.check('700 40px UI'))throw 'no font';
  const m=document.createElement('canvas').getContext('2d');
@@ -50,6 +57,7 @@ document.fonts.load('700 40px UI').then(()=>{
    const l=-t.actualBoundingBoxLeft/S*sx,r=t.actualBoundingBoxRight/S*sx,digit=ch>='0'&&ch<='9';
    const w=Math.ceil(r-l+0.1+k*(up+dn)),adv=digit?fixed:Math.max(2,Math.round(t.width/S*sx+(cap<10?gap*.6:gap*.3)));
    const at=cell(w,up+dn,g=>{g.font=weight+' '+em+'px UI';g.transform(sx,0,-k,1,-l+k*0,up);g.transform(1,0,0,1,0,0);if(k)g.translate(-0,0);g.translate(k?k*dn/sx:0,0);g.fillText(s,0,0)},cap<12?0.8:0.92);
+   (out.fine[name]??={})[ch]=[Math.round(4*(digit?(fixed-(r-l))/2:Math.max(0,l))),Math.round(4*(digit?fixed:t.width/S*sx+(cap<10?gap*.6:gap*.3)))]; // in quarters
    set[ch]=[...at,digit?Math.round((adv-(r-l))/2):Math.max(0,Math.round(l)),-up,adv]}
   out.glyph[name]=set}
  for(const [name,sizes] of ICONS)for(const z of sizes)out.icon[name+z]=cell(z,z,g=>{g.scale(z/24,z/24);DRAW[name](g)},0.9);
@@ -58,6 +66,7 @@ document.fonts.load('700 40px UI').then(()=>{
  const sign=(name,words,cap,wide,y)=>{out.icon[name]=cell(72,72,g=>{g.translate(36,36);g.rotate(-10*Math.PI/180);g.font='900 '+cap/0.7273+'px UI';g.textAlign='center';
    g.transform(1,0,-0.21,1,0,y);g.scale(wide/g.measureText(words).width,1);g.fillText(words,0,0)},0.85)};
  sign('SIGN_BY','A GAME BY',9,60,-7);sign('SIGN_ANKI','ANKI',19,62,16);
+ for(const [name,z] of EXTRA)out.icon[name+z]=cell(z,z,g=>{g.scale(z/24,z/24);DRAW[name](g)},1);
  let b='';for(const v of A)b+=String.fromCharCode(v);out.rows=py+row;out.alpha=btoa(b);document.getElementById('o').textContent='BEGIN'+JSON.stringify(out)+'END';
 }).catch(e=>document.getElementById('o').textContent='ERROR '+e);
 </script>"""
@@ -69,23 +78,27 @@ def chunk(k, d):
 
 def main():
     font = os.environ["UI_FONT"]
-    page = PAGE.replace("%SIZE%", str(SIZE)).replace("%SETS%", json.dumps(SETS)).replace("%ICONS%", json.dumps(ICONS)).replace("%RADII%", json.dumps(RADII))
+    page = PAGE.replace("%SIZE%", str(SIZE)).replace("%K%", str(K)).replace("%EXTRA%", json.dumps(EXTRA if K > 1 else [])).replace("%SETS%", json.dumps(SETS)).replace("%ICONS%", json.dumps(ICONS)).replace("%RADII%", json.dumps(RADII))
     page = page.replace("%FONT%", base64.b64encode(open(font, "rb").read()).decode())
     exe = next(c for c in CANDIDATES if c and os.path.exists(c))
     tmp = tempfile.mkdtemp()
     f = os.path.join(tmp, "ui.html")
     open(f, "w", encoding="utf-8").write(page)
     dom = subprocess.run([exe, "--headless=new", "--disable-gpu", "--no-first-run", f"--user-data-dir={tmp}/p", "--virtual-time-budget=20000", "--dump-dom", "file:///" + f.replace("\\", "/")],
-                         check=True, capture_output=True, timeout=60).stdout.decode("utf-8")
+                         check=True, capture_output=True, timeout=110).stdout.decode("utf-8")
     shutil.rmtree(tmp, ignore_errors=True)
     found = re.search(r"BEGIN(\{.*?\})END</pre>", dom, re.S)
     if not found:
         sys.exit("paint_ui: " + (re.search(r"ERROR[^<]*", dom) or [dom[-300:]])[0])
     d = json.loads(found[1].replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&"))
     a = base64.b64decode(d["alpha"])
-    raw = b"".join(b"\0" + b"".join(b"\xff\xff\xff" + a[y * SIZE + x:y * SIZE + x + 1] for x in range(SIZE)) for y in range(SIZE))
+    n = SIZE * K
+    raw = b"".join(b"\0" + b"".join(b"\xff\xff\xff" + a[y * n + x:y * n + x + 1] for x in range(n)) for y in range(n))
     gen = os.path.join(ROOT, "src", "gen")
-    open(os.path.join(gen, "ui.png"), "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", SIZE, SIZE, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+    hd = os.path.join(ROOT, "src", "hd")
+    os.makedirs(hd, exist_ok=True)
+    open(os.path.join(hd if K > 1 else gen, "ui.png"), "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", n, n, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+    own = [n + str(z) for n, z in EXTRA]
     o = ["/* Made by tools/paint_ui.py: places in ui.png, in texels. Do not edit by hand. */", "#ifndef CR_UI_UV_H", "#define CR_UI_UV_H", "#define UI_SIZE %d" % SIZE,
          "typedef struct { short u, v; unsigned char w, h; signed char x, y; unsigned char adv; } UiGlyph; /* x, y: from the pen on the base line */",
          "enum { " + ", ".join("UF_" + s[0] for s in SETS) + ", UF_COUNT };", "static const UiGlyph UI_GLYPH[UF_COUNT][59] = { /* from '!'; the last one is an E with an acute accent */"]
@@ -95,9 +108,15 @@ def main():
             o.append("        [%d] = { %s }," % (58 if c == "~" else ord(c) - 33, ", ".join(map(str, g))))
         o.append("    },")
     o += ["};", "typedef struct { short u, v, size; } UiIcon;"]
-    o += ["#define UI_%s ((UiIcon){ %d, %d, %d })" % (k, v[0], v[1], v[2]) for k, v in d["icon"].items()]
+    o += ["#define UI_%s ((UiIcon){ %d, %d, %d })" % (k, v[0], v[1], v[2]) for k, v in d["icon"].items() if k not in own]
     o += ["static const UiIcon UI_CORNER[] = { " + ", ".join("[%s] = { %d, %d, %s }" % (r, v[0], v[1], r) for r, v in d["corner"].items()) + " }; /* top left quarter of a disc, by radius */", "#endif", ""]
-    open(os.path.join(gen, "ui_uv.h"), "w", newline="\n").write("\n".join(o))
+    if K > 1:
+        assert open(os.path.join(gen, "ui_uv.h")).read() == "\n".join(o), "layout differs from src/gen: run build.ps1 ui first"
+        open(os.path.join(gen, "ui_pc_uv.h"), "w", newline="\n").write("/* Made by tools/paint_ui.py hd: signs that are only in src/hd/ui.png. */\n" + "".join("#define UI_%s ((UiIcon){ %d, %d, %d })\n" % (k, *d["icon"][k][:3]) for k in own)
+            + "/* where a letter stands and how far the next one is, in quarters of a pixel of the console */\nstatic const unsigned char UI_FINE[UF_COUNT][59][2] = {\n"
+            + "".join("    { " + ", ".join("[%d] = { %d, %d }" % (58 if c == "~" else ord(c) - 33, *v) for c, v in d["fine"][s[0]].items()) + " },\n" for s in SETS) + "};\n")
+    else:
+        open(os.path.join(gen, "ui_uv.h"), "w", newline="\n").write("\n".join(o))
     print("ui.png: %d of %d rows used" % (d["rows"], SIZE))
 
 

@@ -7,6 +7,7 @@
 #include "song.h"
 #include "voice.h"
 #include "menu.h"
+#include "pack.h"
 
 #define TAU 6.2831853f
 #define MAX_STATION 8
@@ -34,7 +35,7 @@ static void field(char *out, size_t n, char **p) { /* next "|" separated field *
 static void load_stations(void) {
     char path[96], line[200], kind[12];
     snprintf(path, sizeof path, "%s/stations.txt", dir);
-    FILE *f = fopen(path, "r");
+    FILE *f = pack_text(path);
     if (!f) return;
     while (fgets(line, sizeof line, f)) {
         char *p = line;
@@ -59,7 +60,13 @@ static void load_stations(void) {
 #define MAX_MINE 1000
 static char **mine;            /* paths below my_dir */
 static int n_mine, mine_at, my_station = -1; /* mine_at: next one of the shuffled list */
+#ifdef CR_PC
+#define MY_MUSIC_HELP "PUT MP3 FILES IN MUSIC / CRAZY RUNNER"
+static char my_dir[280];
+#else
+#define MY_MUSIC_HELP "COPY MP3 FILES TO /3DS/CRAZYRUNNER/MUSIC"
 static char my_dir[64];
+#endif
 static Clip my_clip[2];        /* two, so that the one on screen is never the one being written */
 static u32 radio_rng = 1;
 
@@ -75,7 +82,7 @@ static void scan(const char *sub, int depth) {
             if ((mine[n_mine] = malloc(strlen(path) + 1))) strcpy(mine[n_mine++], path);
         } else if (depth < 3 && !strchr(e->d_name, '.')) scan(path, depth + 1);
         else if (depth < 3) { /* a folder may have a dot in its name */
-            char full[700];
+            char full[sizeof my_dir + 600];
             snprintf(full, sizeof full, "%s/%s", my_dir, path);
             DIR *t = opendir(full);
             if (t) { closedir(t); scan(path, depth + 1); }
@@ -459,7 +466,7 @@ void audio_hud(RadioHud *h, float dt) {
     snprintf(h->station, sizeof h->station, "%s%s%s", stations[st].name, stations[st].freq[0] ? " " : "", stations[st].freq);
     const Clip *c = clip;
     if (st == my_station) {
-        if (!n_mine) snprintf(h->line, sizeof h->line, "COPY MP3 FILES TO /3DS/CRAZYRUNNER/MUSIC");
+        if (!n_mine) snprintf(h->line, sizeof h->line, MY_MUSIC_HELP);
         else snprintf(h->line, sizeof h->line, "%s", c ? c->title : failures >= n_mine ? "NO SONG COULD BE READ" : "TUNING...");
     } else if (!c) snprintf(h->line, sizeof h->line, "TUNING...");
     else if (!host) /* no subtitles for the hosts */
