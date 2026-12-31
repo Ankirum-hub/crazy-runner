@@ -421,6 +421,17 @@ static void dump(const char *path, gfxScreen_t s, gfx3dSide_t side, int w) {
 }
 #endif
 
+/* Memory for what the GPU reads. libctru gives 32 MB at most, too little for the pictures of 24 places, and leaves the rest
+ * of the 124 MB of a New 3DS unused. Runs before main, in place of the function of libctru (--wrap in the Makefile). */
+extern u32 __ctru_linear_heap_size;
+void __real___system_allocateHeaps(void);
+void __wrap___system_allocateHeaps(void);
+void __wrap___system_allocateHeaps(void) {
+    u32 left = osGetMemRegionFree(MEMREGION_APPLICATION);
+    __ctru_linear_heap_size = left > (88u << 20) ? 64u << 20 : left > (56u << 20) ? 48u << 20 : 0; /* 0: as libctru wants */
+    __real___system_allocateHeaps();
+}
+
 int main(void) {
     osSetSpeedupEnable(true); /* New 3DS: 804 MHz and L2 cache */
     boot_begin();
@@ -480,7 +491,10 @@ int main(void) {
     game_init(&game, (u32)svcGetSystemTick(), saved);
     game.car = garage.car; game.letters = garage.letters;
     sound_init(SAVE_DIR);
-    boot_step(ok ? "sound" : "FAILED: memory");
+    char room[160]; /* what is left, to know how much more the game can hold */
+    snprintf(room, sizeof room, "%s, free: %lu of %lu KB for pictures and models, %lu KB of video memory", ok ? "sound" : "FAILED: memory",
+             (unsigned long)linearSpaceFree() / 1024, (unsigned long)__ctru_linear_heap_size / 1024, (unsigned long)vramSpaceFree() / 1024);
+    boot_step(room);
     int sent = 0;
 #ifdef CR_SELFTEST
     float cmd = 0;
