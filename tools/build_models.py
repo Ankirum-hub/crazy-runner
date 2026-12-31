@@ -358,6 +358,8 @@ exec(compile(open(os.path.join(ROOT, "tools", "player_cars.py"), encoding="utf-8
 driver.build(model, T, C)
 PAGE = "cars2"
 exec(compile(open(os.path.join(ROOT, "tools", "player_cars2.py"), encoding="utf-8").read(), "player_cars2.py", "exec"))
+PAGE = "cars"  # the challenge cars, with the helpers of both files
+exec(compile(open(os.path.join(ROOT, "tools", "player_cars3.py"), encoding="utf-8").read(), "player_cars3.py", "exec"))
 PAGE = "atlas"
 
 def coin():

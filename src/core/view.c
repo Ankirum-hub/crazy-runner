@@ -129,6 +129,12 @@ static const CarLook CAR_LOOK[CAR_COUNT] = { /* measured on the models of tools/
         .lx = { 0.41f, 0.66f }, .ly = 0.7f, .lz = -2.52f, .hw = 1.02f, .hl = 2.5f, .rear = -2.6f, .top = 1.47f, .mz = -0.42f },
     [CAR_XNS] = { .src = SRC_CAR_XNS, .wheel = SRC_WHEEL_XNS, .art = SRC_CAR_XNS_ART, .wx = 0.8f, .wxr = 0.815f, .wy = 0.325f, .zf = 1.23f, .zr = -1.3f, .ws = 1,
         .lx = { 0.52f, 0.72f }, .ly = 0.705f, .lz = -2.28f, .hw = 1.0f, .hl = 2.18f, .rear = -2.34f, .top = 1.18f, .mz = -0.18f },
+    [CAR_T86] = { .src = SRC_CAR_T86, .wheel = SRC_WHEEL_T86, .art = SRC_CAR_T86_ART, .wx = 0.745f, .wy = 0.305f, .zf = 1.19f, .zr = -1.18f, .ws = 1,
+        .lx = { 0.42f, 0.62f }, .ly = 0.70f, .lz = -2.14f, .hw = 0.93f, .hl = 2.1f, .rear = -2.28f, .top = 1.295f, .mz = -0.42f },
+    [CAR_CAPY] = { .src = SRC_CAR_CAPY, .wheel = SRC_WHEEL_CAPY, .art = SRC_CAR_CAPY_ART, .wx = 0.655f, .wy = 0.265f, .zf = 0.96f, .zr = -0.94f, .ws = 1,
+        .lx = { 0.58f, 0.59f }, .ly = 0.71f, .lz = -1.60f, .hw = 0.82f, .hl = 1.6f, .rear = -1.68f, .top = 1.50f, .mz = 0.45f },
+    [CAR_COP] = { .src = SRC_CAR_COP, .wheel = SRC_WHEEL_COP, .art = SRC_CAR_COP_ART, .wx = 0.75f, .wy = 0.30f, .zf = 1.26f, .zr = -1.24f, .ws = 1,
+        .lx = { 0.40f, 0.66f }, .ly = 0.675f, .lz = -2.15f, .hw = 0.95f, .hl = 2.15f, .rear = -2.27f, .top = 1.24f, .mz = -0.05f },
 };
 static float track(const CarLook *c, int front) { return front || !c->wxr ? c->wx : c->wxr; }
 int view_livery_loaded;

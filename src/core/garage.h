@@ -3,6 +3,7 @@
 #define CR_GARAGE_H
 #include "game.h"
 #include "outfits.h"
+#include <stddef.h>
 
 typedef enum { NOTE_NONE, NOTE_POOR, NOTE_SURE, NOTE_BOUGHT, NOTE_LOCKED } GarageNote;
 enum { VOL_RADIO, VOL_FX, VOL_VOICE, VOL_COUNT }; /* the options: see menu.h */
@@ -29,6 +30,7 @@ typedef struct {
     int shown;                /* the car on the turntable, owned or not */
     float shown_at, note_until; /* on the clock Game.state_time */
     GarageNote note;          /* see garage_note */
+    u32 fresh;                /* challenge cars just won, not looked at yet: one bit each */
 } Garage;
 extern Garage garage;
 
@@ -48,6 +50,12 @@ extern int garage_test_day;   /* tests: the day to believe in, 0 = the clock */
 bool garage_add_wrench(int n); /* false when the box is full; save afterwards */
 int garage_crash_price(const Game *g); /* of a wrench bought after a crash: doubles each time within a run */
 int garage_goal(void);        /* the cheapest car the savings do not reach yet, -1 = none */
+/* The challenge cars (Car.win) are won by a feat and never sold; until then the garage shows a dark shape and the feat. */
+static inline bool garage_mystery(int car) { return CARS[car].win && !garage_owns(car); }
+int garage_feat(int win, int *need); /* CarWin: how far the player is, up to need */
+void garage_feat_text(int win, char *s, size_t n); /* "SHAKE OFF 50 PATROLS" */
+int garage_fresh(void);       /* a car just won, to announce; -1 = none */
+extern int garage_test_feat[4]; /* tests: how far, instead of the real count; 0 = the real one */
 bool garage_repair(Game *g);  /* after a crash: uses a wrench, or buys one at the second press, and the run goes on; true = save */
 int garage_milestone(int k);  /* points of all runs together that give wrench number k (0 = the first) */
 int garage_next_milestone(void);
