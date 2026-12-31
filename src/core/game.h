@@ -42,6 +42,17 @@
 #define LOG_R 0.32f
 #define TAXI_TURN 0.6f        /* seconds a taxi takes to change lane */
 #define STOMP_TIME 0.8f
+#define COMBO_FEVER 10         /* whole lines of coins in a row that start the fever: see streak.h */
+#define COMBO_SHOW 1.2f        /* seconds the gain of a line is shown */
+#define FEVER_TIME 7.0f
+#define FEVER_GAP 0.20f        /* seconds between two rows of its coins */
+#define BANK_TIME 10.0f        /* the coin rain: see streak.h */
+#define BANK_GAP 0.20f         /* seconds between two coins that fall */
+#define BANK_ODDS 5            /* one bonus in so many */
+#define BEST_SEEN 236.0f       /* metres from which the panel of the best score is drawn, and from which it stands still */
+#define BEST_FIXED 70.0f
+#define BEST_COINS 1.3f          /* what a metre brings, coins included, next to the metre alone */
+#define BEST_LEAST 1000        /* no panel for a smaller score: it would stand at the start */
 #define LETTERS "REPAIR"         /* letters found on the road, in this order; the whole word gives a wrench */
 #define LETTERS_LEN 6
 
@@ -63,10 +74,12 @@ typedef struct {
     float to_x, turn_at;      /* K_TAXI: the lane it takes, and Game.time when it starts; 0 = not decided yet, -1 = stays */
 } Obstacle;
 typedef enum { PW_NONE, PW_MAGNET, PW_TURBO, PW_SAVED /* only a message: the extra life was used */,
-               PW_LETTER /* the next letter of LETTERS */, PW_WRENCH, PW_REPAIRED, PW_DETOUR /* messages */, PW_COUNT } PowerType;
+               PW_LETTER /* the next letter of LETTERS */, PW_WRENCH, PW_REPAIRED, PW_DETOUR /* messages */,
+               PW_FEVER, PW_BEST /* messages: see streak.h */, PW_BANK /* the coin rain */, PW_COUNT } PowerType;
 typedef struct { u8 type; float s, x, y; } Power;
-typedef struct { bool on; u8 value; float s, x, y; bool still, side; } Coin; /* still: belongs to road works; side: on the small road of an exit, x from the middle of that road */
+typedef struct { bool on; u8 value; float s, x, y; bool still, side; u8 line; bool rain; } Coin; /* line: see streak.h, 0 = on its own; rain: fell from the truck of the bank; still: belongs to road works; side: on the small road of an exit, x from the middle of that road */
 typedef struct { bool on, first; u8 free; float s; } Site; /* one line of road works. first: with the sign and the guard before it; free: bit l = nothing in lane l */
+typedef struct { float from; u8 coins, taken; bool begun /* by its first coin, at `from` */, spoiled /* one of its coins is gone */, jump; } CoinLine;
 typedef struct { float x, y, z, vx, vy, vz, life; Rgb c; } Spark; /* player-relative */
 
 typedef struct { float steer; bool jump, duck, start; } Input; /* jump, start: pressed this step */
@@ -74,10 +87,12 @@ typedef enum { ST_TITLE, ST_PLAY, ST_PAUSE, ST_DEAD, ST_GARAGE } State;
 typedef enum { END_NONE, END_CRASH, END_BUSTED } EndReason;
 enum { EV_JUMP = 1, EV_COIN = 2, EV_SCRAPE = 4, EV_CRASH = 8, EV_BUSTED = 16, EV_LAND = 32,
        EV_LAUNCH = 64, EV_STOMP = 128, EV_FLAT = 256,
-       EV_POWER = 512 /* bonus picked up */, EV_SMASH = 1024 /* vehicle knocked away */, EV_POWER_END = 2048 }; /* hooks for sound */
+       EV_POWER = 512 /* bonus picked up */, EV_SMASH = 1024 /* vehicle knocked away */, EV_POWER_END = 2048,
+       EV_COMBO = 1 << 24 /* a whole line of coins */, EV_COMBO_LOST = 1 << 25, EV_FEVER = 1 << 26, EV_BEST = 1 << 27 }; /* hooks for sound */
 
 #define MAX_OB 96
 #define MAX_COIN 256
+#define MAX_COIN_LINE 128
 #define MAX_SPARK 32
 #define MAX_POWER 4
 #define MAX_SITE 6
@@ -145,6 +160,18 @@ typedef struct Game {
     int charm;                /* CHARM_ id of the lucky charm, stays too: see game_police_time and the others */
     int coins, picked, score, best; /* coins: what the run earns; picked: before the car's coin quality, for the score */
     float coin_part;          /* fraction of a coin still owed */
+    /* the combo, the fever and the panel of the best score: see streak.h */
+    CoinLine line[MAX_COIN_LINE];
+    int line_last, line_open; /* line_open: the coins laid now belong to this line */
+    int combo, combo_paid;    /* whole lines in a row; coins the last one paid */
+    float combo_show, combo_lost; /* seconds left of what is said about them */
+    float fever, fever_row;   /* seconds left; where its next row of coins goes */
+    float bank, bank_next;    /* coin rain: seconds left, and until the next coin falls */
+    float bank_x, bank_y, bank_vy;
+    int bank_lane;
+    int mark;                 /* the best score when the run started */
+    float mark_at;            /* metres of road (dist) where it is beaten */
+    bool mark_passed;
     int banked, banked_score, banked_won; /* what garage_bank has already counted: a repaired car goes on earning */
     bool new_best;
     float shake;
@@ -170,8 +197,10 @@ static inline int game_coin_rate(const Game *g) { return g->turbo > 0 ? 2 : 1; }
 static inline float game_police_time(const Game *g) { return g->charm == CHARM_SAFETY ? 5.0f : POLICE_TIME; }
 static inline float game_magnet_time(const Game *g) { return MAGNET_TIME + (g->charm == CHARM_BONDS ? 3.0f : 0); }
 static inline float game_turbo_time(const Game *g) { return TURBO_TIME + (g->charm == CHARM_WIND ? 1.5f : 0); }
+static inline int game_combo_pay(int combo) { return combo < 2 ? 0 : combo < 5 ? 1 : combo < 8 ? 2 : 3; } /* coins, for the line that brings the combo there */
 void game_earn(Game *g, float points); /* the only way to score */
 static inline float lane_x(int l) { return ((float)l - (LANES - 1) * 0.5f) * LANE_W; }
+float bank_ahead(const Game *g); /* coin rain: where the truck is */
 int lane_at(float x);         /* the lane nearest to x */
 static inline bool obstacle_still(const Obstacle *o) { return o->kind >= K_WORKS && o->kind <= K_PIPE; }
 const Shape *obstacle_shape(const Obstacle *o);

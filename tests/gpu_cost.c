@@ -1,6 +1,6 @@
 /* What one eye of one picture costs the 3DS graphics chip: vertices, triangles, pixels. No emulator reproduces
  * the console's real speed, so this counts the work instead. Usage: build\gpu_cost.exe [details]
- * In the environment: CR_PLACE="place hour" only that one (see places.h), CR_LIVERY=1 the car wears a livery, CR_CAR and CR_OUTFIT choose the car and Hinata's clothes,
+ * In the environment: CR_PLACE="place hour" only that one (see places.h), CR_AIR=1 thunder, 2 mist, CR_DAY=20260401 the season, CR_TIME=600 the speed after so many seconds, CR_LIVERY=1 the car wears a livery, CR_CAR and CR_OUTFIT choose the car and Hinata's clothes,
  * CR_TITLE=1 counts the title screen instead of a run, CR_TITLE=2 its bottom screen, which is drawn once in two pictures,
  * CR_TITLE=3 the garage. CR_CARS=n: the first n cars are owned, the garage grows with them; CR_FIT="rims wing neon charm" on the car. */
 #include "../src/core/view.h"
@@ -90,6 +90,7 @@ int main(int argc, char **argv) {
     int title = getenv("CR_TITLE") ? atoi(getenv("CR_TITLE")) : 0;
     if (title == 2) { wide = 320; title_low = true; }
     if (getenv("CR_PLACE")) sscanf(getenv("CR_PLACE"), "%d %d", &route_place, &route_time); /* -1: the whole journey */
+    if (getenv("CR_AIR")) route_air_only = atoi(getenv("CR_AIR"));
     int frames = 0; double worst_v = 0, worst_p = 0;
     for (int i = 0; i < M_COUNT; i++) mv[i] = malloc(sizeof(Vtx) * (size_t)view_mesh(i)->nv), view_mesh_vertices(i, mv[i]);
     rl.dyn = dyn;
@@ -102,6 +103,8 @@ int main(int argc, char **argv) {
         if (getenv("CR_FIT")) { int a[4] = { 0 }; sscanf(getenv("CR_FIT"), "%d %d %d %d", a, a + 1, a + 2, a + 3); for (int k = 0; k < PART_CHARM; k++) garage.fit[g.car][k] = (u8)a[k]; g.charm = garage.charm = (u8)a[3]; view_mesh_vertices(M_CAR + g.car, mv[M_CAR + g.car]); }
         game_start(&g, seed, title > 0);
         if (title == 3) garage_open(&g);
+        if (getenv("CR_DAY")) daily.day = atoi(getenv("CR_DAY"));
+        if (getenv("CR_TIME")) { g.time = (float)atof(getenv("CR_TIME")); g.speed = game_speed(g.time); g.next_row = 2 * g.speed; }
         for (int t = 0; t < 7200 && g.state == (title == 3 ? ST_GARAGE : title ? ST_TITLE : ST_PLAY); t++) {
             Input in = { 0 }; if (!title) bot_drive(&g, &in);
             game_step(&g, &in);

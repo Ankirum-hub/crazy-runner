@@ -176,6 +176,7 @@ int main(int argc, char **argv) {
     int steps = atoi(argv[2]);
     u32 seed = (u32)atoi(argv[3]);
     if (argc > 4) sscanf(argv[4], "%d %d", &route_place, &route_time);
+    if (getenv("CR_AIR")) route_air_only = atoi(getenv("CR_AIR")); /* 0 plain, 1 thunder, 2 mist */
     view_detail = 3;
     garage_load("build/none", 0);
     for (int i = 0; i < M_COUNT; i++) { mv[i] = malloc(sizeof(Vtx) * (size_t)view_mesh(i)->nv); view_mesh_vertices(i, mv[i]); }
@@ -191,6 +192,19 @@ int main(int argc, char **argv) {
         while (want < seg) want += LEG_LEN;
         while (g.dist < (float)want * SEG_LEN) { Input in = { 0 }; bot_drive(&g, &in); g.invuln = 1; game_step(&g, &in); if (g.state != ST_PLAY) { fprintf(stderr, "crashed on the way\n"); return 1; } }
         g.invuln = 0;
+    }
+    if (getenv("CR_BANK")) { /* the coin rain, after so many seconds */
+        g.bank = BANK_TIME; g.bank_lane = lane_at(g.x) < LANES / 2 ? lane_at(g.x) + 1 : lane_at(g.x) - 1; g.bank_x = lane_x(g.bank_lane); g.popup = 1.4f; g.popup_type = PW_BANK;
+        for (int i = 0; i < (int)(atof(getenv("CR_BANK")) * 60); i++) { Input in = { 0 }; bot_drive(&g, &in); g.life = 1; game_step(&g, &in); }
+        g.life = 0;
+    }
+    if (getenv("CR_STREAK")) { /* "combo fever best": whole lines in a row, seconds of fever driven, metres to the panel of the best score (0 = none) */
+        int combo = 0, best = 0; float fever = 0; sscanf(getenv("CR_STREAK"), "%d%*[ ,]%f%*[ ,]%d", &combo, &fever, &best);
+        if (fever > 0) { g.fever = FEVER_TIME; g.fever_row = 0; g.popup = 1.4f; g.popup_type = PW_FEVER; }
+        for (int i = 0; i < (int)(fever * 60); i++) { Input in = { 0 }; bot_drive(&g, &in); g.life = 1; game_step(&g, &in); }
+        if (fever > 0) g.life = 0;
+        g.combo = combo; if (combo) { g.combo_show = 1; g.combo_paid = game_combo_pay(combo); } else if (fever <= 0 && !best) g.combo_lost = 1;
+        if (best) { g.mark = (int)g.points + best * 2; g.mark_at = g.dist + (float)best; } else g.mark = 0;
     }
     if (getenv("CR_COINS")) { garage.coins = atoi(getenv("CR_COINS")); garage.total = 63500; garage.letters = g.letters = 3; }
     if (getenv("CR_STATE")) { g.state = (State)atoi(getenv("CR_STATE")); garage.shown = garage.car; } /* 2 the pause, 4 the garage */
@@ -245,6 +259,20 @@ int main(int argc, char **argv) {
         daily_reset(); daily.day = day; daily.kept = n; menu.page = p == 1 ? MP_DAILY : MP_NONE;
         daily.given = n >= daily_challenge(day).goal && p != 2; daily.reached = p == 2; daily.reached_at = g.time;
     }
+    if (getenv("CR_CAREER")) { /* "stars rank done page news": page 1 the missions, 2 a mission just finished, 3 a new rank, 4 nearly at the best score */
+        int st = 0, rk = 0, n = 0, p = 0;
+        sscanf(getenv("CR_CAREER"), "%d %d %d %d", &st, &rk, &n, &p);
+        career.stars = st; career.rank = rk; career.done = n;
+        career.m[0] = (Mission){ MK_JUMP, 0, 0, 3, 3, 0 }; career.m[1] = (Mission){ MK_CLEAN, 1, 0, 2300, 2300, 0 }; career.m[2] = (Mission){ MK_REACH, 2, PL_KYOTO, 0, 0, 0 };
+        route_wish_place = PL_KYOTO; route_wish_leg = 3; career.way = 3900;
+        if (p == 1) menu.page = MP_MISSIONS;
+        if (p == 2 || p == 3) { career.news[0] = (CareerNews){ p == 3, { MK_RAMPS, 0, 0, 0, 0, 0 }, rk }; career.n_news = 1; }
+        if (p == 4) g.best = g.score + 1200;
+        if (p == 5) { career.run_done = 2; career.run_coins = 300; career.run_rank = rk; }
+    }
+    if (getenv("CR_DAY")) daily.day = atoi(getenv("CR_DAY")); /* 20260401: the season */
+    if (getenv("CR_CLOCK")) g.time = (float)atof(getenv("CR_CLOCK")); /* for lightning and fireworks */
+    if (getenv("CR_BOOST")) g.boost = (float)atof(getenv("CR_BOOST"));
     for (int i = M_CAR; i <= M_CAR_LAST; i++) view_mesh_vertices(i, mv[i]); /* with the paint and the wing chosen above */
     const bool console = getenv("CR_CONSOLE") != NULL; /* the two screens of the 3DS side by side */
     if (getenv("CR_MODEL") && sscanf(getenv("CR_MODEL"), "%d %f %f", a, at, at + 1) == 3) view_model(&rl, a[0], at[0], at[1]);
