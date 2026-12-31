@@ -14,6 +14,7 @@ typedef struct {
     u32 rng;
     float curve, grade, target_curve, target_grade;
     int left;       /* segments left in the current section */
+    float stretch;  /* 1, more at very high speed: longer and softer bends and slopes. Set by the game */
     int calm_from, calm_to; /* made straight and flat: see road_calm */
 } Road;
 

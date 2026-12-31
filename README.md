@@ -25,6 +25,9 @@ de vingt véhicules, des pièces et la police.
 Windows : F11 pour le plein écran. 3DS : SELECT affiche les images par seconde et la charge ; L+R sur
 l'écran titre pour quitter.
 
+- **Quatre voies** : il reste toujours un passage, et souvent deux ou trois, dont un qui rapporte plus (`tests/test_ways.c` le vérifie à toutes les vitesses).
+- **Vitesse** : elle monte sans fin, d'environ 10 km/h par minute après les premières minutes (`game_speed`). Au-delà de 370 km/h les rangées s'espacent, pour garder le temps de lire la route.
+- **Score** : un mètre, une pièce ou un saut valent d'autant plus que la voiture va vite. Le multiplicateur est à côté du score : X1 à 100 km/h, X2 à 200, X3 à 300.
 - **Camion** : à éviter, ou à prendre par le toit.
 - **Voiture** : saute par-dessus. Retomber sur son toit fait rebondir (+50). L'ARROW violette ou rose des bosozoku zigzague entre deux voies.
 - **Camion à rampe** : roule dessus pour décoller et passer de toit en toit. Les pièces y valent double.
@@ -34,7 +37,7 @@ l'écran titre pour quitter.
 - **NATSUMI CARGO** : le camion de déménagement perd ses cartons. En toucher un ralentit et attire la police, sans finir la partie.
 - **Camionnette de patates douces** : on l'entend avant de la voir ; elle sème des pièces, mais elle est trop haute pour être sautée.
 - **Convoi** : après une rampe, les toits de camions se suivent en quinconce. Change de toit par le côté ou
-  saute les trous ; la troisième voie reste toujours libre au sol.
+  saute les trous ; les deux autres voies restent ouvertes au sol.
 - **Radio** : six stations (city pop, eurobeat, jungle, jazz, classique, J-pop) et leurs animateurs japonais, une station « MY MUSIC » pour tes propres morceaux, et la position « off ». La station choisie est gardée.
 - **Sortie d'autoroute (出口)** : un panneau vert l'annonce. Serre à gauche quand la voie de sortie s'ouvre et la voiture part quelques
   secondes sur une petite route sans trafic, pleine de pièces, avant de revenir sur l'autoroute. Reste sur la route pour ne pas la prendre.

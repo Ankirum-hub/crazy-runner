@@ -60,6 +60,9 @@ static void coin_arc(Game *g, float s, int lane, float rel) {
     }
 }
 
+/* At very high speed what stands SPAWN_AHEAD metres ahead is reached in less than 2.5 s. The rows then come less often,
+ * so that there is still time to read one after the other. 1 below 370 km/h. */
+static float breath(float rel) { return clampf(1 + (2.5f - SPAWN_AHEAD / rel) * 0.3f, 1, 1.6f); }
 static float rel_speed(const Game *g) { return fmaxf(g->speed - TRAFFIC_SPEED, 12.0f); }
 
 /* the lanes other than `open`, shuffled */
@@ -75,6 +78,7 @@ static void add_low(Game *g, float s, int lane, float rel, int value) {
     else { add_ob(g, OB_PICKUP, s, lane); coin_line(g, s - 5, 4, 3.0f, lane, 0.35f, value); }
 }
 
+#define CONVOY_MAX 36 /* trucks */
 /* A ramp, then a road made of truck roofs. The runs alternate between the lane at one edge and the one beside it, and
  * overlap: change roof sideways, or jump the gap when the next run is straight ahead. The two other lanes never get a
  * truck of the convoy: the ground stays open, with a choice between them. */
@@ -83,6 +87,7 @@ static float spawn_convoy(Game *g, float s, float rel, float hard, int open) {
     int runs = 4 + rng_int(&g->rng, 3), per = (int)ceilf(rel * 0.95f / 12.6f);
     float end[LANES] = { 0 }, busy = s;
     if (per < 2) per = 2;
+    if (runs * per > CONVOY_MAX) runs = CONVOY_MAX / per; /* the faster, the longer each run */
     add_ob(g, OB_RAMP, s + 6, lane);
     coin_line(g, s - 9, 3, 3.0f, lane, 0.6f, 1);
     end[lane] = s + 12;
@@ -204,13 +209,15 @@ static void spawn_row(Game *g) {
     float rel = rel_speed(g), s = g->next_row;
     float hard = clampf(g->time / 90.0f, 0, 1), len = 0;
     int from = g->last_open, open = rng_int(&g->rng, LANES), o[LANES];
-    if (abs(open - from) > 2) open = from ? from - 2 : 2;
+    int reach = SPAWN_AHEAD / rel < 1.7f ? 1 : 2; /* lanes to cross; fewer when there is little time to see it coming */
+    if (abs(open - from) > reach) open = from + (open > from ? reach : -reach);
     float p = rng_float(&g->rng);
 
     bool tight = exit_room(g, s) < rel * 5.5f; /* an exit comes: only what is soon behind */
     if (g->time < 4 && !g->demo) p = p * 0.24f; /* gentle first rows */
     if (tight) p = p < 0.4f ? p * 0.32f : 0.42f + (p - 0.4f) * 0.6f;
     bool special = !tight && (g->time > 6 || g->demo) && chance(g, 0.24f);
+    if (!special && p >= 0.79f && (rel * 0.95f / 12.6f > CONVOY_MAX / 3 || reach < 2)) p = 0.61f; /* too fast for a convoy: a wall */
     if (!special && p >= 0.79f) open = from < LANES / 2 ? 0 : LANES - 1; /* the convoy takes the other half of the road */
     other_lanes(g, open, o);
     spawn_between(g, s, rel, hard, from, open);
@@ -262,7 +269,7 @@ static void spawn_row(Game *g) {
         else coin_line(g, s, 5, 3.2f, open, 0.6f, 1);
         len = 16;
     } else len = spawn_convoy(g, s, rel, hard, open); /* risky, pays double */
-    g->next_row = s + len + rel * (1.42f - 0.42f * hard);
+    g->next_row = s + len + rel * (1.42f - 0.42f * hard) * breath(rel);
     if (g->time >= g->next_letter && !g->demo && !g->won && !g->word_done) { /* one letter at a time, a missed one comes back later; one word per day */
         bool out = false;
         for (int i = 0; i < MAX_POWER; i++) out |= g->power[i].type == PW_LETTER;
@@ -434,7 +441,7 @@ static void collide(Game *g, float moved) {
                 if (o->type == OB_SEDAN) {
                     if (g->vy <= 0 && g->y <= top + 0.05f) { /* bounce off the roof */
                         g->vy = 8.2f; g->y = top; g->grounded = false;
-                        if (!o->bumped) { g->bonus += 50; o->bumped = 1; }
+                        if (!o->bumped) { game_earn(g, 50); o->bumped = 1; }
                         g->events |= EV_STOMP;
                     }
                 } else {
@@ -481,15 +488,19 @@ static void collide(Game *g, float moved) {
     }
 }
 
-static void step_play(Game *g, const Input *in) {
-    float dt = STEP;
+float game_speed(float time) { return SPEED_START + SPEED_RISE * (1 - expf(-time / 105.0f)) + SPEED_CLIMB * time; }
+void game_earn(Game *g, float points) { g->points += points * game_rate(g); }
+
+static void step_play(Game *g, const Input *in, float dt) {
     g->time += dt;
-    g->speed = SPEED_START + (SPEED_MAX - SPEED_START) * (1 - expf(-g->time / 110.0f));
+    g->speed = game_speed(g->time);
     g->speed_mul = approach(g->speed_mul, 1, dt * 0.12f);
     g->boost = approach(g->boost, g->turbo > 0 ? TURBO_SPEED : 1.0f, dt * (g->turbo > 0 ? 1.2f : 0.5f));
-    float base = g->speed * g->speed_mul, v = game_velocity(g), moved = (v - TRAFFIC_SPEED) * dt;
+    float base = fminf(g->speed * g->speed_mul, SPEED_TAMED), v = game_velocity(g), moved = (v - TRAFFIC_SPEED) * dt;
     g->dist += v * dt;
     g->t += moved;
+    game_earn(g, v * dt);
+    g->road.stretch = fmaxf(1, g->speed / SPEED_TAMED);
     exit_step(g, dt);
     road_ensure(&g->road, exit_reach(g));
 
@@ -545,14 +556,14 @@ static void step_play(Game *g, const Input *in) {
     if (g->popup > 0) g->popup -= dt;
 
     /* coins */
-    float mid = g->y + (g->flat > 0.6f ? 0.3f : 0.6f);
+    float mid = g->y + (g->flat > 0.6f ? 0.3f : 0.6f), pull = fmaxf(1, (g->speed - TRAFFIC_SPEED) / (SPEED_TAMED - TRAFFIC_SPEED)) * g->boost; /* the magnet reaches as far in time */
     for (int i = 0; i < MAX_COIN; i++) {
         Coin *c = &g->coin[i];
         if (!c->on) continue;
         float dz = c->s - g->t;
         float cx = coin_x(g, c);
-        if (g->magnet > 0 && dz > -4 && dz < 26 * g->boost && fabsf(cx) < 100) {
-            float k = clampf((dz < 14 * g->boost ? 12.0f : 5.0f) * g->boost * dt, 0, 1);
+        if (g->magnet > 0 && dz > -4 && dz < 26 * pull && fabsf(cx) < 100) {
+            float k = clampf((dz < 14 * pull ? 12.0f : 5.0f) * g->boost * dt, 0, 1);
             c->x += (g->x - cx) * k; cx += (g->x - cx) * k; c->y += (mid - c->y) * k;
         }
         if (dz < -12) c->on = false;
@@ -562,7 +573,7 @@ static void step_play(Game *g, const Input *in) {
             g->coin_part += (float)c->value * car_coins(g->car) + 0.0001f;
             g->coins += (int)g->coin_part;
             g->coin_part -= (float)(int)g->coin_part;
-            if (g->turbo > 0) g->bonus += 20.0f * c->value;
+            game_earn(g, 10.0f * c->value);
             g->events |= EV_COIN;
             sparks(g, cx, c->y, 1.5f, 2, (Rgb){ 255, 230, 90 });
         }
@@ -587,8 +598,15 @@ static void step_play(Game *g, const Input *in) {
     while (!exit_row(g) && g->next_row - g->t < SPAWN_AHEAD) spawn_row(g);
 
     if (g->police > 0) g->police -= dt;
-    if (g->turbo > 0) g->bonus += 2 * v * dt; /* score x3 */
-    g->score = (int)(g->dist + g->bonus) + g->picked * 10;
+    g->score = (int)g->points;
+}
+
+/* One picture of the game. A car that covers more than two metres in it goes there in several steps, or it would jump over
+ * what it should touch. */
+static void drive(Game *g, const Input *in) {
+    int n = (int)ceilf(game_velocity(g) * STEP / 2);
+    Input one = *in;
+    for (int k = 0; k < n && g->state != ST_DEAD; k++) { step_play(g, &one, STEP / (float)n); one.jump = false; }
 }
 
 void game_step(Game *g, const Input *in) {
@@ -601,13 +619,13 @@ void game_step(Game *g, const Input *in) {
         if (in->start || in->jump) { game_start(g, rng_next(&g->rng), false); return; }
         u32 ui = g->events;
         bot_drive(g, &bot);
-        step_play(g, &bot);
+        drive(g, &bot);
         if (g->state == ST_DEAD) game_start(g, rng_next(&g->rng), true);
         g->events = ui; /* the demo is silent, the menu is not */
         break;
     case ST_PLAY:
         if (in->start) { g->state = ST_PAUSE; return; }
-        step_play(g, in);
+        drive(g, in);
         break;
     case ST_GARAGE:
         return; /* see garage.c */
