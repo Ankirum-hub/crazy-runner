@@ -76,6 +76,8 @@ if ($What -in "test", "all") {
     # the test includes game.c itself
     gcc -std=c11 -O2 -Wall -Wextra tests/test_works.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/garage.c src/core/menu.c src/core/outfits.c src/core/places.c src/core/daily.c -o build/test_works.exe -lm; Test-Exit "works test build"
     $tests += Start-Test "test_works" @()
+    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_shows.c $core -o build/test_shows.exe -lm; Test-Exit "meetings test build"
+    .\build\test_shows.exe; Test-Exit "meetings test" # before test_core: both write build/garage.txt
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_ways.c src/core/game.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/places.c -o build/test_ways.exe -lm; Test-Exit "ways test build"
     foreach ($k in 0..3) { Copy-Item build/test_ways.exe "build/test_ways$k.exe"; $tests += Start-Test "test_ways$k" @("$k", "4") }
     gcc -std=c11 -O2 -Wall -Wextra tests/test_daily.c $core -o build/test_daily.exe -lm; Test-Exit "daily test build"

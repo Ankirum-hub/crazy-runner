@@ -51,11 +51,14 @@ int main(void) {
     CHECK(!garage_beat_rival(RIVAL_HOME), "lost, and yet beaten");
     duel(RIVAL_HOME, true);
     garage_bank(&g); garage_bank(&g);
+    CHECK(garage_owns(CAR_T86) && garage.fresh >> CAR_T86 & 1, "the car of the rival is not won");
     CHECK(garage_save("build"), "no save");
     CHECK(garage.rivals == 1 && garage_beat_rival(RIVAL_HOME), "banked once: %d", garage.rivals);
     memset(&garage, 0, sizeof garage);
     garage_load(dir, 0);
     CHECK(garage.rivals == 1 && garage_beat_rival(RIVAL_HOME) && !garage_beat_rival(PL_SEA), "the save forgets the rival: %d, %x", garage.rivals, (unsigned)garage.rival_places);
+
+    remove("build/garage.txt"); /* test_core starts with an empty one */
 
     int visits = 0; /* the rival waits at its home by itself */
     for (u32 seed = 1; seed <= 400 && visits < 5; seed++) {

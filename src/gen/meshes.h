@@ -88,6 +88,12 @@ typedef enum {
     SRC_WHEEL_SOUL,
     SRC_CAR_XNS,
     SRC_WHEEL_XNS,
+    SRC_CAR_T86,
+    SRC_WHEEL_T86,
+    SRC_CAR_CAPY,
+    SRC_WHEEL_CAPY,
+    SRC_CAR_COP,
+    SRC_WHEEL_COP,
     SRC_COIN,
     SRC_ROYAL,
     SRC_ROYAL_TAXI,
@@ -431,6 +437,9 @@ typedef enum {
     SRC_CAR_B53_ART,
     SRC_CAR_SOUL_ART,
     SRC_CAR_XNS_ART,
+    SRC_CAR_T86_ART,
+    SRC_CAR_CAPY_ART,
+    SRC_CAR_COP_ART,
     SRC_COUNT
 } SrcMesh;
 
