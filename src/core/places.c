@@ -2,6 +2,7 @@
 #include "road.h"
 
 int route_place = -1, route_time = -1;
+int route_wish_place, route_wish_leg;
 
 const char *place_key(int place) {
     static const char *const KEY[PL_COUNT] = {
@@ -26,6 +27,8 @@ static int place_of(u32 seed, int leg) { /* Tokyo, then a shuffle of the others 
     u32 rng = hash_u32(seed + (u32)(leg / PL_COUNT) * 104729u) | 1;
     for (int i = 0; i < PL_COUNT; i++) order[i] = (u8)i;
     for (int i = PL_COUNT - 1; i > 1; i--) { int j = 1 + rng_int(&rng, i); u8 t = order[i]; order[i] = order[j]; order[j] = t; }
+    if (leg < PL_COUNT && route_wish_leg > 0 && route_wish_leg < PL_COUNT)
+        for (int i = 1; i < PL_COUNT; i++) if (order[i] == route_wish_place) { order[i] = order[route_wish_leg]; order[route_wish_leg] = (u8)route_wish_place; break; }
     return order[leg % PL_COUNT];
 }
 Stop route_stop(u32 seed, int leg) {

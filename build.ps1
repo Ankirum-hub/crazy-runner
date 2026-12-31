@@ -19,7 +19,7 @@ function Wait-Tests($tests) {
     if ($failed) { throw "failed: $($failed -join ', ')" }
 }
 function Test-Exit($name) { if ($LASTEXITCODE -ne 0) { throw "$name failed ($LASTEXITCODE)" } }
-$core = "src/core/game.c", "src/core/road.c", "src/core/exits.c", "src/core/bot.c", "src/core/cars.c", "src/core/garage.c", "src/core/menu.c", "src/core/outfits.c", "src/core/places.c", "src/core/daily.c"
+$core = "src/core/game.c", "src/core/road.c", "src/core/exits.c", "src/core/bot.c", "src/core/cars.c", "src/core/garage.c", "src/core/menu.c", "src/core/outfits.c", "src/core/places.c", "src/core/daily.c", "src/core/career.c"
 if ($What -eq "models") {
     $bl = if ($env:BLENDER) { $env:BLENDER } else { "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" }
     & $bl --background --factory-startup --python-exit-code 1 --python tools/build_models.py; Test-Exit "models"
@@ -80,6 +80,8 @@ if ($What -in "test", "all") {
     foreach ($k in 0..3) { Copy-Item build/test_ways.exe "build/test_ways$k.exe"; $tests += Start-Test "test_ways$k" @("$k", "4") }
     gcc -std=c11 -O2 -Wall -Wextra tests/test_daily.c $core -o build/test_daily.exe -lm; Test-Exit "daily test build"
     & build/test_daily.exe; Test-Exit "daily test"
+    gcc -std=c11 -O2 -Wall -Wextra tests/test_career.c $core -o build/test_career.exe -lm; Test-Exit "career test build"
+    & build/test_career.exe; Test-Exit "career test"
     $tests += Start-Test "test_core" @()
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_room.c src/core/view.c src/gen/meshes.c $core -o build/test_room.exe -lm; Test-Exit "room test build"
     $tests += Start-Test "test_room" @()

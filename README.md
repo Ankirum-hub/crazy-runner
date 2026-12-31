@@ -65,6 +65,8 @@ gardées dans `controls.txt`, testées par `tests/test_keys.c`.
 - **Défi du jour** : le même pour tout le monde à une date donnée (`src/core/daily.c`). 300 pièces le lundi, le mardi et le jeudi, 800 le
   mercredi et le vendredi, une clé le samedi et le dimanche ; une seule récompense par jour, versée à la fin de la course. Le bandeau de l'écran
   titre ouvre sa page (écran tactile ; sous Windows la souris ou C, touche réglable `PK_MORE`).
+- **Missions et rang** (`src/core/career.c`) : trois missions en cours, payées 100, 200 ou 400 pièces dès qu'elles sont finies et aussitôt remplacées.
+  Leurs étoiles font monter le rang du pilote, dix rangs de ROOKIE à LEGEND OF THE PASS. La fin de course montre l'objectif le plus proche.
 - **Police** : un premier frottement l'attire ; un second dans les 7 secondes et tu es arrêté. Un choc de
   face termine la partie.
 
