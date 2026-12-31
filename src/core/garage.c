@@ -93,7 +93,8 @@ bool garage_add_wrench(int n) {
     garage.wrenches += n;
     return true;
 }
-int garage_milestone(int k) { return k < TOTAL_MAX / 100000 ? (k + 1) * 100000 : TOTAL_MAX; } /* one every 100 000 points, chosen by Sacha */
+#define MILESTONE 300000 /* points of all runs together for one wrench, chosen by Sacha: the score now grows with the speed */
+int garage_milestone(int k) { return k < TOTAL_MAX / MILESTONE ? (k + 1) * MILESTONE : TOTAL_MAX; }
 int garage_next_milestone(void) {
     int k = 0;
     while (k < 40000 && garage_milestone(k) <= garage.total) k++;
