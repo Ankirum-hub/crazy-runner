@@ -800,6 +800,17 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
             if (p == 1) menu.page = MP_DAILY;
             daily.given = n >= daily_challenge(day).goal && p != 2; daily.reached = p == 2; daily.reached_at = game.time;
         }
+    if (getenv("CR_CAREER")) { /* tests, the same as in tests/shot_soft.c: "stars rank done page news": page 1 the missions, 2 a mission just finished, 3 a new rank, 4 nearly at the best score */
+        int st = 0, rk = 0, n = 0, p = 0;
+        sscanf(getenv("CR_CAREER"), "%d %d %d %d", &st, &rk, &n, &p);
+        career.stars = st; career.rank = rk; career.done = n;
+        career.m[0] = (Mission){ MK_JUMP, 0, 0, 3, 3, 0 }; career.m[1] = (Mission){ MK_CLEAN, 1, 0, 2300, 2300, 0 }; career.m[2] = (Mission){ MK_REACH, 2, PL_KYOTO, 0, 0, 0 };
+        route_wish_place = PL_KYOTO; route_wish_leg = 3; career.way = 3900;
+        if (p == 1) menu.page = MP_MISSIONS;
+        if (p == 2 || p == 3) { career.news[0] = (CareerNews){ p == 3, { MK_RAMPS, 0, 0, 0, 0, 0 }, rk }; career.n_news = 1; }
+        if (p == 4) game.best = game.score + 1200;
+        if (p == 5) { career.run_done = 2; career.run_coins = 300; career.run_rank = rk; }
+    }
         load_livery();
         view_build(&game, &rl, getenv("CR_LABEL") ? getenv("CR_LABEL") : "ENTER"); /* tests: START shows the texts of the console */
         if (getenv("CR_BENCH")) { /* tests: milliseconds per picture over ten seconds of driving, all work done */
@@ -896,6 +907,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
             past = game;
             game_step(&game, &in);
             daily_step(&game);
+            career_step(&game);
             sound_step(&game);
             feel();
             in.jump = in.start = false;

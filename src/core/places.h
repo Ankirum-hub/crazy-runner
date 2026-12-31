@@ -20,6 +20,8 @@ enum { SEA_BRIDGE_FROM = 96, SEA_BRIDGE_TO = 200, SEA_PYLON_1 = 112, SEA_PYLON_2
 /* The first leg is always Tokyo at night. Then the other places come in an order drawn for this run, Tokyo again, and so on. */
 Stop route_stop(u32 seed, int leg);
 extern int route_place, route_time; /* tests: -1, or the only place and hour to show */
+/* a place to show early, on that leg of the first round, 1 or more; leg 0: no wish. Set when a run starts: see career.c */
+extern int route_wish_place, route_wish_leg;
 static inline int route_leg(int seg) { return seg < 0 ? 0 : seg / LEG_LEN; }
 static inline int route_at(int seg) { return seg < 0 ? 0 : seg % LEG_LEN; } /* place of a segment in its leg */
 static inline bool route_tunnel(int seg) { return route_at(seg) >= LEG_LEN - TUNNEL_LEN; }
