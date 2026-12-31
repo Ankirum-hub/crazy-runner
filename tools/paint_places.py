@@ -12,6 +12,8 @@ import paint
 from paint import Cell, INK, mix, save
 
 PLACES = ["TOKYO", "COUNTRY", "FUJI", "TOWN", "HOKKAIDO", "OSAKA", "SEA", "ITO", "KYOTO"]  # same order as PlaceId in src/core/places.h
+import paint_places_south as south
+PLACES += list(south.PAINT)
 TIMES = ["NIGHT", "DAWN", "DUSK", "STORM"]
 P = 512
 W = (255, 255, 255)
@@ -697,6 +699,7 @@ def kyoto():
 
 
 PAINT = dict(COUNTRY=country, FUJI=fuji, TOWN=town, HOKKAIDO=hokkaido, OSAKA=osaka, SEA=sea, ITO=ito, KYOTO=kyoto)
+PAINT.update(south.PAINT)
 
 # ---- skies ----------------------------------------------------------------------------------------------
 # from top to horizon; the last colour is also the fog of the place
@@ -716,6 +719,8 @@ HILLS = dict(NIGHT=((56, 66, 120), (38, 46, 94), (24, 30, 66)), DAWN=((150, 160,
 
 
 def foot(place, time):
+    if south.stops(place, time):
+        return south.stops(place, time)[-1][1]
     return (SNOWY if place == "HOKKAIDO" and time in SNOWY else GRAD)[time][-1][1]
 
 
@@ -723,6 +728,7 @@ def base_sky(place, time, seed):
     R = random.Random(seed)
     c = Cell(1024, 256)
     stops = (SNOWY if place == "HOKKAIDO" and time in SNOWY else GRAD)[time]
+    stops = south.stops(place, time) or stops
     n = 30
     for k in range(n):
         y = 256 * (k + .5) / n
@@ -850,6 +856,9 @@ def sky(place, time):
         return paint.paint_sky()
     i = PLACES.index(place) * 10 + TIMES.index(time)
     c, R = base_sky(place, time, 100 + i)
+    if place in south.SKY:
+        south.SKY[place](time, c, R); haze(c, place, time, south.HAZE[place])
+        return c.done()
     far, mid, near = HILLS[time]
     if place == "HOKKAIDO":
         snowy = dict(NIGHT=(150, 168, 214), DAWN=(226, 222, 234), DUSK=(240, 168, 150), STORM=(136, 148, 178))[time]
@@ -982,6 +991,9 @@ def sea_marks(c, time):
     c.rect(x - 9, 190, x + 9, 196, (255, 214, 150)); c.rect(x - .7, 180, x + .7, 190, W)
     R = random.Random(3)
     lights(c, 240, 249, 60, R, 830, 960)
+
+
+south.use(globals())
 
 
 def paint_one(gen, p):

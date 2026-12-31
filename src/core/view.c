@@ -61,7 +61,7 @@ static const struct { u8 src; Rgb paint; } INST[M_FAR] = {
 };
 /* The model of each car of cars.h. Lengths in metres. */
 typedef struct {
-    u8 src, wheel, art;       /* SRC_ ids of the body, of one wheel and of the livery */
+    u16 src, wheel, art;      /* SRC_ ids of the body, of one wheel and of the livery */
     float wx, wy, zf, zr;     /* wheels: half track, height of the axle (= radius), front and rear axle */
     float wxr;                /* half track of the rear wheels where it differs, else 0 */
     float ws;                 /* size of the wheel model: 1 = as modelled */
@@ -291,6 +291,7 @@ static void panel_strip(int i, float x, float y0, float y1, Uv t) {
 }
 
 #define SC(name) (M_SCENE + SRC_##name - SRC_SCENE_FIRST)
+static float south_radius(int mesh); /* scenery_south.h */
 typedef struct { float yaw, pitch, roll, sx, sy, sz; } Pose;
 static const Pose PLAIN = { 0, 0, 0, 1, 1, 1 };
 static Item *place(int mesh, const Mat34 *m, float s, float radius) {
@@ -330,6 +331,7 @@ static Item *add(int mesh, float s, float x, float y, Pose p) {
         m.m[k][2] = F[k] * p.sz;
         m.m[k][3] = o[k];
     }
+    if (south_radius(mesh) > 0) return place(mesh, &m, s, south_radius(mesh));
     return place(mesh, &m, s, mesh == SC(PORTAL) ? 120 : mesh == M_OVERPASS || mesh == SC(SE_PYLON) ? 45 : mesh > M_SCENE && mesh <= M_SCENE_LAST ? 18 : mesh == M_SIGN || mesh == M_SIGN2 ? 12 : 9);
 }
 static void on_model(const Mat34 *m, float x, float y, float z, float *p) {
@@ -549,6 +551,7 @@ static void build_sky(const Game *g) {
     enum { CUTS = 10 };
     float base = fmodf(g->heading * 0.25f, SKY_TURN) + SKY_TURN * 2; /* far things turn slowly, arcade style */
     if (now.place == PL_FUJI) base = 0.95f + 0.28f * sinf(g->heading * 0.5f); /* the mountain stays in sight */
+    if (now.place == PL_KAGOSHIMA) base = 0.98f + 0.28f * sinf(g->heading * 0.5f); /* the volcano too */
     const float R = 900, Y0 = -26, Y1 = 459, TOP = 1500; /* the picture spans -1.6 to 27 degrees */
     layer = L_SKY;
     int top = now.time * 512; /* its quarter of the sheet */
@@ -1681,6 +1684,7 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
     build_actors(g, b);
     build_effects(g);
     build_weather(g);
+    build_ash(g);
     build_top(g, start_label);
     build_bottom(g, start_label);
 }

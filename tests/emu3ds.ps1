@@ -38,6 +38,6 @@ public static class Fb {
 [Fb]::Save("$out\right.raw", 400, "$root\build\3ds_right.png")
 [Fb]::Save("$out\bottom.raw", 320, "$root\build\3ds_bottom.png")
 if ($Test -eq 8) { [Fb]::Save("$out\options.raw", 320, "$root\build\3ds_options.png"); [Fb]::Save("$out\start.raw", 400, "$root\build\3ds_start.png"); [Fb]::Save("$out\dash.raw", 320, "$root\build\3ds_dash.png") }
-if ($Test -eq 4) { 0..8 | ForEach-Object { if (Test-Path "$out\place$_.raw") { [Fb]::Save("$out\place$_.raw", 400, "$root\build\3ds_place$_.png") } else { "FAILED: no picture of place $_" } } }
+if ($Test -eq 4) { 0..13 | ForEach-Object { if (Test-Path "$out\place$_.raw") { [Fb]::Save("$out\place$_.raw", 400, "$root\build\3ds_place$_.png") } else { "FAILED: no picture of place $_" } } }
 if ($Test -eq 9) { [Fb]::Save("$out\buy.raw", 320, "$root\build\3ds_buy.png"); [Fb]::Save("$out\buytop.raw", 400, "$root\build\3ds_buytop.png") }
 if ($Test -eq 7) { 0..43 | ForEach-Object { if (Test-Path "$out\car$_.raw") { [Fb]::Save("$out\car$_.raw", 400, "$root\build\3ds_car$_.png") } else { "FAILED: no picture $_ of the cars" } } }

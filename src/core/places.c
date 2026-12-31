@@ -7,7 +7,7 @@ static int hour(u32 seed, int leg, int place) {
     /* mostly night: the game keeps its nocturnal look. No hour but the night comes twice in a row. */
     static const u8 DRAW[10] = { TM_NIGHT, TM_NIGHT, TM_NIGHT, TM_NIGHT, TM_STORM, TM_STORM, TM_DUSK, TM_DUSK, TM_DAWN, TM_DAWN };
     int h = DRAW[hash_u32(seed * 31u + (u32)leg * 7919u) % 10];
-    if (place == PL_FUJI && h == TM_STORM) h = TM_DUSK; /* clouds would hide the mountain */
+    if ((place == PL_FUJI || place == PL_KAGOSHIMA) && h == TM_STORM) h = TM_DUSK; /* clouds would hide the mountain */
     return h;
 }
 static int place_of(u32 seed, int leg) { /* Tokyo, then a shuffle of the others for each round */
