@@ -59,7 +59,7 @@ typedef enum { PW_NONE, PW_JET, PW_MAGNET, PW_TURBO, PW_SAVED /* only a message:
                PW_LETTER /* the next letter of LETTERS */, PW_WRENCH, PW_REPAIRED /* messages */, PW_COUNT } PowerType;
 typedef struct { u8 type; float s, x, y; } Power;
 typedef struct { bool on; u8 value; float s, x, y; bool still; /* belongs to road works */ } Coin;
-typedef struct { bool on; float s; } Site; /* road works, for the sign and the guard before them; s: the first line */
+typedef struct { bool on, first; u8 free; float s; } Site; /* one line of road works. first: with the sign and the guard before it; free: bit l = nothing in lane l */
 typedef struct { float x, y, z, vx, vy, vz, life; Rgb c; } Spark; /* player-relative */
 
 typedef struct { float steer; bool jump, duck, start; } Input; /* jump, start: pressed this step */
@@ -73,7 +73,7 @@ enum { EV_JUMP = 1, EV_COIN = 2, EV_SCRAPE = 4, EV_CRASH = 8, EV_BUSTED = 16, EV
 #define MAX_COIN 256
 #define MAX_SPARK 32
 #define MAX_POWER 4
-#define MAX_SITE 3
+#define MAX_SITE 6
 #define WORKS_SEEN 230.0f      /* how far road works can be seen: nothing drives through them within that distance */
 
 typedef struct Game {

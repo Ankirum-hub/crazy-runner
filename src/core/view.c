@@ -937,9 +937,9 @@ static void build_actors(const Game *g, const Biome *b) {
         }
         int mesh = look->mesh + o->color % look->n;
         if (mesh == M_SEDAN0 && o->color >= 210) mesh = M_ITASHA0 + (o->color / 7 & 1); /* one saloon in 42 */
-        add(mesh, s, x, up, p);
+        const Item *it = add(mesh, s, x, up, p);
         if (o->fly > 0) continue;
-        if (obstacle_still(o)) works_lights(g, o, s);
+        if (obstacle_still(o) && it) works_lights(g, o, s, &it->m);
         if (s < 150 && o->kind != K_TRENCH) shadow(s, x, 0.035f, shape->hw + 0.15f, hl + 0.15f, SHADE);
         if (s - hl < 1 || !look->lx) continue;
         /* tail lamps: the way to read the traffic at night */

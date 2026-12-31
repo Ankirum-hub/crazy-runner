@@ -12,8 +12,8 @@ static int lanes_in(const Game *g, float sec) {
  * two side by side) is never more than `reach` lanes away from any of them, nor `near` lanes from g->last_open; without
  * the time to change lane, every lane has its way through. how: 0 a free lane, 1 jump, 2 pass under, 3 one of each.
  * Returns the lanes of the way through; g->last_open becomes one of them. */
-static int works_line(Game *g, float s, float v, int from, int reach, int near, int how) {
-    int way = 0;
+static int works_line(Game *g, float s, bool first, float v, int from, int reach, int near, int how) {
+    int way = 0, free = 0;
     for (int tries = 0; tries < 40 && !way; tries++) {
         int wide = how == 3 || rng_int(&g->rng, 3) == 0 ? 2 : 1, l = rng_int(&g->rng, LANES + 1 - wide), far = 0;
         for (int k = 0; k < LANES; k++)
@@ -45,9 +45,11 @@ static int works_line(Game *g, float s, float v, int from, int reach, int near, 
             }
         } else {
             if (what == 2) add_kind(g, OB_PICKUP, K_PIPE, s, x);
+            else free |= 1 << l;
             for (int k = -2; k <= 2; k++) still_coin(g, s + 3.0f * (float)k, x, what == 2 ? 0.35f : 0.6f, 1);
         }
     }
+    for (int i = 0; i < MAX_SITE; i++) if (!g->site[i].on) { g->site[i] = (Site){ true, first, (u8)free, s }; break; }
     while (!(way >> g->last_open & 1)) g->last_open = rng_int(&g->rng, LANES);
     return way;
 }
@@ -60,13 +62,12 @@ static float spawn_works(Game *g, float s, float rel, float hard) {
     float seen_for = WORKS_SEEN / (v * TURBO_SPEED), clear_for = 1.45f + 0.4f * (1 - hard); /* seconds: in sight, and since the last vehicle */
     int reach = lanes_in(g, seen_for), near = lanes_in(g, fminf(seen_for, clear_for));
     g->last_works = (g->last_works + 1 + rng_int(&g->rng, hard > 0.4f ? 3 : 2)) % (hard > 0.4f ? 4 : 3); /* never the same twice in a row */
-    int how = g->last_works, way = works_line(g, first, v, (1 << LANES) - 1, reach, near, how);
+    int how = g->last_works, way = works_line(g, first, true, v, (1 << LANES) - 1, reach, near, how);
     if (rng_float(&g->rng) < 0.55f * hard) { /* a second line, one lane away at most */
         last += gap;
         end += gap * (v - TRAFFIC_SPEED) / v;
-        works_line(g, last, v, way, 1, 1, (how + 1 + rng_int(&g->rng, 2)) % 3);
+        works_line(g, last, false, v, way, 1, 1, (how + 1 + rng_int(&g->rng, 2)) % 3);
     }
-    for (int i = 0; i < MAX_SITE; i++) if (!g->site[i].on) { g->site[i] = (Site){ true, first }; break; }
     /* where the last line stands when it comes into view */
     float seen = last - TRAFFIC_SPEED * fmaxf(last - g->t - WORKS_SEEN, 0) / (v * TURBO_SPEED * 1.05f) + 10;
     /* the road is clear behind the works: coins from one side to the other */
@@ -88,7 +89,8 @@ static void stand_still(Game *g, float dt) {
         any |= w->on = w->s - g->t > -30;
     }
     if (!any) return;
-    /* After a crash the player no longer moves, but the traffic does: it queues up before the works. */
+    /* After a crash the player no longer moves, but the traffic does: it queues up before the works. Out of sight, vehicles and
+     * works still pass through each other: see spawn_works. */
     bool held[MAX_OB] = { false };
     for (bool more = true; more;) {
         more = false;
@@ -99,7 +101,7 @@ static void stand_still(Game *g, float dt) {
             for (int k = 0; k < MAX_OB && !held[i]; k++) {
                 const Obstacle *q = &g->ob[k];
                 bool works = obstacle_still(q);
-                if (!q->type || q->fly > 0 || q->s <= o->s || (!works && (!held[k] || fabsf(q->x - o->x) > 2))) continue;
+                if (!q->type || q->fly > 0 || q->s <= o->s || (works && q->s - g->t > WORKS_SEEN) || (!works && (!held[k] || fabsf(q->x - o->x) > 2))) continue;
                 if (front > q->s - obstacle_shape(q)->hl - (works ? 4.0f : 2.0f)) more = held[i] = true;
             }
         }

@@ -44,9 +44,9 @@ def build(B, far):
             stripes(m, 1.55, y0, y1, z)
         for x in (-1.25, 1.25):
             m.tube([(x, 0, z - .28), (x, 1.0, z + .04), (x, 0, z + .36)], .035, "pipe", 4, 0)
-        m.box(-1.42, 1.42, 1.22, 2.30, z + .06, z + .16, lambda n, c: "board" if n.z < -.5 else "dark", .035)
-        for x in (-1.0, 1.0):
-            m.tube([(x, 0, z + .20), (x, 2.2, z + .20)], .045, "pipe", 4, 0)
+        m.box(-1.12, 1.12, 1.10, 1.94, z + .06, z + .16, lambda n, c: "board" if n.z < -.5 else "dark", .035)
+        for x in (-.8, .8):
+            m.tube([(x, 0, z + .20), (x, 1.8, z + .20)], .045, "pipe", 4, 0)
 
     def works_dig(name):
         """closed lane, a small digger at work behind the board"""
@@ -55,14 +55,15 @@ def build(B, far):
         for s in (-1, 1):  # tracks
             m.box(*sorted((s * .62, s * 1.06)), .02, .56, -.95, 1.75, "rubber", .03, top=(0, .16, .16))
         m.box(-.60, .60, .30, .60, -.6, 1.4, "dark", 0)
-        m.box(-1.0, 1.0, .62, 1.28, -.95, 1.10, "digger", .035, top=(.04, .06, .04), bevel=.05)
-        stripes(m, .96, .64, .80, -.98, 0)
-        m.cabin(-.30, .98, -.22, .80, .52, .46, 1.26, 2.36, "digger", [(.08, .92)], bevel=.04)
-        m.tube([(.70, 1.10, .9), (.70, 2.75, 1.25), (.70, 3.55, .35)], [.17, .19, .13], "digger", 5, .035)    # boom, folded back over the machine
-        m.tube([(.70, 3.60, .30), (.70, 2.75, -.95)], [.12, .10], "digger", 4, .03)
-        m.box(.36, 1.04, 2.28, 2.80, -1.35, -.85, "pipe", .03, top=(.04, .20, 0))                               # bucket
+        m.box(-1.15, 1.15, .62, 1.75, -.95, 1.10, "digger", .035, top=(.04, .06, .04), bevel=.06)
+        stripes(m, 1.10, 1.45, 1.66, -.94, 0)
+        m.box(-1.10, -.12, 1.70, 2.85, -.55, .95, lambda n, c: T("GLASS_REAR", "z", -1.10, -.12, 1.70, 2.85, cap=GLOSS) if n.z < -.5 else "digger", .035, top=(.08, .08, .12), bevel=.05)
+        m.box(-1.16, -.06, 2.82, 2.94, -.62, .98, "digger", .03)
+        m.tube([(.52, 1.60, .8), (.52, 3.30, 1.15), (.52, 4.05, .30)], [.22, .26, .19], "digger", 5, .035)    # boom, folded back over the machine
+        m.tube([(.52, 4.10, .25), (.52, 3.05, -.75)], [.18, .15], "digger", 4, .03)
+        m.box(.10, .94, 2.42, 3.05, -1.15, -.55, "grey", .03, top=(.04, .20, 0))                               # bucket
         if not far:
-            m.tube([(.70, 1.7, 1.02), (.70, 2.9, .85)], .05, "chrome", 4, 0)
+            m.tube([(.52, 2.1, .95), (.52, 3.5, .65)], .06, "chrome", 4, 0)
             cone(m, -1.30, -3.35); cone(m, 1.30, -3.35)
 
     def works_lamp(name):
@@ -96,7 +97,7 @@ def build(B, far):
             m.ball(-1.32, .05, .9, .42, .55, "soil_lit", 1, .025, .2); m.ball(1.30, .05, -.2, .38, .55, "soil_lit", 1, .025, .2)
         for s in (-1, 1):
             m.tube([(s * 1.62, 0, -2.2), (s * 1.62, 1.20, -2.2)], .03, "pipe", 3, 0)
-            diamond(m, s * 1.62, 1.55, -2.24, .40, True)
+            diamond(m, s * 1.62, 1.62, -2.24, .50, True)
 
     def works_pipe(name):
         """a concrete pipe on trestles: its strip hangs at 1.13 m, as PICKUP_CLEAR in game.h"""
