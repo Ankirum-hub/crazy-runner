@@ -5,6 +5,7 @@ mkdir -p build
 gcc -std=c11 -O2 -Wall -Wextra tests/test_core.c src/core/{game,road,exits,bot,cars,garage,menu,outfits,places,daily}.c -o build/test_core -lm || exit 1
 gcc -std=c11 -O2 -Wall -Wextra tests/test_daily.c src/core/{game,road,exits,bot,cars,garage,menu,outfits,places,daily}.c -o build/test_daily -lm && ./build/test_daily || exit 1
 gcc -std=gnu11 -O2 -Wall -Wextra tests/test_ways.c src/core/{game,road,exits,bot,cars,places}.c -o build/test_ways -lm || exit 1
+gcc -std=gnu11 -O2 -Wall -Wextra tests/test_rest.c src/core/{game,road,exits,bot,cars,places}.c -o build/test_rest -lm && ./build/test_rest || exit 1
 n=$(nproc); bad=0
 tests/test_works.sh > build/test_works.log & w=$!
 run() { ./build/test_core "$1" "$n"; a=$?; ./build/test_ways "$1" "$n" && return $a; }

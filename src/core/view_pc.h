@@ -111,6 +111,7 @@ static void pc_dash(const Game *g) { /* the bar and the figures of the console's
     snprintf(s, sizeof s, "%d", (int)kmh);
     text(s, x + 78, y + 32, 4, RIGHT, true, WHITE);
     text("KM/H", x + 85, y + 46, 2, LEFT, true, CYAN);
+    build_cat(g, x + w - 44, y - (g->police > 0 ? 52 : 44));
 }
 static bool pc_help(const Game *g) { /* the first seconds of a run: at the foot, clear of the car */
     if (g->time > HELP_TIME || g->state != ST_PLAY) return false;
@@ -175,7 +176,6 @@ static void pc_daily_band(int y) { /* title screen, under the purse; opens the p
     glyphs(s, view_w - 14 - w, y + 38, 1, false, CYAN);
 }
 static void pc_status(const Game *g) {
-    static const char *const NAME[3] = { "SIDE ROAD", "MAGNET", "TURBO" };
     char s[48];
     const int W = view_w;
     pc_glass(-8, 10, 176, 58);
@@ -186,22 +186,24 @@ static void pc_status(const Game *g) {
     wrench_icon(98, 45, 1, POWER_RGB[PW_WRENCH]);
     snprintf(s, sizeof s, "X%d", garage.wrenches + g->won - g->banked_won); text(s, 115, 48, 1, LEFT, false, WHITE);
     pc_glass(W - 122, 10, 130, 58);
-    if (g->turbo > 0 && g->state != ST_DEAD) { pc_glass(W - 154, 10, 28, 24); text("X2", W - 140, 15, 2, CENTER, false, POWER_RGB[PW_TURBO]); }
+    int rw = coin_rate(g, s, sizeof s);
+    if (rw) { pc_glass(W - 126 - rw, 10, rw, 24); text(s, W - 126 - rw / 2, 15, 2, CENTER, false, POWER_RGB[PW_TURBO]); }
     snprintf(s, sizeof s, "%d", g->coins); text(s, W - 14, 16, 3, RIGHT, true, YELLOW);
     coin_icon(W - 14 - width(s, 3, true) - 20, 20);
     snprintf(s, sizeof s, "BEST %d", g->best); text(s, W - 14, 48, 1, RIGHT, false, PINK);
     if (g->state == ST_DEAD) return;
     const Exit *e = &g->exit;
-    float left[3] = { e->state == EX_ON ? 1 - (g->dist / SEG_LEN - (float)e->from) / (float)e->len : 0, g->magnet / MAGNET_TIME, g->turbo / TURBO_TIME };
+    Running run[RUNNING];
+    running(g, run);
     int y = daily.day ? pc_daily_line() : 74;
     if (e->state == EX_AHEAD && g->state == ST_PLAY) y = build_exit_sign(g, y);
-    for (int k = 0; k < 3; k++) {
-        const Rgb hue = k ? POWER_RGB[k] : SIGN_GREEN;
-        if (left[k] <= 0) continue;
+    for (int k = 0; k < RUNNING; k++) {
+        const Rgb hue = run[k].hue;
+        if (run[k].left <= 0) continue;
         pc_glass(-8, y, 148, 23);
-        icon(k == 0 ? UI_EXIT12 : k == 1 ? UI_MAGNET12 : UI_BOLT12, 12, y + 6, hue);
-        text(NAME[k], 30, y + 4, 1, LEFT, false, WHITE);
-        rounded(30, y + 15, 98, 4, 2, INK, 255); rounded(30, y + 15, (int)(98 * left[k]), 4, 2, hue, 255);
+        icon(run[k].what, 12, y + 6, hue);
+        text(run[k].name, 30, y + 4, 1, LEFT, false, WHITE);
+        rounded(30, y + 15, 98, 4, 2, INK, 255); rounded(30, y + 15, (int)(98 * run[k].left), 4, 2, hue, 255);
         y += 27;
     }
     if (g->life) { pc_glass(W - 122, 74, 130, 18); text("EXTRA LIFE", W - 14, 79, 1, RIGHT, false, POWER_RGB[PW_SAVED]); }
@@ -376,7 +378,7 @@ static void pc_menu(const Game *g, MenuPage page) { /* the page of the console's
     origin_x = origin_y = 0;
 }
 static void pc_hud(const Game *g) {
-    static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!" };
+    static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!", "" /* the choice is shown instead */, "COFFEE!", "RAMEN!", "FULL TANK!", "LUCKY CAT!" };
     pc_begin();
     const int W = view_w;
     MenuPage page = menu_page(g);
@@ -392,7 +394,8 @@ static void pc_hud(const Game *g) {
     if (g->state != ST_DEAD) pc_dash(g);
     pc_radio(VIEW_H - (pc_help(g) ? 44 : 12), true);
     if (g->state == ST_PLAY) {
-        if (g->popup > 0) {
+        if (build_rest_choice(g, W / 2, 44)) ; /* in its place */
+        else if (g->popup > 0) {
             if (g->popup_type == PW_LETTER) word_tiles(W / 2 - 59, 44, 2, g->letters, g->popup > 1.4f && ((int)(g->popup * 5) & 1));
             else text(SAY[g->popup_type], W / 2, 44, 3, CENTER, true, POWER_RGB[g->popup_type]);
         }

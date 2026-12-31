@@ -16,7 +16,7 @@ int main(int argc, char **argv) {
     rl.dyn = dyn;
     garage_load("build/none", 0);
     for (route_place = share; route_place < PL_COUNT; route_place += shares) {
-        Room r[2]; memset(r, 0, sizeof r);
+        Room r[3]; memset(r, 0, sizeof r);
         for (int k = 0; k < 6; k++) {
             route_time = k & 1 ? TM_STORM : TM_NIGHT;
             memset(&g, 0, sizeof g);
@@ -25,13 +25,14 @@ int main(int argc, char **argv) {
                 Input in = { 0 };
                 bot_drive(&g, &in);
                 if (g.exit.state == EX_NONE && g.exit.next > g.time + 8) g.exit.next = g.time + 8;
+                if (g.exit.state == EX_NONE && !(i / 1800 & 1)) g.next_rest = 0; /* every other half minute: a rest area */
                 if (SPEED[k / 2] > 0) g.speed_mul = SPEED[k / 2] / g.speed;
                 g.invuln = 1; g.life = 1;
                 game_step(&g, &in);
                 if (g.state != ST_PLAY) { game_start(&g, (u32)(i + k), false); continue; }
                 if (i % 5) continue;
                 view_build(&g, &rl, "START");
-                Room *o = &r[g.exit.state != EX_NONE];
+                Room *o = &r[g.exit.state == EX_NONE ? 0 : g.exit.kind == EX_KIND_REST ? 2 : 1];
                 int v = 0;
                 for (int l = 0; l < L_COUNT; l++) { if (rl.n[l] > o->layer[l]) o->layer[l] = rl.n[l]; v += rl.n[l]; }
                 for (int m = 0; m < rl.n_item; m++) { const Mesh *q = view_mesh(rl.item[m].mesh); v += q->nv; }
@@ -40,8 +41,8 @@ int main(int argc, char **argv) {
                 o->vertices += v; o->n++;
             }
         }
-        for (int e = 0; e < 2; e++) {
-            printf("place %2d %-7s vertices %6.0f, at most %6d; items %d/%d;", route_place, e ? "exits" : "highway", r[e].vertices / r[e].n, r[e].worst, r[e].items, MAX_ITEM);
+        for (int e = 0; e < 3; e++) {
+            printf("place %2d %-7s vertices %6.0f, at most %6d; items %d/%d;", route_place, e == 2 ? "rests" : e ? "exits" : "highway", r[e].vertices / r[e].n, r[e].worst, r[e].items, MAX_ITEM);
             for (int l = 0; l < L_COUNT; l++) {
                 int size = LAYER_AT[l + 1] - LAYER_AT[l];
                 bool full = r[e].layer[l] + 6 > size;

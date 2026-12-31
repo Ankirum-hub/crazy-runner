@@ -157,8 +157,12 @@ void voice_step(const Game *g) {
         bool wrench = (e & EV_POWER) && g->popup_type == PW_WRENCH;
         if (saved) { next[0] = 0; voice_say("saved"); quiet = QUIET; }
         else if (wrench) { soon("wrench", 0.35f, false); quiet = QUIET; }
+        else if ((e & EV_POWER) && g->popup_type >= PW_REST && g->popup_type <= PW_REST_LAST) { /* chosen a few seconds after she has named the rest area */
+            static const char *const GOT[RS_COUNT] = { "rest_coffee", "rest_ramen", "rest_fuel", "rest_cat" };
+            if (!voice_guest_on()) { soon(GOT[g->popup_type - PW_REST], 0.25f, true); quiet = QUIET; }
+        }
         else if (quiet <= 0 && !speaking() && !next[0]) { /* she lets the radio host finish, except for a warning */
-            const char *id = e & EV_POWER ? (voice_guest_on() ? NULL : g->popup_type == PW_DETOUR ? "exit" : g->popup_type == PW_MAGNET ? "magnet" : g->popup_type == PW_TURBO ? "turbo" :
+            const char *id = e & EV_POWER ? (voice_guest_on() ? NULL : g->popup_type == PW_DETOUR ? "exit" : g->popup_type == PW_PARKING ? "rest" : g->popup_type == PW_MAGNET ? "magnet" : g->popup_type == PW_TURBO ? "turbo" :
                 g->popup_type == PW_LETTER && g->letters == LETTERS_LEN - 1 ? "letter_last" : NULL) /* the other letters pass in silence */ : e & EV_SCRAPE ? "police" : NULL;
             if (id) { soon(id, 0.35f, false); quiet = QUIET; }
         }

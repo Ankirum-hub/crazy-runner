@@ -428,7 +428,20 @@ typedef struct { short u, v, size; } UiIcon;
 #define UI_MAGNET12 ((UiIcon){ 75, 396, 12 })
 #define UI_BOLT12 ((UiIcon){ 88, 396, 12 })
 #define UI_NOTE12 ((UiIcon){ 101, 396, 12 })
-#define UI_SIGN_BY ((UiIcon){ 224, 396, 72 })
-#define UI_SIGN_ANKI ((UiIcon){ 297, 396, 72 })
-static const UiIcon UI_CORNER[] = { [2] = { 114, 396, 2 }, [3] = { 118, 396, 3 }, [4] = { 123, 396, 4 }, [6] = { 129, 396, 6 }, [7] = { 137, 396, 7 }, [8] = { 146, 396, 8 }, [9] = { 156, 396, 9 }, [10] = { 167, 396, 10 }, [12] = { 179, 396, 12 }, [13] = { 193, 396, 13 }, [14] = { 208, 396, 14 } }; /* top left quarter of a disc, by radius */
+#define UI_PARKING24 ((UiIcon){ 114, 396, 24 })
+#define UI_PARKING12 ((UiIcon){ 139, 396, 12 })
+#define UI_COFFEE12 ((UiIcon){ 152, 396, 12 })
+#define UI_COFFEE24 ((UiIcon){ 165, 396, 24 })
+#define UI_RAMEN12 ((UiIcon){ 190, 396, 12 })
+#define UI_RAMEN24 ((UiIcon){ 203, 396, 24 })
+#define UI_FUEL12 ((UiIcon){ 228, 396, 12 })
+#define UI_FUEL24 ((UiIcon){ 241, 396, 24 })
+#define UI_CAT12 ((UiIcon){ 266, 396, 12 })
+#define UI_CAT24 ((UiIcon){ 279, 396, 24 })
+#define UI_CATBODY40 ((UiIcon){ 304, 396, 40 })
+#define UI_CATINK40 ((UiIcon){ 345, 396, 40 })
+#define UI_CATPAW40 ((UiIcon){ 386, 396, 40 })
+#define UI_SIGN_BY ((UiIcon){ 31, 437, 72 })
+#define UI_SIGN_ANKI ((UiIcon){ 104, 437, 72 })
+static const UiIcon UI_CORNER[] = { [2] = { 427, 396, 2 }, [3] = { 431, 396, 3 }, [4] = { 436, 396, 4 }, [6] = { 442, 396, 6 }, [7] = { 450, 396, 7 }, [8] = { 459, 396, 8 }, [9] = { 469, 396, 9 }, [10] = { 480, 396, 10 }, [12] = { 492, 396, 12 }, [13] = { 0, 437, 13 }, [14] = { 15, 437, 14 } }; /* top left quarter of a disc, by radius */
 #endif

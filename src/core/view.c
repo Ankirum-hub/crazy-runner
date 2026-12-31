@@ -37,6 +37,9 @@ static const struct { u16 src; Rgb paint; } INST[M_FAR] = {
     [M_TOWER_F] = { SRC_TOWER_F, { 0, 0, 0 } },      [M_LAMP] = { SRC_LAMP, { 0, 0, 0 } },
     [M_SIGN] = { SRC_SIGN, { 0, 0, 0 } },            [M_SIGN2] = { SRC_SIGN2, { 0, 0, 0 } },
     [M_EXIT_SIGN] = { SRC_EXIT_SIGN, { 0, 0, 0 } },  [M_EXIT_GORE] = { SRC_EXIT_GORE, { 0, 0, 0 } },
+    [M_REST_SIGN] = { SRC_REST_SIGN, { 0, 0, 0 } }, [M_REST_GORE] = { SRC_REST_GORE, { 0, 0, 0 } }, [M_REST_VEND] = { SRC_REST_VEND, { 0, 0, 0 } }, [M_REST_SHOP] = { SRC_REST_SHOP, { 0, 0, 0 } },
+    [M_REST_COFFEE] = { SRC_REST_COFFEE, { 0, 0, 0 } }, [M_REST_RAMEN] = { SRC_REST_RAMEN, { 0, 0, 0 } }, [M_REST_FUEL] = { SRC_REST_FUEL, { 0, 0, 0 } },
+    [M_REST_CAT] = { SRC_REST_CAT, { 0, 0, 0 } }, [M_REST_PAW] = { SRC_REST_PAW, { 0, 0, 0 } },
     [M_OVERPASS] = { SRC_OVERPASS, { 0, 0, 0 } },    [M_SAKURA] = { SRC_SAKURA, { 0, 0, 0 } },
     [M_GIRL] = { SRC_GIRL, { 0, 0, 0 } },            [M_GIRL_HEAD] = { SRC_GIRL_HEAD, { 0, 0, 0 } },
     [M_GIRL_ARM] = { SRC_GIRL_ARM, { 0, 0, 0 } },    [M_GIRL_LIDS] = { SRC_GIRL_LIDS, { 0, 0, 0 } },
@@ -148,6 +151,8 @@ static const u16 FAR_SRC[SRC_COUNT] = { /* 0 = none */
     [SRC_COACH] = SRC_COACH_FAR, [SRC_TANKER] = SRC_TANKER_FAR, [SRC_RESCUE] = SRC_RESCUE_FAR, [SRC_SWEET] = SRC_SWEET_FAR,
     [SRC_TAXI] = SRC_TAXI_FAR, [SRC_FARM] = SRC_FARM_FAR, [SRC_LOGS] = SRC_LOGS_FAR, [SRC_LOG] = SRC_LOG_FAR,
     [SRC_WORKS_DIG] = SRC_WORKS_DIG_FAR, [SRC_WORKS_LAMP] = SRC_WORKS_LAMP_FAR, [SRC_WORKS_DITCH] = SRC_WORKS_DITCH_FAR, [SRC_WORKS_PIPE] = SRC_WORKS_PIPE_FAR,
+    [SRC_REST_SIGN] = SRC_REST_SIGN_FAR, [SRC_REST_GORE] = SRC_REST_GORE_FAR, [SRC_REST_VEND] = SRC_REST_VEND_FAR, [SRC_REST_SHOP] = SRC_REST_SHOP_FAR, [SRC_REST_COFFEE] = SRC_REST_COFFEE_FAR,
+    [SRC_REST_RAMEN] = SRC_REST_RAMEN_FAR, [SRC_REST_FUEL] = SRC_REST_FUEL_FAR, [SRC_REST_CAT] = SRC_REST_CAT_FAR, [SRC_REST_PAW] = SRC_REST_PAW_FAR,
     [SRC_COIN] = SRC_COIN_FAR, [SRC_LAMP] = SRC_LAMP_FAR, [SRC_SAKURA] = SRC_SAKURA_FAR,
 };
 float view_detail = 1;
@@ -369,7 +374,7 @@ static Item *add(int mesh, float s, float x, float y, Pose p) {
     }
     if (south_radius(mesh) > 0) return place(mesh, &m, s, south_radius(mesh));
     if (bay_radius(mesh) > 0) return place(mesh, &m, s, bay_radius(mesh));
-    return place(mesh, &m, s, mesh == SC(PORTAL) ? 120 : mesh == M_OVERPASS || mesh == SC(SE_PYLON) || mesh == SC(HI_KEEP) || mesh == SC(AO_DELTA) || mesh == SC(SG_BRIDGE) || mesh == SC(NA_TOWER) ? 47 : mesh > M_SCENE && mesh <= M_SCENE_LAST ? 18 : mesh == M_SIGN || mesh == M_SIGN2 || mesh == M_EXIT_SIGN ? 14 : 9);
+    return place(mesh, &m, s, mesh == SC(PORTAL) ? 120 : mesh == M_OVERPASS || mesh == SC(SE_PYLON) || mesh == SC(HI_KEEP) || mesh == SC(AO_DELTA) || mesh == SC(SG_BRIDGE) || mesh == SC(NA_TOWER) ? 47 : mesh > M_SCENE && mesh <= M_SCENE_LAST ? 18 : mesh == M_SIGN || mesh == M_SIGN2 || mesh == M_EXIT_SIGN || mesh == M_REST_SIGN || mesh == M_REST_SHOP ? 14 : 9);
 }
 static void on_model(const Mat34 *m, float x, float y, float z, float *p) {
     for (int k = 0; k < 3; k++) p[k] = m->m[k][0] * x + m->m[k][1] * y + m->m[k][2] * z + m->m[k][3];
@@ -763,7 +768,8 @@ static void build_road(const Game *g, const Biome *b) {
 
 /* small things drawn by hand on top of the models */
 static float cam_eye[3];
-static const Rgb POWER_RGB[PW_COUNT] = { { 0, 0, 0 }, { 240, 50, 90 }, { 255, 140, 20 }, { 90, 220, 120 }, { 255, 212, 48 }, { 90, 220, 120 }, { 90, 220, 120 }, { 255, 212, 48 } };
+static const Rgb POWER_RGB[PW_COUNT] = { { 0, 0, 0 }, { 240, 50, 90 }, { 255, 140, 20 }, { 90, 220, 120 }, { 255, 212, 48 }, { 90, 220, 120 }, { 90, 220, 120 }, { 255, 212, 48 },
+                                             { 60, 140, 255 }, { 255, 176, 88 }, { 255, 84, 72 }, { 96, 226, 120 }, { 255, 208, 56 } /* rest areas */ };
 static void local(const Mat34 *m, float x, float y, float z, float *p) {
     for (int k = 0; k < 3; k++) p[k] = m->m[k][0] * x + m->m[k][1] * y + m->m[k][2] * z + m->m[k][3];
 }
@@ -879,7 +885,7 @@ static void draw_magnet_arm(const Game *g, const Mat34 *m) {
     static const float KNEE[6] = { -0.13f, -0.12f, -0.12f, 0.13f, 0.12f, 0.12f }, HIGH[6] = { -0.065f, 0.08f, -0.065f, 0.065f, 0.84f, 0.065f };
     static const float U[5][6] = { { -0.35f, -0.10f, -0.12f, 0.35f, 0.11f, 0.12f }, { -0.35f, 0.11f, -0.12f, -0.13f, 0.30f, 0.12f }, { 0.13f, 0.11f, -0.12f, 0.35f, 0.30f, 0.12f },
                                    { -0.35f, 0.30f, -0.12f, -0.13f, 0.46f, 0.12f }, { 0.13f, 0.30f, -0.12f, 0.35f, 0.46f, 0.12f } };
-    float k = fmaxf(0, fminf(1, fminf((MAGNET_TIME - g->magnet) / 0.35f, g->magnet / 0.7f))), t = g->state_time;
+    float k = fmaxf(0, fminf(1, fminf((magnet_time(g) - g->magnet) / 0.35f, g->magnet / 0.7f))), t = g->state_time;
     k = k * k * (3 - 2 * k);
     const float SIDE = 1.5707963f; /* the arm bends across the car, so that its elbow shows from behind */
     float a = 1.50f - 0.70f * k + 0.22f * k * sinf(t * 2.3f), b = -1.50f + 0.16f * k + 0.18f * k * sinf(t * 2.3f + 0.9f); /* from upright, left then right */
@@ -966,6 +972,9 @@ static const Look LOOK[4 + K_COUNT] = {
     [4 + K_WORKS] = { M_WORKS0, 2, 0, 0 }, [4 + K_TRENCH] = { M_TRENCH, 1, 0, 0 }, [4 + K_PIPE] = { M_PIPE, 1, 0, 0 }, /* lights: works_lights */
 };
 #include "works_view.h"
+static const Rgb SIGN_GREEN = { 40, 196, 140 };
+static void glyphs(const char *s, int x, int y, int k, bool slant, Rgb c);
+#include "rest_view.h"
 /* The first vehicle of the run that can be passed under: arrows run on the road into the gap between its wheels, and the gap shines. */
 static const Obstacle *first_high(const Game *g) {
     if (g->state != ST_PLAY || !g->first_high) return NULL;
@@ -1105,6 +1114,8 @@ static void build_actors(const Game *g, const Biome *b) {
     }
     build_gap(g);
     build_sites(g);
+    build_gates(g);
+    node = path;
     for (int i = 0; i < MAX_COIN; i++) {
         const Coin *c = &g->coin[i];
         float s = c->s - g->t;
@@ -1142,6 +1153,7 @@ static void build_actors(const Game *g, const Biome *b) {
     if (car) {
         Mat34 m = car->m;
         draw_gear(g, &m);
+        draw_cat(g, &m);
         if (look->seat[1] > 0) add_driver(&m, look->seat, steer, g->state_time);
         float fast = (game_velocity(g) - 26) / 40;
         fast = fast < 0 ? 0 : fast > 1 ? 1 : fast;
@@ -1359,17 +1371,17 @@ CONSOLE static void build_daily_line(void) { /* one line of the dashboard, durin
     daily_count(&c, n, sizeof n); glyphs(n, BOT_W - 12 - text_w(n, 1), 223, 1, false, CYAN);
 }
 /* the green sign of the next exit with the metres that are left, whatever can be seen of the road; returns the row below it */
-static const Rgb SIGN_GREEN = { 40, 196, 140 };
 static int build_exit_sign(const Game *g, int y) {
-    static const Rgb BOARD = { 12, 104, 84 };
+    const bool rest = g->exit.kind == EX_KIND_REST;
+    const Rgb BOARD = rest ? (Rgb){ 24, 74, 168 } : (Rgb){ 12, 104, 84 };
     float to = (float)g->exit.from * SEG_LEN - g->dist, t = to / game_velocity(g);
     char s[16];
     if (t > EXIT_NOTICE || to < 0) return y;
     bool now_ = to < (float)g->exit.lane * SEG_LEN * 0.8f, blink = now_ && ((int)(g->state_time * 6) & 1);
     rounded(4, y, 108, 36, 5, INK, 255); rounded(5, y + 1, 106, 34, 4, WHITE, 255); rounded(7, y + 3, 102, 30, 3, BOARD, 255);
-    icon(UI_DEGUCHI36, 36, y + 3, WHITE);
-    icon(UI_EXIT24, 9, y + 6, blink ? YELLOW : WHITE);
-    text("EXIT", 105, y + 8, 1, RIGHT, false, WHITE);
+    if (rest) { icon(UI_PARKING24, 37, y + 6, WHITE); icon(UI_EXIT24, 9, y + 6, blink ? YELLOW : WHITE); }
+    else { icon(UI_DEGUCHI36, 36, y + 3, WHITE); icon(UI_EXIT24, 9, y + 6, blink ? YELLOW : WHITE); }
+    text(rest ? "REST" : "EXIT", 105, y + 8, 1, RIGHT, false, WHITE);
     snprintf(s, sizeof s, "%dM", ((int)to + 9) / 10 * 10);
     text(s, 105, y + 20, 1, RIGHT, false, YELLOW);
     return y + 39;
@@ -1401,23 +1413,23 @@ CONSOLE static void build_top(const Game *g, const char *label) {
     text(s, TOP_W - 10, 8, 2, RIGHT, true, YELLOW);
     int cx = TOP_W - 10 - text_w(s, 2) - 16;
     coin_icon(cx, 8);
-    if (g->turbo > 0 && g->state != ST_DEAD) { rounded(TOP_W - 112, 5, 27, 20, 6, INK, 165); text("X2", TOP_W - 98, 8, 2, CENTER, false, POWER_RGB[PW_TURBO]); }
+    int rw = coin_rate(g, s, sizeof s);
+    if (rw) { rounded(TOP_W - 85 - rw, 5, rw, 20, 6, INK, 165); text(s, TOP_W - 85 - rw / 2, 8, 2, CENTER, false, POWER_RGB[PW_TURBO]); }
     int radio_y = g->state == ST_PAUSE ? 172 : g->state == ST_DEAD ? 192 : 31; /* clear of the panels, high on the road */
     if (g->state != ST_DEAD) { /* what is running, and for how long */
-        static const char *const NAME[4] = { "SIDE ROAD", "MAGNET", "TURBO" };
         const Exit *e = &g->exit;
-        float left[3] = { e->state == EX_ON ? 1 - (g->dist / SEG_LEN - (float)e->from) / (float)e->len : 0, g->magnet / MAGNET_TIME, g->turbo / TURBO_TIME };
+        Running run[RUNNING];
+        running(g, run);
         int y = 31;
         if (e->state == EX_AHEAD && g->state == ST_PLAY) y = build_exit_sign(g, y);
-        for (int k = 0; k < 3; k++) {
-            if (left[k] <= 0) continue;
-            const UiIcon what = k == 0 ? UI_EXIT12 : k == 1 ? UI_MAGNET12 : UI_BOLT12;
-            const Rgb hue = k ? POWER_RGB[k] : SIGN_GREEN;
+        for (int k = 0; k < RUNNING; k++) {
+            if (run[k].left <= 0) continue;
+            const Rgb hue = run[k].hue;
             rounded(-8, y, 112, 19, 6, INK, 165);
-            icon(what, 5, y + 3, hue);
-            text(NAME[k], 21, y + 3, 1, LEFT, false, WHITE);
+            icon(run[k].what, 5, y + 3, hue);
+            text(run[k].name, 21, y + 3, 1, LEFT, false, WHITE);
             rounded(21, y + 12, 77, 4, 2, INK, 255);
-            rounded(21, y + 12, (int)(77 * left[k]), 4, 2, hue, 255);
+            rounded(21, y + 12, (int)(77 * run[k].left), 4, 2, hue, 255);
             y += 21;
         }
         if (g->state == ST_PLAY) radio_y = g->popup > 0 && y < 58 ? 58 : y;
@@ -1425,8 +1437,9 @@ CONSOLE static void build_top(const Game *g, const char *label) {
     }
     build_radio_popup(radio_y);
     if (g->state == ST_PLAY) {
-        if (g->popup > 0) {
-            static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!" };
+        if (build_rest_choice(g, TOP_W / 2 + 10 /* clear of what is running */, 33)) ; /* in its place */
+        else if (g->popup > 0) {
+            static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!", "" /* the choice is shown instead */, "COFFEE!", "RAMEN!", "FULL TANK!", "LUCKY CAT!" };
             if (g->popup_type == PW_LETTER) word_tiles(TOP_W / 2 - 53, 33, 2, g->letters, g->popup > 1.4f && ((int)(g->popup * 5) & 1));
             else text(SAY[g->popup_type], TOP_W / 2, 33, 3, CENTER, true, POWER_RGB[g->popup_type]); /* small and high: the road stays visible */
         }
@@ -1629,6 +1642,7 @@ CONSOLE static void build_bottom(const Game *g, const char *label) {
     snprintf(s, sizeof s, "%3d", (int)kmh);
     text(s, 196, 112, 7, RIGHT, true, WHITE);
     text("KM/H", 208, 147, 2, LEFT, true, CYAN);
+    build_cat(g, 268, 128);
     word_tiles(BOT_W - 85, 108, 1, g->won || g->word_done ? LETTERS_LEN : g->letters, false); /* the word, and the wrenches in stock */
     wrench_icon(BOT_W - 85, 126, 1, POWER_RGB[PW_WRENCH]);
     snprintf(s, sizeof s, "X%d", garage.wrenches + g->won - g->banked_won); text(s, BOT_W - 68, 130, 1, LEFT, false, WHITE);

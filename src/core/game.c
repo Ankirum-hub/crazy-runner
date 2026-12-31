@@ -519,7 +519,7 @@ static void head_on(Game *g, Obstacle *o) {
     }
     smash(g, o);
 }
-static void take_power(Game *g, int type) {
+void game_bonus(Game *g, int type) {
     g->events |= EV_POWER;
     g->popup = 1.4f; g->popup_type = type;
     if (type == PW_LETTER) {
@@ -527,7 +527,7 @@ static void take_power(Game *g, int type) {
         if (++g->letters >= LETTERS_LEN) { g->letters = 0; g->won++; g->popup_type = PW_WRENCH; }
     }
     sparks(g, g->x, g->y + 1, 1.5f, 14, (Rgb){ 255, 255, 255 });
-    if (type == PW_MAGNET) g->magnet = MAGNET_TIME;
+    if (type == PW_MAGNET) g->magnet = magnet_time(g);
     if (type == PW_TURBO) { g->turbo = TURBO_TIME; g->life = 1; }
 }
 
@@ -684,6 +684,8 @@ static void step_play(Game *g, const Input *in, float dt) {
     }
     if (g->magnet > 0 && (g->magnet -= dt) <= 0) { g->magnet = 0; g->events |= EV_POWER_END; }
     if (g->turbo > 0 && (g->turbo -= dt) <= 0) { g->turbo = 0; g->life = 0; g->events |= EV_POWER_END; }
+    if (g->ramen > 0 && (g->ramen -= dt) <= 0) { g->ramen = 0; g->events |= EV_POWER_END; }
+    if (g->cat > 0 && (g->cat -= dt) <= 0) { g->cat = 0; g->events |= EV_POWER_END; }
     if (g->popup > 0) g->popup -= dt;
     if (g->stomp_time > 0) g->stomp_time -= dt;
     g->top_speed = fmaxf(g->top_speed, v);
@@ -703,7 +705,7 @@ static void step_play(Game *g, const Input *in, float dt) {
         else if (fabsf(dz) < 2.3f && fabsf(cx - g->x) < 1.35f && fabsf(c->y - mid) < 1.15f) {
             c->on = false;
             g->picked += c->value;
-            g->coin_part += (float)(c->value * game_coin_rate(g)) * car_coins(g->car) + 0.0001f;
+            g->coin_part += (float)c->value * game_coin_rate(g) * car_coins(g->car) + 0.0001f;
             g->coins += (int)g->coin_part;
             g->coin_part -= (float)(int)g->coin_part;
             game_earn(g, 10.0f * c->value);
@@ -719,7 +721,7 @@ static void step_play(Game *g, const Input *in, float dt) {
         else if (fabsf(dz) < 2.6f && fabsf(p->x - g->x) < 1.7f && fabsf(p->y - mid) < 1.9f) {
             int type = p->type;
             p->type = PW_NONE;
-            take_power(g, type);
+            game_bonus(g, type);
         }
     }
     for (int i = 0; i < MAX_OB; i++) {

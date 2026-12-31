@@ -63,7 +63,8 @@ typedef struct {
     float to_x, turn_at;      /* K_TAXI: the lane it takes, and Game.time when it starts; 0 = not decided yet, -1 = stays */
 } Obstacle;
 typedef enum { PW_NONE, PW_MAGNET, PW_TURBO, PW_SAVED /* only a message: the extra life was used */,
-               PW_LETTER /* the next letter of LETTERS */, PW_WRENCH, PW_REPAIRED, PW_DETOUR /* messages */, PW_COUNT } PowerType;
+               PW_LETTER /* the next letter of LETTERS */, PW_WRENCH, PW_REPAIRED, PW_DETOUR /* messages */,
+               PW_PARKING, PW_REST /* + RestId: what a rest area gave; messages too */, PW_REST_LAST = PW_REST + RS_COUNT - 1, PW_COUNT } PowerType;
 typedef struct { u8 type; float s, x, y; } Power;
 typedef struct { bool on; u8 value; float s, x, y; bool still, side; } Coin; /* still: belongs to road works; side: on the small road of an exit, x from the middle of that road */
 typedef struct { bool on, first; u8 free; float s; } Site; /* one line of road works. first: with the sign and the guard before it; free: bit l = nothing in lane l */
@@ -104,6 +105,9 @@ typedef struct Game {
     float high, crowd;        /* for the camera: height of the ground under the car, trucks blocking the view (0..1) */
     /* bonuses: seconds left */
     float magnet, turbo;
+    float ramen, cat;         /* of a rest area, see exits.h: seconds left */
+    bool coffee, fuel;        /* fuel: a turbo waits for the way back to the highway */
+    float next_rest;          /* time of the run from which an exit leads to a rest area */
     float boost;              /* 1, up to TURBO_SPEED with the turbo */
     float safe;               /* while positive, vehicles in the way are knocked aside */
     int life;                 /* extra life of the turbo: survives one crash, ends with it */
@@ -163,8 +167,10 @@ static inline float game_velocity(const Game *g) { return g->speed * g->speed_mu
 float game_speed(float time);  /* m/s after so many seconds of driving */
 /* The score follows the speed: a metre, a coin or a jump is worth what the speedometer says, 1 at the start of a run,
  * 2 at twice that speed, times the score quality of the car. The turbo triples the score and doubles the coins (chosen by Sacha). */
-static inline float game_rate(const Game *g) { return g->speed * g->speed_mul / SPEED_START * car_score(g->car) * (g->turbo > 0 ? 3.0f : 1.0f); }
-static inline int game_coin_rate(const Game *g) { return g->turbo > 0 ? 2 : 1; }
+static inline float game_rate(const Game *g) { return g->speed * g->speed_mul / SPEED_START * car_score(g->car) * (g->turbo > 0 ? 3.0f : 1.0f) * (g->cat > 0 ? 1.5f : 1.0f); }
+static inline float game_coin_rate(const Game *g) { return (g->turbo > 0 ? 2.0f : 1.0f) * (g->ramen > 0 ? 1.5f : 1.0f); }
+static inline float magnet_time(const Game *g) { return g->coffee ? 2 * MAGNET_TIME : MAGNET_TIME; }
+void game_bonus(Game *g, int type); /* PowerType: as if the car had picked it up */
 void game_earn(Game *g, float points); /* the only way to score */
 static inline float lane_x(int l) { return ((float)l - (LANES - 1) * 0.5f) * LANE_W; }
 int lane_at(float x);         /* the lane nearest to x */

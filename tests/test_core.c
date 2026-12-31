@@ -178,7 +178,7 @@ int main(int argc, char **argv) {
         for (int k = 0; k < PL_COUNT * 6 * 2 && !share; k++) {
             int in = k & 1, fast = k / 2 % 6; /* in: takes it; otherwise stays in the lane beside it */
             route_place = k / 12;
-            scene(0, 0, 0); g.next_power = 1e9f; g.next_letter = 1e9f; g.exit.next = 0;
+            scene(0, 0, 0); g.next_power = 1e9f; g.next_letter = 1e9f; g.exit.next = 0; /* rest areas: test_rest.c */
             float signs = -1, seen_x = 0, jump = 0; int coins = 0, got = 0; ExitState was = EX_NONE; bool back = false;
             for (int i = 0; i < 60 * 200 && !(was != EX_NONE && g.exit.state == EX_NONE); i++) {
                 was = g.exit.state;

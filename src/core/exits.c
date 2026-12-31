@@ -17,7 +17,7 @@ static int slope_len(const Exit *e) { return maxi(4, mini(e->turn + 6, e->len / 
 Seg exit_seg(const Exit *e, int u) {
     Seg s = { -e->bend * (window(u, e->turn) + window(u - (e->len - e->turn), e->turn)), 0 };
     int mid = e->len - 2 * e->turn, v = u - e->turn, n = slope_len(e);
-    if (v >= 0 && v < mid) {
+    if (v >= 0 && v < mid && e->kind != EX_KIND_REST) {
         float f = ((float)v + 0.5f) / (float)mid;
         s.curve += e->sway * sinf(f * (float)e->waves * 3.1415927f);
         s.grade += 0.035f * sinf(f * 4 * 3.1415927f) * window(v, mid);
@@ -70,6 +70,27 @@ static bool fits(int place, const Exit *e, int at, int back) {
     if (place != PL_SEA) return true;
     return at + e->seen <= SEA_BRIDGE_FROM && (back + e->merge + 2 <= SEA_BRIDGE_FROM || back >= SEA_BRIDGE_TO + 7);
 }
+/* A rest area: straight and level between its two bends, the car park where the highway is out of the way. */
+static void plan_rest(Exit *e, float v, int skip) {
+    float side = EXIT_GAP, turned = 0;
+    int u = 0, end = e->flat + e->turn + 8, park = (int)ceilf(v * 4.4f / SEG_LEN);
+    for (; u < 90 && (u < e->turn + 2 || side < LANES * LANE_W / 2 + 1.4f + REST_HALF + 3); u++) {
+        turned += e->bend * window(u, e->turn) * SEG_LEN;
+        side += sinf(turned) * SEG_LEN;
+    }
+    if (e->drop > 0 && u < end) u = end; /* down in the street */
+    e->len = skip + (maxi(2 * u + park, 60) - skip + 11 + 1200) / 12 * 12 - 1200;
+    e->park = u; e->park_end = e->len - u;
+    e->gate = u + (int)ceilf(v * 2.5f / SEG_LEN);
+}
+/* two different ones, and not what the last rest area gave */
+static void offer(Game *g, Exit *e) {
+    int left[RS_COUNT], n = 0;
+    for (int k = 0; k < RS_COUNT; k++) if (e->rested != k + 1) left[n++] = k;
+    int a = rng_int(&g->rng, n), b = rng_int(&g->rng, n - 1);
+    e->offer[0] = (u8)left[a]; e->offer[1] = (u8)left[b + (b >= a)];
+    e->chosen = -1;
+}
 static bool plan(Game *g) {
     Exit e = g->exit;
     float v = game_velocity(g), base = g->speed * fmaxf(g->speed_mul, 1);
@@ -90,22 +111,25 @@ static bool plan(Game *g) {
         if (g->site[i].on && (float)(from - e.lane) * SEG_LEN - g->dist < g->site[i].s - g->t + v * 1.2f + 70) return false;
     static const int SKIP[2] = { 36, 24 };
     bool ok = false;
+    e.drop = place == PL_TOKYO || place == PL_OSAKA ? 6.7f : 0;
+    e.kind = g->time >= g->next_rest ? EX_KIND_REST : EX_KIND_COINS;
     for (int k = 0; k < 3 && !ok; k++) {
         e.skip = k < 2 ? SKIP[k] : SEA_BRIDGE_TO + 7 - at; /* or beyond the bridge */
         if (k == 2 && place != PL_SEA) break;
         e.len = e.skip + (want - e.skip + 11 + 1200) / 12 * 12 - 1200; /* keeps the street lamps in step: see lamp_at in view.c */
+        if (e.kind == EX_KIND_REST) plan_rest(&e, v, e.skip);
         e.seen = mini(e.turn + (place == PL_SEA ? 14 : 25), e.len / 2 - 1);
         ok = fits(place, &e, at, at + e.skip);
     }
     if (!ok) return false;
     e.from = from;
-    e.drop = place == PL_TOKYO || place == PL_OSAKA ? 6.7f : 0;
     float mid = (float)(e.len - 2 * e.turn) * SEG_LEN;
     e.waves = maxi(2, (int)lroundf(mid / (v * 1.35f)));
+    if (e.kind == EX_KIND_REST) { offer(g, &e); g->next_rest = g->time + REST_EVERY + 60 * rng_float(&g->rng); }
     e.state = EX_AHEAD;
     e.coins = e.rows = false;
     g->exit = e;
-    road_calm(&g->road, hw - 14, hw + e.turn + 8);
+    road_calm(&g->road, hw - 14, e.kind == EX_KIND_REST ? hw + maxi(e.turn + 12, e.skip) : hw + e.turn + 8);
     return true;
 }
 
@@ -122,6 +146,16 @@ static float met(const Game *g, float s) {
 static void side_coin(Game *g, float at, float x, float y, int value) {
     for (int i = 0; i < MAX_COIN; i++)
         if (!g->coin[i].on) { g->coin[i] = (Coin){ true, (u8)value, meet(g, at), x, y, false, true }; return; }
+}
+/* one line up to where the car park opens, one through each gate, then one again */
+static void rest_coins(Game *g) {
+    const Exit *e = &g->exit;
+    float v = game_velocity(g), step = fmaxf(v * 0.15f, 5), a = (float)e->from * SEG_LEN, p = a + (float)e->park * SEG_LEN;
+    float gate = a + (float)e->gate * SEG_LEN, end = a + (float)e->park_end * SEG_LEN, b = a + (float)e->len * SEG_LEN - v * 0.9f;
+    for (float d = a - (float)e->lane * SEG_LEN * 0.55f; d < p; d += step * 1.3f) side_coin(g, d, 0, 0.6f, 1);
+    for (float d = gate - v * 1.3f; d < gate + v * 0.5f; d += step)
+        for (int side = -1; side <= 1; side += 2) side_coin(g, d, (float)side * REST_GATE_X, 0.6f, 1);
+    for (float d = gate + v * 1.0f; d < b; d += step) side_coin(g, d, d < end - v * 0.5f ? 2.6f * sinf((d - gate) / v * 4.5f) : 0, 0.6f, 1);
 }
 static void lay_coins(Game *g) {
     const Exit *e = &g->exit;
@@ -150,6 +184,19 @@ void exit_begin(Game *g) {
     g->exit = (Exit){ 0 };
     g->exit.next = g->demo ? 4 : 16;
     g->exit.edge = -ROAD_HALF;
+    g->next_rest = g->demo ? 1e9f : REST_FIRST + (float)(hash_u32(g->route + 77) % 30);
+}
+static void through_gate(Game *g, Exit *e) {
+    e->chosen = g->x > 0;
+    int what = e->offer[(int)e->chosen];
+    e->rested = (u8)(what + 1);
+    g->coffee = what == RS_COFFEE;
+    if (what == RS_COFFEE) g->magnet *= 2;
+    if (what == RS_RAMEN) g->ramen = REST_TIME;
+    if (what == RS_CAT) g->cat = REST_TIME;
+    g->fuel = what == RS_FUEL;
+    game_bonus(g, PW_REST + what);
+    g->popup = 2.0f;
 }
 void exit_step(Game *g, float dt) {
     Exit *e = &g->exit;
@@ -160,7 +207,7 @@ void exit_step(Game *g, float dt) {
         if (g->time >= e->next && g->state != ST_DEAD) plan(g);
         break;
     case EX_AHEAD:
-        if (!e->coins && to < SPAWN_AHEAD + (float)e->lane * SEG_LEN * 0.55f) { e->coins = true; lay_coins(g); }
+        if (!e->coins && to < SPAWN_AHEAD + (float)e->lane * SEG_LEN * 0.55f) { e->coins = true; if (e->kind == EX_KIND_REST) rest_coins(g); else lay_coins(g); }
         if (to > 0) break;
         if (g->x > -EXIT_TAKE) { e->state = EX_MISSED; break; }
         e->state = EX_ON;
@@ -172,7 +219,7 @@ void exit_step(Game *g, float dt) {
         for (int i = 0; i < MAX_COIN; i++) if (!g->coin[i].side) g->coin[i].on = false;
         if (g->state == ST_DEAD) break;
         g->events |= EV_POWER;
-        g->popup = 1.4f; g->popup_type = PW_DETOUR;
+        g->popup = 1.4f; g->popup_type = e->kind == EX_KIND_REST ? PW_PARKING : PW_DETOUR;
         break;
     case EX_ON:
         if (!e->rows && -to > (float)mini(e->turn + 12, e->len / 2 - 1) * SEG_LEN) /* the traffic of the highway is out of sight */
@@ -180,8 +227,10 @@ void exit_step(Game *g, float dt) {
             for (int i = 0; i < MAX_OB; i++) g->ob[i].type = OB_NONE;
             for (int i = 0; i < MAX_SITE; i++) g->site[i].on = false;
         }
+        if (e->kind == EX_KIND_REST && e->chosen < 0 && -to >= (float)e->gate * SEG_LEN && g->state != ST_DEAD) through_gate(g, e);
         if (end > 0) break;
         e->state = EX_BACK;
+        if (g->fuel && g->state != ST_DEAD) { g->fuel = false; game_bonus(g, PW_TURBO); }
         e->camera = -EXIT_GAP;
         e->shift += e->len - e->skip;
         g->x -= EXIT_GAP;
@@ -205,10 +254,15 @@ void exit_edges(Game *g, float *left, float *right, float dt) {
     float s = g->dist / SEG_LEN, wide = 0, limit;
     int i = (int)floorf(s);
     if (e->state == EX_AHEAD || e->state == EX_BACK) { float a = exit_wide(e, i); wide = a + (exit_wide(e, i + 1) - a) * (s - (float)i); }
-    limit = e->state == EX_ON ? -SIDE_X : -ROAD_HALF - wide * (EXIT_GAP + SIDE_X - ROAD_HALF);
+    float side = SIDE_X;
+    if (e->state == EX_ON && e->kind == EX_KIND_REST) { /* the car park: opens at its beginning, closes in good time before its end */
+        float u = s - (float)e->from, shut = fmaxf(game_velocity(g) * 1.0f / SEG_LEN, 4);
+        side += (REST_X - SIDE_X) * fminf(smooth((u - (float)e->park) / 3), smooth(((float)e->park_end - 1 - u) / shut));
+    }
+    limit = e->state == EX_ON ? -side : -ROAD_HALF - wide * (EXIT_GAP + SIDE_X - ROAD_HALF);
     e->edge = limit < e->edge ? limit : fminf(limit, e->edge + 9 * dt); /* opens at once, closes gently */
     *left = e->edge;
-    *right = e->state == EX_ON ? SIDE_X : ROAD_HALF;
+    *right = e->state == EX_ON ? side : ROAD_HALF;
 }
 static bool end_near(const Exit *e, int seg) { return seg - e->from > e->len / 2; }
 bool exit_row(Game *g) {
@@ -243,6 +297,7 @@ bool exit_bot(const Game *g, float *x, bool *jump) {
     if (e->state != EX_ON) return false;
     float near = 1e9f, lead = JUMP_V / GRAVITY;
     *x = 0;
+    if (e->kind == EX_KIND_REST && e->chosen < 0 && -to > ((float)e->gate - 22) * SEG_LEN) { *x = hash_u32((u32)e->from) & 1 ? REST_GATE_X : -REST_GATE_X; return true; }
     for (int i = 0; i < MAX_COIN; i++) {
         const Coin *c = &g->coin[i];
         float t = (c->s - g->t) / rel;

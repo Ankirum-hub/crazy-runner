@@ -81,6 +81,8 @@ if ($What -in "test", "all") {
     gcc -std=c11 -O2 -Wall -Wextra tests/test_daily.c $core -o build/test_daily.exe -lm; Test-Exit "daily test build"
     & build/test_daily.exe; Test-Exit "daily test"
     $tests += Start-Test "test_core" @()
+    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_rest.c $core -o build/test_rest.exe -lm; Test-Exit "rest area test build"
+    $tests += Start-Test "test_rest" @()
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_room.c src/core/view.c src/gen/meshes.c $core -o build/test_room.exe -lm; Test-Exit "room test build"
     $tests += Start-Test "test_room" @()
     gcc -std=gnu11 -O2 -Wall -c src/core/decoders.c -o build/decoders.o; Test-Exit "decoder build"

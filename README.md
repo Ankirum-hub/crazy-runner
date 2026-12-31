@@ -55,6 +55,9 @@ gardées dans `controls.txt`, testées par `tests/test_keys.c`.
 - **Radio** : six stations (city pop, eurobeat, jungle, jazz, classique, J-pop) et leurs animateurs japonais, une station « MY MUSIC » pour tes propres morceaux, et la position « off ». La station choisie est gardée.
 - **Sortie d'autoroute (出口)** : un panneau vert l'annonce. Serre à gauche quand la voie de sortie s'ouvre et la voiture part quelques
   secondes sur une petite route sans trafic, pleine de pièces, avant de revenir sur l'autoroute. Reste sur la route pour ne pas la prendre.
+- **Aire de repos (P)** : toutes les 4 à 5 minutes (la première vers 2 minutes), le panneau est bleu et la sortie traverse un grand parking, à la même vitesse.
+  Deux portiques s'y dressent côte à côte : passe dans celui du bonus que tu veux. Café, les aimants durent 20 s jusqu'à l'aire suivante ; ramen, pièces + 50 %
+  pendant une minute ; plein d'essence, un turbo au retour sur l'autoroute ; maneki-neko, score + 50 % pendant une minute (`src/core/exits.h`, `tests/test_rest.c`).
 - **Bonus** : l'aimant au bout d'un bras articulé sur le toit attire les
   pièces 10 s, le turbo va 1,4 fois plus vite, triple le score et double les pièces 6 s, avec une vie supplémentaire tant qu'il dure.
 - **Clé à molette** : après un accident, elle répare la voiture et la course continue (Y ou l'écran tactile, R sous Windows). Les clés s'accumulent.
