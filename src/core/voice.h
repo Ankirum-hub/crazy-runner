@@ -14,5 +14,9 @@ bool voice_say(const char *id);   /* now, cutting what she was saying; "bought" 
 bool voice_has(const char *id);
 const char *voice_caption(void);  /* what she is saying in English, "" when silent; for the tests, the screen shows nothing */
 bool voice_decode(void);          /* true: worked, call again */
+/* A guest speaks with the same voice channel: a radio host, see react_step in audio.c. Hinata always comes first. */
+bool voice_guest(const char *path); /* false: she is speaking, or about to */
+bool voice_guest_on(void);
+void voice_guest_stop(void);
 int voice_mix(s16 *mono, int frames); /* samples written; the radio goes down while it is not 0 */
 #endif

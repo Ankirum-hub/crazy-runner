@@ -19,7 +19,9 @@ static float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : 
 
 /* ---- stations --------------------------------------------------------------------- */
 typedef struct { char file[32], title[60], artist[28]; } Clip;
-typedef struct { char name[24], freq[8]; Clip song[MAX_CLIP], host[MAX_CLIP]; int songs, hosts; } Station;
+typedef struct { char file[32], feat[8]; float free_at; } React; /* free_at: not said again before this time */
+#define MAX_REACT 12
+typedef struct { char name[24], freq[8]; Clip song[MAX_CLIP], host[MAX_CLIP]; React react[MAX_REACT]; int songs, hosts, reacts; } Station;
 static Station *stations;
 static int n_station;
 static char dir[64];
@@ -45,6 +47,10 @@ static void load_stations(void) {
             field(s->name, sizeof s->name, &p); field(s->freq, sizeof s->freq, &p);
         } else if (n_station) {
             Station *s = &stations[n_station - 1];
+            if (!strcmp(kind, "react") && s->reacts < MAX_REACT) {
+                React *r = &s->react[s->reacts++];
+                field(r->file, sizeof r->file, &p); field(r->feat, sizeof r->feat, &p);
+            }
             bool song = !strcmp(kind, "track");
             int *n = song ? &s->songs : &s->hosts;
             if ((!song && strcmp(kind, "host")) || *n == MAX_CLIP) continue;
@@ -158,7 +164,7 @@ static void next_mine(void) {
     on_air(&my_clip[slot], false);
 }
 static void next_clip(const Station *s) {
-    bool host = (host_next && s->hosts) || !s->songs;
+    bool host = (host_next && s->hosts && !voice_guest_on()) || !s->songs; /* not over his own words */
     int *last = host ? &last_host : &last_song;
     if (host && !s->hosts) return;
     int k = *last = pick(host ? s->hosts : s->songs, *last);
@@ -379,11 +385,83 @@ void audio_mix(s16 *stereo, int frames) {
     ring_r = rd;
 }
 
+/* ---- the host sees the player drive ---------------------------------------------------
+ * After a fine piece of driving the host says a few words over the song. Rarely, never the same words twice in a few
+ * minutes, and never over Hinata, a pursuit or his own announcements. Radio off and MY MUSIC have no host. */
+#define REACT_GAP 60.0f    /* seconds between two remarks */
+#define REACT_AGAIN 300.0f /* before the same words come back */
+#define REACT_ROW 8.0f     /* two passes within this time are "in a row" */
+#define REACT_JUMP 1.0f    /* seconds in the air: a plain jump on the road takes less */
+static float react_clock, react_next;
+static const char *reacting = "";
+static bool react_free(const Station *s) { /* a song is on, and the listener has reached it */
+    return s->reacts && now_clip && !now_host && (int32_t)(ring_r - now_at) >= 0;
+}
+static void react_say(const char *feat) {
+    Station *s = &stations[wanted];
+    int found[MAX_REACT], n = 0;
+    for (int i = 0; i < s->reacts; i++) if (!strcmp(s->react[i].feat, feat) && s->react[i].free_at <= react_clock) found[n++] = i;
+    if (!n) return;
+    static u32 r = 1;
+    r += radio_rng; /* the generator itself belongs to the radio thread */
+    React *c = &s->react[found[rng_int(&r, n)]];
+    char path[112];
+    snprintf(path, sizeof path, "%s/%s", dir, c->file);
+    if (!voice_guest(path)) return;
+    reacting = c->file;
+    c->free_at = react_clock + REACT_AGAIN;
+    react_next = react_clock + REACT_GAP;
+}
+static void react_step(const Game *g) {
+    static const char *feat;           /* seen, and said a moment later if nothing went wrong */
+    static float wait, air, under_at = -99, run_time;
+    static bool under, roof;           /* roof: the last ground touched was a truck */
+    static int on = -1, station = -1;
+    react_clock += STEP;
+    if (g->state != ST_PLAY || g->police > 0 || wanted != station || garage.volume[VOL_RADIO] == 0) voice_guest_stop();
+    station = wanted;
+    if (!voice_guest_on()) reacting = "";
+    if (g->state == ST_PAUSE) return;
+    if (g->state != ST_PLAY || g->time < run_time || g->police > 0 || g->safe > 0 || g->events & (EV_SCRAPE | EV_SMASH)) {
+        /* nothing to praise while the car is protected, or after a bump */
+        feat = NULL; air = 0; under_at = -99; under = roof = false; on = -1;
+        run_time = g->state == ST_PLAY ? g->time : 0;
+        return;
+    }
+    run_time = g->time;
+    if (under && !g->under) {
+        if (react_clock - under_at < REACT_ROW) { feat = "under"; wait = 0.5f; under_at = -99; }
+        else under_at = react_clock;
+    }
+    under = g->under;
+    if (!g->grounded) air += STEP;
+    else {
+        int below = -1; /* the truck under the wheels */
+        for (int i = 0; i < MAX_OB && g->y > 2; i++) {
+            const Obstacle *o = &g->ob[i];
+            if (o->type != OB_TRUCK || o->fly > 0) continue;
+            const Shape *k = obstacle_shape(o);
+            if (fabsf(o->s - g->t) < k->hl + PLAYER_HL && fabsf(o->x - g->x) < k->hw + PLAYER_HW) below = i;
+        }
+        if (roof && below >= 0 && below != on) { feat = "roof"; wait = 0.5f; }
+        else if (air >= REACT_JUMP) { feat = "jump"; wait = 0.5f; }
+        roof = g->y > 2 && (roof || below >= 0);
+        if (below >= 0) on = below;
+        air = 0;
+    }
+    if (feat && (wait -= STEP) <= 0) {
+        if (g->time > 10 && react_clock >= react_next && wanted >= 0 && garage.volume[VOL_RADIO] > 0 && react_free(&stations[wanted])) react_say(feat);
+        feat = NULL; /* old news otherwise */
+    }
+}
+const char *audio_reaction(void) { return reacting; }
+
 /* ---- game side --------------------------------------------------------------------- */
 void audio_step(const Game *g) {
     static int gear, combo;
     static float since_coin, rpm = 0.4f;
     voice_step(g);
+    react_step(g);
     u32 e = g->events;
     if (e & EV_COIN) { /* quick runs of coins climb the scale */
         static const float SCALE[8] = { 1, 1.122f, 1.26f, 1.335f, 1.498f, 1.682f, 1.888f, 2 };
@@ -428,7 +506,7 @@ void audio_step(const Game *g) {
     /* the options; squared, because the ear hears steps of the level and not of the wave */
     float gain[VOL_COUNT];
     for (int i = 0; i < VOL_COUNT; i++) { gain[i] = (float)garage.volume[i] / VOL_MAX; gain[i] *= gain[i]; }
-    to_fx_gain = gain[VOL_FX]; to_voice_gain = gain[VOL_VOICE];
+    to_fx_gain = gain[VOL_FX]; to_voice_gain = gain[voice_guest_on() ? VOL_RADIO : VOL_VOICE]; /* a host follows the volume of the radio */
     to_radio_vol = (g->state == ST_PAUSE ? menu_page(g) == MP_OPTIONS ? 0.72f : 0.35f : dead ? 0.55f : title ? 0.80f : 0.72f) * gain[VOL_RADIO];
 }
 

@@ -68,6 +68,8 @@ if ($What -in "test", "all") {
     $tests += Start-Test "test_songs" @("assets/romfs/radio")
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_voice.c src/core/audio.c $dec $core -o build/test_voice.exe -lm; Test-Exit "voice test build"
     $tests += Start-Test "test_voice" @("assets/romfs/radio", "assets/romfs/voice", "build/voice_test.wav")
+    gcc -std=gnu11 -O2 -Wall -Wextra tests/test_react.c src/core/audio.c $dec $core -o build/test_react.exe -lm; Test-Exit "reaction test build"
+    $tests += Start-Test "test_react" @("assets/romfs/radio", "assets/romfs/voice")
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_music.c $dec $core -o build/test_music.exe -lm; Test-Exit "my music test build"
     $tests += Start-Test "test_music" @("tests/music", "assets/romfs/radio")
     Wait-Tests $tests
