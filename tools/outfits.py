@@ -16,6 +16,7 @@ COLOURS = dict(
     ivory=((244, 234, 214), 0), ivory_dark=((206, 190, 164), 0), ink=((34, 32, 40), 0), silk=((26, 140, 128), 0), red=((196, 30, 44), 1),
     furi=((20, 116, 122), 0), furi_mid=((18, 82, 104), 0), furi_low=((22, 52, 86), 0), furi_dark=((12, 58, 74), 0), blossom=((255, 226, 234), 0), blossom_red=((226, 62, 88), 0), cord=((206, 40, 58), 0), brocade=((168, 40, 66), 0),
     obi=((246, 234, 212), 0), obi_shade=((226, 206, 178), 0), obi_gold=((206, 158, 66), 0), obi_pink=((240, 150, 170), 0),
+    satin2=((104, 98, 124), 0), crimson_dark=((126, 12, 40), 0), vest_black=((44, 42, 54), 0), vest_satin=((58, 54, 74), 1),
     royal=((34, 68, 190), 0), royal_light=((66, 116, 238), 0), royal_dark=((18, 32, 104), 0), gem=((110, 206, 255), 1), ruby=((232, 38, 84), 1))
 
 
@@ -605,3 +606,106 @@ def build(model, C, h):
         c.tube([(x, .235, z), (x + .004, .120 - k * .018, z)], .0055, "gold", 4, .006)
         ball(c, x + .004, .104 - k * .018, z, .014, "cord", .008)
     lift(c, 0, .6); gild(c); h.shrink(c)
+
+    # --- rabbit: white blouse, fitted waistcoat, bow tie, flared skirt over opaque tights, ears on a band ----
+    b = model("GIRL_RABBIT")
+    SHIRT = [(.96, .104, .080, .001), (1.03, .106, .082, .002), (1.12, .131, .101, .006), (1.19, .137, .103, .006), (1.25, .136, .086, 0), (1.285, .100, .066, -.006), (1.31, .060, .048, -.010)]
+    VEST = [(.925, .137, .105, 0), (.955, .123, .096, 0), (.990, .115, .091, .001), (1.03, .117, .092, .002), (1.09, .132, .102, .005), (1.150, .141, .109, .006), (1.195, .143, .109, .006)]
+    rings(b, SHIRT, "blouse", 18, .024, 60)
+    rings(b, VEST, "vest_satin", 20, .024, 60)
+    neck(b, 10)
+    V = [(1.200, .062), (1.15, .046), (1.10, .024), (1.062, .001)]                                  # the shirt in the opening of the waistcoat
+    for (y0, w0), (y1, w1) in zip(V, V[1:]):
+        for s in (-1, 1):
+            b.panel(on(VEST, [(0, y0), (s * w0, y0), (s * w1, y1), (0, y1)], .006), "blouse", F)
+    WHOLE = VEST[:-1] + [(1.195, .143, .109, .006), (1.25, .141, .091, 0), (1.29, .100, .068, -.006)]
+    for s in (-1, 1):                 # lapels, straps over the shoulders, pointed hem, collar and pleats of the shirt
+        slab(b, on(WHOLE, [(s * .060, 1.212), (s * .078, 1.204), (s * .066, 1.140), (s * .003, 1.036), (s * .001, 1.058), (s * .046, 1.140)], .014), .010, "white2", .012)
+        b.tube([(s * .092, 1.170, front(VEST, .092, 1.170) - .004), (s * .098, 1.240, .072), (s * .096, 1.286, .010), (s * .092, 1.262, -.066), (s * .084, 1.170, -.092)], [.022, .021, .020, .021, .022], "vest_black", 6, .016)
+        slab(b, on(VEST, [(s * .002, .945), (s * .066, .945), (s * .032, .888), (s * .010, .908)], .006), .010, "vest_black", .014)
+        slab(b, [(s * .004, 1.300, .058), (s * .042, 1.274, .062), (s * .066, 1.330, .030), (s * .040, 1.348, .034)], .008, "blouse", .014)
+    for s in (-1, 1):                 # golden embroidery on the waistcoat
+        for P in ([(.040, .972), (.060, 1.000), (.066, 1.036), (.088, 1.066), (.100, 1.104)], [(.062, 1.010), (.084, 1.012), (.092, .992), (.080, .980)], [(.070, 1.046), (.052, 1.062), (.056, 1.082), (.070, 1.078)]):
+            b.tube([(x, y, z) for x, y, z in on(VEST, [(s * x, y) for x, y in P], .004)], .0036, "gold", 4, 0)
+    for y in (1.022, .984, .946):
+        b.cyl("z", 0, y, front(VEST, 0, y) + .004, .010, .005, "gold", 8, .008)
+    n0 = len(b.v)
+    for s in (-1, 1):                 # bow tie
+        slab(b, [(s * .008, 1.272, .092), (s * .062, 1.300, .084), (s * .066, 1.230, .094), (s * .008, 1.254, .098)], .018, "ink", .014)
+    b.box(-.013, .013, 1.246, 1.282, .082, .106, "ink", .012)
+    ball(b, 0, 1.264, .108, .010, "gem", .008)
+    lift(b, n0, .5)
+    for s in (-1, 1):                 # ribbon tied at the back of the waist
+        slab(b, [(s * .006, .985, -.108), (s * .080, 1.022, -.116), (s * .086, .954, -.118), (s * .006, .970, -.110)], .014, "satin2", .012)
+    b.box(-.013, .013, .962, .994, -.132, -.104, "ink", .012)
+    OVER = [(.560, .216, .200, -.010), (.70, .190, .168, -.005), (.84, .155, .122, 0), (.945, .124, .097, 0)]
+    # an overskirt open at the front, long at the back, white lining along the edge
+    pts, M = [], 14
+    for d in (0, .010):
+        for l, t in enumerate((0, .34, .70, 1)):
+            for k in range(M + 1):
+                a = .62 + .20 * t + (2 * math.pi - 2 * (.62 + .20 * t)) * k / M
+                low = .800 - .370 * math.sin((k / M) * math.pi) ** .8
+                y = .945 + (low - .945) * t
+                (y0, *u), (y1, *v) = next((p, q) for p, q in zip(OVER, OVER[1:]) if y <= q[0] or q is OVER[-1])
+                f = min(1, max(-.4, (y - y0) / (y1 - y0)))
+                rx, rz, cz = (m + (n - m) * f for m, n in zip(u, v))
+                fold = 1 + .035 * t * (1 if k % 2 else -1)
+                pts.append(((rx * fold + .006 - d) * math.sin(a), y, cz + (rz * fold + .006 - d) * math.cos(a)))
+    ix = lambda w, l, k: w * 4 * (M + 1) + l * (M + 1) + k
+    fs = [(ix(w, l, k), ix(w, l, k + 1), ix(w, l + 1, k + 1), ix(w, l + 1, k)) for w in (0, 1) for l in range(3) for k in range(M)]
+    fs += [(ix(0, l, k), ix(0, l + 1, k), ix(1, l + 1, k), ix(1, l, k)) for l in range(3) for k in (0, M)] + [(ix(0, l, k), ix(0, l, k + 1), ix(1, l, k + 1), ix(1, l, k)) for l in (0, 3) for k in range(M)]
+    b.part(pts, fs, ["vest_black"] * (3 * M) + ["crimson_dark"] * (3 * M) + ["white2"] * (6 + 2 * M), .020, 0, 50)
+    b.tube([tuple(c * q for c, q in zip(pts[ix(0, 3, k)], (1.006, 1, 1.006))) for k in range(M + 1)], .009, "white2", 4, .010)
+    # flared skirt in pleats, to the middle of the thigh, white line at the hem
+    SKATER = [(.580, .184, .164, .004), (.68, .168, .147, .003), (.80, .150, .118, .001), (.88, .132, .101, 0), (.945, .116, .091, 0)]
+    rings(b, SKATER, "vest_black", 28, .022, 20, .09)
+    rings(b, [(.572, .1865, .1665, .004), (.584, .1855, .1655, .004)], "white2", 28, .012, 20, .09)
+    for s, fz in ((-1, .020), (1, -.012)):
+        x = s * .068
+        rings(b, [(y, a, a, c + fz) for y, a, c in ((.085, .031, -.010), (.12, .032, -.010), (.20, .041, -.012), (.30, .052, -.010), (.38, .047, .002), (.45, .048, .008), (.56, .058, .004), (.66, .066, .002))], "tights", 12, .022, 70, 0, x)
+        x = s * .071
+        fo = [(-.046, .026, .056, .090), (.0, .030, .036, .068), (.050, .037, .006, .042), (.110, .036, 0, .034), (.156, .015, 0, .022)]      # court shoes with a strap
+        b.part([(x + q * w, y, z + fz) for z, w, y0, y1 in fo for q, y in ((-1, y0), (1, y0), (.76, y1), (-.76, y1))], h.SHOE_FACES, "pump", .020, 0, 40)
+        b.box(x - .009, x + .009, 0, .058, -.044 + fz, -.024 + fz, "pump", .012)
+        b.tube([(x, .100, -.010 + fz), (x, .058, .046 + fz), (x, .032, .082 + fz)], [.031, .028, .018], "tights", 8, 0)
+        rings(b, [(.108, .036, .036, -.010 + fz), (.120, .036, .036, -.010 + fz)], "pump", 10, .010, 60, 0, x)
+        ball(b, x + s * .036, .114, -.004 + fz, .007, "gold", .005)
+    n0 = len(b.v)                     # tail
+    rings(b, [(.770, .030, .030, -.168), (.790, .046, .046, -.172), (.820, .055, .055, -.174), (.847, .046, .046, -.172), (.867, .028, .028, -.168)], "white2", 12, .018, 25, .08)
+    lift(b, n0, .5)
+    BARE = [.030, .040, .036, .031, .026, .023]
+    for s in (-1, 1):                 # edge of the armholes
+        b.tube([(s * .112, 1.272, -.002), (s * .134, 1.254, -.001)], [.040, .045], "blouse", 10, .016)
+    left_arm(b, "skin", BARE, None)
+    b.tube([(-.2135, .872, .038), (-.2170, .828, .051)], [.031, .036], "white2", 10, .016)
+    ball(b, -.250, .846, .056, .010, "gold", .006)
+    a = right_arm("GIRL_RABBIT_ARM", "skin", BARE, None)
+    a.tube([(.1365, -.020, .122), (.1430, .026, .133)], [.031, .036], "white2", 10, .016)
+    ball(a, .150, .006, .163, .010, "gold", .006)
+    gild(b)
+    q = seated("GIRL_RABBIT_SEAT", "vest_black", "skin", "vest_black")
+    rings(q, [(.500, .062, .056, -.008), (.545, .056, .052, -.004)], "blouse", 6, .014, 60)
+    c = model("GIRL_RABBIT_HAT")
+    B = [(-1.32 + 2.64 * j / 8) for j in range(9)]
+    c.tube([(math.sin(a) * .180, .268 + math.cos(a) * .192, .030) for a in B], .014, "ink", 4, .012)
+    def ear(m, P, z, flip=1):
+        """P: centre line (x, y, half width, z), from the band to the tip"""
+        out, inn = [], []
+        for w, L in ((1, out), (.52, inn)):
+            left, right = [], []
+            for k, (x, y, r, dz) in enumerate(P):
+                (x0, y0, *_), (x1, y1, *_) = P[max(k - 1, 0)], P[min(k + 1, len(P) - 1)]
+                d = math.hypot(x1 - x0, y1 - y0)
+                nx, ny = -(y1 - y0) / d, (x1 - x0) / d
+                left.append((x + nx * r * w, y + ny * r * w, z + dz)); right.append((x - nx * r * w, y - ny * r * w, z + dz))
+            L += [left, right]
+        for k in range(len(P) - 1):
+            l, r = out
+            slab(m, [l[k], l[k + 1], r[k + 1], r[k]], .026, "ink", .020)
+            if 0 < k:
+                l, r = inn
+                m.panel([(x, y, zz + .009) for x, y, zz in (l[k], l[k + 1], r[k + 1], r[k])], "satin2", F)
+    ear(c, [(-.070, .435, .022, 0), (-.095, .540, .046, 0), (-.125, .680, .058, -.006), (-.150, .800, .050, -.016), (-.166, .880, .018, -.026)], .040)
+    ear(c, [(.070, .435, .022, 0), (.092, .530, .044, 0), (.118, .640, .052, .002), (.200, .705, .056, .014), (.300, .690, .046, .030), (.372, .650, .016, .044)], .040)
+    lift(c, 0, .6); h.shrink(c)

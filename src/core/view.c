@@ -68,6 +68,10 @@ static const struct { u16 src; Rgb paint; } INST[M_FAR] = {
     [M_GIRL_KIMONO_ARM] = { SRC_GIRL_KIMONO_ARM, { 0, 0, 0 } },
     [M_GIRL_KIMONO_SEAT] = { SRC_GIRL_KIMONO_SEAT, { 0, 0, 0 } },
     [M_GIRL_KIMONO_HAT] = { SRC_GIRL_KIMONO_HAT, { 0, 0, 0 } },
+    [M_GIRL_RABBIT] = { SRC_GIRL_RABBIT, { 0, 0, 0 } },
+    [M_GIRL_RABBIT_ARM] = { SRC_GIRL_RABBIT_ARM, { 0, 0, 0 } },
+    [M_GIRL_RABBIT_SEAT] = { SRC_GIRL_RABBIT_SEAT, { 0, 0, 0 } },
+    [M_GIRL_RABBIT_HAT] = { SRC_GIRL_RABBIT_HAT, { 0, 0, 0 } },
 };
 /* The model of each car of cars.h. Lengths in metres. */
 typedef struct {
@@ -873,6 +877,7 @@ static const GirlLook GIRL_LOOK[OUTFIT_COUNT] = { /* in the order of OutfitId */
     { M_GIRL_DESIGNER, M_GIRL_DESIGNER_ARM, M_GIRL_DESIGNER_SEAT, M_GIRL_DESIGNER_HAT },
     { M_GIRL_PRINCESS, M_GIRL_PRINCESS_ARM, M_GIRL_PRINCESS_SEAT, M_GIRL_PRINCESS_HAT },
     { M_GIRL_KIMONO, M_GIRL_KIMONO_ARM, M_GIRL_KIMONO_SEAT, M_GIRL_KIMONO_HAT },
+    { M_GIRL_RABBIT, M_GIRL_RABBIT_ARM, M_GIRL_RABBIT_SEAT, M_GIRL_RABBIT_HAT },
 };
 static const GirlLook *girl_look(void) { return &GIRL_LOOK[garage_outfit()]; }
 /* a part of her hung at (x, y, z) of its parent, turned by yaw, pitch and roll */
