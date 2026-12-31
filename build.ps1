@@ -80,6 +80,8 @@ if ($What -in "test", "all") {
     foreach ($k in 0..3) { Copy-Item build/test_ways.exe "build/test_ways$k.exe"; $tests += Start-Test "test_ways$k" @("$k", "4") }
     gcc -std=c11 -O2 -Wall -Wextra tests/test_daily.c $core -o build/test_daily.exe -lm; Test-Exit "daily test build"
     & build/test_daily.exe; Test-Exit "daily test"
+    gcc -std=c11 -O2 -Wall -Wextra tests/test_sky.c src/core/places.c src/core/road.c -o build/test_sky.exe -lm; Test-Exit "sky test build"
+    & build/test_sky.exe; Test-Exit "sky test"
     $tests += Start-Test "test_core" @()
     gcc -std=gnu11 -O2 -Wall -Wextra tests/test_room.c src/core/view.c src/gen/meshes.c $core -o build/test_room.exe -lm; Test-Exit "room test build"
     $tests += Start-Test "test_room" @()

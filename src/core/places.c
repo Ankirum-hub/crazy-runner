@@ -1,7 +1,7 @@
 #include "places.h"
 #include "road.h"
 
-int route_place = -1, route_time = -1;
+int route_place = -1, route_time = -1, route_air_only = -1;
 
 static int hour(u32 seed, int leg, int place) {
     /* mostly night: the game keeps its nocturnal look. No hour but the night comes twice in a row. */
@@ -27,4 +27,55 @@ Stop route_stop(u32 seed, int leg) {
     if (route_place >= 0) s.place = (u8)route_place;
     if (route_time >= 0) s.time = (u8)route_time;
     return s;
+}
+
+/* ---- seasons, storms, mist: a new place only needs its line here */
+enum { T_HILLS = 1 /* mist */, T_SNOW = 2, T_SEA_LEFT = 4 };
+static const u8 TRAIT[PL_COUNT] = {
+    [PL_COUNTRY] = T_HILLS, [PL_FUJI] = T_HILLS, [PL_HOKKAIDO] = T_SNOW, [PL_SEA] = T_SEA_LEFT, [PL_ITO] = T_SEA_LEFT, [PL_KYOTO] = T_HILLS,
+    [PL_MORIOKA] = T_HILLS | T_SNOW, [PL_HAKODATE] = T_SNOW | T_SEA_LEFT, [PL_SHIRAKAWA] = T_HILLS | T_SNOW, [PL_HARUNA] = T_HILLS,
+    [PL_SHIKOKU] = T_HILLS | T_SEA_LEFT, [PL_FUKUOKA] = T_SEA_LEFT, [PL_NAGASAKI] = T_SEA_LEFT, [PL_KAGOSHIMA] = T_SEA_LEFT, [PL_OKINAWA] = T_SEA_LEFT,
+    [PL_YOKOHAMA] = T_SEA_LEFT, [PL_HAMAMATSU] = T_SEA_LEFT,
+};
+bool place_snowy(int place) { return TRAIT[place] & T_SNOW; }
+bool place_sea_left(int place) { return TRAIT[place] & T_SEA_LEFT; }
+
+Season season_of(int day) {
+    int d = day % 10000;
+    return d >= 320 && d <= 510 ? SEASON_BLOSSOM : d >= 701 && d <= 831 ? SEASON_FIREWORKS : SEASON_PLAIN;
+}
+Air route_air(u32 seed, int leg) {
+    if (route_air_only >= 0) return (Air)route_air_only;
+    Stop s = route_stop(seed, leg);
+    u32 dice = hash_u32(seed * 17u + (u32)leg * 6151u);
+    if (s.time == TM_STORM) return !place_snowy(s.place) && dice % 5 < 3 ? AIR_THUNDER : AIR_PLAIN;
+    return leg > 0 && (TRAIT[s.place] & T_HILLS) && dice % 5 < 2 ? AIR_MIST : AIR_PLAIN;
+}
+bool route_fireworks(u32 seed, int leg, Season season) { /* the first leg always has them */
+    Stop s = route_stop(seed, leg);
+    return season == SEASON_FIREWORKS && (s.time == TM_NIGHT || s.time == TM_DUSK) && route_air(seed, leg) == AIR_PLAIN &&
+           hash_u32(seed * 13u + (u32)leg * 3571u) % 3 * (u32)(leg > 0) < 2;
+}
+bool storm_strike(u32 seed, float time, Strike *s) {
+    enum { GAP = 6 }; /* one chance in each period */
+    int n = (int)(time / GAP);
+    for (int k = 0; k < 2 && n >= 0; k++, n--) {
+        u32 q = hash_u32(seed * 29u + (u32)n * 4957u);
+        float at = (float)n * GAP + 0.3f + 3.2f * (float)(q >> 4 & 255) / 255;
+        if (q % 4 == 0 || at > time) continue;
+        *s = (Strike){ time - at, (float)(q >> 12 & 255) / 127.5f - 1, 0.7f + 1.9f * (float)(q >> 20 & 63) / 63, q };
+        return s->age < 6;
+    }
+    return false;
+}
+float storm_flash(const Strike *s) {
+    if (s->age < 0.05f) return s->age / 0.05f;
+    float f = 1 - (s->age - 0.05f) / 0.75f;
+    return f > 0 ? f * f : 0;
+}
+Shell firework_shell(u32 seed, float time, int back) {
+    int n = (int)(time / SHELL_GAP) - back;
+    u32 q = hash_u32(seed * 37u + (u32)n * 7307u);
+    if (n < 0) return (Shell){ 1e6f, 0, 0, 0 };
+    return (Shell){ time - (float)n * SHELL_GAP - 0.5f * (float)(q & 63) / 63, (float)(q >> 6 & 255) / 127.5f - 1, (float)(q >> 14 & 127) / 127, q };
 }

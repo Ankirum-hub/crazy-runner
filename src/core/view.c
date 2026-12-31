@@ -226,6 +226,9 @@ static const Rgb FOOT[PL_COUNT][TM_COUNT] = PLACE_FOOT;
 #define AHEAD 41
 #define NODES (BACK + AHEAD + 1)
 typedef struct { float x, y, z, h, p; } Node;
+static float cam_eye[3];
+static float zoom;  /* see moods.h: < 1 while the view is widened */
+static int in_season(int mesh);
 static Node *node; /* the road being built: see exit_view.h */
 static float node0; /* distance from the player to node[0] */
 static RenderList *out;
@@ -274,7 +277,7 @@ static void sprite(const float *p, float rx, float ry, float rot, Uv t, Rgb c, i
     const float *R = out->view.m[0], *U = out->view.m[1];
     static const s8 S[4][2] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } };
     for (int k = 0; k < 4; k++) {
-        float x = (float)S[k][0] * rx, y = (float)S[k][1] * ry, X = x * co - y * si, Y = x * si + y * co;
+        float x = (float)S[k][0] * rx / zoom, y = (float)S[k][1] * ry / zoom, X = x * co - y * si, Y = x * si + y * co;
         for (int j = 0; j < 3; j++) q[k][j] = p[j] + R[j] * X + U[j] * Y;
     }
     pic(q[0], q[1], q[2], q[3], t, c, c, alpha);
@@ -340,7 +343,7 @@ static Item *place(int mesh, const Mat34 *m, float s, float radius) {
     it->mesh = mesh;
     it->m = *m;
     for (int c = 0; c < 3; c++) {
-        float len = sqrtf(m->m[0][c] * m->m[0][c] + m->m[1][c] * m->m[1][c] + m->m[2][c] * m->m[2][c]);
+        float len = sqrtf(m->m[0][c] * m->m[0][c] + m->m[1][c] * m->m[1][c] + m->m[2][c] * m->m[2][c]) * zoom;
         it->nx[c] = (R[0] * m->m[0][c] + R[1] * m->m[1][c] + R[2] * m->m[2][c]) / len;
         it->ny[c] = (U[0] * m->m[0][c] + U[1] * m->m[1][c] + U[2] * m->m[2][c]) / len;
     }
@@ -354,6 +357,7 @@ static Item *place(int mesh, const Mat34 *m, float s, float radius) {
     return it;
 }
 static Item *add(int mesh, float s, float x, float y, Pose p) {
+    mesh = in_season(mesh);
     Node n = sample(s);
     float h = n.h + p.yaw, t = atanf(n.p) + p.pitch;
     float ch = cosf(h), sh = sinf(h), ct = cosf(t), st = sinf(t), cr = cosf(p.roll), sr = sinf(p.roll), o[3];
@@ -642,6 +646,7 @@ static bool is_park(int id) { return (hash_u32((u32)(id / 22)) & 3) == 0; } /* s
 
 #include "scenery.h" /* the rest of the country, tunnels, weather */
 #include "exit_view.h" /* the small roads of the exits */
+#include "moods.h" /* seasons, storms, mist, high speed */
 
 static void build_road(const Game *g, const Biome *b) {
     static const Rgb TUBE_TINT = { 236, 198, 176 };
@@ -659,7 +664,7 @@ static void build_road(const Game *g, const Biome *b) {
         if (id == EXIT_NO) continue;
         node = highway;
         float curve = road_seg(&g->road, id)->curve;
-        bool osaka = now.place == PL_OSAKA, near = i < 26, park = !osaka && is_park(id), tunnel = now_leg >= 0 && route_tunnel(id);
+        bool osaka = now.place == PL_OSAKA, near = i < 26, park = !osaka && (is_park(id) || in_bloom(id)), tunnel = now_leg >= 0 && route_tunnel(id);
         if (closed && s > TUBE_SIGHT) continue;
         int k = now_leg >= 0 ? route_at(id) : 0;
         float p[4][3];
@@ -682,6 +687,7 @@ static void build_road(const Game *g, const Biome *b) {
         if (now_leg >= 0 && route_leg(id) != now_leg) continue; /* behind, before the tunnel */
         if (!city()) {
             build_country(i, id, s, now.place, k, curve, b);
+            if (s > -10) plant(i, id, s, now.place, k);
             if (s > -10 && !(id % 12)) street_lamps(i, s, 1.0f, EDGE + 0.2f, b);
             continue;
         }
@@ -728,7 +734,7 @@ static void build_road(const Game *g, const Biome *b) {
             if (park) {
                 Pose t = PLAIN;
                 t.yaw = (float)(k & 15) * 0.4f; t.sx = t.sy = t.sz = 0.9f + 0.05f * (float)(k >> 4 & 7);
-                if ((id + (side > 0)) & 1) add(M_SAKURA, s, (float)side * (3.4f + off + (float)(k & 3)), -0.6f, t);
+                if (is_park(id) ? (id + (side > 0)) & 1 : (id + (side > 0 ? 2 : 0)) % 4 == 0) add(M_SAKURA, s, (float)side * (3.4f + off + (float)(k & 3)), -0.6f, t);
             } else if ((id + (side > 0 ? 2 : 0)) % 3 == 0) {
                 add(osaka ? SC(OS_BLOCK) + (int)(k % 5) : M_TOWER_A + (int)(k % 6), s, (float)side * (9.8f + off + (float)(k >> 3 & 7) * 1.3f), 0, PLAIN);
             }
@@ -762,7 +768,6 @@ static void build_road(const Game *g, const Biome *b) {
 }
 
 /* small things drawn by hand on top of the models */
-static float cam_eye[3];
 static const Rgb POWER_RGB[PW_COUNT] = { { 0, 0, 0 }, { 240, 50, 90 }, { 255, 140, 20 }, { 90, 220, 120 }, { 255, 212, 48 }, { 90, 220, 120 }, { 90, 220, 120 }, { 255, 212, 48 } };
 static void local(const Mat34 *m, float x, float y, float z, float *p) {
     for (int k = 0; k < 3; k++) p[k] = m->m[k][0] * x + m->m[k][1] * y + m->m[k][2] * z + m->m[k][3];
@@ -788,7 +793,7 @@ static void ink_box(const Mat34 *m, const float *lo, const float *hi, float ink,
 }
 /* flat drawing facing the camera: (u, v) in metres around c, d metres towards the camera */
 static void flat_point(const float *c, float u, float v, float d, float *p) {
-    for (int k = 0; k < 3; k++) p[k] = c[k] + out->view.m[0][k] * u + out->view.m[1][k] * v - out->view.m[2][k] * d;
+    for (int k = 0; k < 3; k++) p[k] = c[k] + (out->view.m[0][k] * u + out->view.m[1][k] * v) / zoom - out->view.m[2][k] * d;
 }
 static void flat_quad(const float *c, float d, const float *uv, Rgb k) {
     float p[4][3];
@@ -1147,10 +1152,10 @@ static void build_actors(const Game *g, const Biome *b) {
         fast = fast < 0 ? 0 : fast > 1 ? 1 : fast;
         for (int k = 0; k < 4; k++) {
             float lx = look->lx[k == 0 || k == 3] * (k < 2 ? -1.0f : 1.0f);
-            float e[3], q[4][3], back = 1.0f + 2.6f * fast, sway = -g->vx * 0.05f;
+            float e[3], q[4][3], back = 1.0f + 2.6f * fast + 0.8f * fminf(1, rush), sway = -g->vx * 0.05f;
             on_model(&m, lx, look->ly, look->lz - 0.08f, e);
             glow(e, 0.36f, TAIL, 170);
-            if (k == 1 || k == 2 || g->state == ST_DEAD) continue;
+            if (((k == 1 || k == 2) && rush < 0.1f) || g->state == ST_DEAD) continue;
             layer = L_GLOW; /* light trails */
             on_model(&m, lx - 0.10f, look->ly, look->lz, q[0]); on_model(&m, lx + 0.10f, look->ly, look->lz, q[1]);
             on_model(&m, lx + 0.05f + sway, look->ly - 0.057f, look->lz - back, q[2]); on_model(&m, lx - 0.05f + sway, look->ly - 0.057f, look->lz - back, q[3]);
@@ -1199,14 +1204,7 @@ static void build_effects(const Game *g) {
         sprite(e, k & 2 ? r : -r, r * 0.86f, (float)k * 0.7f, UV(PUFF), (Rgb){ 214, 214, 240 }, (int)(230 * drift * (1 - t * t)));
     }
     int here = exit_highway(&g->exit, (int)floorf(g->dist / SEG_LEN) + 3), street = small_road == path ? small_at[BACK + 3] : -1;
-    if (now.place == PL_TOKYO && !in_tube(8) && (street >= 0 ? exit_sunk(&g->exit, (float)street) > 4 : here != EXIT_NO && is_park(here))) for (int k = 0; k < 18; k++) {
-        u32 q = hash_u32((u32)k + 500);
-        float s = fmodf((float)(q % 400) * 0.1f + 40 * 4000 - g->dist, 40) - 4, a = g->state_time * (1.5f + (float)(k & 3) * 0.5f) + (float)k;
-        Node n = sample(s);
-        float e[3];
-        at(&n, (float)(q >> 9 & 127) * 0.15f - 9.4f + sinf(a) * 0.5f, 0.6f + (float)(q >> 17 & 63) * 0.09f + cosf(a * 0.7f) * 0.3f, e);
-        sprite(e, 0.10f, 0.10f * (0.4f + 0.6f * fabsf(cosf(a))), a, UV(PETAL), (Rgb){ 255, 236, 244 }, 255);
-    }
+    petals(g, here, now.place == PL_TOKYO && (street >= 0 ? exit_sunk(&g->exit, (float)street) > 4 : here != EXIT_NO && is_park(here)), street >= 0);
     float fast = (game_velocity(g) - 40) / 26;
     if (fast > 0 && g->state == ST_PLAY) for (int k = 0; k < 16; k++) { /* thin lines at the edges of the view */
         u32 q = hash_u32((u32)k + 900);
@@ -1222,6 +1220,7 @@ static void build_effects(const Game *g) {
 static void look_at(const float *eye, const float *to) {
     float f[3], len = 0;
     memcpy(cam_eye, eye, sizeof cam_eye);
+    zoom = 1;
     for (int k = 0; k < 3; k++) { f[k] = to[k] - eye[k]; len += f[k] * f[k]; }
     len = sqrtf(len);
     for (int k = 0; k < 3; k++) f[k] /= len;
@@ -1238,10 +1237,15 @@ static void build_camera(const Game *g) {
     float back = 7.3f + 5.0f * g->police_near + 1.5f * g->crowd + 1.4f * (g->boost - 1) / (TURBO_SPEED - 1), hop = g->high + (g->y - g->high) * 0.45f, up = 3.5f + 1.7f * g->crowd;
     Node n = sample(-back), m = sample(7.5f);
     float j = g->shake * 0.22f, jx = sinf(g->state_time * 71) * j, jy = cosf(g->state_time * 83) * j;
-    float eye[3], look[3];
+    float eye[3], look[3], wide;
+    rush_camera(g, &back, &jx, &jy);
+    n = sample(-back);
     at(&n, g->x * 0.80f + g->exit.camera * 0.20f + jx, up + 0.9f * g->police_near + hop + jy, eye);
     at(&m, g->x * 0.88f + g->exit.camera * 0.12f, 0.9f + hop, look);
+    wide = zoom;
     look_at(eye, look);
+    zoom = wide;
+    widen();
 }
 
 /* ---- HUD ------------------------------------------------------------------------------------ */
@@ -1982,6 +1986,7 @@ static void choose_place(const Game *g, bool stay) {
         b.fog = out->clear = FOOT[now.place][now.time];
         b.park = mix(b.ground, (Rgb){ 90, 120, 100 }, 0.3f);
     }
+    choose_mood(g, stay, &b);
     bio = &b;
     out->place = now.place;
     /* the air turns brown on the way in, and clears towards the exit */
@@ -2007,6 +2012,7 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
     clock_now = g->state_time;
     const Biome *b = bio;
     rl->fog_near = now.time == TM_STORM ? 25 : 45; rl->fog_far = 236;
+    mood_fog(g, rl);
     if (g->state == ST_GARAGE) {
         open_stage();
         drive_dist = stage.dist;
@@ -2028,12 +2034,14 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
     oncoming = g->dist * 1.55f;
     build_nodes(g);
     build_camera(g);
-    if (tube_from > 0 || tube_to < TUBE_SIGHT) build_sky(g);
+    if (tube_from > 0 || tube_to < TUBE_SIGHT) { build_sky(g); build_mood_sky(g); }
     build_road(g, b);
     build_actors(g, b);
     build_effects(g);
     build_weather(g);
     build_ash(g);
+    build_mist(g);
+    build_rush(g);
 #ifdef CR_PC
     pc_hud(g);
 #else

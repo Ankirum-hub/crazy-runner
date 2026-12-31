@@ -751,6 +751,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
             for (int i = 0; i < atoi(__argv[6]); i++) { bot_drive(&game, &in); game_step(&game, &in); }
         }
         if (getenv("CR_PLACE")) sscanf(getenv("CR_PLACE"), "%d %d", &route_place, &route_time); /* tests: "place hour" */
+        if (getenv("CR_AIR")) route_air_only = atoi(getenv("CR_AIR")); /* tests: 0 plain, 1 thunder, 2 mist */
+        if (getenv("CR_DAY")) daily.day = atoi(getenv("CR_DAY")); /* tests: 20260401, the season */
+        if (getenv("CR_CLOCK")) { game.time = (float)atof(getenv("CR_CLOCK")); game.speed = game_speed(game.time); } /* tests: lightning, fireworks, high speed */
         if (getenv("CR_REPAIR")) { /* tests: "wrenches letters coins", then a crash if the letters are negative */
             int w = 0, l = 0;
             sscanf(getenv("CR_REPAIR"), "%d %d %d", &w, &l, &garage.coins);
