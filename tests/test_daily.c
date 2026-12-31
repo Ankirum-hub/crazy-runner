@@ -1,6 +1,7 @@
 /* The challenge of the day: the calendar, the counting, one reward a day, and the save file. A few seconds. */
 #include "../src/core/garage.h"
 #include "../src/core/daily.h"
+#include "../src/core/menu.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -107,6 +108,16 @@ int main(void) {
     garage_load("build", 0); title(20261231);
     CHECK(garage.coins == 4321 && garage.wrenches == 3 && garage.letters == 2 && garage.total == 777 && garage.word_day == 20261230 && daily.day == 20261231 && !daily.given, "an older save file");
     CHECK(!daily_read("coins 5") && daily_read("daily -4 x") == false, "other lines are left alone");
+
+    /* its page, from the title screen */
+    { bool used;
+      menu_act(&g, menu_touch(&g, 160, MB_DAILY_Y + 10), &used); CHECK(used && menu_page(&g) == MP_DAILY && g.state == ST_TITLE, "touching the band opens the page");
+      CHECK(menu_touch(&g, 160, MB_DAILY_Y + 10) == MA_NONE && garage_touch_title(160, MB_DAILY_Y + 10) == GA_NONE, "nothing hidden under it");
+      menu_act(&g, menu_touch(&g, GB_BACK_X + 5, GB_BUTTON_Y + 5), &used); CHECK(used && menu_page(&g) == MP_NONE && g.state == ST_TITLE, "back");
+      menu_act(&g, menu_touch(&g, 20, MB_OPTIONS_Y + 5), &used); CHECK(menu_page(&g) == MP_OPTIONS, "the options are still there"); menu_act(&g, MA_BACK, &used);
+      menu_act(&g, MA_DAILY, &used); menu_act(&g, menu_touch(&g, GB_OK_X + 5, GB_BUTTON_Y + 5), &used); CHECK(used && g.state == ST_PLAY && !g.demo && menu_page(&g) == MP_NONE, "DRIVE");
+      menu_act(&g, MA_DAILY, &used); CHECK(!used && g.state == ST_PLAY, "only on the title screen");
+      title(20261231); }
 
     /* real driving: the easy goals are within reach of a few runs of the bot, which never aims for car roofs */
     for (int k = 0; k < DC_COUNT; k++) {

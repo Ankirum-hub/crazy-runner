@@ -23,6 +23,7 @@ static int day_number(int day) {
     return n < 0 ? 0 : n; /* a console that has lost its clock */
 }
 int daily_weekday(int day) { return day_number(day) % 7; }
+int daily_coins(int weekday) { return PAY[WEEK[weekday]].coins; }
 static void shuffle_week(int week, u8 *o) {
     u32 r = hash_u32((u32)week + 1993);
     for (int i = 0; i < DC_COUNT; i++) o[i] = (u8)i;

@@ -80,7 +80,7 @@ static void garage_done(int todo) {
 static bool garage_input(void) {
     bool used;
     int m = hit[VK_UP] ? MA_UP : hit[VK_DOWN] ? MA_DOWN : hit[VK_LEFT] ? MA_LEFT : hit[VK_RIGHT] ? MA_RIGHT : hit[VK_SPACE] ? MA_OK :
-            hit['B'] || hit[VK_BACK] ? MA_BACK : MA_NONE;
+            hit['B'] || hit[VK_BACK] ? MA_BACK : hit['C'] ? MA_DAILY : MA_NONE;
     if (menu_page(&game)) m = hit[VK_RETURN] ? MA_OK : hit[VK_ESCAPE] ? MA_BACK : hit['P'] ? MA_START : m;
     garage_done(menu_act(&game, m, &used));
     if (used) return true;

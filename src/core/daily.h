@@ -15,6 +15,7 @@ typedef struct {
 } Challenge;
 Challenge daily_challenge(int day); /* day: 20251231 = 31 December 2025 */
 int daily_weekday(int day);   /* 0 = Monday */
+int daily_coins(int weekday); /* what that day of the week pays; 0 = a wrench */
 void daily_text(const Challenge *c, char *s, size_t n); /* "TAKE 12 RAMPS" */
 
 typedef struct {

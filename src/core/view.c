@@ -1169,10 +1169,9 @@ static void build_daily_band(void) { /* title screen */
     if (daily.given) text("DONE!", BOT_W - 12, MB_DAILY_Y + 6, 2, RIGHT, true, POWER_RGB[PW_SAVED]);
     else daily_reward(&c, BOT_W - 12, MB_DAILY_Y + 6);
 }
-static void build_daily_page(void) {
+static void build_daily_page(void) { /* menu.h: MP_DAILY */
     static const Rgb HEAD = { 58, 42, 92 }, OFF = { 62, 52, 88 };
     static const char *const DAY[7] = { "MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN" };
-    static const int PAID[7] = { 300, 300, 800, 300, 800, 0, 0 };
     const Rgb GREEN = POWER_RGB[PW_SAVED];
     Challenge c = daily_challenge(daily.day);
     char s[40];
@@ -1195,7 +1194,8 @@ static void build_daily_page(void) {
         bool on = k == today;
         rounded(x, y, 40, 46, 5, on ? WHITE : INK, 255); rounded(x + 2, y + 2, 36, 42, 4, on ? HEAD : OFF, 255);
         glyphs(DAY[k], x + (40 - text_w(DAY[k], 1)) / 2, y + 6, 1, false, on ? YELLOW : WHITE);
-        if (PAID[k]) { icon(UI_COIN14, x + 13, y + 16, YELLOW); snprintf(s, sizeof s, "%d", PAID[k]); glyphs(s, x + (40 - text_w(s, 1)) / 2, y + 33, 1, false, YELLOW); }
+        int pays = daily_coins(k);
+        if (pays) { icon(UI_COIN14, x + 13, y + 16, YELLOW); snprintf(s, sizeof s, "%d", pays); glyphs(s, x + (40 - text_w(s, 1)) / 2, y + 33, 1, false, YELLOW); }
         else icon(UI_WRENCH28, x + 6, y + 15, GREEN);
     }
 }

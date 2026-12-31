@@ -44,6 +44,9 @@ l'écran titre pour quitter.
 - **Clé à molette** : après un accident, elle répare la voiture et la course continue (Y ou l'écran tactile, R sous Windows). Les clés s'accumulent.
   On en gagne une avec les six lettres R E P A I R trouvées sur la route (une fois par jour, à la date de la console ; les lettres restent d'une course à l'autre),
   et une tous les 300 000 points cumulés. Au garage : 3 000 pièces. Juste après un accident : 3 000, puis 6 000, 12 000… dans la même course (`garage_crash_price`).
+- **Défi du jour** : le même pour tout le monde à une date donnée (`src/core/daily.c`). 300 pièces le lundi, le mardi et le jeudi, 800 le
+  mercredi et le vendredi, une clé le samedi et le dimanche ; une seule récompense par jour, versée à la fin de la course. Le bandeau de l'écran
+  titre ouvre sa page (écran tactile, C sous Windows).
 - **Police** : un premier frottement l'attire ; un second dans les 7 secondes et tu es arrêté. Un choc de
   face termine la partie.
 

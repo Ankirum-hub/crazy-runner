@@ -15,7 +15,7 @@ typedef struct {
 } Menu;
 extern Menu menu;
 
-typedef enum { MA_NONE, MA_UP, MA_DOWN, MA_LEFT, MA_RIGHT, MA_OK, MA_BACK, MA_START,
+typedef enum { MA_NONE, MA_UP, MA_DOWN, MA_LEFT, MA_RIGHT, MA_OK, MA_BACK, MA_START, MA_DAILY /* title screen: the challenge of the day */,
                MA_ROW = 100 /* + row: touched */, MA_LEVEL = 200 /* + 10 * row + level: touched */ } MenuAction;
 MenuPage menu_page(const Game *g);        /* what the bottom screen shows now */
 /* Every frame, before the game reads the buttons. *used: the press was for a menu. Returns GR_ flags. */
