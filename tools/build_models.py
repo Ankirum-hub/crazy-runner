@@ -389,6 +389,11 @@ for FAR in (False, True):
     coin()
     traffic_models.build(types.SimpleNamespace(**globals()), FAR)
     roadside()
+    PAGE, first = "cars2", len(MODELS)
+    traffic_models.build(types.SimpleNamespace(**globals()), FAR, True)
+    PAGE = "atlas"
+    for m in MODELS[first:]:
+        m.art = None  # not cars of the player: no livery
 for FAR in (False, True):
     PAGE = "cars"
     works_models.build(types.SimpleNamespace(**globals()), FAR)

@@ -27,7 +27,7 @@ static float plan_cost(const Game *g, const Near *near, int n, float target, flo
                 if (!roof && dx < 0.9f && dz > o->hl - 2) return cost - 2; /* take off */
                 solid |= !roof;
             }
-            else if (!roof || t > 1.2f) { if (dx > 1.0f && fabsf(vx) > 1.5f) solid = true; else busy = true; }
+            else if (!roof || t > 1.2f) { if (dx > 1.0f && fabsf(vx) > 1.5f && o->o->kind != K_LOG) solid = true; else busy = true; }
         }
         if (solid) return cost + 100 - 25 * t;
         if (busy) cost += 0.25f;
@@ -73,8 +73,12 @@ void bot_drive(const Game *g, Input *in) {
     float support_end = -1;
     for (int i = 0; i < n; i++) {
         const Near *o = &near[i];
-        if (fabsf(o->x - g->x) > 1.9f) continue;
+        if (fabsf(o->x - g->x) > 1.9f && o->o->kind != K_LOG) continue;
         float rear = o->s - o->hl - PLAYER_HL, front = o->s + o->hl;
+        if (o->o->kind == K_LOG && o->o->color & 1) { /* one trunk in two from below */
+            if (rear < o->rel * 0.30f && front > -3 && g->y < 1.5f) in->duck = true;
+            continue;
+        }
         if (o->type == OB_SEDAN && rear > -1 && rear < o->rel * (0.14f + (o->top - SEDAN_H) * 0.1f) + 0.6f && g->y < 1) in->jump = true;
         if (o->type == OB_PICKUP && rear < o->rel * 0.30f && front > -3 && g->y < 1.5f) in->duck = true;
         if (o->type == OB_TRUCK && g->y >= TRUCK_H - 0.1f && front > 0 && rear < 1.5f) support_end = fmaxf(support_end, front);

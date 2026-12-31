@@ -26,6 +26,8 @@ static const struct { u16 src; Rgb paint; } INST[M_FAR] = {
     [M_ITASHA0] = { SRC_ITASHA_1, { 240, 240, 244 } }, [M_ITASHA1] = { SRC_ITASHA_2, { 240, 240, 244 } },
     [M_SWEET] = { SRC_SWEET, { 0, 0, 0 } },          [M_CRATE] = { SRC_CRATE, { 0, 0, 0 } },
     [M_LAND0] = { SRC_LAND, { 206, 178, 126 } },     [M_LAND1] = { SRC_LAND, { 62, 104, 84 } },   [M_LAND2] = { SRC_LAND, { 176, 52, 46 } },
+    [M_TAXI] = { SRC_TAXI, { 40, 150, 92 } },        [M_FARM0] = { SRC_FARM, { 214, 74, 40 } },    [M_FARM1] = { SRC_FARM, { 48, 104, 172 } },
+    [M_LOGS] = { SRC_LOGS, { 46, 112, 92 } },        [M_LOG] = { SRC_LOG, { 0, 0, 0 } },
     [M_WORKS0] = { SRC_WORKS_DIG, { 0, 0, 0 } },     [M_WORKS1] = { SRC_WORKS_LAMP, { 0, 0, 0 } }, [M_TRENCH] = { SRC_WORKS_DITCH, { 0, 0, 0 } },
     [M_PIPE] = { SRC_WORKS_PIPE, { 0, 0, 0 } },      [M_WORKS_SIGN] = { SRC_WORKS_SIGN, { 0, 0, 0 } },
     [M_WORKS_MAN] = { SRC_WORKS_MAN, { 0, 0, 0 } },  [M_WORKS_ARM] = { SRC_WORKS_ARM, { 0, 0, 0 } },
@@ -139,6 +141,7 @@ static const u16 FAR_SRC[SRC_COUNT] = { /* 0 = none */
     [SRC_POUET] = SRC_POUET_FAR, [SRC_ESTATE] = SRC_ESTATE_FAR, [SRC_BOSO] = SRC_BOSO_FAR, [SRC_DEKO] = SRC_DEKO_FAR, [SRC_CARGO] = SRC_CARGO_FAR,
     [SRC_ITASHA_1] = SRC_ITASHA_1_FAR, [SRC_ITASHA_2] = SRC_ITASHA_2_FAR,
     [SRC_COACH] = SRC_COACH_FAR, [SRC_TANKER] = SRC_TANKER_FAR, [SRC_RESCUE] = SRC_RESCUE_FAR, [SRC_SWEET] = SRC_SWEET_FAR,
+    [SRC_TAXI] = SRC_TAXI_FAR, [SRC_FARM] = SRC_FARM_FAR, [SRC_LOGS] = SRC_LOGS_FAR, [SRC_LOG] = SRC_LOG_FAR,
     [SRC_WORKS_DIG] = SRC_WORKS_DIG_FAR, [SRC_WORKS_LAMP] = SRC_WORKS_LAMP_FAR, [SRC_WORKS_DITCH] = SRC_WORKS_DITCH_FAR, [SRC_WORKS_PIPE] = SRC_WORKS_PIPE_FAR,
     [SRC_COIN] = SRC_COIN_FAR, [SRC_LAMP] = SRC_LAMP_FAR, [SRC_SAKURA] = SRC_SAKURA_FAR,
 };
@@ -913,9 +916,65 @@ static const Look LOOK[4 + K_COUNT] = {
     [4 + K_CRATE] = { M_CRATE, 1, 0, 0 }, [4 + K_DEKO] = { M_DEKO, 1, 0.98f, 0.66f }, [4 + K_CARGO] = { M_CARGO, 1, 0.98f, 0.66f },
     [4 + K_COACH] = { M_COACH, 1, 0.96f, 1.18f }, [4 + K_TANKER] = { M_TANKER, 1, 0.98f, 0.66f }, [4 + K_SWEET] = { M_SWEET, 1, 0.55f, 0.66f },
     [4 + K_RESCUE] = { M_RESCUE, 1, 0.93f, 0.38f }, [4 + K_LAND] = { M_LAND0, 3, 0.97f, 1.72f },
+    [4 + K_TAXI] = { M_TAXI, 1, 0.55f, 0.64f }, [4 + K_FARM] = { M_FARM0, 2, 0.96f, 1.51f }, [4 + K_LOGS] = { M_LOGS, 1, 0.98f, 0.66f }, [4 + K_LOG] = { M_LOG, 1, 0, 0 },
     [4 + K_WORKS] = { M_WORKS0, 2, 0, 0 }, [4 + K_TRENCH] = { M_TRENCH, 1, 0, 0 }, [4 + K_PIPE] = { M_PIPE, 1, 0, 0 }, /* lights: works_lights */
 };
 #include "works_view.h"
+/* The first vehicle of the run that can be passed under: arrows run on the road into the gap between its wheels, and the gap shines. */
+static const Obstacle *first_high(const Game *g) {
+    if (g->state != ST_PLAY || !g->first_high) return NULL;
+    for (int i = 0; i < MAX_OB; i++)
+        if (g->ob[i].type == OB_PICKUP && g->ob[i].s == g->first_high && g->ob[i].fly <= 0) return &g->ob[i];
+    return NULL;
+}
+static void build_gap(const Game *g) {
+    const Obstacle *o = first_high(g);
+    if (!o) return;
+    float s = o->s - g->t, hl = obstacle_shape(o)->hl, rear = s - hl - 0.25f, p[4][3];
+    if (s > 130 || rear < -1) return;
+    float beat = 0.5f + 0.5f * sinf(g->state_time * 9);
+    const float HW = 1.02f, TOP = PICKUP_CLEAR - 0.02f;
+    Node n = sample(rear), m = sample(s + hl);
+    layer = L_GLOW; /* light in the gap, from one end to the other */
+    at(&n, o->x - HW, 0.05f, p[0]); at(&n, o->x + HW, 0.05f, p[1]); at(&n, o->x + HW, TOP, p[2]); at(&n, o->x - HW, TOP, p[3]);
+    pic(p[0], p[1], p[2], p[3], UV(WHITE), CYAN, CYAN, (int)(60 + 70 * beat));
+    layer = L_WORLD;
+    for (int k = 0; k < 4; k++) { /* its frame */
+        const float w = 0.09f, X0[4] = { -HW, HW - w, -HW, -HW }, X1[4] = { -HW + w, HW, HW, HW }, Y0[4] = { 0.05f, 0.05f, TOP - w, 0.05f }, Y1[4] = { TOP, TOP, TOP, 0.05f + w };
+        at(&n, o->x + X0[k], Y0[k], p[0]); at(&n, o->x + X1[k], Y0[k], p[1]); at(&n, o->x + X1[k], Y1[k], p[2]); at(&n, o->x + X0[k], Y1[k], p[3]);
+        quad(p[0], p[1], p[2], p[3], mix(CYAN, WHITE, beat));
+    }
+    at(&n, o->x - HW, 0.05f, p[0]); at(&n, o->x + HW, 0.05f, p[1]); at(&m, o->x + HW, 0.05f, p[2]); at(&m, o->x - HW, 0.05f, p[3]);
+    quad(p[0], p[1], p[2], p[3], mix((Rgb){ 20, 90, 120 }, CYAN, 0.4f * beat));
+    for (int k = 0; k < 6; k++) { /* arrows on the road */
+        float z = rear - 1.2f - 3.6f * ((float)k + 1 - fmodf(g->state_time * 2.2f, 1));
+        if (z < 3) continue; /* not under the car */
+        Rgb c = k & 1 ? YELLOW : CYAN;
+        for (int e = 0; e < 2; e++) { /* dark edge, then colour */
+            float w = e ? 0.95f : 1.15f, t = e ? 0.75f : 1.0f, up = e ? 0.06f : 0.045f, back = e ? 0 : 0.14f;
+            Node a = sample(z - back), b = sample(z + 1.3f - back), a2 = sample(z + t - back), b2 = sample(z + 1.3f + t - back);
+            for (int side = -1; side <= 1; side += 2) {
+                at(&a, o->x + (float)side * w, up, p[0]); at(&b, o->x, up, p[1]); at(&b2, o->x, up, p[2]); at(&a2, o->x + (float)side * w, up, p[3]);
+                quad(p[0], p[1], p[2], p[3], e ? c : INK);
+            }
+        }
+    }
+}
+/* and above the road, what to press */
+static void build_gap_sign(const Game *g, bool pc) {
+    const Obstacle *o = first_high(g);
+    if (!o || g->popup > 0) return;
+    float left = (o->s - g->t) / fmaxf(game_velocity(g) - TRAFFIC_SPEED, 12);
+    if (left > 3.2f || left < 0) return;
+    const char *say = "FLATTEN", *key = "DOWN";
+    int kw = pc ? text_w(key, 2) + 14 : 28, w = kw + 8 + text_w(say, 3) + 8 + 14, x = (TOP_W - w) / 2, y = 36;
+    bool lit = (int)(g->state_time * 6) & 1;
+    rounded(x - 12, y - 6, w + 24, 40, 8, lit ? CYAN : INK, 255); rounded(x - 10, y - 4, w + 20, 36, 8, INK, 255);
+    if (pc) { rounded(x, y + 2, kw, 24, 4, WHITE, 255); glyphs(key, x + 7, y + 7, 2, false, INK); }
+    else cap(2, x, y + 14, 28, 28);
+    text(say, x + kw + 8, y + 4, 3, LEFT, false, WHITE);
+    icon(UI_DOWN14, x + w - 14, y + 8 + (lit ? 2 : 0), YELLOW);
+}
 static void build_actors(const Game *g, const Biome *b) {
     static const Rgb SHADE = { 12, 10, 28 }, TAIL = { 255, 44, 40 }, HEAD = { 255, 236, 190 }, W = { 255, 255, 255 };
     (void)b;
@@ -935,6 +994,33 @@ static void build_actors(const Game *g, const Biome *b) {
             p.yaw = dir * f * 5; p.roll = dir * f * 7; p.pitch = f * 3;
         }
         if (o->kind == K_BOSO && o->fly <= 0) p.yaw = 0.22f * cosf(g->time * 1.9f + (float)o->color);
+        if (o->kind == K_TAXI && o->fly <= 0) { /* leans into its new lane */
+            float side = (obstacle_x(o, g->time + 0.05f) - obstacle_x(o, g->time - 0.05f)) * 10;
+            p.yaw = side * 0.05f; p.roll = side * 0.012f;
+        }
+        if (o->kind == K_LOG) { /* slides off the truck, turns across the road, bounces on the two walls and rolls along them */
+            float f = o->fly > 0 ? 1 : crate_fall(g, o), h = f * f * (3 - 2 * f);
+            if (f <= 0) continue;
+            if (o->fly > 0) { p.yaw *= 0.12f; p.roll *= 0.08f; x = 0; up += 0.4f; }
+            else { s += (o->from_s - o->s - 3) * (1 - f); x += o->from_x * (1 - h); p.yaw = 1.45f * (1 - fminf(1, h * 1.35f)); p.roll = 0.35f * sinf(f * 9) * (1 - f); }
+            up += LOG_CLEAR + LOG_R + 1.5f * (1 - f) + fabsf(sinf(f * 9.4248f)) * 1.1f * (1 - f);
+            p.pitch = -5 * g->state_time; p.sy = 1;
+            p.sx = (EDGE + 0.30f) / 7.5f; /* the model is 15 m long */
+            Item *it = add(M_LOG, s, x, up, p);
+            if (it) for (int k = 0; k < 3; k++) it->light[k] = fmaxf(it->light[k], 1.0f - 0.08f * (float)k); /* in the headlights: it must be seen from afar */
+            if (o->fly > 0) continue;
+            if (s < 150) shadow(s, x, 0.035f, p.yaw > 0.3f ? 1.5f : EDGE - 0.4f, p.yaw > 0.3f ? 5 : 0.35f, SHADE);
+            float left = (o->s - g->t) / fmaxf(game_velocity(g) - TRAFFIC_SPEED, 12), dust = (1.5f - left) / 0.5f, e[3];
+            if (dust > 0 && dust < 1) { /* dust where it hits the walls */
+                Node n = sample(s);
+                layer = L_SMOKE;
+                for (int k = 0; k < 4; k++) {
+                    at(&n, (k & 1 ? 1.0f : -1.0f) * (EDGE - 0.5f - 0.9f * dust - 0.6f * (float)(k >> 1)), 1.0f + 0.7f * dust + 0.3f * (float)(k >> 1), e);
+                    sprite(e, 0.4f + 0.9f * dust, 0.35f + 0.8f * dust, (float)k, UV(PUFF), (Rgb){ 224, 204, 190 }, (int)(210 * (1 - dust)));
+                }
+            }
+            continue;
+        }
         if (o->kind == K_CRATE && o->fly <= 0) { /* tumbles out of the truck */
             float f = crate_fall(g, o);
             if (f <= 0) continue;
@@ -962,8 +1048,15 @@ static void build_actors(const Game *g, const Biome *b) {
                 glow(e, deko ? 0.9f : 0.6f, deko ? d < 0 ? (Rgb){ 255, 80, 180 } : (Rgb){ 80, 220, 255 } : (Rgb){ 255, 110, 50 }, 130);
             }
         }
+        if (s < 120 && (o->kind == K_TAXI || (o->kind == K_FARM && fmodf(g->state_time + (float)i * 0.3f, 0.8f) < 0.4f))) { /* lantern, beacon */
+            bool taxi = o->kind == K_TAXI;
+            Node t = sample(s + (taxi ? -0.5f : -0.95f));
+            at(&t, o->x + (taxi ? 0 : 0.62f), taxi ? 1.40f : 3.0f, e);
+            glow(e, taxi ? 0.62f : 0.8f, taxi ? (Rgb){ 255, 226, 150 } : (Rgb){ 255, 150, 40 }, taxi ? 150 : 220);
+        }
         if (s < 70) { layer = L_BEAM; lay(s - hl - 3.6f, s - hl + 0.4f, o->x - 1.3f, o->x + 1.3f, 0.04f, UV(POOL), TAIL, 46, 1); }
     }
+    build_gap(g);
     build_sites(g);
     for (int i = 0; i < MAX_COIN; i++) {
         const Coin *c = &g->coin[i];
@@ -1217,6 +1310,7 @@ static void build_top(const Game *g, const char *label) {
             rounded(TOP_W / 2 - 50, 26, (int)(100 * g->police / POLICE_TIME), 4, 2, RED, 255);
         } else if (g->time < 1.6f) text("GO!", TOP_W / 2, 60, 5, CENTER, true, YELLOW);
         build_help(g, label[0] == 'E');
+        build_gap_sign(g, label[0] == 'E');
     } else if (g->state == ST_PAUSE) {
         rect(0, 74, TOP_W, 92, INK, 170);
         text("PAUSED", TOP_W / 2, 84, 5, CENTER, true, WHITE);
