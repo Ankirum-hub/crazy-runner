@@ -123,6 +123,31 @@ static void build_exit_lane(int i, int id, const Biome *b) { /* between the high
     node = lane_edge;
     strip(i, -EDGE + 0.45f, 0.02f, -EDGE + 0.63f, 0.02f, b->line);
 }
+/* the picture of the fields, yards or snow beside the road, for the land between the two roads; none (u0 == u1) where that is water */
+static void build_ground(int i, int place, int k, u32 zone);
+static u32 small_zone(int id);
+static Uv *seen_field; static float hand, edge; /* scenery.h */
+static Uv land_picture(int i, u32 zone) {
+    static int known = -1;
+    static Uv picture[4];
+    if (known != now.place) { /* once in each place: asks for the ground of the right side and keeps its picture */
+        int n[L_COUNT], items = out->n_item;
+        memcpy(n, out->n, sizeof n);
+        hand = 1; edge = EDGE;
+        for (u32 z = 0; z < 4; z++) { picture[z] = (Uv){ 0, 0, 0, 0 }; seen_field = &picture[z]; build_ground(i, now.place, 30, z); }
+        seen_field = NULL;
+        memcpy(out->n, n, sizeof n); out->n_item = items;
+        known = now.place;
+    }
+    return picture[zone & 3];
+}
+/* p: corners of a piece of land, highway side first (near, far), then those of the small road: cut at the distances a and b from the highway */
+static void slice(float p[4][3], float a0, float a1, float b0, float b1, float g0, float g1, float q[4][3]) {
+    const float at_[4] = { a0 / g0, b0 / g0, b1 / g1, a1 / g1 };
+    for (int j = 0; j < 4; j++) for (int k = 0; k < 3; k++) { const float *from = p[j == 0 || j == 1 ? 0 : 3], *to = p[j == 0 || j == 1 ? 1 : 2]; q[j][k] = from[k] + (to[k] - from[k]) * at_[j]; }
+}
+#define LAND_FROM 2.6f /* the picture of the land lies between these distances from the rail, as beside the road */
+#define LAND_TO 27.0f
 static void ground_between(int i, Rgb c, bool wall, float half) { /* from the shoulder of the highway to the small road, or to its car park */
     int j = i + reach;
     float g0 = between[i], g1 = between[j], p[4][3];
@@ -142,6 +167,24 @@ static void ground_between(int i, Rgb c, bool wall, float half) { /* from the sh
         float q[2][3] = { { p[0][0], fminf(p[0][1], p[1][1]), p[0][2] }, { p[3][0], fminf(p[3][1], p[2][1]), p[3][2] } };
         quad2(q[0], p[0], p[3], q[1], tint(CONCRETE, glow_tint[i]), tint(CONCRETE, glow_tint[j]));
         memcpy(p[0], q[0], sizeof q[0]); memcpy(p[3], q[1], sizeof q[1]);
+    }
+    Uv t = { 0, 0, 0, 0 };
+    if (!paved && !wall && fminf(g0, g1) > LAND_FROM + 1) t = land_picture(i, small_zone(field_id));
+    layer = L_WORLD;
+    if (t.u0 != t.u1) { /* the verge, the picture, and what is left before the small road */
+        float q[4][3], e0 = fminf(LAND_TO, g0), e1 = fminf(LAND_TO, g1), w = (float)(t.u1 - t.u0) / (LAND_TO - LAND_FROM);
+        Rgb k0 = glow_tint[i], k1 = glow_tint[j];
+        slice(p, 0, 0, LAND_FROM, LAND_FROM, g0, g1, q);
+        quad2(q[0], q[1], q[2], q[3], tint(c, k0), tint(c, k1));
+        if (e0 < g0 || e1 < g1) { slice(p, e0, e1, g0, g1, g0, g1, q); quad2(q[0], q[1], q[2], q[3], tint(c, k0), tint(c, k1)); }
+        slice(p, LAND_FROM, LAND_FROM, e0, e1, g0, g1, q);
+        layer = L_PLACE;
+        Vtx *o = room(6);
+        if (!o) return;
+        int half_ = (t.v0 - t.v1) / 2, v1 = t.v1 + (field_id & 1) * half_, vm = v1 + reach * half_, u0 = t.u0 + (int)((e0 - LAND_FROM) * w), u1 = t.u0 + (int)((e1 - LAND_FROM) * w);
+        o[0] = o[3] = vtx(q[0], k0, 255, t.u0, v1); o[1] = vtx(q[1], k0, 255, u0, v1);
+        o[2] = o[4] = vtx(q[2], k1, 255, u1, vm); o[5] = vtx(q[3], k1, 255, t.u0, vm);
+        return;
     }
     quad2(p[0], p[1], p[2], p[3], tint(c, glow_tint[i]), tint(c, glow_tint[j]));
     if (paved && g1 > 0.4f && g0 > 0) { /* white bars where nobody drives */
@@ -269,11 +312,20 @@ models:
         edge = wide + 0.4f;
         u32 zone = small_zone(id);
         if (hand > 0 && beside) { /* they stand on the slope between the two roads, not at the height of the small one */
-            float d = (highway[i].y - small_road[i].y) * 16 / gap - LAND[now.place].gy * 0.7f;
-            for (int j = i; j <= i + 1; j++) { ground_level[j] = small_road[j]; ground_level[j].y += d; }
-            node = ground_level; widest = 22;
+            for (int j = i; j <= i + 1; j++) { ground_level[j] = small_road[j]; ground_level[j].y -= LAND[now.place].gy + 0.1f; }
+            node = ground_level; widest = 22; land_slope = (highway[i].y - small_road[i].y) / gap;
         }
         build_roadside(i, id, s, now.place, 10 + u % 80, zone, hand < 0 ? q : q >> 12);
-        node = small_road; widest = 1000;
+        node = small_road; widest = 1000; land_slope = 0;
+    }
+    float land = gap - (wide - SIDE_WIDE); /* between the rail of the highway and this road or its car park */
+    if (beside && land > 12 && !(e->kind == EX_KIND_REST && s > 110)) { /* a row along the highway too, as on its right side, as far as the one along the small road; nearer only where the car park has much to draw */
+        for (int j = i; j <= i + 1; j++) { ground_level[j] = highway[j]; ground_level[j].y -= LAND[now.place].gy + 0.1f; }
+        land_slope = (small_road[i].y - highway[i].y) / land;
+        node = ground_level; widest = land < 40 ? land - 9 : land - 36; mirror = -1;
+        hand = 1; edge = EDGE;
+        light_models = true;
+        build_roadside(i, id, s, now.place, 10 + (u + 21) % 48, small_zone(id), q >> 6);
+        node = small_road; widest = 1000; mirror = 1; land_slope = 0; light_models = false;
     }
 }

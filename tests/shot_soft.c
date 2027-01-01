@@ -307,6 +307,7 @@ int main(int argc, char **argv) {
             if (g.exit.state == EX_AHEAD && (float)g.exit.from * SEG_LEN - g.dist < (float)g.exit.lane * SEG_LEN) { in.steer = (x - g.x) * 0.6f; if (in.steer < -1) in.steer = -1; }
             if (mps > 0) g.speed_mul = mps / g.speed;
             g.invuln = 1; g.police = 0;
+            if (getenv("CR_STAY")) { for (int i = 0; i < MAX_OB; i++) g.ob[i].type = OB_NONE; } /* whoever stays on the highway drives past it alone */
             game_step(&g, &in);
             if (g.state != ST_PLAY) { fprintf(stderr, "crashed on the way\n"); return 1; }
             if (rest && g.exit.state == EX_AHEAD) { g.exit.offer[0] = (u8)offer[0]; g.exit.offer[1] = (u8)offer[1]; }

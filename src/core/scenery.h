@@ -41,7 +41,9 @@ static const Land LAND[PL_COUNT] = {
 };
 /* a picture on the ground along `reach` segments, from x0 (height y0) to x1 (height y1) */
 static int field_id; /* number of the segment being built */
+static Uv *seen_field; /* land_picture(): takes the picture of the land instead of drawing it */
 static void field(int i, float x0, float y0, float x1, float y1, Uv t) {
+    if (seen_field) { if (y0 > -2.9f && seen_field->u0 == seen_field->u1) *seen_field = t; return; }
     float a[3], b[3], c[3], d[3];
     at(&node[i], x0, y0, a); at(&node[i], x1, y1, b); at(&node[i + reach], x1, y1, c); at(&node[i + reach], x0, y0, d);
     Vtx *o = room(6);

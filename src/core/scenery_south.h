@@ -111,7 +111,7 @@ static void south_ground(int i, int place, int k, u32 zone) {
 }
 static void lamp_glow(int i, float s, float x, float y, float r, Rgb c, int alpha) { /* light round a sign or a lantern */
     float e[3];
-    if (s < 3 || s > 130) return;
+    if (s < 3 || s > 130 || fabsf(x) > edge + widest) return;
     at(&node[i], x, y, e);
     glow(e, r, c, alpha);
 }
