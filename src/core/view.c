@@ -33,6 +33,8 @@ static const struct { u16 src; Rgb paint; } INST[M_FAR] = {
     [M_WORKS_MAN] = { SRC_WORKS_MAN, { 0, 0, 0 } },  [M_WORKS_ARM] = { SRC_WORKS_ARM, { 0, 0, 0 } },
     [M_GACHA] = { SRC_GACHA, { 0, 0, 0 } },          [M_GACHA_KNOB] = { SRC_GACHA_KNOB, { 0, 0, 0 } },
     [M_CAPSULE_TOP] = { SRC_CAPSULE_TOP, { 0, 0, 0 } }, [M_CAPSULE_FOOT] = { SRC_CAPSULE_FOOT, { 0, 0, 0 } },
+    [M_TOLL] = { SRC_TOLL_GATE, { 0, 0, 0 } }, [M_TOLL_OPEN] = { SRC_TOLL_OPEN, { 0, 0, 0 } }, [M_TOLL_FAST] = { SRC_TOLL_FAST, { 0, 0, 0 } },
+    [M_TOLL_SHUT] = { SRC_TOLL_SHUT, { 0, 0, 0 } }, [M_TOLL_BAR] = { SRC_TOLL_BAR, { 0, 0, 0 } }, [M_RIOT] = { SRC_RIOT_BUS, { 0, 0, 0 } }, [M_CONE] = { SRC_CONE, { 0, 0, 0 } }, [M_POTATO] = { SRC_POTATO, { 0, 0, 0 } },
     [M_COIN] = { SRC_COIN, { 0, 0, 0 } },            [M_TOWER_A] = { SRC_TOWER_A, { 0, 0, 0 } },
     [M_TOWER_B] = { SRC_TOWER_B, { 0, 0, 0 } },      [M_TOWER_C] = { SRC_TOWER_C, { 0, 0, 0 } },
     [M_TOWER_D] = { SRC_TOWER_D, { 0, 0, 0 } },      [M_TOWER_E] = { SRC_TOWER_E, { 0, 0, 0 } },
@@ -157,6 +159,7 @@ static const u16 FAR_SRC[SRC_COUNT] = { /* 0 = none */
     [SRC_COACH] = SRC_COACH_FAR, [SRC_TANKER] = SRC_TANKER_FAR, [SRC_RESCUE] = SRC_RESCUE_FAR, [SRC_SWEET] = SRC_SWEET_FAR,
     [SRC_TAXI] = SRC_TAXI_FAR, [SRC_FARM] = SRC_FARM_FAR, [SRC_LOGS] = SRC_LOGS_FAR, [SRC_LOG] = SRC_LOG_FAR,
     [SRC_WORKS_DIG] = SRC_WORKS_DIG_FAR, [SRC_WORKS_LAMP] = SRC_WORKS_LAMP_FAR, [SRC_WORKS_DITCH] = SRC_WORKS_DITCH_FAR, [SRC_WORKS_PIPE] = SRC_WORKS_PIPE_FAR,
+    [SRC_TOLL_GATE] = SRC_TOLL_GATE_FAR, [SRC_RIOT_BUS] = SRC_RIOT_BUS_FAR,
     [SRC_COIN] = SRC_COIN_FAR, [SRC_LAMP] = SRC_LAMP_FAR, [SRC_SAKURA] = SRC_SAKURA_FAR,
 };
 float view_detail = 1;
@@ -789,7 +792,7 @@ static void build_road(const Game *g, const Biome *b) {
 
 /* small things drawn by hand on top of the models */
 static float cam_eye[3];
-static const Rgb POWER_RGB[PW_COUNT] = { { 0, 0, 0 }, { 240, 50, 90 }, { 255, 140, 20 }, { 90, 220, 120 }, { 255, 212, 48 }, { 90, 220, 120 }, { 90, 220, 120 }, { 255, 212, 48 }, { 255, 90, 200 }, { 255, 90, 170 }, { 30, 130, 96 } };
+static const Rgb POWER_RGB[PW_COUNT] = { { 0, 0, 0 }, { 240, 50, 90 }, { 255, 140, 20 }, { 90, 220, 120 }, { 255, 212, 48 }, { 90, 220, 120 }, { 90, 220, 120 }, { 255, 212, 48 }, { 255, 90, 200 }, { 255, 90, 170 }, { 30, 130, 96 }, { 90, 220, 120 }, { 255, 212, 48 }, { 255, 70, 60 } };
 static void local(const Mat34 *m, float x, float y, float z, float *p) {
     for (int k = 0; k < 3; k++) p[k] = m->m[k][0] * x + m->m[k][1] * y + m->m[k][2] * z + m->m[k][3];
 }
@@ -994,8 +997,10 @@ static const Look LOOK[4 + K_COUNT] = {
     [4 + K_RESCUE] = { M_RESCUE, 1, 0.93f, 0.38f }, [4 + K_LAND] = { M_LAND0, 3, 0.97f, 1.72f },
     [4 + K_TAXI] = { M_TAXI, 1, 0.55f, 0.64f }, [4 + K_FARM] = { M_FARM0, 2, 0.96f, 1.51f }, [4 + K_LOGS] = { M_LOGS, 1, 0.98f, 0.66f }, [4 + K_LOG] = { M_LOG, 1, 0, 0 },
     [4 + K_WORKS] = { M_WORKS0, 2, 0, 0 }, [4 + K_TRENCH] = { M_TRENCH, 1, 0, 0 }, [4 + K_PIPE] = { M_PIPE, 1, 0, 0 }, /* lights: works_lights */
+    [4 + K_BLOCK_CAR] = { M_POLICE, 1, 0, 0 }, [4 + K_BLOCK_BUS] = { M_RIOT, 1, 0, 0 }, [4 + K_BAR] = { M_TOLL_BAR, 1, 0, 0 }, /* street_view.h */
 };
 #include "works_view.h"
+#include "street_view.h"
 /* The first vehicle of the run that can be passed under: arrows run on the road into the gap between its wheels, and the gap shines. */
 static const Obstacle *first_high(const Game *g) {
     if (g->state != ST_PLAY || !g->first_high) return NULL;
@@ -1057,7 +1062,7 @@ static void build_actors(const Game *g, const Biome *b) {
     (void)b;
     for (int i = 0; i < MAX_OB; i++) {
         const Obstacle *o = &g->ob[i];
-        float s = o->s - g->t;
+        float s = o->s - g->t + obstacle_lead(o, g->time);
         float x = o->x;
         if (!o->type || s > 226 || s < -16 || !stands_on(g, s, false, &x)) continue;
         const Shape *shape = obstacle_shape(o);
@@ -1072,7 +1077,9 @@ static void build_actors(const Game *g, const Biome *b) {
             p.yaw = dir * f * 5; p.roll = dir * f * 7; p.pitch = f * 3;
         }
         if (o->kind == K_BOSO && o->fly <= 0) p.yaw = 0.22f * cosf(g->time * 1.9f + (float)o->color);
-        if (o->kind == K_TAXI && o->fly <= 0) { /* leans into its new lane */
+        if (o->kind == K_BLOCK_CAR && o->fly <= 0) p.yaw = o->color & 2 ? 1.75f : -1.42f; /* across its lane */
+        if (o->kind == K_BAR) { up += 1.02f; if (o->fly <= 0) { x -= 1.45f; p.sy = 1; } }
+        if ((o->kind == K_TAXI || o->signals) && o->fly <= 0) { /* leans into its new lane */
             float side = (obstacle_x(o, g->time + 0.05f) - obstacle_x(o, g->time - 0.05f)) * 10;
             p.yaw = side * 0.05f; p.roll = side * 0.012f;
         }
@@ -1110,8 +1117,10 @@ static void build_actors(const Game *g, const Biome *b) {
         if (mesh == M_SEDAN0 && o->color >= 210) mesh = M_ITASHA0 + (o->color / 7 & 1); /* one saloon in 42 */
         const Item *it = add(mesh, s, x, up, p);
         if (o->fly > 0) continue;
-        if (obstacle_still(o) && it) works_lights(g, o, s, &it->m);
-        if (s < 150 && o->kind != K_TRENCH) shadow(s, x, 0.035f, shape->hw + 0.15f, hl + 0.15f, SHADE);
+        if (o->kind == K_BAR) continue;
+        if (o->kind == K_BLOCK_CAR || o->kind == K_BLOCK_BUS) block_lamps(g, o, s);
+        else if (obstacle_still(o) && it) works_lights(g, o, s, &it->m);
+        if (s < 150 && o->kind != K_TRENCH) shadow(s, x, 0.035f, shape->hw + (o->kind == K_BLOCK_CAR ? 0.45f : 0.15f), hl + 0.15f, SHADE);
         if (s - hl < 1 || !look->lx) continue;
         /* tail lamps: the way to read the traffic at night */
         float lx = look->lx, ly = look->ly;
@@ -1119,6 +1128,7 @@ static void build_actors(const Game *g, const Biome *b) {
         int alpha = s < 160 ? 150 : (int)(150 * (226 - s) / 66);
         Node n = sample(s - hl - 0.12f);
         for (int d = -1; d <= 1; d += 2) { at(&n, o->x + (float)d * lx, ly, e); glow(e, r, TAIL, alpha); }
+        vehicle_lamps(g, o, s, hl, lx, ly);
         if (s < 90 && (o->kind == K_DEKO || o->kind == K_SWEET)) { /* neon, lanterns */
             bool deko = o->kind == K_DEKO;
             for (int d = -1; d <= 1; d += 2) {
@@ -1163,7 +1173,8 @@ static void build_actors(const Game *g, const Biome *b) {
     node = path;
     /* the player */
     float f = g->flat < -0.35f ? -0.35f : g->flat > 1.15f ? 1.15f : g->flat;
-    Pose p = { g->yaw + g->spin, g->pitch, g->roll + g->spin * 0.6f, 1 + 0.30f * f, 1 - 0.62f * f, 1 + 0.12f * f };
+    Pose p = { g->yaw + g->spin, g->pitch + g->tumble, g->roll + (g->crash == CR_HOP ? g->spin * 0.6f : 0),
+               (1 + 0.30f * f) * (1 + 0.18f * g->squash), (1 - 0.62f * f) * (1 + 0.22f * g->squash), (1 + 0.12f * f) * (1 - g->squash) };
     bool blink = g->invuln > 0 && g->state == ST_PLAY && ((int)(g->invuln * 20) & 1);
     const CarLook *look = &CAR_LOOK[g->car];
     shadow(0, g->x, g->support + 0.045f, look->hw * p.sx, look->hl, SHADE);
@@ -1190,21 +1201,8 @@ static void build_actors(const Game *g, const Biome *b) {
             pic(q[0], q[1], q[2], q[3], up, TAIL, TAIL, (int)(60 + 150 * fast));
         }
     }
-    if (g->police_near > 0.01f) {
-        float s = -20 + 14.4f * g->police_near;
-        float x = g->x * 0.8f + g->exit.camera * 0.2f + sinf(g->state_time * 2.3f) * 0.5f;
-        Pose q = PLAIN;
-        q.yaw = cosf(g->state_time * 2.3f) * 0.05f + g->yaw * 0.5f;
-        shadow(s, x, 0.04f, 0.95f, 2.2f, SHADE);
-        add(M_POLICE, s, x, 0, q);
-        bool left = (int)(g->state_time * 5) & 1; /* less than three flashes a second. Turning red lamps, as on Japanese patrol cars */
-        Node m = sample(s - 0.55f);
-        float c[3];
-        at(&m, x + (left ? -0.28f : 0.28f), 1.38f, c);
-        glow(c, 1.15f, (Rgb){ 255, 40, 36 }, 255); glow(c, 0.42f, (Rgb){ 255, 200, 180 }, 255);
-        layer = L_BEAM;
-        lay(s - 4, s + 9, x + (left ? -5 : -1), x + (left ? 1 : 5), 0.05f, UV(POOL), (Rgb){ 255, 40, 36 }, 90, 2);
-    }
+    build_police(g);
+    build_crash(g, car ? &car->m : NULL);
     layer = L_GLOW;
     for (int i = 0; i < MAX_SPARK; i++) {
         const Spark *k = &g->spark[i];
@@ -1542,24 +1540,25 @@ CONSOLE static void build_top(const Game *g, const char *label) {
     build_radio_popup(radio_y);
     if (g->state == ST_PLAY) {
         if (g->popup > 0) {
-            static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!", "FEVER!", "NEW BEST!", "COIN RAIN!" };
+            static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!", "FEVER!", "NEW BEST!", "COIN RAIN!", "LOST THEM!", "DODGED!", "ROAD BLOCK!" };
             if (g->popup_type == PW_LETTER) word_tiles(TOP_W / 2 - 53, 33, 2, g->letters, g->popup > 1.4f && ((int)(g->popup * 5) & 1));
             else text(SAY[g->popup_type], TOP_W / 2, 33, 3, CENTER, true, g->popup_type == PW_BANK ? YELLOW : POWER_RGB[g->popup_type]); /* small and high: the road stays visible */
         }
         if (daily.reached && g->time < daily.reached_at + 3) { /* the goal of the day: what it pays */
             Challenge c = daily_challenge(daily.day);
-            int y = g->popup > 0 ? 58 : 33;
+            int y = g->popup > 0 ? 58 : toll_ahead(g) ? 74 : 33;
             rounded(TOP_W / 2 - 92, y - 2, 184, 38, 8, INK, 190);
             text("CHALLENGE DONE!", TOP_W / 2, y + 2, 2, CENTER, true, POWER_RGB[PW_SAVED]);
             daily_reward(&c, TOP_W / 2 + (c.wrenches ? 22 : 30), y + 19);
-        } else career_message(TOP_W / 2, g->popup > 0 ? 58 : 33);
+        } else if (g->popup > 0 || !toll_ahead(g)) career_message(TOP_W / 2, g->popup > 0 ? 58 : 33);
         if (g->police > 0) {
             if ((int)(g->state_time * LAMP_RATE) & 1) text("POLICE!", TOP_W / 2, 8, 2, CENTER, true, RED);
             rounded(TOP_W / 2 - 51, 25, 102, 6, 3, INK, 255);
-            rounded(TOP_W / 2 - 50, 26, (int)(100 * g->police / POLICE_TIME), 4, 2, RED, 255);
+            rounded(TOP_W / 2 - 50, 26, (int)(100 * g->police / fmaxf(g->chase_len, 1)), 4, 2, RED, 255);
         } else if (g->hold <= 0 && g->time < 1.2f) text("GO!", TOP_W / 2, 32, 3, CENTER, true, YELLOW); /* high and small: the first cars stay in sight */
         if (g->hold > 0) { snprintf(s, sizeof s, "%d", (int)ceilf(g->hold / RESUME_BEAT)); text(s, TOP_W / 2, 60, 7, CENTER, true, YELLOW); }
         else if (g->stomp_time > 0) { snprintf(s, sizeof s, "+%d", g->stomp); text(s, TOP_W / 2 + 62, 118 - (int)((STOMP_TIME - g->stomp_time) * 40), 2, LEFT, true, YELLOW); } /* beside the car */
+        if (g->popup <= 0) build_toll_panel(g, TOP_W / 2, 33);
         build_help(g, label[0] == 'E');
         build_gap_sign(g, label[0] == 'E');
     } else if (g->state == ST_PAUSE) {
@@ -1567,10 +1566,12 @@ CONSOLE static void build_top(const Game *g, const char *label) {
         text("PAUSED", TOP_W / 2, 84, 5, CENTER, true, WHITE);
         rect(0, 132, TOP_W, 70, INK, 170);
         for (int i = 0; i < MISSIONS; i++) { mission_line(&career.m[i], true, 70, 138 + i * 21, TOP_W - 140); daily_bar(70, 148 + i * 21, TOP_W - 140, 7, mission_part(&career.m[i], true), CYAN); }
-    } else if (g->state_time > 0.7f) {
+    } else if (g->state_time > result_at(g)) {
         bool crash = g->end == END_CRASH;
         rect(0, 30, TOP_W, 158, INK, 180);
-        text(crash ? "CRASHED!" : "BUSTED!", TOP_W / 2, 30, 5, CENTER, true, crash ? YELLOW : RED);
+        const char *what = crash_title(g);
+        int big = what[strspn(what, "ABCDEGHOPRSTU!")] ? 3 : 5; /* the largest letters: only these are drawn, see tools/paint_ui.py */
+        text(what, TOP_W / 2, big == 5 ? 30 : 41, big, CENTER, true, crash ? YELLOW : RED);
         if (!new_rank_line(TOP_W / 2, 71)) text(game_tip(g), TOP_W / 2, 71, 1, CENTER, false, CYAN);
         snprintf(s, sizeof s, "SCORE %d", g->score);
         text(s, TOP_W / 2, 83, 3, CENTER, false, WHITE);

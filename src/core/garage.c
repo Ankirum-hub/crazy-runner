@@ -5,6 +5,7 @@
 #include <string.h>
 #include <time.h>
 
+#define SHAKEN_MAX 99999
 Garage garage = { .owned = 1, .clothes = 1, .volume = { VOL_MAX, VOL_MAX, VOL_MAX } };
 #define TOTAL_MAX 2000000000
 
@@ -47,6 +48,7 @@ static bool read_file(const char *path) {
         else if (sscanf(line, "wrenches %d", &a) == 1) garage.wrenches = a < 0 ? 0 : a > WRENCH_MAX ? WRENCH_MAX : a;
         else if (sscanf(line, "letters %d", &a) == 1) garage.letters = a < 0 || a >= LETTERS_LEN ? 0 : a;
         else if (sscanf(line, "word %d", &a) == 1) garage.word_day = a;
+        else if (sscanf(line, "shaken %d", &a) == 1) garage.shaken = a < 0 ? 0 : a > SHAKEN_MAX ? SHAKEN_MAX : a;
         else if (sscanf(line, "total %d", &a) == 1) garage.total = a < 0 ? 0 : a > TOTAL_MAX ? TOTAL_MAX : a;
         else if (sscanf(line, "volume %d %d %d", &a, &b, &c) == 3) {
             int v[VOL_COUNT] = { a, b, c };
@@ -87,6 +89,7 @@ bool garage_save(const char *dir) {
     fprintf(f, "wear %s\n", OUTFITS[garage.outfit].key); /* versions without a wardrobe skip these lines */
     for (int i = 0; i < OUTFIT_COUNT; i++) if (garage_has_outfit(i)) fprintf(f, "outfit %s\n", OUTFITS[i].key);
     fprintf(f, "wrenches %d\nletters %d\nword %d\ntotal %d\n", garage.wrenches, garage.letters, garage.word_day, garage.total);
+    fprintf(f, "shaken %d\n", garage.shaken);
     fprintf(f, "volume %d %d %d\n", garage.volume[VOL_RADIO], garage.volume[VOL_FX], garage.volume[VOL_VOICE]);
     fprintf(f, "capsules %d %d %d\nprizes %d\n", garage.capsules, garage.capsules_won, garage.capsule_coins, (int)garage.prizes);
     daily_write(f);
@@ -125,12 +128,12 @@ void garage_daily(Game *g) {
     g->word_done = garage.word_day == garage.run_day; /* another day, even an earlier one if the clock was wrong: letters again */
 }
 /* ---- challenge cars ---- */
-/* MERGE: the three counts live in other branches:
- * case WIN_RIVAL: have = garage_beat_rival(RIVAL_HOME); case WIN_STAMPS: have = stamps_count(); case WIN_POLICE: have = garage_shaken(); */
+/* MERGE: two counts live in other branches:
+ * if (win == WIN_RIVAL) have = garage_beat_rival(RIVAL_HOME); if (win == WIN_STAMPS) have = stamps_count(); */
 int garage_test_feat[4];
 int garage_feat(int win, int *need) {
     static const int NEED[4] = { 0, 1, 24, 50 };
-    int have = 0;
+    int have = win == WIN_POLICE ? garage_shaken() : 0;
     if (garage_test_feat[win]) have = garage_test_feat[win];
     *need = NEED[win];
     return have < 0 ? 0 : have > NEED[win] ? NEED[win] : have;
@@ -158,12 +161,14 @@ static void earn_capsules(int coins);
 bool garage_bank(Game *g) {
     if (g->demo) return false;
     int coins = g->coins - g->banked, points = g->score - g->banked_score, won = g->won - g->banked_won;
-    bool more = coins > 0 || points > 0 || won > 0 || garage.letters != g->letters;
+    bool more = coins > 0 || points > 0 || won > 0 || g->shaken > g->banked_shaken || garage.letters != g->letters;
     if (more) {
         g->banked = g->coins; g->banked_score = g->score; g->banked_won = g->won;
         garage.coins += coins;
         if (garage.coins > COINS_MAX) garage.coins = COINS_MAX;
         earn_capsules(coins);
+        garage.shaken += g->shaken - g->banked_shaken; g->banked_shaken = g->shaken;
+        if (garage.shaken > SHAKEN_MAX) garage.shaken = SHAKEN_MAX;
         garage.letters = g->letters;
         garage_add_wrench(won);
         if (won > 0) garage.word_day = garage.run_day ? garage.run_day : today(); /* a run past midnight counts for the day it started */

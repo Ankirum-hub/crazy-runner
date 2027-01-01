@@ -52,7 +52,7 @@ int main(void) {
     printf("best score: beaten in %d of 12 runs, at most %.1f s after the figure\n", passed, worst);
     CHECK(passed >= 8 && worst < 1.6, "the panel stands in the right place");
     empty(BEST_LEAST - 1); go(4000); CHECK(!g.mark_passed && g.mark_at == 0, "no panel for a small score");
-    empty(0); g.fever = 3; g.combo = 5; g.bank = 5; g.ob[0] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 20, 0, 0, 0, 0, 0, 0, 0 }; go(100);
+    empty(0); g.fever = 3; g.combo = 5; g.bank = 5; g.ob[0] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 20, 0, 0, 0, 0, 0, 0, 0, .brake_at = 0 }; go(100);
     CHECK(g.state == ST_DEAD && !g.fever && !g.combo && !g.bank, "all of it ends with the run");
     puts(bad ? "streak: FAILED" : "streak: ok");
     return bad != 0;

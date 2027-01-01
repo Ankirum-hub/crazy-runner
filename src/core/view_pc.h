@@ -247,7 +247,9 @@ static void pc_result(const Game *g) {
     char s[96];
     goals = career_goals(g, goal, 2);
     rounded(x, y, w, h, 10, INK, 225);
-    text(crash ? "CRASHED!" : "BUSTED!", W / 2, y + 9, 5, CENTER, true, crash ? YELLOW : RED);
+    const char *what = crash_title(g);
+    int big = what[strspn(what, "ABCDEGHOPRSTU!")] ? 3 : 5; /* see view.c */
+    text(what, W / 2, y + (big == 5 ? 9 : 20), big, CENTER, true, crash ? YELLOW : RED);
     if (!new_rank_line(W / 2, y + 52)) text(game_tip(g), W / 2, y + 52, 1, CENTER, false, CYAN);
     snprintf(s, sizeof s, "SCORE %d", g->score); text(s, W / 2, y + 66, 3, CENTER, false, WHITE);
     if (g->new_best) text("NEW BEST!", W / 2, y + 93, 2, CENTER, true, PINK);
@@ -410,7 +412,7 @@ static void pc_menu(const Game *g, MenuPage page) { /* the page of the console's
     origin_x = origin_y = 0;
 }
 static void pc_hud(const Game *g) {
-    static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!", "FEVER!", "NEW BEST!", "COIN RAIN!" };
+    static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!", "FEVER!", "NEW BEST!", "COIN RAIN!", "LOST THEM!", "DODGED!", "ROAD BLOCK!" };
     pc_begin();
     const int W = view_w;
     MenuPage page = menu_page(g);
@@ -440,14 +442,15 @@ static void pc_hud(const Game *g) {
             pc_glass(W / 2 - 92, at - 4, 184, 42);
             text("CHALLENGE DONE!", W / 2, at + 1, 2, CENTER, true, POWER_RGB[PW_SAVED]);
             daily_reward(&c, W / 2 + (c.wrenches ? 22 : 30), at + 20);
-        } else career_message(W / 2, g->popup > 0 ? 74 : 44);
+        } else if (g->popup > 0 || !toll_ahead(g)) career_message(W / 2, g->popup > 0 ? 74 : 44);
+        if (g->popup <= 0) build_toll_panel(g, W / 2, 44);
         if (g->police > 0) {
             if ((int)(g->state_time * LAMP_RATE) & 1) text("POLICE!", W / 2, 12, 2, CENTER, true, RED);
-            rounded(W / 2 - 61, 31, 122, 6, 3, INK, 255); rounded(W / 2 - 60, 32, (int)(120 * g->police / POLICE_TIME), 4, 2, RED, 255);
+            rounded(W / 2 - 61, 31, 122, 6, 3, INK, 255); rounded(W / 2 - 60, 32, (int)(120 * g->police / fmaxf(g->chase_len, 1)), 4, 2, RED, 255);
         } else if (g->hold <= 0 && g->time < 1.2f) text("GO!", W / 2, 44, 3, CENTER, true, YELLOW); /* high and small: the first cars stay in sight */
         if (g->hold > 0) { char s[8]; snprintf(s, sizeof s, "%d", (int)ceilf(g->hold / RESUME_BEAT) & 7); text(s, W / 2, 90, 7, CENTER, true, YELLOW); }
         else if (g->stomp_time > 0) { char s[16]; snprintf(s, sizeof s, "+%d", g->stomp); text(s, W / 2 + 90, 180 - (int)((STOMP_TIME - g->stomp_time) * 60), 2, LEFT, true, YELLOW); } /* beside the car */
-    } else if (g->state == ST_DEAD && g->state_time > 0.7f) { pc_result(g); pc_hover(); }
+    } else if (g->state == ST_DEAD && g->state_time > result_at(g)) { pc_result(g); pc_hover(); }
     if (view_debug[0]) text(view_debug, W / 2, 2, 1, CENTER, false, YELLOW);
 }
 

@@ -19,7 +19,7 @@ static void scene(int type, float x, float ahead) {
     g.x = 0; /* between two lanes: what the scenes below are built around */
     g.next_row = 1e9f;
     g.time = 60;
-    if (type) g.ob[0] = (Obstacle){ (u8)type, 0, 0, ahead, x, 0, 0, 0, 0, 0, 0 };
+    if (type) g.ob[0] = (Obstacle){ (u8)type, 0, 0, ahead, x, 0, 0, 0, 0, 0, 0, .brake_at = 0 };
 }
 static u32 run(float steer, int jump_at, bool duck, int steps) {
     u32 ev = 0;
@@ -64,8 +64,8 @@ int main(int argc, char **argv) {
     /* ramp then a truck placed like spawn_row does: land on its roof */
     scene(OB_RAMP, 0, 40);
     float rel = 0; { Input z = { 0 }; game_step(&g, &z); rel = g.speed - TRAFFIC_SPEED; }
-    g.ob[1] = (Obstacle){ OB_TRUCK, 0, 0, 41 + rel * 0.55f + 6, 0, 0, 0, 0, 0, 0, 0 };
-    g.ob[2] = (Obstacle){ OB_TRUCK, 0, 0, 41 + rel * 0.55f + 18.6f, 0, 0, 0, 0, 0, 0, 0 };
+    g.ob[1] = (Obstacle){ OB_TRUCK, 0, 0, 41 + rel * 0.55f + 6, 0, 0, 0, 0, 0, 0, 0, .brake_at = 0 };
+    g.ob[2] = (Obstacle){ OB_TRUCK, 0, 0, 41 + rel * 0.55f + 18.6f, 0, 0, 0, 0, 0, 0, 0, .brake_at = 0 };
     bool roof = false;
     for (int i = 0; i < 200 && g.state == ST_PLAY; i++) { run(0, -1, false, 1); roof |= g.grounded && fabsf(g.y - TRUCK_H) < 0.01f; }
     CHECK(roof, "must land on the truck roof");
@@ -73,7 +73,7 @@ int main(int argc, char **argv) {
     /* from one roof to the truck beside it, driving sideways or jumping */
     for (int j = 0; j < 2; j++) {
         scene(OB_TRUCK, 0, 0);
-        g.ob[1] = (Obstacle){ OB_TRUCK, 0, 0, 12, 3.6f, 0, 0, 0, 0, 0, 0 }; g.ob[2] = (Obstacle){ OB_TRUCK, 0, 0, 24.6f, 3.6f, 0, 0, 0, 0, 0, 0 };
+        g.ob[1] = (Obstacle){ OB_TRUCK, 0, 0, 12, 3.6f, 0, 0, 0, 0, 0, 0, .brake_at = 0 }; g.ob[2] = (Obstacle){ OB_TRUCK, 0, 0, 24.6f, 3.6f, 0, 0, 0, 0, 0, 0, .brake_at = 0 };
         g.y = g.support = TRUCK_H;
         float low = 9;
         for (int i = 0; i < 40; i++) { run(g.x < 3.4f ? 1 : 0, j && i == 2 ? 0 : -1, false, 1); low = fminf(low, g.y); }
@@ -133,21 +133,21 @@ int main(int argc, char **argv) {
     CHECK((e & EV_POWER) && g.turbo > 0 && g.life == 1 && fabsf(game_velocity(&g) - TURBO_SPEED * v0) < 0.1f, "turbo speed");
     run(0, -1, false, 60);
     CHECK(fabs((g.points - s0) / (g.dist - d0) / (v0 / SPEED_START) - 3) < 0.05, "turbo triples the score, got x%.2f", (g.points - s0) / (g.dist - d0) / (v0 / SPEED_START));
-    g.ob[0] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 30, 0, 0, 0, 0, 0, 0, 0 }; g.ob[1] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 43, 0, 0, 0, 0, 0, 0, 0 };
+    g.ob[0] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 30, 0, 0, 0, 0, 0, 0, 0, .brake_at = 0 }; g.ob[1] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 43, 0, 0, 0, 0, 0, 0, 0, .brake_at = 0 };
     e = run(0, -1, false, 120);
     CHECK(g.state == ST_PLAY && (e & EV_SMASH) && !g.life && g.turbo <= 0, "extra life survives a crash");
-    run(0, -1, false, 60); g.ob[2] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 40, g.x, 0, 0, 0, 0, 0, 0 }; run(0, -1, false, 100);
+    run(0, -1, false, 60); g.ob[2] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 40, g.x, 0, 0, 0, 0, 0, 0, .brake_at = 0 }; run(0, -1, false, 100);
     CHECK(g.state == ST_DEAD, "only once");
 
     { int got[2];
       for (int k = 0; k < 2; k++) { scene(0, 0, 0); g.next_power = 1e9f; if (k) { g.turbo = 5; g.life = 1; } for (int i = 0; i < 10; i++) g.coin[i] = (Coin){ true, 1, g.t + 8 + 2 * (float)i, 0, 0.6f, false, false, 0, false }; run(0, -1, false, 90); got[k] = g.coins; }
       CHECK(got[0] == 10 && got[1] == 20, "the turbo doubles the coins, got %d and %d", got[0], got[1]); }
     scene(0, 0, 0); g.next_power = 1e9f; GIVE(PW_TURBO); run(0, -1, false, 60);
-    g.ob[0] = (Obstacle){ OB_RAMP, 0, 0, g.t + 60, 0, 0, 0, 0, 0, 0, 0 }; e = run(0, -1, false, 100);
+    g.ob[0] = (Obstacle){ OB_RAMP, 0, 0, g.t + 60, 0, 0, 0, 0, 0, 0, 0, .brake_at = 0 }; e = run(0, -1, false, 100);
     CHECK((e & EV_LAUNCH) && g.life == 1 && g.turbo > 0, "a ramp still works at turbo speed");
     scene(0, 0, 0); g.next_power = 1e9f; GIVE(PW_TURBO); run(0, -1, false, 60 * 8);
     CHECK(g.turbo <= 0 && !g.life, "the extra life ends with the turbo");
-    g.ob[0] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 40, g.x, 0, 0, 0, 0, 0, 0 }; run(0, -1, false, 100);
+    g.ob[0] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 40, g.x, 0, 0, 0, 0, 0, 0, .brake_at = 0 }; run(0, -1, false, 100);
     CHECK(g.state == ST_DEAD, "and a crash after it is a crash");
 
     /* the letters of the word, one after the other, over two runs */
@@ -229,8 +229,8 @@ int main(int argc, char **argv) {
     ONE(OB_SEDAN, K_CRATE, 30); e = run(0, -1, false, 100);
     CHECK(g.state == ST_PLAY && (e & EV_SCRAPE) && (e & EV_SMASH) && g.police > 0, "a crate costs speed, not the car");
     ONE(OB_RAMP, K_RESCUE, 40); { Input z = { 0 }; game_step(&g, &z); rel = g.speed - TRAFFIC_SPEED; }
-    g.ob[1] = (Obstacle){ OB_TRUCK, 0, 0, 41 + rel * 0.38f + 6, 0, 0, 0, 0, 0, 0, 0 };
-    g.ob[2] = (Obstacle){ OB_TRUCK, 0, 0, 41 + rel * 0.38f + 18.6f, 0, 0, 0, 0, 0, 0, 0 };
+    g.ob[1] = (Obstacle){ OB_TRUCK, 0, 0, 41 + rel * 0.38f + 6, 0, 0, 0, 0, 0, 0, 0, .brake_at = 0 };
+    g.ob[2] = (Obstacle){ OB_TRUCK, 0, 0, 41 + rel * 0.38f + 18.6f, 0, 0, 0, 0, 0, 0, 0, .brake_at = 0 };
     roof = false;
     for (int i = 0; i < 160 && g.state == ST_PLAY; i++) { run(0, -1, false, 1); roof |= g.grounded && fabsf(g.y - TRUCK_H) < 0.01f; }
     CHECK(roof && g.state == ST_PLAY, "the tow truck throws the car onto the next roof");
@@ -272,7 +272,7 @@ int main(int argc, char **argv) {
     CHECK(g.state == ST_DEAD, "the van must be avoided");
     for (int k = 0; k < 40; k++) { /* crates are on the road at least 0.8 s before the player */
         scene(0, 0, 0); g.time = (float)k * 5; run(0, -1, false, 1);
-        g.ob[0] = (Obstacle){ OB_SEDAN, 0, 0, g.t + 0.8f * (game_velocity(&g) - TRAFFIC_SPEED), 0, 0, K_CRATE, 0, 0, 0, 0 };
+        g.ob[0] = (Obstacle){ OB_SEDAN, 0, 0, g.t + 0.8f * (game_velocity(&g) - TRAFFIC_SPEED), 0, 0, K_CRATE, 0, 0, 0, 0, .brake_at = 0 };
         CHECK(crate_fall(&g, &g.ob[0]) >= 1, "crate still falling");
     }
 
@@ -342,11 +342,11 @@ int main(int argc, char **argv) {
     { Input a = { 0 }; for (int i = 0; i < 90; i++) game_step(&g, &a); a.jump = true; game_step(&g, &a); }
     CHECK(g.state == ST_DEAD, "a late jump does not throw the run away");
     int score = g.score;
-    g.ob[3] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 12, g.x, 0, 0, 0, 0, 0, 0 };
+    g.ob[3] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 12, g.x, 0, 0, 0, 0, 0, 0, .brake_at = 0 };
     CHECK(garage_repair(&g) && garage.wrenches == 0 && g.state == ST_PLAY, "repaired");
     run(0, -1, false, 120);
     CHECK(g.state == ST_PLAY && g.score >= score && g.grounded && g.spin == 0, "goes on through what stood in the way");
-    g.coins += 5; run(0, -1, false, 120); g.ob[4] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 40, g.x, 0, 0, 0, 0, 0, 0 }; run(0, -1, false, 200);
+    g.coins += 5; run(0, -1, false, 120); g.ob[4] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 40, g.x, 0, 0, 0, 0, 0, 0, .brake_at = 0 }; run(0, -1, false, 200);
     CHECK(g.state == ST_DEAD && garage_bank(&g) && !garage_bank(&g) && garage.coins == had + 15 && garage.total == g.score, "coins and points are counted once each");
     CHECK(!g.can_repair && !garage_repair(&g), "no wrench left");
     garage.coins = WRENCH_PRICE + 7; garage_bank(&g); g.state_time = 1; /* no wrench, but the coins for one */
@@ -361,7 +361,7 @@ int main(int argc, char **argv) {
       }
       game_start(&g, 3, false); CHECK(garage_crash_price(&g) == WRENCH_PRICE, "a new run starts at 3000 again");
       g = keep; garage = had2; }
-    run(0, -1, false, 120); g.ob[5] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 40, g.x, 0, 0, 0, 0, 0, 0 }; g.safe = 0; run(0, -1, false, 200);
+    run(0, -1, false, 120); g.ob[5] = (Obstacle){ OB_TRUCK, 0, 0, g.t + 40, g.x, 0, 0, 0, 0, 0, 0, .brake_at = 0 }; g.safe = 0; run(0, -1, false, 200);
     garage_bank(&g); g.state_time = 1; CHECK(g.state == ST_DEAD && !g.can_repair && !garage_repair(&g) && garage.coins < WRENCH_PRICE, "not enough coins for another");
     garage.coins = WRENCH_PRICE; garage.wrenches = 1; garage_bank(&g); g.state_time = 1;
     CHECK(garage_repair(&g) && garage.coins == WRENCH_PRICE && garage.wrenches == 0, "a wrench in stock goes first");
@@ -406,6 +406,9 @@ int main(int argc, char **argv) {
           CHECK(garage_act(&g, GA_OK) == GR_SAVE && garage.car == c, "and driven"); garage.car = 0;
           garage_test_feat[win] = 0; g.state = ST_TITLE; garage_open(&g); CHECK(garage_owns(c), "for good");
       }
+      garage.owned = 1; garage.shaken = 48; game_start(&g, 3, false); g.shaken = 1; garage_bank(&g); CHECK(!garage_owns(CAR_COP), "49 patrols");
+      g.shaken = 2; CHECK(garage_bank(&g) && garage_owns(CAR_COP) && garage_fresh() == CAR_COP, "the 50th wins the patrol car at the end of the run");
+      g.state = ST_TITLE; garage_open(&g); CHECK(garage.shown == CAR_COP && garage_fresh() < 0 && garage_note(&g) == NOTE_BOUGHT, "and the garage opens on it");
       garage.owned = 1; garage.coins = 0; for (int c = 0; c < CAR_COUNT; c++) if (!CARS[c].win) garage.owned |= 1u << c;
       CHECK(garage_goal() == -1, "no coins to save for them");
       garage = keep; g.car = garage.car; g.state = ST_GARAGE; for (int k = 0; k < 3; k++) garage_act(&g, GA_LEFT);

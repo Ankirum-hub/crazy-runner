@@ -215,8 +215,11 @@ bool audio_decode(void) {
 
 /* ---- sound effects: drawn once at start-up, then only copied -------------------------- */
 enum { S_COIN, S_JUMP, S_FLAT, S_LAND, S_LAUNCH, S_STOMP, S_SCRAPE, S_CRASH, S_BUSTED, S_POWER, S_SMASH, S_POWER_END,
-       S_SHIFT, S_GEAR, S_TUNE, S_LINE, S_LOST, S_FEVER, S_BEST, S_THUNDER, S_SHELL, S_COUNT };
-static const float SECONDS[S_COUNT] = { 0.28f, 0.22f, 0.24f, 0.20f, 0.50f, 0.30f, 0.45f, 1.50f, 1.20f, 0.60f, 0.70f, 0.45f, 0.22f, 0.26f, 0.45f, 0.45f, 0.30f, 1.10f, 1.00f, 3.40f, 1.60f };
+       S_SHIFT, S_GEAR, S_TUNE, S_LINE, S_LOST, S_FEVER, S_BEST, S_THUNDER, S_SHELL,
+       S_HORN /* one for each Horn */, S_GATE = S_HORN + 5, S_LUNGE, S_COUNT };
+#include "horns.h"
+static const float SECONDS[S_COUNT] = { 0.28f, 0.22f, 0.24f, 0.20f, 0.50f, 0.30f, 0.45f, 1.50f, 1.20f, 0.60f, 0.70f, 0.45f, 0.22f, 0.26f, 0.45f, 0.45f, 0.30f, 1.10f, 1.00f, 3.40f, 1.60f,
+    HORN_SECONDS };
 static s16 *fx[S_COUNT];
 static int fx_len[S_COUNT];
 
@@ -273,6 +276,7 @@ static void make_fx(int id) {
             v = sinf(ph * TAU) * expf(-t * 7) * 0.8f + low * 2.0f * expf(-t * 4);
             if (t > 0.35f && rng_int(&r, 700) == 0) low2 = 1;
             low2 *= 0.985f; v += white * low2 * 0.35f * (1 - u); break;
+        default: v = horn_wave(id, t, white, &low); break;
         }
         if (i > fx_len[id] - 200) v *= (float)(fx_len[id] - i) / 200.0f;
         fx[id][i] = (s16)(clampf(v, -1, 1) * 32000);
@@ -518,6 +522,13 @@ void audio_step(const Game *g) {
     if (e & EV_POWER) play(S_POWER, 1, 0.45f);
     if (e & EV_SMASH) play(S_SMASH, 1.2f, 0.65f);
     if (e & EV_POWER_END) play(S_POWER_END, 1, 0.40f);
+    if (e & EV_HONK && g->horn) { /* no two of a kind sound quite the same */
+        static u32 r = 5;
+        play(S_HORN + g->horn - HN_TINY, 0.94f + 0.12f * rng_float(&r), g->horn == HN_TINY ? 0.26f : 0.32f);
+    }
+    if (e & EV_TOLL) play(S_GATE, 1, 0.45f);
+    if (e & EV_RAIL) play(S_SCRAPE, 0.9f, 0.40f);
+    if (e & EV_LUNGE) play(S_LUNGE, 1, 0.40f);
 
     sky_sounds(g);
 

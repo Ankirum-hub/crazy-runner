@@ -52,6 +52,7 @@ static float search(u32 seed, float start, bool wall, float *lanes, float *kmh) 
         push[i] = 0;
         for (int k = 0; k < TICK; k++) { /* flies above it all, so that nothing is touched */
             Input in = { 0 };
+            if (seed % 3 == 0) { if (!g.block) g.block = 1; g.police = g.chase_len = 9; } /* one run in three: one road block after another */
             g.exit.next = 1e9f; g.y = 40; g.vy = 1; g.x = 0; g.grounded = false; /* the exits: see test_core.c */
             game_step(&g, &in);
             const Seg *sg = road_seg(&g.road, (int)(g.dist / SEG_LEN));
@@ -69,7 +70,7 @@ static float search(u32 seed, float start, bool wall, float *lanes, float *kmh) 
                 continue;
             }
             if (g.ob[k].type && (was[k].type != g.ob[k].type || was[k].s != g.ob[k].s) && n_seen < 20000) seen[at[k] = n_seen++].o = g.ob[k];
-            else if (g.ob[k].type && g.ob[k].kind == K_TAXI) seen[at[k]].o = g.ob[k]; /* the lane it takes is known later */
+            else if (g.ob[k].type && (g.ob[k].kind == K_TAXI || g.ob[k].signals)) seen[at[k]].o = g.ob[k]; /* the lane it takes, or when it starts, is known later */
             was[k] = g.ob[k];
         }
     }
