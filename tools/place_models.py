@@ -333,17 +333,18 @@ def kyoto(new):
         m = new(name); house(m, 6.4, 4.4, 5.6, 2.0, cell, cell, roof, over=.6)
         for x in (-1.6, 1.6):
             m.box(x - .3, x + .3, 1.9, 2.9, -5.1, -4.6, lambda n, c: T("LANTERN", "z", x - .3, x + .3, 1.9, 2.9, cap=_n.UNLIT) if abs(n.z) > .5 else "lamp", .03)
-    m = new("KY_PAGODA")
-    y, w = 1.0, 3.5
-    m.box(-4.4, 4.4, 0, 1, -4.4, 4.4, "concrete", .07)
-    for k in range(5):
-        h = 3.3 - k * .12
-        m.box(-w, w, y, y + h, -w, w, lambda n, c: T("STOREY", "z", -w, w, y, y + h) if abs(n.z) > .5 else T("STOREY", "x", -w, w, y, y + h, SHADE) if abs(n.x) > .5 else "dark", .07)
-        hip_roof(m, w + 2.1, w + 2.1, y + h - .3, 1.5, .52)
-        y += h + 1.0; w *= .92
-    m.tube([(0, y - .4, 0), (0, y + 5.4, 0)], [.16, .06], "orange", 5, .04)
-    for k in range(5):
-        m.cyl("y", 0, y + 1 + k * .75, 0, .42 - k * .04, .07, "orange", 6, 0)
+    def pagoda(m, far):
+        y, w = 1.0, 3.5
+        m.box(-4.4, 4.4, 0, 1, -4.4, 4.4, "concrete", .07)
+        for k in range(5):
+            h = 3.3 - k * .12
+            m.box(-w, w, y, y + h, -w, w, lambda n, c: T("STOREY", "z", -w, w, y, y + h) if abs(n.z) > .5 else T("STOREY", "x", -w, w, y, y + h, SHADE) if abs(n.x) > .5 else "dark", 0 if far else .07)
+            hip_roof(m, w + 2.1, w + 2.1, y + h - .3, 1.5, .52)
+            y += h + 1.0; w *= .92
+        m.tube([(0, y - .4, 0), (0, y + 5.4, 0)], [.2, .1] if far else [.16, .06], "orange", 5, .04)
+        for k in range(0 if far else 5):
+            m.cyl("y", 0, y + 1 + k * .75, 0, .42 - k * .04, .07, "orange", 6, 0)
+    rich.both(new, "KY_PAGODA", pagoda)
     m = new("KY_TEMPLE")
     m.box(-9, 9, 0, 1.1, -6, 6, "concrete", .08)
     m.box(-7, 7, 1.1, 5.4, -4.4, 4.4, lambda n, c: T("TEMPLE", "z", -7, 7, 1.1, 5.4) if abs(n.z) > .5 else T("TEMPLE", "x", -4.4, 4.4, 1.1, 5.4, SHADE), .08)
@@ -351,21 +352,29 @@ def kyoto(new):
     for s in (-1, 1):
         m.box(s * 5.2 - .25, s * 5.2 + .25, 9.4, 10.6, -.4, .4, "orange", .04)
     m.box(-1.8, 1.8, 0, .6, -7.4, -6, "concrete", .05)
-    m = new("KY_TORII")  # a tunnel of vermilion gates, placed along the road
-    for k in range(5):
-        z, w, h = -7 + k * 3.5, 1.7, 3.9
-        for s in (-1, 1):
-            m.box(s * w - .2, s * w + .2, 0, h, z - .2, z + .2, "flap", .05); m.box(s * w - .26, s * w + .26, 0, .5, z - .26, z + .26, "dark", 0)
-        m.box(-w * 1.5, w * 1.5, h, h + .42, z - .28, z + .28, lambda n, c: "black" if n.y > .5 else "flap", .05); m.box(-w * 1.2, w * 1.2, h * .78, h * .78 + .28, z - .14, z + .14, "flap", 0)
+    def torii(m, far):  # a tunnel of vermilion gates, placed along the road; from afar a few pixels wide
+        for k in range(5):
+            z, w, h, line = -7 + k * 3.5, 1.7, 3.9, 0 if far else .05
+            for s in (-1, 1):
+                m.box(s * w - .2, s * w + .2, 0, h, z - .2, z + .2, "flap", line)
+                if not far:
+                    m.box(s * w - .26, s * w + .26, 0, .5, z - .26, z + .26, "dark", 0)
+            m.box(-w * 1.5, w * 1.5, h, h + .42, z - .28, z + .28, lambda n, c: "black" if n.y > .5 else "flap", line)
+            m.box(-w * 1.2, w * 1.2, h * .78, h * .78 + .28, z - .14, z + .14, "flap", 0)
+    rich.both(new, "KY_TORII", torii)
     m = new("KY_MAPLE"); cards(m, "MAPLE", 0, 0, 8.4, 8.4)
     m = new("KY_MAPLES")
     for x, z, h in ((-3.6, 1.5, 9.4), (3.2, -1.2, 8.2)):
         cards(m, "MAPLE", x, z, h, h, .2, one=1 if z > 0 else -1)
     m = new("KY_GINKGO"); cards(m, "GINKGO", 0, 0, 9, 10.6)
-    m = new("KY_LANTERN")  # two stone lanterns
-    for x in (-1.6, 1.6):
-        m.box(x - .42, x + .42, 0, .3, -.42, .42, "concrete", .03); m.cyl("y", x, .9, 0, .17, .6, "concrete", 6, .03)
-        m.box(x - .34, x + .34, 1.5, 2.1, -.34, .34, lambda n, c: "lamp" if abs(n.y) < .5 else "concrete", .03); hip_roof(m, .62, .62, 2.1, .5, .2, ink=.03, x=x)
+    def lanterns(m, far):  # two stone lanterns
+        ink = 0 if far else .03
+        for x in (-1.6, 1.6):
+            if not far:
+                m.box(x - .42, x + .42, 0, .3, -.42, .42, "concrete", ink)
+            m.cyl("y", x, .9, 0, .2 if far else .17, .9 if far else .6, "concrete", 4 if far else 6, ink)
+            m.box(x - .34, x + .34, 1.5, 2.1, -.34, .34, lambda n, c: "lamp" if abs(n.y) < .5 else "concrete", ink); hip_roof(m, .62, .62, 2.1, .5, .2, ink=ink, x=x)
+    rich.both(new, "KY_LANTERN", lanterns)
     board(new("KY_SIGN"))
 
 

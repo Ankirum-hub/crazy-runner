@@ -403,6 +403,7 @@ static Item *place(int mesh, const Mat34 *m, float s, float radius) {
     float fine = mesh == M_COIN ? 0.05f : 0.2f; /* about one pixel on the console, less on small things */
     if (depth > (mesh == M_COIN ? 22 : 34) * (light_models ? 0.4f : 1) * view_detail && FAR_SRC[source(mesh)]) it->mesh = mesh + M_FAR;
     it->outline = depth > (mesh == M_COIN ? 30 : 70) * view_detail ? 0 : (depth < 5 ? 0.022f : fminf(0.0044f * depth, fine)) * VIEW_LINE;
+    if (it->mesh >= M_FAR && (mesh == SC(TK_FLATS) || mesh == SC(TK_ALLEY) || mesh == SC(TK_HALL))) it->outline = 0; /* dark on the night sky, like the other towers of Tokyo; the line cost as much as the walls */
     return it;
 }
 static Item *add(int mesh, float s, float x, float y, Pose p) {

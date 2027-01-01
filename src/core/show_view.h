@@ -28,6 +28,7 @@ static void draw_rival(const Game *g) {
     for (int i = first; i < out->n_item; i++) { /* black whatever its paint and its glass; only the lamps shine */
         out->item[i].light[0] = 0.085f; out->item[i].light[1] = 0.075f; out->item[i].light[2] = 0.13f;
     }
+    if (it && s > 34) for (int i = first; i < out->n_item; i++) out->item[i].outline = 0; /* black on black at that distance */
     shadow(s, w->x, 0.036f, k->hw, k->hl, (Rgb){ 12, 10, 28 });
     layer = L_BEAM;
     lay(s - 4.2f, s + 3.6f, w->x - 2.6f, w->x + 2.6f, 0.045f, UV(POOL), AURA, 120, 1);
