@@ -181,9 +181,10 @@ static void show_duel(const Game *g, int cx, int y) { /* in the place of the mes
         snprintf(s, sizeof s, "%d", (int)ceilf(w->left) % 10);
         const char *what = lead ? "STAY IN FRONT!" : "PASS IT!";
         int a = text_w(what, 2), n = a + 46;
-        rounded(cx - n / 2, y - 3, n, 36, 7, INK, 190);
+        const bool words = w->left > 2; /* then the number alone, at the same place: the banner of the finish comes up right behind the words */
+        rounded(cx - n / 2, y - 3, words ? n : 40, 36, 7, INK, 190);
         text(s, cx - n / 2 + 20, y + 1, 4, CENTER, true, YELLOW);
-        text(what, cx - n / 2 + 37, y + 9, 2, LEFT, false, lead ? POWER_RGB[PW_SAVED] : RED);
+        if (words) text(what, cx - n / 2 + 37, y + 9, 2, LEFT, false, lead ? POWER_RGB[PW_SAVED] : RED);
     } else if (w->tip && w->tip_time > 0) tip_lines(TIP[w->tip].big, TIP[w->tip].small, cx, y, w->tip == TIP_HIT ? RED : w->tip == TIP_LEAD ? POWER_RGB[PW_SAVED] : w->tip == TIP_WAKE ? CYAN : YELLOW);
 }
 /* what begins or what was won, in the middle of the screen, `y` = its top */
