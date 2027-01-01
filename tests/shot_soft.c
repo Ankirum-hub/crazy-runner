@@ -1,7 +1,7 @@
 /* Pictures of the game without a graphics card: the same sums as src/platform/win32/main.c, done by the processor. For
  * Linux machines; see tests/shots.sh, which prepares the textures. Usage: shot_soft out.ppm steps seed ["place hour" [segment]]
  * In the environment: CR_OUTFIT=n Hinata's clothes, CR_CAR=n, CR_MODEL="mesh angle height" one model alone, CR_WARDROBE="coins car outfit steps"
- * the wardrobe, CR_ALBUM="cards card big seconds [saved]" the album with so many cards, CR_RECORD="score old seconds wrenches" the best
+ * the wardrobe, CR_ALBUM="cards card big seconds [saved]" the album with so many cards, CR_REVEAL=1|2 there the show of a card just won, CR_RECORD="score old seconds wrenches" the best
  * score is beaten, CR_INTRO="load t since clock [road]" the opening and the title of the console (see Intro in menu.h), CR_LOW=1 only the lower screen, large.
  * segment: how far into the leg of the road (0 to LEG_LEN) the car is put after the bot has driven `steps`. */
 #include "../src/core/view.h"
@@ -332,6 +332,7 @@ int main(int argc, char **argv) {
         };
         int n = 0, c = 0, big = 0, saved = -1; float t = 3; sscanf(getenv("CR_ALBUM"), "%d %d %d %f %d", &n, &c, &big, &t, &saved);
         g.state = ST_TITLE; garage_open(&g); garage_act(&g, GA_SWAP); garage_act(&g, GA_ALBUM);
+        if (getenv("CR_REVEAL")) { garage.reveal = atoi(getenv("CR_REVEAL")); garage.turned = t >= garage_reveal_turn(); }
         garage.clothes = (1u << n) - 1; garage.card = c; garage.album_big = big; garage.card_at = 0; g.state_time = t; if (saved >= 0) garage_card_saved(&g, saved);
         char card[40]; snprintf(card, sizeof card, "card_%s", FILE_OF[view_card(&g) - 1]); load(TEX_CARD, card, true); snprintf(card, sizeof card, "front_%s", FILE_OF[view_card(&g) - 1]); load(TEX_FRONT, card, true); load(TEX_SMALL, "cards", false);
         view_card_loaded = view_card(&g);

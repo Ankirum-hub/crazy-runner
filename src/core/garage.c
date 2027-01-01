@@ -271,6 +271,7 @@ bool garage_open(Game *g) {
     g->state = ST_GARAGE;
     g->state_time = 0;
     garage.wardrobe = garage.album = garage.album_big = garage.tools = garage.compare = garage.tuning = garage.gacha = garage.opened = false;
+    garage.reveal = 0;
     win_cars(); /* the bank is closed on the title screen */
     int won = garage_fresh();
     show(g, won >= 0 ? won : garage.car); /* a car just won comes first */
@@ -280,6 +281,32 @@ bool garage_open(Game *g) {
 int garage_cards(void) { int n = 0; for (int i = 0; i < OUTFIT_COUNT; i++) n += garage_has_outfit(i); return n; }
 static void look_at_card(Game *g, int i) { garage.card = i; garage.card_at = g->state_time; garage.saved_until = 0; garage.card_new &= ~(1u << i); g->ui_events |= EV_FLAT; }
 void garage_card_saved(const Game *g, int what) { garage.saved = what; garage.saved_until = g->state_time + 6; }
+/* A card just won turns over in large. It already belongs to the player; any button passes the show, but not the secret card's. */
+bool garage_has_pictures;
+static void reveal(Game *g, int kind) {
+    garage.album = true;
+    garage.album_big = garage.turned = false;
+    garage.reveal = kind;
+    garage.card = kind == 2 ? CARD_SECRET : garage.tried;
+    garage.card_at = g->state_time;
+}
+static int reveal_act(Game *g, int action) {
+    const float t = g->state_time - garage.card_at;
+    if (action == GA_NONE) { /* asked at every step */
+        if (garage.turned || t < garage_reveal_turn()) return 0;
+        garage.turned = true;
+        garage.card_new &= ~(1u << garage.card);
+        g->ui_events |= garage.reveal == 2 ? EV_BEST : EV_STAMP;
+        return 0;
+    }
+    if (t < REVEAL_PASS) return 0;
+    g->ui_events |= EV_FLAT;
+    if (garage.reveal == 1 && garage_has_card(CARD_SECRET)) { reveal(g, 2); return 0; } /* this outfit was the last one */
+    garage.album = garage.turned = false;
+    garage.reveal = 0;
+    garage.shown_at = g->state_time;
+    return 0;
+}
 static int album_act(Game *g, int action) {
     int i = garage.card;
     if (garage.album_big) { /* any button puts the card down, the arrows go on to the next one that is won */
@@ -333,6 +360,7 @@ static int wardrobe_act(Game *g, int action) {
             garage.clothes |= 1u << o;
             garage.card_new |= 1u << o;
             if (garage_has_card(CARD_SECRET)) garage.card_new |= 1u << CARD_SECRET;
+            if (garage_has_pictures) reveal(g, 1);
         } else return 0;
         garage.outfit = o;
         return GR_SAVE;
@@ -445,6 +473,7 @@ int garage_act(Game *g, int action) {
     int c = garage.shown;
     if (g->state == ST_TITLE) return title_act(g, action);
     if (g->state != ST_GARAGE) return 0;
+    if (garage.reveal) return reveal_act(g, action);
     if (action != GA_NONE && action != GA_OK && garage.note == NOTE_SURE) garage.note = NOTE_NONE; /* no accidental purchase */
     if (garage.wardrobe && action != GA_DRIVE) return wardrobe_act(g, action);
     if (garage.tools && action != GA_DRIVE) return tools_act(g, action);
@@ -503,7 +532,7 @@ int garage_act(Game *g, int action) {
 
 static bool in(int x, int y, int x0, int y0, int w, int h) { return x >= x0 && x < x0 + w && y >= y0 && y < y0 + h; }
 static int touch_album(int x, int y) {
-    if (garage.album_big) return GA_BACK;
+    if (garage.album_big || garage.reveal) return GA_BACK;
     for (int i = 0; i < OUTFIT_COUNT; i++)
         if (in(x, y, GB_ALB_X + i % GB_ALB_COLS * GB_ALB_STEP_X, GB_ALB_Y + i / GB_ALB_COLS * GB_ALB_STEP_Y, GB_ALB_W, GB_ALB_H)) return GA_CARD + i;
     if (in(x, y, GB_ALB_SECRET_X, GB_ALB_SECRET_Y, GB_ALB_W, GB_ALB_H)) return GA_CARD + CARD_SECRET;
