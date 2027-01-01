@@ -1,6 +1,6 @@
 # Flat banner of the first versions, kept in case the 3D one (tools\banner3d.py, tools\banner_cgfx.py) must be taken out.
-# Draws the HOME menu banner (256x128) and the 48x48 icon from docs\preview\horizon_rear.png (tests\models.ps1), plus the silent sound the
-# banner format requires. Output: src\platform\n3ds\cia\banner.png and banner.wav
+# Draws the HOME menu banner (256x128) and the 48x48 icon from docs\preview\horizon_rear.png (tests\models.ps1).
+# Output: src\platform\n3ds\cia\banner.png
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
 $out = "$root\src\platform\n3ds\cia"
@@ -69,17 +69,9 @@ public static class Banner {
             q.DrawImage(big, new Rectangle(0, 0, 48, 48)); small.Save(png);
         }
     }
-    public static void Silence(string wav) { // 16-bit mono, 22050 Hz, half a second
-        int n = 11025 * 2;
-        using (BinaryWriter w = new BinaryWriter(File.Create(wav))) {
-            w.Write("RIFF".ToCharArray()); w.Write(36 + n); w.Write("WAVEfmt ".ToCharArray()); w.Write(16);
-            w.Write((short)1); w.Write((short)1); w.Write(22050); w.Write(44100); w.Write((short)2); w.Write((short)16);
-            w.Write("data".ToCharArray()); w.Write(n); w.Write(new byte[n]);
-        }
-    }
 }
 '@
 [Banner]::Draw("$root\docs\preview\horizon_rear.png", "$out\banner.png")
 # the icon now comes from tools\art.py: [Banner]::Icon("$root\docs\preview\horizon_rear.png", "$root\src\platform\n3ds\icon.png")
-[Banner]::Silence("$out\banner.wav")
+# banner.wav comes from tools\banner_sound.py
 "OK $out\banner.png"
