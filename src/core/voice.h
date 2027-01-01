@@ -18,5 +18,7 @@ bool voice_decode(void);          /* true: worked, call again */
 bool voice_guest(const char *path); /* false: she is speaking, or about to */
 bool voice_guest_on(void);
 void voice_guest_stop(void);
+bool voice_busy(void);            /* Hinata or a guest */
+void voice_hold(bool on);         /* a host announces a song: her small talk waits for the end */
 int voice_mix(s16 *mono, int frames); /* samples written; the radio goes down while it is not 0 */
 #endif

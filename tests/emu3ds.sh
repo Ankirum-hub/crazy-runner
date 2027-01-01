@@ -12,7 +12,7 @@ rm -f $n/selftest.3dsx $n/selftest.elf # never test an older program
 b=$n/build_selftest$test; mkdir -p "$b"
 for f in $n/build/*.t3x; do
     p=$(basename "$f" .t3x)
-    [ "$f" -nt "src/gen/$p.png" ] && [ ! "$b/$p.t3x" -nt "src/gen/$p.png" ] && cp $n/build/$p.t3x $n/build/$p.h $n/build/${p}_picture.d "$b/"
+    [ "$f" -nt "src/gen/$p.png" ] && [ ! "$b/$p.t3x" -nt "src/gen/$p.png" ] && cp $n/build/$p.t3x $n/build/$p.h "$b/"; cp $n/build/${p}_picture.d "$b/" 2>/dev/null
 done
 make -C $n -j3 TARGET=selftest BUILD=build_selftest$test SELFTEST=$test > build/selftest.log 2>&1 || { tail -20 build/selftest.log; fail "the 3DS build"; }
 grep -i 'warning' build/selftest.log
