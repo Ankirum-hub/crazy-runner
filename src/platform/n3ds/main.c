@@ -79,6 +79,20 @@
 #include "livery_karusamui_t3x.h"
 #include "livery_ramenboro_t3x.h"
 #include "sound.h"
+#include "../../gen/cards.h"
+#include "cards_t3x.h"
+#include "card_school_t3x.h"
+#include "card_office_t3x.h"
+#include "card_racer_t3x.h"
+#include "card_maid_t3x.h"
+#include "card_hakama_t3x.h"
+#include "card_idol_t3x.h"
+#include "card_designer_t3x.h"
+#include "card_princess_t3x.h"
+#include "card_kimono_t3x.h"
+#include "card_rabbit_t3x.h"
+#include "card_secret_t3x.h"
+#include "card_back_t3x.h"
 
 #define TRANSFER (GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(0) | GX_TRANSFER_RAW_COPY(0) | \
     GX_TRANSFER_IN_FORMAT(GX_TRANSFER_FMT_RGBA8) | GX_TRANSFER_OUT_FORMAT(GX_TRANSFER_FMT_RGB8) | \
@@ -90,7 +104,7 @@ typedef enum { P_MODEL, P_LOOSE, P_INK, P_COUNT } Program;
 static shaderProgram_s program[P_COUNT];
 static DVLB_s *program_file[P_COUNT];
 static int u_mvp, u_fogrow, u_light, u_nx, u_ny, u_inkp;
-static C3D_Tex tex[TEX_COUNT + 1]; /* one more: a new livery loads while the GPU may still read the old one */
+static C3D_Tex tex[TEX_COUNT + 2]; /* two more: a new livery or card loads while the GPU may still read the old one */
 static struct { Vtx *v; u16 *i; int ni, no, tex; } gpu_mesh[M_COUNT];
 static RenderList rl, home; /* the top screen; the car on the bottom screen while the title shows */
 static const RenderList *scene; /* the one being drawn */
@@ -105,7 +119,7 @@ static void uniform(int u, float x, float y, float z, float w) { C3D_FVUnifSet(G
 
 static bool load_picture(int id, const void *data, size_t size, bool repeat, bool repeat_v) {
     /* video memory is faster; ordinary memory if it is full. The places stay out of it, to leave room for a livery */
-    bool place = id > TEX_PLACE && id != TEX_SKY && id < TEX_COUNT;
+    bool place = (id > TEX_PLACE && id != TEX_SKY && id < TEX_COUNT) || id == TEX_CARD || id == TEX_COUNT + 1 || id == TEX_SMALL;
     Tex3DS_Texture t = place ? NULL : Tex3DS_TextureImport(data, size, &tex[id], NULL, true);
     if (!t) t = Tex3DS_TextureImport(data, size, &tex[id], NULL, false);
     if (!t) return false;
@@ -130,6 +144,22 @@ static void load_livery(void) {
     if (tex[next].data) { C3D_TexDelete(&tex[next]); memset(&tex[next], 0, sizeof tex[next]); }
     if (load_picture(next, P[want].data, P[want].size, false, false)) { livery_at = next; view_livery_loaded = want; }
     else { memset(&tex[next], 0, sizeof tex[next]); view_livery_loaded = 0; failed = want; }
+}
+
+/* The card of the album, in the same way. */
+static int card_at = TEX_CARD;
+static void load_card(void) {
+#define CARD(n) { card_##n##_t3x, card_##n##_t3x_size },
+    const struct { const void *data; size_t size; } P[] = { { NULL, 0 }, CARD_FILES(CARD) };
+#undef CARD
+    _Static_assert(sizeof P / sizeof *P == CARD_COUNT + 2, "run tools/paint_cards.py");
+    int want = view_card(&game);
+    static int failed;
+    if (!want || want == view_card_loaded || want == failed) return;
+    int next = card_at == TEX_CARD ? TEX_COUNT + 1 : TEX_CARD;
+    if (tex[next].data) { C3D_TexDelete(&tex[next]); memset(&tex[next], 0, sizeof tex[next]); }
+    if (load_picture(next, P[want].data, P[want].size, false, false)) { card_at = next; view_card_loaded = want; failed = 0; }
+    else { memset(&tex[next], 0, sizeof tex[next]); view_card_loaded = 0; failed = want; }
 }
 
 /* amount of fog = fogrow . position, with the row of the matrix that gives the distance ahead */
@@ -213,7 +243,7 @@ static bool upload(void) {
     bool ok = load_picture(TEX_ATLAS, atlas_t3x, atlas_t3x_size, false, false) && load_picture(TEX_SKY, sky_tokyo_t3x, sky_tokyo_t3x_size, true, false) &&
            load_picture(TEX_ROAD, road_t3x, road_t3x_size, true, true) && load_picture(TEX_MATCAP, matcap_t3x, matcap_t3x_size, false, false) &&
            load_picture(TEX_CARS, cars_t3x, cars_t3x_size, false, false) && load_picture(TEX_CARS2, cars2_t3x, cars2_t3x_size, false, false) &&
-           load_picture(TEX_UI, ui_t3x, ui_t3x_size, false, false);
+           load_picture(TEX_UI, ui_t3x, ui_t3x_size, false, false) && load_picture(TEX_SMALL, cards_t3x, cards_t3x_size, false, false);
 #define LOAD(n) place++; ok = ok && load_picture(TEX_PLACE + place, place_##n##_t3x, place_##n##_t3x_size, false, false) && \
                           load_picture(TEX_SKY + place, sky_##n##_t3x, sky_##n##_t3x_size, true, false);
     PLACES(LOAD) /* all at the start, so that nothing stops the game on the road */
@@ -227,7 +257,7 @@ static void draw_layer(int l, const C3D_Mtx *pv) {
     set_mode(solid ? D_SOLID : l == L_BEAM || l == L_GLOW ? D_LIGHT : D_CLEAR);
     set_fog(l >= L_ROAD && l <= L_WORLD ? pv : NULL);
     C3D_DepthTest(true, GPU_GEQUAL, solid ? GPU_WRITE_ALL : GPU_WRITE_COLOR);
-    C3D_TexBind(0, &tex[l == L_SKY ? TEX_SKY + scene->place : l == L_ROAD ? TEX_ROAD : l == L_PLACE ? TEX_PLACE + scene->place : TEX_ATLAS]);
+    C3D_TexBind(0, &tex[l == L_SKY ? TEX_SKY + scene->place : l == L_ROAD ? TEX_ROAD : l == L_PLACE ? scene->card ? card_at : TEX_PLACE + scene->place : TEX_ATLAS]);
     C3D_DrawArrays(GPU_TRIANGLES, LAYER_AT[l], scene->n[l]);
 }
 static C3D_Mtx item_mvp[MAX_ITEM];
@@ -305,7 +335,7 @@ static int rect_vertices(const Rect *r, int n, Vtx *o) {
     }
     return (int)(o - s);
 }
-static void draw_panel(const Vtx *v, int n, float w, float h) {
+static void draw_panel(const Vtx *v, int n, float w, float h, int picture) {
     if (!n) return;
     C3D_Mtx m;
     Mtx_OrthoTilt(&m, 0, w, h, 0, 0, 1, true);
@@ -314,7 +344,7 @@ static void draw_panel(const Vtx *v, int n, float w, float h) {
     C3D_CullFace(GPU_CULL_NONE);
     set_mode(D_CLEAR);
     set_fog(NULL);
-    C3D_TexBind(0, &tex[TEX_UI]);
+    C3D_TexBind(0, &tex[picture]);
     use_buffer(v);
     C3D_DrawArrays(GPU_TRIANGLES, 0, n);
 }
@@ -369,7 +399,7 @@ static bool garage_input(u32 kd) {
         return true;
     }
     int a = kd & KEY_LEFT ? GA_LEFT : kd & KEY_RIGHT ? GA_RIGHT : kd & KEY_UP ? GA_PAINT_PREV : kd & KEY_DOWN ? GA_PAINT_NEXT :
-            kd & KEY_A ? GA_OK : kd & KEY_B ? GA_BACK : kd & KEY_X ? GA_SWAP : kd & KEY_START ? GA_DRIVE : kd & KEY_Y ? GA_LIVERY : kd & KEY_SELECT ? GA_COMPARE : kd & KEY_TOUCH ? garage_touch(t.px, t.py) : GA_NONE;
+            kd & KEY_A ? GA_OK : kd & KEY_B ? GA_BACK : kd & KEY_X ? GA_SWAP : kd & KEY_START ? GA_DRIVE : kd & KEY_Y ? garage.wardrobe ? GA_ALBUM : GA_LIVERY : kd & KEY_SELECT ? GA_COMPARE : kd & KEY_TOUCH ? garage_touch(t.px, t.py) : GA_NONE;
     garage_done(garage_act(&game, a));
     return true;
 }
@@ -481,7 +511,7 @@ int main(void) {
     for (int i = 0; i < 2; i++) {
         dyn[i] = linearAlloc(sizeof(Vtx) * MAX_DYN);
         top[i] = linearAlloc(sizeof(Vtx) * MAX_RECT * 6);
-        bottom[i] = linearAlloc(sizeof(Vtx) * MAX_RECT * 6);
+        bottom[i] = linearAlloc(sizeof(Vtx) * (MAX_RECT + CARD_COUNT) * 6);
         ok = ok && dyn[i] && top[i] && bottom[i];
     }
     home.dyn = linearAlloc(sizeof(Vtx) * MAX_DYN);
@@ -524,6 +554,12 @@ int main(void) {
 #if CR_SELFTEST == 3 /* the wardrobe */
         if (frames == 0) { garage.coins = 1234; garage_open(&game); garage_act(&game, GA_SWAP); garage_act(&game, GA_RIGHT); garage_act(&game, GA_OK); }
         if (++frames > 200) {
+#elif CR_SELFTEST == 10 /* the album: a card in large, then the page */
+        if (frames == 0) { garage.clothes |= 0x3F; garage_open(&game); garage_act(&game, GA_SWAP); garage_act(&game, GA_ALBUM); }
+        if (frames >= 20 && frames < 140 && frames % 10 == 0) garage_act(&game, GA_RIGHT); /* every card is loaded once */
+        if (frames == 150) { garage_act(&game, GA_CARD + OUT_IDOL); garage_act(&game, GA_OK); }
+        if (frames == 300) { dump(SAVE_DIR "/big.raw", GFX_TOP, GFX_LEFT, 400); garage_act(&game, GA_BACK); }
+        if (++frames > 420) {
 #elif CR_SELFTEST == 6 /* the wrenches */
         if (frames == 0) { garage.coins = 9876; garage.letters = 3; garage.total = 48210; game.word_done = false; garage_open(&game); garage_act(&game, GA_SWAP); garage_act(&game, GA_SWAP); for (int i = 0; i < 3; i++) garage_act(&game, GA_OK); }
         if (++frames > 200) {
@@ -624,9 +660,10 @@ int main(void) {
                             C3D_GetProcessingTime() * 6.0f, C3D_GetDrawingTime() * 6.0f, sound_load() * 100);
         sound_hud(&view_radio, (float)steps * STEP);
         load_livery();
+        load_card();
         view_build(&game, &rl, "START");
         if (flip) view_build_low(&game, &home); /* one buffer is enough: it is drawn in every second picture only */
-        int nt = rect_vertices(rl.top, rl.n_top, top[flip]), nb = rect_vertices(rl.bottom, rl.n_bottom, bottom[flip]);
+        int nt = rect_vertices(rl.top, rl.n_top, top[flip]), nb = rect_vertices(rl.bottom, rl.n_bottom, bottom[flip]), ns = rect_vertices(rl.small, rl.n_small, bottom[flip] + nb);
 
         float slider = osGet3DSliderState(), iod = slider * 0.55f;
 #ifdef CR_SELFTEST
@@ -634,10 +671,10 @@ int main(void) {
 #endif
         C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
         draw_world(&rl, eye[0], C3D_AspectRatioTop, -iod);
-        draw_panel(top[flip], nt, TOP_W, TOP_H);
+        draw_panel(top[flip], nt, TOP_W, TOP_H, TEX_UI);
         if (slider > 0) {
             draw_world(&rl, eye[1], C3D_AspectRatioTop, iod);
-            draw_panel(top[flip], nt, TOP_W, TOP_H);
+            draw_panel(top[flip], nt, TOP_W, TOP_H, TEX_UI);
         }
         if (flip) { /* the dashboard is redrawn 30 times a second, the screen keeps the last one */
             if (home.n_item) draw_world(&home, low, C3D_AspectRatioBot, 0);
@@ -645,7 +682,8 @@ int main(void) {
                 C3D_RenderTargetClear(low, C3D_CLEAR_ALL, 0x241C3AFF, 0);
                 C3D_FrameDrawOn(low);
             }
-            draw_panel(bottom[flip], nb, BOT_W, BOT_H);
+            draw_panel(bottom[flip], nb, BOT_W, BOT_H, TEX_UI);
+            draw_panel(bottom[flip] + nb, ns, BOT_W, BOT_H, TEX_SMALL);
         }
         C3D_FrameEnd(0);
         if (++sent <= 3) boot_step("picture sent");

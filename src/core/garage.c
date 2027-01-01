@@ -270,16 +270,54 @@ bool garage_open(Game *g) {
     garage_bank(g);
     g->state = ST_GARAGE;
     g->state_time = 0;
-    garage.wardrobe = garage.tools = garage.compare = garage.tuning = garage.gacha = garage.opened = false;
+    garage.wardrobe = garage.album = garage.album_big = garage.tools = garage.compare = garage.tuning = garage.gacha = garage.opened = false;
     win_cars(); /* the bank is closed on the title screen */
     int won = garage_fresh();
     show(g, won >= 0 ? won : garage.car); /* a car just won comes first */
     if (won >= 0) { note(g, NOTE_BOUGHT, 4); g->ui_events |= EV_POWER; }
     return true;
 }
+int garage_cards(void) { int n = 0; for (int i = 0; i < OUTFIT_COUNT; i++) n += garage_has_outfit(i); return n; }
+static void look_at_card(Game *g, int i) { garage.card = i; garage.card_at = g->state_time; garage.card_new &= ~(1u << i); g->ui_events |= EV_FLAT; }
+static int album_act(Game *g, int action) {
+    int i = garage.card;
+    if (garage.album_big) { /* any button puts the card down, the arrows go on to the next one that is won */
+        int dir = action == GA_LEFT ? -1 : action == GA_RIGHT ? 1 : 0;
+        if (action == GA_NONE) return 0;
+        if (!dir) { garage.album_big = false; look_at_card(g, i); return 0; }
+        do i = (i + CARD_COUNT + dir) % CARD_COUNT; while (!garage_has_card(i));
+        if (i != garage.card) look_at_card(g, i);
+        return 0;
+    }
+    switch (action) {
+    case GA_LEFT: look_at_card(g, (i + CARD_COUNT - 1) % CARD_COUNT); return 0;
+    case GA_RIGHT: look_at_card(g, (i + 1) % CARD_COUNT); return 0;
+    case GA_PAINT_PREV: case GA_PAINT_NEXT: /* the other row; the secret card stands beside both */
+        if (i == CARD_SECRET) return 0;
+        i += i < GB_ALB_COLS ? GB_ALB_COLS : -GB_ALB_COLS;
+        look_at_card(g, i < OUTFIT_COUNT ? i : OUTFIT_COUNT - 1);
+        return 0;
+    case GA_OK:
+        if (garage_has_card(i)) { garage.album_big = true; look_at_card(g, i); return 0; }
+        if (i == CARD_SECRET) { g->ui_events |= EV_POWER_END; return 0; }
+        garage.album = false; /* to the outfit that gives it */
+        try_on(g, i);
+        g->ui_events |= EV_FLAT;
+        return 0;
+    case GA_BACK: case GA_SWAP: case GA_ALBUM: garage.album = false; garage.shown_at = g->state_time; g->ui_events |= EV_FLAT; return 0;
+    default:
+        if (action >= GA_CARD && action < GA_CARD + CARD_COUNT) {
+            if (action - GA_CARD == i) return garage_has_card(i) ? album_act(g, GA_OK) : 0; /* a second touch */
+            look_at_card(g, action - GA_CARD);
+        }
+        return 0;
+    }
+}
 static int wardrobe_act(Game *g, int action) {
     int o = garage.tried, cells = (OUTFIT_COUNT + 1) / 2 * 2;
+    if (garage.album) return album_act(g, action);
     switch (action) {
+    case GA_ALBUM: garage.album = true; garage.album_big = false; look_at_card(g, o); return 0;
     case GA_LEFT: try_on(g, (o + OUTFIT_COUNT - 1) % OUTFIT_COUNT); g->ui_events |= EV_FLAT; return 0;
     case GA_RIGHT: try_on(g, (o + 1) % OUTFIT_COUNT); g->ui_events |= EV_FLAT; return 0;
     case GA_PAINT_PREV: case GA_PAINT_NEXT: /* up and down: the other row of the same column */
@@ -287,8 +325,11 @@ static int wardrobe_act(Game *g, int action) {
         try_on(g, o); g->ui_events |= EV_FLAT; return 0;
     case GA_OK:
         if (garage_has_outfit(o)) g->ui_events |= EV_COIN;
-        else if (buy(g, OUTFITS[o].price)) garage.clothes |= 1u << o;
-        else return 0;
+        else if (buy(g, OUTFITS[o].price)) {
+            garage.clothes |= 1u << o;
+            garage.card_new |= 1u << o;
+            if (garage_has_card(CARD_SECRET)) garage.card_new |= 1u << CARD_SECRET;
+        } else return 0;
         garage.outfit = o;
         return GR_SAVE;
     case GA_BACK: case GA_SWAP:
@@ -443,7 +484,7 @@ int garage_act(Game *g, int action) {
         garage.car = g->car = c;
         if (garage.wardrobe && garage_has_outfit(garage.tried)) garage.outfit = garage.tried;
         bool tuned = garage.tuning;
-        garage.wardrobe = garage.tools = garage.tuning = garage.compare = garage.gacha = garage.opened = false;
+        garage.wardrobe = garage.album = garage.album_big = garage.tools = garage.tuning = garage.compare = garage.gacha = garage.opened = false;
         game_start(g, rng_next(&g->rng), false);
         return tuned ? GR_REPAINT | GR_SAVE : GR_SAVE; /* the wing tried on may not be the one that is fitted */
     case GA_BACK:
@@ -457,7 +498,15 @@ int garage_act(Game *g, int action) {
 }
 
 static bool in(int x, int y, int x0, int y0, int w, int h) { return x >= x0 && x < x0 + w && y >= y0 && y < y0 + h; }
+static int touch_album(int x, int y) {
+    if (garage.album_big) return GA_BACK;
+    for (int i = 0; i < OUTFIT_COUNT; i++)
+        if (in(x, y, GB_ALB_X + i % GB_ALB_COLS * GB_ALB_STEP_X, GB_ALB_Y + i / GB_ALB_COLS * GB_ALB_STEP_Y, GB_ALB_W, GB_ALB_H)) return GA_CARD + i;
+    if (in(x, y, GB_ALB_SECRET_X, GB_ALB_SECRET_Y, GB_ALB_W, GB_ALB_H)) return GA_CARD + CARD_SECRET;
+    return in(x, y, GB_SWAP_X, 0, GB_SWAP_W, GB_SWAP_H) ? GA_SWAP : in(x, y, GB_OK_X, GB_BUTTON_Y, GB_OK_W, GB_BUTTON_H) ? GA_OK : in(x, y, GB_BACK_X, GB_BUTTON_Y, GB_BACK_W, GB_BUTTON_H) ? GA_BACK : GA_NONE;
+}
 int garage_touch(int x, int y) {
+    if (garage.wardrobe && garage.album) return touch_album(x, y);
     if (garage.compare) {
         if (in(x, y, GB_CARD_X, GB_CARD_Y, GB_CARD_W, GB_CARD_H)) return x < GB_CARD_X + GB_CARD_W / 2 ? GA_LEFT : GA_RIGHT;
         return in(x, y, GB_OK_X, GB_BUTTON_Y, GB_OK_W, GB_BUTTON_H) ? GA_OK : in(x, y, GB_BACK_X, GB_BUTTON_Y, GB_BACK_W, GB_BUTTON_H) ? GA_BACK : GA_NONE;
@@ -466,6 +515,8 @@ int garage_touch(int x, int y) {
     if (garage.wardrobe) {
         for (int i = 0; i < OUTFIT_COUNT; i++)
             if (in(x, y, GB_WEAR_X + i % 2 * GB_WEAR_STEP_X, GB_WEAR_Y + i / 2 * GB_WEAR_STEP_Y, GB_WEAR_W, GB_WEAR_H)) return GA_OUTFIT + i;
+        if (in(x, y, GB_ALBUM_X, GB_BUTTON_Y, GB_ALBUM_W, GB_BUTTON_H)) return GA_ALBUM;
+        if (in(x, y, GB_ALBUM_X + GB_ALBUM_W, GB_BUTTON_Y, GB_WEAR_OK_X - GB_ALBUM_X - GB_ALBUM_W, GB_BUTTON_H)) return GA_NONE; /* between the two buttons */
     } else if (garage.tuning) {
         for (int k = 0; k < PART_KINDS; k++)
             if (in(x, y, GB_PART_X, GB_PART_Y + k * GB_PART_STEP, GB_PART_W, GB_PART_H)) return GA_PART + 3 * k + (x < GB_PART_X + GB_PART_NAME ? 0 : x < GB_PART_X + (GB_PART_NAME + GB_PART_W) / 2 ? 1 : 2);

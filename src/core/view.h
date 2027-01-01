@@ -56,6 +56,9 @@ void view_mesh_vertices(int id, Vtx *out); /* copy with the instance's paint app
  * livery_<file> as TEX_LIVERY and sets view_livery_loaded. The car wears its livery only while the two agree. */
 int view_livery(const Game *g); /* the one to show now, 0 = none */
 extern int view_livery_loaded;
+/* The same for the card of the album on the top screen: picture number n of CARD_FILES (gen/cards.h) from 1, 0 = none, as TEX_CARD. */
+int view_card(const Game *g);
+extern int view_card_loaded;
 
 typedef struct {
     int mesh;
@@ -69,7 +72,7 @@ typedef struct {
 typedef enum {
     L_SKY,                    /* sky picture, no fog */
     L_ROAD,                   /* road picture, fog */
-    L_PLACE,                  /* picture of the place (RenderList.place) with cut-outs, fog */
+    L_PLACE,                  /* picture of the place (RenderList.place) with cut-outs, fog; in the album the card */
     L_WORLD,                  /* atlas with cut-outs, fog */
     L_SHADOW,                 /* atlas, see-through */
     L_BEAM,                   /* atlas, added light on the ground */
@@ -78,7 +81,7 @@ typedef enum {
     L_COUNT
 } Layer;
 /* TEX_PLACE + PlaceId: place_*.png, none for Tokyo; TEX_SKY + PlaceId: sky_*.png, four hours one below the other */
-typedef enum { TEX_ATLAS, TEX_ROAD, TEX_MATCAP, TEX_CARS, TEX_CARS2, TEX_UI /* white letters and shapes, 1 texel = 1 pixel of the console */, TEX_LIVERY, TEX_PLACE, TEX_SKY = TEX_PLACE + PL_COUNT, TEX_COUNT = TEX_SKY + PL_COUNT } TexId;
+typedef enum { TEX_ATLAS, TEX_ROAD, TEX_MATCAP, TEX_CARS, TEX_CARS2, TEX_UI /* white letters and shapes, 1 texel = 1 pixel of the console */, TEX_LIVERY, TEX_CARD /* the card of the album */, TEX_SMALL /* cards.png, all the cards in small */, TEX_PLACE, TEX_SKY = TEX_PLACE + PL_COUNT, TEX_COUNT = TEX_SKY + PL_COUNT } TexId;
 static inline int view_page(const Mesh *m) { return m->page == 0 ? TEX_ATLAS : m->page == 1 ? TEX_CARS : m->page == 2 ? TEX_CARS2 : TEX_PLACE + m->page - 2; }
 typedef struct { s16 x, y, w, h, u0, v0, u1, v1; u8 r, g, b, a; } Rect; /* a piece of TEX_UI; u, v in the units of Vtx */
 
@@ -108,6 +111,9 @@ typedef struct {
     int n_item;
     Rect top[MAX_RECT], bottom[MAX_RECT];
     int n_top, n_bottom;
+    bool card;                /* the layer L_PLACE wears TEX_CARD */
+    Rect small[CARD_COUNT];   /* pieces of TEX_SMALL, over the bottom panel */
+    int n_small;
 } RenderList;
 
 extern const int LAYER_AT[L_COUNT + 1];

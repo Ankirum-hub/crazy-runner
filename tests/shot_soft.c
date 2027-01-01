@@ -1,10 +1,11 @@
 /* Pictures of the game without a graphics card: the same sums as src/platform/win32/main.c, done by the processor. For
  * Linux machines; see tests/shots.sh, which prepares the textures. Usage: shot_soft out.ppm steps seed ["place hour" [segment]]
  * In the environment: CR_OUTFIT=n Hinata's clothes, CR_CAR=n, CR_MODEL="mesh angle height" one model alone, CR_WARDROBE="coins car outfit steps"
- * the wardrobe, CR_LOW=1 only the lower screen, large.
+ * the wardrobe, CR_ALBUM="cards card big seconds" the album with so many cards, CR_LOW=1 only the lower screen, large.
  * segment: how far into the leg of the road (0 to LEG_LEN) the car is put after the bot has driven `steps`. */
 #include "../src/core/view.h"
 #include "../src/core/stamps.h"
+#include "../src/gen/cards.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -124,7 +125,7 @@ static void triangle(const V *in, const Mode *m) {
 static void camera(const float *p, float *o) { for (int r = 0; r < 3; r++) o[r] = rl.view.m[r][0] * p[0] + rl.view.m[r][1] * p[1] + rl.view.m[r][2] * p[2] + rl.view.m[r][3]; }
 static float fog_at(float z) { return fminf(fmaxf((z - rl.fog_near) / (rl.fog_far - rl.fog_near), 0), 1); }
 static void draw_layer(int l) {
-    Mode m = { l == L_SKY ? TEX_SKY + rl.place : l == L_ROAD ? TEX_ROAD : l == L_PLACE ? TEX_PLACE + rl.place : TEX_ATLAS, l <= L_WORLD, l == L_BEAM || l == L_GLOW, false, l == L_SKY };
+    Mode m = { l == L_SKY ? TEX_SKY + rl.place : l == L_ROAD ? TEX_ROAD : l == L_PLACE ? rl.card ? TEX_CARD : TEX_PLACE + rl.place : TEX_ATLAS, l <= L_WORLD, l == L_BEAM || l == L_GLOW, false, l == L_SKY };
     for (int i = 0; i + 2 < rl.n[l]; i += 3) {
         V t[3];
         for (int k = 0; k < 3; k++) {
@@ -160,8 +161,8 @@ static void draw_item(const Item *it) {
         triangle(t, &m);
     }
 }
-static void rects(const Rect *r, int n, float ox, float oy, float k) {
-    const Tex *t = &tex[TEX_UI];
+static void rects_of(int picture, const Rect *r, int n, float ox, float oy, float k) {
+    const Tex *t = &tex[picture];
     for (int i = 0; i < n; i++, r++) {
         float x0 = (ox + r->x * k) * SS, y0 = (oy + r->y * k) * SS, x1 = x0 + r->w * k * SS, y1 = y0 + r->h * k * SS;
         for (int y = (int)fmaxf(0, ceilf(y0 - .5f)); y < PH && (float)y + .5f < y1; y++) for (int x = (int)fmaxf(0, ceilf(x0 - .5f)); x < PW && (float)x + .5f < x1; x++) {
@@ -172,6 +173,7 @@ static void rects(const Rect *r, int n, float ox, float oy, float k) {
         }
     }
 }
+static void rects(const Rect *r, int n, float ox, float oy, float k) { rects_of(TEX_UI, r, n, ox, oy, k); }
 int main(int argc, char **argv) {
     if (argc < 4) return 1;
     int steps = atoi(argv[2]);
@@ -303,6 +305,17 @@ int main(int argc, char **argv) {
         for (int i = 0; i < a[3]; i++) game_step(&g, &none);
     }
     if (g.state == ST_DEAD && g.end == END_NONE) { g.end = END_CRASH; g.hit_type = OB_TRUCK; g.state_time = 1.5f; g.score = 41250; garage_bank(&g); }
+    if (getenv("CR_ALBUM")) {
+        static const char *const FILE_OF[] = {
+#define CARD(n) "card_" #n,
+            CARD_FILES(CARD)
+        };
+        int n = 0, c = 0, big = 0; float t = 3; sscanf(getenv("CR_ALBUM"), "%d %d %d %f", &n, &c, &big, &t);
+        g.state = ST_TITLE; garage_open(&g); garage_act(&g, GA_SWAP); garage_act(&g, GA_ALBUM);
+        garage.clothes = (1u << n) - 1; garage.card = c; garage.album_big = big; garage.card_at = 0; g.state_time = t;
+        load(TEX_CARD, FILE_OF[view_card(&g) - 1], true); load(TEX_SMALL, "cards", false);
+        view_card_loaded = view_card(&g);
+    }
     if (getenv("CR_CAR")) garage.shown = atoi(getenv("CR_CAR"));
     if (getenv("CR_OWN")) { garage.car = g.car = atoi(getenv("CR_OWN")); garage.owned |= 1u << garage.car; }
     garage.compare = getenv("CR_COMPARE") != NULL;
@@ -373,7 +386,7 @@ int main(int argc, char **argv) {
         float k = 3, q = H * .27f / BOT_H, pad = H * .02f;
         if (getenv("CR_LOW")) { q = (float)H / BOT_H; pad = 0; } else
         rects(rl.top, rl.n_top, (W - TOP_W * k) / 2, 0, k);
-        if (!console) rects(rl.bottom, rl.n_bottom, pad, H - BOT_H * q - pad, q);
+        if (!console) { rects(rl.bottom, rl.n_bottom, pad, H - BOT_H * q - pad, q); rects_of(TEX_SMALL, rl.small, rl.n_small, pad, H - BOT_H * q - pad, q); }
     }
     if (console) { /* top: 760 x 456 on the left; bottom: 460 x 345 on the right */
         static float top[PH][PW][3];
@@ -389,6 +402,7 @@ int main(int argc, char **argv) {
             draw_layer(L_SMOKE); draw_layer(L_GLOW);
         }
         rects(home.bottom, home.n_bottom, (W - BOT_W * 3) / 2, 0, 3);
+        rects_of(TEX_SMALL, home.small, home.n_small, (W - BOT_W * 3) / 2, 0, 3);
         static float low[PH][PW][3];
         memcpy(low, fb, sizeof fb);
         for (int y = 0; y < PH; y++) for (int x = 0; x < PW; x++) {

@@ -168,6 +168,10 @@ static const float WING_AT[CAR_COUNT][3] = {
 };
 static float track(const CarLook *c, int front) { return front || !c->wxr ? c->wx : c->wxr; }
 int view_livery_loaded;
+int view_card_loaded;
+int view_card(const Game *g) {
+    return g->state != ST_GARAGE || !garage.album ? 0 : garage.card == CARD_SECRET || garage_has_card(garage.card) ? garage.card + 1 : CARD_COUNT + 1;
+}
 int view_livery(const Game *g) { return garage.livery[g->state == ST_GARAGE ? garage.shown : g->car]; }
 static bool is_car(int id) { return id >= M_CAR && id <= M_CAR_LAST; }
 static int source(int id) { /* SRC_ id of a mesh, near version */
@@ -2216,6 +2220,7 @@ static void build_mirror(float clock) {
     if (it) it->outline = 0.007f * VIEW_LINE;
 }
 static bool mirror_page(void) { return garage.tuning && garage.row == PART_CHARM; }
+static void album_camera(void);
 static void garage_camera(void) {
     if (mirror_page()) {
         const float eye[3] = { 0, MIRROR_Y - 0.17f, -1.25f }, to[3] = { 0, MIRROR_Y - 0.15f, 0 };
@@ -2235,6 +2240,7 @@ static void garage_camera(void) {
         look_at(eye, to);
         return;
     }
+    if (garage.album) { album_camera(); return; }
     if (garage.wardrobe) {
         const float eye[3] = { 0, 1.15f, -2.6f }, to[3] = { 0, 0.93f, 0 }; /* a crown stays below the title */
         out->focus = 2.8f;
@@ -2309,14 +2315,14 @@ CONSOLE static void build_garage_top(const Game *g) {
     text(s, TOP_W - 8, 26, 2, RIGHT, true, YELLOW);
     coin_icon(TOP_W - 8 - text_w(s, 2) - 17, 26);
     rect(0, TOP_H - 17, TOP_W, 17, INK, 190);
-    snprintf(s, sizeof s, "%s", tune ? "< > CHOOSE    UP DOWN ROW    " K_A " FIT    " K_X " CAPSULES    " K_START " DRIVE" : tools ? K_A " BUY     " K_X " TUNING     " K_B " BACK     " K_START " DRIVE" : w ? "< > OUTFIT     " K_A " WEAR     " K_X " TOOLS     " K_START " DRIVE" : garage.compare ? "< > CAR          " K_B " BACK          " K_START " DRIVE" : livery_is_team(garage.livery[garage.shown]) ? "< > CAR    " K_Y " LIVERY    " K_X " HINATA    " K_START " DRIVE" : "< > CAR    UP DOWN COLOUR    " K_Y " LIVERY    " K_X " HINATA    " K_START " DRIVE");
+    snprintf(s, sizeof s, "%s", tune ? "< > CHOOSE    UP DOWN ROW    " K_A " FIT    " K_X " CAPSULES    " K_START " DRIVE" : tools ? K_A " BUY     " K_X " TUNING     " K_B " BACK     " K_START " DRIVE" : w ? "< > OUTFIT    " K_A " WEAR    " K_Y " ALBUM    " K_X " TOOLS    " K_START " DRIVE" : garage.compare ? "< > CAR          " K_B " BACK          " K_START " DRIVE" : livery_is_team(garage.livery[garage.shown]) ? "< > CAR    " K_Y " LIVERY    " K_X " HINATA    " K_START " DRIVE" : "< > CAR    UP DOWN COLOUR    " K_Y " LIVERY    " K_X " HINATA    " K_START " DRIVE");
     glyphs(s, (TOP_W - text_w(s, 1)) / 2, TOP_H - 12, 1, false, WHITE);
     if (tune) { if (tune->what[0]) { rect(0, 43, TOP_W, 17, INK, 170); glyphs(tune->what, (TOP_W - text_w(tune->what, 1)) / 2, 48, 1, false, CYAN); } }
     else if (!w && !tools && !garage.compare) { garage_growth(s, sizeof s); glyphs(s, 128, 33, 1, false, (Rgb){ 190, 180, 224 }); }
     build_radio_popup(64);
     GarageNote n = garage_note(g);
     if (n == NOTE_NONE) return;
-    snprintf(s, sizeof s, n == NOTE_POOR ? "%d MORE COINS NEEDED" : n == NOTE_SURE ? "BUY IT FOR %d COINS?" : n == NOTE_BOUGHT ? garage.grew ? "YOUR GARAGE HAS GROWN!" : "IT IS YOURS!" : "BUY IT FIRST",
+    snprintf(s, sizeof s, n == NOTE_POOR ? "%d MORE COINS NEEDED" : n == NOTE_SURE ? "BUY IT FOR %d COINS?" : n == NOTE_BOUGHT ? w ? garage_has_card(CARD_SECRET) ? "ALL CARDS: SECRET CARD WON!" : "NEW CARD IN THE ALBUM!" : garage.grew ? "YOUR GARAGE HAS GROWN!" : "IT IS YOURS!" : "BUY IT FIRST",
              n == NOTE_POOR ? price - garage.coins : price);
     rect(0, 196, TOP_W, 26, INK, 190);
     text(s, TOP_W / 2, 202, 2, CENTER, false, n == NOTE_BOUGHT ? CYAN : n == NOTE_SURE ? YELLOW : DEAR);
@@ -2448,9 +2454,10 @@ CONSOLE static void build_wardrobe_bottom(const Game *g) {
     if (view_debug[0]) text(view_debug, 50, 28, 1, LEFT, false, YELLOW);
     button(GB_BACK_X, GB_BUTTON_Y, GB_BACK_W, GB_BUTTON_H, K_B " BACK", OFF, WHITE);
     if (!mine && !sure) snprintf(s, sizeof s, K_A " BUY %d", OUTFITS[o].price);
-    else snprintf(s, sizeof s, !mine ? K_A " YES, BUY IT" : o == garage.outfit ? "WEARING IT" : K_A " WEAR IT");
+    else snprintf(s, sizeof s, !mine ? K_A " YES, BUY" : o == garage.outfit ? "WEARING IT" : K_A " WEAR IT");
     bool dim = mine ? o == garage.outfit : !rich;
-    button(GB_OK_X, GB_BUTTON_Y, GB_OK_W, GB_BUTTON_H, s, dim ? OFF : sure ? PINK : YELLOW, dim ? WHITE : INK);
+    button(GB_ALBUM_X, GB_BUTTON_Y, GB_ALBUM_W, GB_BUTTON_H, garage.card_new ? K_Y " NEW!" : K_Y " ALBUM", garage.card_new ? POWER_RGB[PW_SAVED] : CYAN, INK);
+    button(GB_WEAR_OK_X, GB_BUTTON_Y, GB_WEAR_OK_W, GB_BUTTON_H, s, dim ? OFF : sure ? PINK : YELLOW, dim ? WHITE : INK);
 }
 /* the comparison: the qualities of a car in figures, 100 = the first car */
 static int quality(int car, int k) { return (int)lroundf((k == 0 ? car_turn(car) : k == 1 ? car_score(car) : car_coins(car)) * 100); }
@@ -2609,6 +2616,7 @@ static void choose_place(const Game *g, bool stay) {
 #include "view_pc.h"
 #endif
 
+#include "album_view.h"
 static void indoors(RenderList *rl) { /* the workshop: even light of the neon tubes, a flat road for the places of the car and of Hinata */
     static const Biome INDOORS = { .amb = { 0.98f, 0.98f, 1.06f } };
     bio = &INDOORS;
@@ -2625,7 +2633,8 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
     out = rl;
     rl->focus = FOCUS;
     memset(rl->n, 0, sizeof rl->n);
-    rl->n_item = rl->n_top = rl->n_bottom = 0;
+    rl->n_item = rl->n_top = rl->n_bottom = rl->n_small = 0;
+    rl->card = false;
     choose_place(g, g->state == ST_GARAGE);
     clock_now = g->state_time;
     const Biome *b = bio;
@@ -2635,6 +2644,7 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
     if (g->state == ST_GARAGE) {
         indoors(rl);
         garage_camera();
+        if (garage.album) { build_album(g); build_album_top(g); build_album_bottom(); return; }
         build_workshop();
         build_decor(g->state_time, true);
         if (garage.wardrobe) build_wardrobe(g); else if (mirror_page()) build_mirror(g->state_time); else if (garage.gacha) build_gacha(garage_opening(g), g->state_time); else build_garage(g->state_time - garage.shown_at, g->state_time);
@@ -2677,7 +2687,8 @@ void view_build_low(const Game *g, RenderList *rl) {
     float d = g->state_time - last; /* the clock of the game starts again with every demo, this one does not */
     last = g->state_time;
     memset(rl->n, 0, sizeof rl->n);
-    rl->n_item = rl->n_top = rl->n_bottom = 0;
+    rl->n_item = rl->n_top = rl->n_bottom = rl->n_small = 0;
+    rl->card = false;
     if (g->state != ST_TITLE || (menu_page(g) && !VIEW_ONE)) { car = -1; return; }
     if (d > 0 && d < 0.5f) clock += d;
     if (car != garage.car) { car = garage.car; since = clock; }
@@ -2700,7 +2711,8 @@ void view_model(RenderList *rl, int mesh, float angle, float height) {
     int page = view_page(view_mesh(mesh));
     rl->place = page >= TEX_PLACE ? page - TEX_PLACE : 0;
     memset(rl->n, 0, sizeof rl->n);
-    rl->n_item = rl->n_top = rl->n_bottom = 0;
+    rl->n_item = rl->n_top = rl->n_bottom = rl->n_small = 0;
+    rl->card = false;
     rl->fog = rl->clear = (Rgb){ 120, 124, 150 }; rl->fog_near = 100; rl->fog_far = 236;
     game_start(&g, 1, false);
     build_nodes(&g);
