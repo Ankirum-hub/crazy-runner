@@ -439,20 +439,43 @@ static void lay(float s0, float s1, float x0, float x1, float y, Uv t, Rgb c, in
         pic(p[0], p[1], p[2], p[3], q, c, c, alpha);
     }
 }
-/* the player's headlights on the road, from z0 to z1 metres ahead of the middle of the car: they turn with it, and follow bends and slopes */
-static void lay_beam(float z0, float z1, float x, float hw, float yaw, float y, Rgb tone) {
-    enum { ROWS = 5 };
-    const Uv t = UV(BEAM);
-    float c = cosf(yaw), n = sinf(yaw), p[ROWS + 1][2][3];
-    for (int k = 0; k <= ROWS; k++) for (int d = 0; d < 2; d++) {
-        float z = z0 + (z1 - z0) * (float)k / ROWS, w = d ? hw : -hw;
-        Node a = sample(z * c - w * n);
-        at(&a, x + z * n + w * c, y, p[k][d]);
+static const float HEADLAMP[CAR_COUNT][3] = { /* of each player's car: distance from the middle, height, place along the car; measured on the models */
+    [CAR_HORIZON31] = { 0.505f, 0.59f, 2.23f }, [CAR_MINIMO] = { 0.515f, 0.85f, 1.71f }, [CAR_R12] = { 0.44f, 0.67f, 2.16f }, [CAR_P520] = { 0.52f, 0.65f, 1.77f },
+    [CAR_BITE] = { 0.44f, 0.51f, 1.72f }, [CAR_MATATA] = { 0.49f, 0.81f, 1.62f }, [CAR_HORIZON32] = { 0.455f, 0.65f, 2.15f }, [CAR_HORIZON33] = { 0.52f, 0.63f, 2.25f },
+    [CAR_HORIZON34] = { 0.54f, 0.66f, 2.21f }, [CAR_RAVEN] = { 0.615f, 0.7f, 1.90f }, [CAR_LADY] = { 0.56f, 0.66f, 2.02f }, [CAR_PESTO] = { 0.58f, 0.7f, 1.99f },
+    [CAR_E112] = { 0.47f, 0.66f, 1.90f }, [CAR_DORITO] = { 0.51f, 0.72f, 1.94f }, [CAR_SPACE] = { 0.55f, 0.63f, 1.99f }, [CAR_GTO] = { 0.505f, 0.71f, 1.91f },
+    [CAR_B119] = { 0.615f, 0.71f, 1.90f }, [CAR_GT45] = { 0.64f, 0.78f, 1.59f }, [CAR_COACH] = { 0.58f, 0.69f, 1.71f }, [CAR_B53] = { 0.34f, 0.7f, 1.27f },
+    [CAR_SOUL] = { 0.52f, 0.68f, 2.25f }, [CAR_XNS] = { 0.49f, 0.665f, 1.94f }, [CAR_T86] = { 0.48f, 0.8f, 1.85f }, [CAR_CAPY] = { 0.47f, 0.73f, 1.57f },
+    [CAR_COP] = { 0.47f, 0.52f, 2.05f },
+};
+/* The light of one headlamp of the player's car (side -1 or 1). It leaves the glass, comes down to the road little by little, so that its edges stay straight, and widens; it turns with the car
+ * and follows bends and slopes. y: height of the car, ground: of what is under it. */
+static void headlight(int id, int side, float x, float y, float ground, const Pose *p, Rgb tone) {
+    enum { ROWS = 6 };
+    static const float AHEAD_OF[ROWS + 1] = { 0, 2, 4.5f, 8, 13, 20, 28 };
+    const float *k = HEADLAMP[id];
+    const Uv t = UV(STREAK);
+    float c = cosf(p->yaw), n = sinf(p->yaw), cp = cosf(p->pitch), sp = sinf(p->pitch), d = (float)side, lx = d * k[0] * p->sx, q[ROWS + 1][2][3];
+    float high = k[1] * p->sy, lz = k[2] * p->sz, z0 = lz * cp - high * sp, up = y + high * cp + lz * sp - lx * sinf(p->roll);
+    for (int r = 0; r <= ROWS; r++) {
+        float far = AHEAD_OF[r], down = fminf(1, far / 20), half = 0.11f + 0.075f * far, mid = lx + d * 0.02f * far, z = z0 + far;
+        for (int e = 0; e < 2; e++) {
+            float w = mid + (e ? half : -half);
+            Node a = sample(z * c - w * n);
+            at(&a, x + z * n + w * c, up + (ground + 0.05f - up) * down, q[r][e]);
+        }
     }
-    for (int k = 0; k < ROWS; k++) {
-        Uv q = { t.u0, (s16)(t.v1 + (t.v0 - t.v1) * (k + 1) / ROWS), t.u1, (s16)(t.v1 + (t.v0 - t.v1) * k / ROWS) };
-        pic(p[k][0], p[k][1], p[k + 1][1], p[k + 1][0], q, tone, tone, 150);
+    for (int r = 0; r < ROWS; r++) {
+        float v0 = AHEAD_OF[r] / AHEAD_OF[ROWS], v1 = AHEAD_OF[r + 1] / AHEAD_OF[ROWS];
+        Uv u = { t.u0, (s16)(t.v0 + (t.v1 - t.v0) * v1), t.u1, (s16)(t.v0 + (t.v1 - t.v0) * v0) };
+        layer = L_BEAM;
+        pic(q[r][0], q[r][1], q[r + 1][1], q[r + 1][0], u, tone, tone, 150);
     }
+    float e[3];
+    Node a = sample((z0 + 0.06f) * c - lx * n);
+    at(&a, x + (z0 + 0.06f) * n + lx * c, up, e);
+    layer = L_GLOW;
+    sprite(e, 0.34f, 0.34f, 0, UV(GLOW), tone, 190);
 }
 static void shadow(float s, float x, float y, float hw, float hl, Rgb c) {
     Layer was = layer;
@@ -1211,8 +1234,7 @@ static void build_actors(const Game *g, const Biome *b) {
     bool blink = g->invuln > 0 && g->state == ST_PLAY && ((int)(g->invuln * 20) & 1);
     const CarLook *look = &CAR_LOOK[g->car];
     shadow(0, g->x, g->support + 0.045f, look->hw * p.sx, look->hl, SHADE);
-    layer = L_BEAM; /* headlights on the road */
-    if (g->state != ST_DEAD) lay_beam(look->hl - 0.3f, 30, g->x, 3.4f * look->hw, g->yaw, g->support + 0.05f, HEAD);
+    if (g->state != ST_DEAD) for (int d = -1; d <= 1; d += 2) headlight(g->car, d, g->x, g->y, g->support, &p, HEAD);
     float turn = fmodf(g->dist / (look->wy * look->ws), 6.2831853f), steer = g->state == ST_DEAD ? 0 : g->yaw * 0.9f;
     Item *car = blink ? NULL : add_car(g->car, 0, g->x, g->y, p, steer, turn);
     if (car) {
