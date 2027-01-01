@@ -102,7 +102,9 @@ static void build_intro(void) {
 }
 static void intro_curtain(void) { /* from the picture to the road and back */
     const float a = intro.road || intro.idle < 1 ? 1 - intro.since / INTRO_FADE : (intro.idle - INTRO_IDLE) / INTRO_FADE + 1;
-    if (a > 0) rect(0, 0, TOP_W, TOP_H, INK, a > 1 ? 255 : (int)(255 * a));
+    if (a <= 0) return;
+    rect(0, 0, TOP_W, TOP_H, INK, a > 1 ? 255 : (int)(255 * a));
+    out->words_top.a = a > 1 ? 0 : (u8)(out->words_top.a * (1 - a)); /* these letters come after the panel */
 }
 CONSOLE static void build_title(const Game *g, const char *label) {
     char s[96];
@@ -122,7 +124,7 @@ CONSOLE static void build_title(const Game *g, const char *label) {
         return;
     }
     if (intro.t < INTRO_END) return;
-    build_radio_popup(36);
+    build_radio_popup(158); /* under the logo, above PRESS START */
     snprintf(s, sizeof s, "PRESS %s TO DRIVE", label);
     if (!blink) text(s, 150, 204, 2, CENTER, false, WHITE);
     if (g->best > 0) { snprintf(s, sizeof s, "BEST SCORE %d", g->best); text(s, 150, 223, 1, CENTER, false, CYAN); }
@@ -136,7 +138,7 @@ void view_build_loading(RenderList *rl) {
     out = rl;
     memset(rl->n, 0, sizeof rl->n);
     rl->n_item = rl->n_top = rl->n_bottom = rl->n_small = rl->n_shot = 0;
-    rl->card = false; rl->fog_near = 45; rl->fog_far = 236;
+    rl->card = false; rl->words_top.a = rl->words_low.a = 0; rl->fog_near = 45; rl->fog_far = 236;
     build_intro();
     build_title(NULL, "");
 }

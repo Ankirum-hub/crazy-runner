@@ -3,6 +3,7 @@
  * In the environment: CR_OUTFIT=n Hinata's clothes, CR_CAR=n, CR_MODEL="mesh angle height" one model alone, CR_WARDROBE="coins car outfit steps"
  * the wardrobe, CR_CLOTHES=n she owns the first n outfits, CR_ALBUM="cards card big seconds [saved]" the album with so many cards, CR_REVEAL=1|2 there the show of a card just won, CR_RECORD="score old seconds wrenches" the best
  * score is beaten, CR_INTRO="load t since clock [road]" the opening and the title of the console (see Intro in menu.h), CR_LOW=1 only the lower screen, large.
+ * CR_RADIO="popup|station|line|title": seconds left of the radio on the top screen; the title needs CR_FONT=file.bcfnt, see font_soft.h.
  * segment: how far into the leg of the road (0 to LEG_LEN) the car is put after the bot has driven `steps`. */
 #include "../src/core/view.h"
 #include "../src/core/stamps.h"
@@ -11,13 +12,16 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "font_soft.h"
+#include "../src/platform/n3ds/words.h"
 #define W 1280
 #define H 720
 #define SS 2
 #define PW (W * SS)
 #define PH (H * SS)
 typedef struct { int w, h; u8 *px[10]; int n; } Tex;
-static Tex tex[TEX_COUNT];
+#define TEX_WORDS TEX_COUNT
+static Tex tex[TEX_COUNT + 1];
 static float zb[PH][PW], fb[PH][PW][3];
 static RenderList rl;
 static Vtx dyn[MAX_DYN], *mv[M_COUNT];
@@ -192,6 +196,21 @@ static void rects_of(int picture, const Rect *r, int n, float ox, float oy, floa
             for (int j = 0; j < 3; j++) fb[y][x][j] = fb[y][x][j] * (1 - al) + c[j] * k3[j] * al;
         }
     }
+}
+static void words(const Rect *r, float ox, float oy, float k) { if (r->a) rects_of(TEX_WORDS, r, 1, ox, oy, k); }
+static void radio(const char *what) {
+    float show = 0;
+    sscanf(what, "%f|%39[^|]|%95[^|]|%255[^\n]", &show, view_radio.station, view_radio.line, view_radio.title);
+    view_radio.popup = show;
+    CFNT_s *font = view_radio.title[0] && getenv("CR_FONT") ? font_open(getenv("CR_FONT")) : NULL;
+    static u8 in[WORDS_W * WORDS_H], px[WORDS_W * WORDS_H * 4];
+    if (font) view_words = words_paint(font, view_radio.title, in);
+    for (int y = 0; y < WORDS_H; y++) for (int x = 0; x < WORDS_W; x++) {
+        const int i = ((y & ~7) * WORDS_W + (x & ~7) * 8) + ((x & 1) | (y & 1) << 1 | (x & 2) << 1 | (y & 2) << 2 | (x & 4) << 2 | (y & 4) << 3);
+        u8 *o = px + (y * WORDS_W + x) * 4;
+        o[0] = o[1] = o[2] = (u8)((in[i] >> 4) * 17); o[3] = (u8)((in[i] & 15) * 17);
+    }
+    tex[TEX_WORDS] = (Tex){ WORDS_W, WORDS_H, { px }, 1 };
 }
 static void rects(const Rect *r, int n, float ox, float oy, float k) { rects_of(TEX_UI, r, n, ox, oy, k); }
 int main(int argc, char **argv) {
@@ -410,6 +429,8 @@ int main(int argc, char **argv) {
     if (getenv("CR_CLOCK")) g.time = (float)atof(getenv("CR_CLOCK")); /* for lightning and fireworks */
     if (getenv("CR_BOOST")) g.boost = (float)atof(getenv("CR_BOOST"));
     for (int i = M_CAR; i <= M_CAR_LAST; i++) view_mesh_vertices(i, mv[i]); /* with the paint and the wing chosen above */
+    if (getenv("CR_RADIO")) radio(getenv("CR_RADIO"));
+    if (getenv("CR_SLIDE")) view_radio.title_t = (float)atof(getenv("CR_SLIDE")); /* seconds since the title shows: a long one moves */
     const bool console = getenv("CR_CONSOLE") != NULL; /* the two screens of the 3DS side by side */
     if (getenv("CR_MODEL") && sscanf(getenv("CR_MODEL"), "%d %f %f", a, at, at + 1) == 3) { view_build(&g, &rl, "ENTER"); view_model(&rl, a[0], at[0], at[1]); } /* the first call sets the lens */
     else view_build(&g, &rl, console ? "START" : "ENTER");
@@ -434,8 +455,8 @@ int main(int argc, char **argv) {
     if (!getenv("CR_NOHUD")) {
         float k = 3, q = H * .27f / BOT_H, pad = H * .02f;
         if (getenv("CR_LOW")) { q = (float)H / BOT_H; pad = 0; } else
-        rects(rl.top, rl.n_top, (W - TOP_W * k) / 2, 0, k);
-        if (!console) { rects(rl.bottom, rl.n_bottom, pad, H - BOT_H * q - pad, q); rects_of(TEX_SMALL, rl.small, rl.n_small, pad, H - BOT_H * q - pad, q); }
+        { rects(rl.top, rl.n_top, (W - TOP_W * k) / 2, 0, k); words(&rl.words_top, (W - TOP_W * k) / 2, 0, k); }
+        if (!console) { rects(rl.bottom, rl.n_bottom, pad, H - BOT_H * q - pad, q); words(&rl.words_low, pad, H - BOT_H * q - pad, q); rects_of(TEX_SMALL, rl.small, rl.n_small, pad, H - BOT_H * q - pad, q); }
     }
     if (console) { /* top: 760 x 456 on the left; bottom: 460 x 345 on the right */
         static float top[PH][PW][3];
@@ -452,6 +473,7 @@ int main(int argc, char **argv) {
         }
         rects(home.bottom, home.n_bottom, (W - BOT_W * 3) / 2, 0, 3);
         rects_of(TEX_SMALL, home.small, home.n_small, (W - BOT_W * 3) / 2, 0, 3);
+        words(&home.words_low, (W - BOT_W * 3) / 2, 0, 3);
         static float low[PH][PW][3];
         memcpy(low, fb, sizeof fb);
         for (int y = 0; y < PH; y++) for (int x = 0; x < PW; x++) {
