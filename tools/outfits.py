@@ -711,86 +711,41 @@ def build(model, C, h):
     ear(c, [(.070, .435, .022, 0), (.092, .530, .044, 0), (.118, .640, .052, .002), (.200, .705, .056, .014), (.300, .690, .046, .030), (.372, .650, .016, .044)], .040)
     lift(c, 0, .6); h.shrink(c)
 
-    # --- swimmer: the blue racing suit of the secret card: white flash at her left shoulder, small badge, low legs, bare feet ----
+    # --- swimmer: the tracksuit of a national swimming team, blue with a white flash, zipped up, white trainers --------
     b = model("GIRL_SWIMMER")
-    N, PI = 28, math.pi
-    TRUNK = [(.690, .066, .056, 0), (.735, .114, .078, 0), (.785, .133, .093, 0), (.83, .135, .102, 0), (.88, .128, .099, 0), (.95, .113, .090, .001), (1.03, .108, .085, .002),
-             (1.08, .120, .095, .004), (1.12, .130, .100, .006), (1.19, .136, .102, .006), (1.25, .134, .085, 0), (1.285, .100, .066, -.006), (1.31, .060, .048, -.010)]
-
-    def girth(y):
-        """half width, half depth and middle of the trunk at the height y"""
-        for (p, *u), (q, *v) in zip(TRUNK, TRUNK[1:]):
-            if y <= q:
-                f = max(0, (y - p) / (q - p))
-                return [m + (n - m) * f for m, n in zip(u, v)]
-        return TRUNK[-1][1:]
-
-    def about(a, y, d=0):
-        """the point of the trunk at the angle a (0 = front, pi = back), d outside it"""
-        rx, rz, cz = girth(y)
-        return ((rx + d) * math.sin(a), y, cz + (rz + d) * math.cos(a))
-    turn = lambda a: abs((a + PI) % (2 * PI) - PI)                         # 0 front .. pi back
-    leg = lambda a: .700 + .108 * abs(math.sin(a)) ** 1.5                  # edge at the legs
-    gap = lambda a: max(0, math.sin((turn(a) - 1.50) / (PI - 1.50) * PI / 2)) ** .6 if turn(a) > 1.50 else 0   # the open back, from the sides on
-    LINES = [lambda a: .690, leg, lambda a: max(.785, leg(a) + .012), lambda a: .88, lambda a: .95, lambda a: 1.030 - .045 * gap(a), lambda a: 1.034 + .046 * gap(a),
-             lambda a: 1.125, lambda a: 1.19, lambda a: 1.25, lambda a: 1.285, lambda a: 1.31]
-    A = [2 * PI * k / N for k in range(N)]
-    pts = [about(a, l(a)) for l in LINES for a in A]
-    f = [(s * N + k, s * N + (k + 1) % N, s * N + N + (k + 1) % N, s * N + N + k) for s in range(len(LINES) - 1) for k in range(N)]
-    open_back = lambda k: min(turn(A[k]), turn(A[(k + 1) % N])) > 1.50
-    mats = ["swim" if 1 <= s <= 6 and not (s == 5 and open_back(k)) else "skin" for s in range(len(LINES) - 1) for k in range(N)]
-    b.part(pts, f + [tuple(range(N)), tuple(range(len(pts) - N, len(pts)))], mats + ["skin", "skin"], .024, 0, 60)
-    b.v = [q[:6] + (1,) + q[7:] if q[7:10] == h.OUTLINE and q[1] < .745 else q for q in b.v]     # no line between the legs
+    JERSEY = [(.885, .156, .118, 0), (.95, .154, .116, 0), (1.03, .143, .110, .002), (1.12, .144, .112, .006), (1.19, .146, .112, .006), (1.25, .142, .093, 0), (1.285, .104, .070, -.006), (1.305, .066, .054, -.010)]
+    SLEEVE = [.030, .050, .053, .049, .045, .043]
+    rings(b, JERSEY, "swim", 18, .026, 60)
+    band(b, JERSEY, 1.118, 1.158, "white2", 18)
+    band(b, JERSEY, 1.100, 1.110, "white2", 18)
+    rings(b, [(.850, .146, .108, 0), (.866, .152, .114, 0), (.892, .156, .118, 0)], "swim_dark", 18, .022, 60)     # ribbed hem
     neck(b, 10)
-    # above the bust: cloth lying on the skin. (height, inner edge = the neckline, outer edge = the arm hole), as angles from the middle
-    def cloth(rows, mid, mat, d=.005):
-        for (y0, i0, o0), (y1, i1, o1) in zip(rows, rows[1:]):
-            for s in (-1, 1):
-                parts = 7 if o0 > 1.2 else 4                                # as fine as the trunk, which would show through
-                for j in range(parts):
-                    u, v = j / parts, (j + 1) / parts
-                    at = lambda i, o, t, y: about(mid + s * (i + (o - i) * t), y, d)
-                    b.panel([at(i0, o0, u, y0), at(i0, o0, v, y0), at(i1, o1, v, y1), at(i1, o1, u, y1)], mat, (0, .3, math.cos(mid)))
-
-    def edge(P, mid, sides=(-1, 1)):
-        for s in sides:
-            b.tube([about(mid + s * a, y, .0045) for y, a in P], .0032, "swim_dark", 4, 0)
-    FRONT = [(1.122, 0, 1.50), (1.140, 0, 1.26), (1.165, 0, 1.02), (1.190, 0, .90), (1.205, .16, .86), (1.225, .34, .86), (1.250, .50, .92), (1.272, .62, 1.06), (1.290, .78, 1.22)]
-    BACK = [(1.122, 0, 1.50), (1.140, 0, .98), (1.165, 0, .62), (1.190, 0, .50), (1.215, 0, .50), (1.235, .14, .60), (1.255, .36, .78), (1.275, .58, 1.02), (1.290, .78, 1.22)]
-    for R, mid in ((FRONT, 0), (BACK, PI)):
-        cloth(R, mid, "swim")
-        edge([(y, o) for y, _, o in R], mid)
-        edge([(y, i) for y, i, _ in R if i or y in (1.190, 1.215)][0 if mid == 0 else 1:], mid)
-    for s in (-1, 1):                 # the straps over the shoulders
-        b.tube([about(s * .98, 1.284, .001), about(s * PI / 2, 1.290, .002), about(PI - s * .98, 1.284, .001)], [.013, .013, .013], "swim", 6, .010)
-    for i, q in enumerate(b.v):       # one even light over the trunk and the cloth on it
-        if q[7:10] != h.OUTLINE:
-            (x, y, z), (rx, rz, cz) = q[:3], girth(q[1])
-            n = [x / rx ** 2 * rz, max(0, min(1, (y - 1.20) * 8)), (z - cz) / rz]
-            d = math.sqrt(sum(v * v for v in n)) or 1
-            b.v[i] = q[:3] + tuple(round(v / d * 127) for v in n) + q[6:]
-    n0 = len(b.v)
-    flash = [(1.172, .80, .98), (1.190, .66, .90), (1.205, .56, .86), (1.225, .54, .86), (1.250, .64, .92), (1.272, .76, 1.06)]      # white flash, her left side only
-    for (y0, i0, o0), (y1, i1, o1) in zip(flash, flash[1:]):
-        b.panel([about(-i0, y0, .0085), about(-o0, y0, .0085), about(-o1, y1, .0085), about(-i1, y1, .0085)], "white2", F)
-    lift(b, n0, .25)
-    for j in range(2):                # the badge: four small slanted squares
+    Z = [1.290, 1.25, 1.19, 1.12, 1.03, .95, .890]
+    for y0, y1 in zip(Z, Z[1:]):      # the zip, closed
+        b.panel(on(JERSEY, [(-.005, y0), (.005, y0), (.005, y1), (-.005, y1)], .010), "steel", F)
+    for s in (-1, 1):                 # turned-up collar with a white edge, slanted pockets
+        slab(b, [(s * .003, 1.268, .078), (s * .082, 1.262, .036), (s * .076, 1.338, .014), (s * .010, 1.322, .060)], .012, "swim_dark", .016)
+        slab(b, on(JERSEY, [(s * .078, 1.010), (s * .088, 1.014), (s * .108, .945), (s * .098, .941)], .006), .006, "white2", .006)
+    slab(b, [(.082, 1.262, .030), (-.082, 1.262, .030), (-.076, 1.338, -.050), (.076, 1.338, -.050)], .012, "swim_dark", .014)
+    for j in range(2):                # the badge of the card: four small slanted squares
         for i in range(2):
-            x, y = .046 + i * .016, 1.176 + j * .015
-            b.panel([(u, v, front(TRUNK, u, v) + .009) for u, v in ((x + .002, y), (x + .015, y), (x + .013, y + .012), (x, y + .012))], "white2", F)
-    b.tube([about(a, leg(a), .0015) for a in A + A[:1]], .0034, "swim_dark", 4, 0)
-    rim = [A[k] for k in range(N) if turn(A[k]) > 1.50]
-    for l in (5, 6):
-        b.tube([about(a, LINES[l](a), .0015) for a in rim], .0032, "swim_dark", 4, 0)
-    n0 = len(b.v)
+            x, y = .066 + i * .017, 1.176 + j * .016
+            b.panel(on(JERSEY, [(x + .002, y), (x + .016, y), (x + .014, y + .013), (x, y + .013)], .008), "white2", F)
+    rings(b, [(.690, .060, .052, 0), (.735, .118, .078, 0), (.785, .146, .092, 0), (.83, .147, .105, 0), (.87, .139, .103, 0)], "swim", 14, .012, 80)
     for s, fz in ((-1, .020), (1, -.012)):
-        x = s * .068
-        rings(b, [(y, a, a, c + fz * min(1, (.86 - y) / .3)) for y, a, c in ((.026, .020, -.010), (.07, .0285, -.010), (.11, .030, -.010), (.20, .041, -.012), (.30, .051, -.010), (.38, .046, .002), (.45, .047, .008), (.56, .056, .004), (.66, .063, .002), (.74, .065, 0), (.79, .058, 0))],
-              "skin", 12, .022, 70, 0, x)
-        x = s * .070
-        fo = [(-.044, .026, 0, .058), (.0, .029, 0, .072), (.050, .034, 0, .050), (.100, .035, 0, .032), (.138, .024, 0, .022)]
-        b.part([(x + q * w, y, z + fz) for z, w, y0, y1 in fo for q, y in ((-1, y0), (1, y0), (.72, y1), (-.72, y1))], h.SHOE_FACES, "skin", .018, 0, 60)
-    lift(b, n0, .75)
-    left_arm(b, "skin", BARE, None)
-    right_arm("GIRL_SWIMMER_ARM", "skin", BARE, None)
-    seated("GIRL_SWIMMER_SEAT", lambda n, c: "swim" if c.y < .43 else "skin", "skin", "skin")
+        x = s * .071
+        TROUSER = [(.085, .050, -.006), (.11, .060, -.006), (.20, .062, -.008), (.32, .063, -.006), (.44, .064, .002), (.58, .070, .002), (.70, .0755, 0), (.80, .074, 0)]
+        rings(b, [(y, a, a * 1.05, c + fz) for y, a, c in TROUSER], "swim", 10, .022, 70, 0, x)
+        for (y0, a0, c0), (y1, a1, c1) in zip(TROUSER[1:], TROUSER[2:]):      # white stripe down the outside
+            b.panel([(x + s * (a0 + .004), y0, c0 + fz - .013), (x + s * (a0 + .004), y0, c0 + fz + .013), (x + s * (a1 + .004), y1, c1 + fz + .013), (x + s * (a1 + .004), y1, c1 + fz - .013)], "white2", (s, 0, 0))
+        fo = [(-.054, .034, .022, .078), (.0, .038, .022, .080), (.055, .043, .022, .060), (.112, .043, .022, .050), (.152, .030, .022, .040)]
+        b.part([(s * .073 + q * w, y, z + fz) for z, w, y0, y1 in fo for q, y in ((-1, y0), (1, y0), (.76, y1), (-.76, y1))], h.SHOE_FACES, "white2", .020, 0, 40)
+        b.part([(s * .073 + q * (w + .004), y, z * 1.03 + fz) for z, w, y0, y1 in fo for q, y in ((-1, 0), (1, 0), (1, .024), (-1, .024))], h.SHOE_FACES, "swim_dark", .016, 0, 40)
+    left_arm(b, "swim", SLEEVE, "swim_dark")
+    a = right_arm("GIRL_SWIMMER_ARM", "swim", SLEEVE, "swim_dark")
+    for m, P in ((b, LEFT), (a, RIGHT)):     # a white stripe around each sleeve
+        p, q = P[2], P[3]
+        mid = lambda t: tuple(u + (v - u) * t for u, v in zip(p, q))
+        m.tube([mid(.10), mid(.42)], .0555, "white2", 10, 0)
+    q = seated("GIRL_SWIMMER_SEAT", "swim", "swim", "swim")
+    rings(q, [(.325, .147, .114, .006), (.362, .149, .115, .006)], "white2", 8, 0, 60)

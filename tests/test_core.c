@@ -576,7 +576,7 @@ int main(int argc, char **argv) {
       }
       CHECK(garage_has_card(CARD_SECRET) && garage_cards() == OUTFITS_SOLD && !garage_hidden(OUT_SWIMMER) && (garage.card_new >> CARD_SECRET & 1), "all the cards give the secret one");
       { int had = garage.coins; garage_act(&g, GA_OUTFIT + OUT_SWIMMER);
-        CHECK(garage_act(&g, GA_OK) == GR_SAVE && garage.outfit == OUT_SWIMMER && garage.coins == had, "the swimsuit comes with the secret card, for nothing");
+        CHECK(garage_act(&g, GA_OK) == GR_SAVE && garage.outfit == OUT_SWIMMER && garage.coins == had, "the jersey comes with the secret card, for nothing");
         Garage kept = garage; u32 all = garage.clothes;
         CHECK(garage_save("build"), "saved"); memset(&garage, 0, sizeof garage); garage_load("build", 0);
         CHECK(garage.clothes == all && all == CLOTHES_SOLD && garage.outfit == OUT_SWIMMER && garage_has_card(CARD_SECRET), "and is still worn the next day");

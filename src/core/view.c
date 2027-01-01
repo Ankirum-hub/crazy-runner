@@ -1087,7 +1087,7 @@ static const GirlLook GIRL_LOOK[OUTFIT_COUNT] = { /* in the order of OutfitId */
     { M_GIRL_RABBIT, M_GIRL_RABBIT_ARM, M_GIRL_RABBIT_SEAT, M_GIRL_RABBIT_HAT },
     { M_GIRL_SWIMMER, M_GIRL_SWIMMER_ARM, M_GIRL_SWIMMER_SEAT, 0 },
 };
-static const GirlLook *girl_look(void) { const int o = garage_outfit(); return &GIRL_LOOK[garage_hidden(o) ? OUT_UNIFORM : o]; } /* the dark shape of the mystery outfit is that of the uniform: it gives nothing away */
+static const GirlLook *girl_look(void) { return &GIRL_LOOK[garage_outfit()]; }
 /* a part of her hung at (x, y, z) of its parent, turned by yaw, pitch and roll */
 static void add_limb(int mesh, const Mat34 *m, float s, float x, float y, float z, float yaw, float pitch, float roll) {
     Mat34 h = hinge(m, x, y, z, yaw, pitch), r = h;
