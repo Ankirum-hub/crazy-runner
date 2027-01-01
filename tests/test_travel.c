@@ -35,9 +35,9 @@ int main(void) {
     }
     CHECK(forks > 5000, "only %d forks", forks);
 
-    /* real runs: the bot drives and cannot crash; an exit that shows a place leads there */
+    /* real runs, enough of them for chance not to count: the bot drives and cannot crash; an exit that shows a place leads there */
     int taken = 0, stamps = 0;
-    for (u32 seed = 11; seed < 17; seed++) {
+    for (u32 seed = 11; seed < 35; seed++) {
         stamps_reset();
         game_start(&g, seed, false);
         int want = -1, leg_of = 0, last = 0;
@@ -54,7 +54,7 @@ int main(void) {
         }
         CHECK(stamps_count() >= last - 1 && g.travel.stamps == stamps_count(), "seed %u: %d stamps after %d places", seed, stamps_count(), last + 1);
     }
-    CHECK(taken >= 6, "only %d forks taken", taken);
+    CHECK(taken >= 24, "only %d forks taken", taken);
     printf("%d forks offered, %d taken while driving, %d stamps\n", forks, taken, stamps);
 
     /* a demo asks and stamps nothing */
