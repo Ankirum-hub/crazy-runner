@@ -31,7 +31,6 @@ typedef struct {
     bool opened, cheered;     /* there: a capsule was opened, its prize was announced */
     int prize;                /* what was in it, -1 = coins */
     float opened_at;
-    bool reveal;              /* the car shown has just stopped being a dark shape */
     bool compare;             /* the page that puts the car shown next to the player's own; never together with these two */
     int tried;                /* the outfit she tries on there, owned or not */
     int shown;                /* the car on the turntable, owned or not */

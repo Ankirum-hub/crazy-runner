@@ -218,7 +218,7 @@ static bool menu_input(u32 b) {
     }
     if (game.state != ST_GARAGE) {
         if (!(b & PB_X) || !garage_open(&game)) return false;
-        garage_done(GR_SAVE | garage_act(&game, GA_NONE));
+        garage_done(GR_SAVE);
         return true;
     }
     bool list = garage.wardrobe; /* one column of clothes */

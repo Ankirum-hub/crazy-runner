@@ -403,7 +403,7 @@ int main(int argc, char **argv) {
           garage_test_feat[win] = need - 1; g.state = ST_TITLE; garage_open(&g); CHECK(!need || !garage_owns(c), "not yet");
           garage_test_feat[win] = need; g.state = ST_TITLE; garage_open(&g);
           CHECK(garage_owns(c) && garage.shown == c && garage_fresh() < 0 && garage.car == CAR_HORIZON31 && garage.coins == 9999, "won, and shown first");
-          CHECK(garage_act(&g, GA_NONE) == GR_REPAINT && garage_act(&g, GA_OK) == GR_SAVE && garage.car == c, "its colours come back, and it can be chosen"); garage.car = 0;
+          CHECK(garage_act(&g, GA_OK) == GR_SAVE && garage.car == c, "and driven"); garage.car = 0;
           garage_test_feat[win] = 0; g.state = ST_TITLE; garage_open(&g); CHECK(garage_owns(c), "for good");
       }
       garage.owned = 1; garage.coins = 0; for (int c = 0; c < CAR_COUNT; c++) if (!CARS[c].win) garage.owned |= 1u << c;

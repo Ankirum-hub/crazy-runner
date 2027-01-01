@@ -239,7 +239,6 @@ int main(int argc, char **argv) {
     if (g.state == ST_DEAD && g.end == END_NONE) { g.end = END_CRASH; g.hit_type = OB_TRUCK; g.state_time = 1.5f; g.score = 41250; garage_bank(&g); }
     if (getenv("CR_CAR")) garage.shown = atoi(getenv("CR_CAR"));
     if (getenv("CR_OWN")) { garage.car = g.car = atoi(getenv("CR_OWN")); garage.owned |= 1u << garage.car; }
-    for (int i = M_CAR; i <= M_CAR_LAST; i++) view_mesh_vertices(i, mv[i]);
     garage.compare = getenv("CR_COMPARE") != NULL;
     if (getenv("CR_LIVERY")) garage.livery[garage.shown] = (u8)atoi(getenv("CR_LIVERY"));
     if (getenv("CR_PAGE")) { int p = atoi(getenv("CR_PAGE")); garage.wardrobe = p == 1; garage.tools = p == 2; menu.sure = p == 3; menu.row = p == 3 ? PR_QUIT : 0; g.hold = p == 4 ? 1 : 0; if (p == 5) { g.turbo = 4; g.life = 1; } if (p == 6) { g.stomp = 140; g.stomp_time = 0.7f; } }

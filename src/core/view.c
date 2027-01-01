@@ -145,6 +145,7 @@ static bool is_car(int id) { return id >= M_CAR && id <= M_CAR_LAST; }
 static int source(int id) { /* SRC_ id of a mesh, near version */
     id %= M_FAR;
     if (id >= M_ART && id <= M_ART_LAST) return CAR_LOOK[id - M_ART].art;
+    if (id >= M_SECRET && id <= M_SECRET_LAST) return CAR_LOOK[CAR_T86 + id - M_SECRET].src;
     if (id >= M_SCENE && id <= M_SCENE_LAST) return SRC_SCENE_FIRST + id - M_SCENE;
     return is_car(id) ? CAR_LOOK[id - M_CAR].src : id >= M_WHEEL && id <= M_WHEEL_LAST ? CAR_LOOK[id - M_WHEEL].wheel : INST[id].src;
 }
@@ -199,7 +200,7 @@ void view_mesh_vertices(int id, Vtx *out) {
             out[i].r = c.r; out[i].g = c.g; out[i].b = c.b;
         }
         out[i].a = 255;
-        if (is_car(id) && garage_mystery(id - M_CAR)) { out[i].r = 14; out[i].g = 11; out[i].b = 32; if (out[i].nw < 3) out[i].nw = 3; } /* a dark shape, lamps and words too */
+        if (id >= M_SECRET && id <= M_SECRET_LAST) { out[i].r = 14; out[i].g = 11; out[i].b = 32; if (out[i].nw < 3) out[i].nw = 3; } /* a dark shape, lamps and words too; M_CAR + id keeps its looks for the rival */
     }
 }
 
@@ -1822,6 +1823,7 @@ static void build_garage(float t, float clock) {
     Item *car = add_car(id, 0, GARAGE_CAR_X, 0, p, -0.28f, 0);
     for (int i = first; i < out->n_item && secret; i++) { /* the body is dark by its vertices, the wheels by their light */
         for (int j = 0; j < 3; j++) out->item[i].light[j] = out->item[i].mesh >= M_WHEEL ? 0.03f : 1;
+        if (out->item[i].mesh == M_CAR + id) out->item[i].mesh = M_SECRET + id - CAR_T86;
     }
     if (secret) { /* light from behind, so that the shape stands out */
         const float e[3] = { GARAGE_CAR_X, 0.85f, 2.6f }, f[3] = { GARAGE_CAR_X, 1.0f, 2.6f };

@@ -203,7 +203,7 @@ bool garage_repair(Game *g) {
 }
 static void note(const Game *g, GarageNote n, float seconds) { garage.note = n; garage.note_until = g->state_time + seconds; }
 GarageNote garage_note(const Game *g) { return g->state_time < garage.note_until ? garage.note : NOTE_NONE; }
-static void show(const Game *g, int car) { garage.shown = car; garage.reveal |= garage.fresh >> car & 1; garage.fresh &= ~(1u << car); garage.shown_at = g->state_time; garage.note = NOTE_NONE; }
+static void show(const Game *g, int car) { garage.shown = car; garage.fresh &= ~(1u << car); garage.shown_at = g->state_time; garage.note = NOTE_NONE; }
 
 static void try_on(const Game *g, int o) { garage.tried = o; garage.shown_at = g->state_time; garage.note = NOTE_NONE; }
 int garage_outfit(void) { return garage.wardrobe ? garage.tried : garage.outfit; }
@@ -310,7 +310,7 @@ static int compare_act(Game *g, int action) {
     default: return 0; /* its colours are not in sight */
     }
 }
-static int act(Game *g, int action) {
+int garage_act(Game *g, int action) {
     int c = garage.shown;
     if (g->state == ST_TITLE) return title_act(g, action);
     if (g->state != ST_GARAGE) return 0;
@@ -364,11 +364,6 @@ static int act(Game *g, int action) {
         if (action >= GA_PAINT && action < GA_PAINT + PAINT_COUNT) { garage.paint[c] = (u8)(action - GA_PAINT); return GR_REPAINT; }
         return 0;
     }
-}
-int garage_act(Game *g, int action) {
-    int todo = act(g, action);
-    if (garage.reveal) { garage.reveal = false; todo |= GR_REPAINT; } /* its real colours */
-    return todo;
 }
 
 static bool in(int x, int y, int x0, int y0, int w, int h) { return x >= x0 && x < x0 + w && y >= y0 && y < y0 + h; }
