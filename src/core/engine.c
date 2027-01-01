@@ -45,6 +45,7 @@ static const struct { u8 family; bool turbo; } CAR_ENGINE[CAR_COUNT] = { /* a ne
     [CAR_XNS] = { EN_VSIX, false }, [CAR_GT45] = { EN_VEIGHT, true },
     [CAR_PESTO] = { EN_TWELVE, false }, [CAR_COACH] = { EN_TWELVE, false }, [CAR_E112] = { EN_TWELVE, true },
     [CAR_B53] = { EN_VINTAGE, false }, [CAR_SOUL] = { EN_LIMO, false },
+    [CAR_T86] = { EN_FOUR, false }, [CAR_CAPY] = { EN_KEI, false }, [CAR_COP] = { EN_SIX, true },
 };
 EngineId engine_of(int car) { return (EngineId)CAR_ENGINE[car].family; }
 bool engine_turbo(int car) { return CAR_ENGINE[car].turbo; }

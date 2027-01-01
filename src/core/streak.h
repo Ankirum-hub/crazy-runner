@@ -63,6 +63,7 @@ static bool fever_height(const Game *g, float s, float x, float rel, float *y) {
         if (!o->type || o->fly > 0) continue;
         const Shape *k = obstacle_shape(o);
         float dz = s - o->s, dx = fabsf(o->x - x), wide = o->kind == K_TAXI ? LANE_W + 1 : fmaxf(1.8f, k->hw + 0.8f); /* a taxi may turn into the lane beside it */
+        if (o->signals && g->time < o->turn_at + SIGNAL_TURN) dx = fminf(fabsf(o->from_x - x), fabsf(o->to_x - x)); /* about to change lane: both of them */
         if (o->kind == K_BOSO ? fabsf(o->from_x - x) > LANE_W : dx > wide) continue;
         if (obstacle_still(o)) { if (fabsf(dz) < k->hl + 22) return false; continue; } /* works come nearer meanwhile */
         if (dz > k->hl + 2 || dz < -k->hl - rel * 0.40f) continue; /* leave time to see what comes */

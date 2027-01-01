@@ -12,7 +12,7 @@ static Game g;
 static void begin(u32 seed, float time, int kind) {
     game_start(&g, seed, false);
     g.time = time; g.speed = game_speed(time);
-    g.exit.next = g.next_works = g.next_power = 1e9f;
+    g.exit.next = g.next_works = g.next_toll = g.next_power = 1e9f;
     g.show.next = 0; g.show.force = (u8)kind;
     g.next_row = 2.5f * g.speed;
     for (int i = 0; i < 60 && !g.show.kind; i++) { Input in = { 0 }; g.invuln = 1; game_step(&g, &in); }

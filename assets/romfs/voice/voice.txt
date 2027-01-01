@@ -31,6 +31,9 @@ car_coach|TORINO COACH!
 car_b53|BURITTO 53!
 car_soul|ROLI-POLI GOLD SOUL!
 car_xns|TANAKA XNS!
+car_t86|TOTOCAT 86!
+car_capyvan|TANAKA CAPYBARA VAN!
+car_cop|TOTOCAT ARROW PATROL!
 livery_kurumi|KURUMI!
 livery_koharu|KOHARU!
 livery_shiori|SHIORI!

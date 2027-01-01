@@ -145,5 +145,31 @@ def wheels():
     pc.wheel("WHEEL_T86", (222, 226, 236), eight, (30, 28, 44)); pc.wheel("WHEEL_CAPY", (228, 230, 240), moon); pc.wheel("WHEEL_COP", (190, 194, 210), steel)
 
 
+def gacha():
+    """the capsule machine of the garage"""
+    import random
+    rnd, full = random.Random(8), ((255, 112, 160), (90, 196, 240), (255, 206, 70), (140, 214, 130), (180, 130, 240), (255, 150, 80))
+    c = paint.cell("GACHA_GLASS", 112, 104, (30, 34, 70))
+    c.grad(0, 0, 112, 104, (62, 78, 132), (34, 36, 78))
+    for row in range(6):  # a heap of capsules, higher at the sides
+        for k in range(8):
+            x, y = 1 + k * 15.6 + (row % 2) * 7.8 + rnd.uniform(-1.5, 1.5), 97 - row * 13.2 + rnd.uniform(-1.5, 1.5)
+            if row == 5 and 1 < k < 6:
+                continue
+            col = full[(row * 5 + k * 7 + rnd.randrange(2)) % 6]
+            c.ell(x, y, 9, 9, INK); c.ell(x, y, 7.9, 7.9, (236, 248, 255)); c.ell(x, y + 2.6, 7.2, 5.2, col); c.rect(x - 7.4, y - .9, x + 7.4, y + .7, mix(col, (60, 40, 80), .35))
+            c.ell(x - 2.6, y - 4, 2.4, 1.5, W)
+    c.line(14, 0, -6, 44, 5, W, .35); c.line(30, 0, 2, 62, 2.5, W, .30)
+    c = paint.cell("GACHA_SIGN", 100, 38, (255, 214, 70))
+    c.rect(2, 2, 98, 36, (255, 236, 150)); c.text("カプセル", 50, 14, 20, (214, 40, 66), fit=90, bold=.05); c.text("CAPSULES", 50, 30, 9, (40, 34, 70), fit=90, bold=.03)
+    c = paint.cell("GACHA_FRONT", 108, 94, (226, 52, 66))
+    c.rect(6, 6, 102, 46, (250, 246, 240)); c.rect(6, 6, 102, 8, INK, .3)
+    c.ell(54, 26, 19, 19, (206, 212, 230)); c.ell(54, 26, 17.6, 17.6, (150, 156, 184))                      # the plate behind the knob
+    for x, col in ((20, full[0]), (88, full[1])):
+        c.ell(x, 26, 9, 9, INK); c.ell(x, 26, 7.8, 7.8, (236, 248, 255)); c.ell(x, 28.6, 7.1, 5, col); c.ell(x - 2.5, 22, 2.4, 1.5, W)
+    c.rect(28, 54, 80, 90, INK); c.rect(30, 56, 78, 90, (24, 20, 40)); c.rect(30, 56, 78, 60, (70, 60, 96))    # the hatch
+    c.text("回す", 20, 41, 8, (214, 40, 66), bold=.03); c.text("TURN", 88, 41, 7, (40, 34, 70), bold=.03)
+
+
 def draw():
-    plates(); t86(); capy(); cop(); wheels()
+    plates(); t86(); capy(); cop(); wheels(); gacha()
