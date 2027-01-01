@@ -1,4 +1,4 @@
-/* Y in the duel against the rival (CR_PASS_KEY, pass.h): only from close behind, only speed. Build with -DCR_DEV. */
+/* Y in the duel against the rival (CR_PASS_KEY, pass.h): only from close behind, only speed. */
 #include "../src/core/garage.h"
 #include <math.h>
 #include <stdio.h>

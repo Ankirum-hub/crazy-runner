@@ -1,8 +1,8 @@
 /* The three meetings of the road, one at a time, a minute or so apart:
  *   the rival   a black ghost that duels for a minute; it drives through everything, so it never closes the road
  *   the boss    a decorated lorry two lanes wide, to climb by its ramps and to follow along its roof
- *   the gang    bikers in single file, winding over three lanes
- * On a road of three lanes the boss leaves one free and the gang winds over two.
+ *   the gang    bikers in single file, winding over two lanes
+ * Each of the two leaves the third lane free.
  * Part of game.c, after its spawning helpers; drawn by show_view.h. The boss and the gang are rows like the others: they
  * leave the lane `open` free from end to end, and test_ways looks for the way past them. */
 

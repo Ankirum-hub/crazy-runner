@@ -1,4 +1,4 @@
-/* Part of game.c, in the version for testing only (CR_PASS_KEY, see game.h): Y during the duel. A short burst of speed to pass
+/* Part of game.c (CR_PASS_KEY, see game.h): Y during the duel. A short burst of speed to pass
  * the rival, and nothing else: no coins x2, no score x3, no extra life. It works only from close behind the black car. */
 #define PASS_TIME 2.5f        /* seconds */
 #define PASS_WAIT 25.0f       /* from one to the next */

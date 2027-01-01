@@ -1,4 +1,4 @@
-/* The road of three lanes (CR_LANES=3, a trial of the version for testing), included by view.c. What stands beside the road
+/* The road of three lanes, included by view.c. What stands beside the road
  * follows its edge by itself; the models that reach over it were made for four lanes, and are fitted here when they are loaded. */
 #define ROAD_LESS ((4 - LANES) * LANE_W / 2)           /* metres by which each edge is nearer */
 #define ROAD_K (LANES < 4 ? 0.85f : 1.0f)              /* width of the tunnels and of the passages, next to that of four lanes */

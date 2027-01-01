@@ -44,11 +44,11 @@ Every outfit in the wardrobe unlocks its own card in the album of the garage. Co
 
 <p align="center"><img src="docs/page/road.webp" alt="Left: the car entering a tunnel with the turbo on. Right: fever mode on a violet road in Tokyo" width="100%"></p>
 
-- **Four lanes, no finish line.** The speed never stops climbing, and the faster you go, the more everything is worth.
+- **Three lanes, no finish line.** The speed never stops climbing, and the faster you go, the more everything is worth.
 - **Every vehicle is a move.** Jump over the cars, squash yourself flat under the pick-ups, take a ramp and drive along the roofs of the trucks.
 - **Combos and fever.** Chain fifteen lines of coins to light up the road, and follow the bank truck when it rains money.
 - **The police.** One scrape brings them out. A second one too soon and you are under arrest.
-- **A rival in black.** They drive a car from your own garage, and they do not like to lose.
+- **A rival in black.** They drive a car from your own garage, and they do not like to lose. Get right behind them and press Y to pass.
 - **Exits, toll gates and rest areas.** Choose your next town, pick the right gate, stop for ramen without slowing down.
 - **Six radio stations** with their own Japanese hosts: city pop, eurobeat, jungle, jazz, classical and J-pop. A seventh plays your own music.
 - **Something new every day.** A daily challenge, three missions at a time, and ten driver ranks from ROOKIE to LEGEND OF THE PASS.

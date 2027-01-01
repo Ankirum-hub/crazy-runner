@@ -105,7 +105,7 @@ static float still_length(const Game *g, float s, float first, float at, float r
     float seen = first - TRAFFIC_SPEED * fmaxf(first - g->t - WORKS_SEEN, 0) / (g->speed * TURBO_SPEED * 1.05f) + 10;
     return fmaxf(seen + rel * 0.6f, at + rel * after * breath(rel)) - s;
 }
-/* Four lanes: the express lane gives a turbo, another is open with coins in it, two are shut by a bar. A bar costs what a crate
+/* The express lane gives a turbo, another is open with coins in it, what remains is shut by a bar. A bar costs what a crate
  * costs (nobody has paid: the police come), and can be jumped, or passed flat. */
 static float spawn_toll(Game *g, float s, float rel) {
     float at = s + rel * 0.6f * breath(rel), first = still_start(g, at);

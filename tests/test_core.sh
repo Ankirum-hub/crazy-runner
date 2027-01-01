@@ -1,6 +1,6 @@
 #!/bin/bash
 # The rules of the game and the way through the traffic (test_ways.c) on a Linux machine, shared between the processors.
-# CR_FLAGS=-DCR_LANES=3: on the road of three lanes, the trial of the version for testing
+# CR_FLAGS=-DCR_DEV: the version for testing
 cd "$(dirname "$0")/.." || exit 1
 mkdir -p build
 gcc $CR_FLAGS -std=c11 -O2 -Wall -Wextra tests/test_core.c src/core/{game,road,exits,bot,cars,garage,menu,outfits,places,travel,daily,career}.c -o build/test_core -lm || exit 1

@@ -53,12 +53,8 @@ if is test all; then
     $G -Wextra tests/test_passages.c src/gen/meshes.c $CORE -o build/test_passages -lm || fail "passages test build"
     $G -Wextra tests/test_career.c $CORE -o build/test_career -lm || fail "career test build"
     $G -Wextra -DCR_DEV tests/test_dev.c $CORE -o build/test_dev -lm || fail "test of the DEV version build"
-    $G -Wextra -DCR_DEV -DCR_LANES=3 tests/test_pass.c $CORE -o build/test_pass -lm || fail "test of Y in the duel build"
-    # the road of three lanes of the version for testing
-    L3="$G -Wextra -DCR_LANES=3"
-    $L3 tests/test_ways.c src/core/game.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/places.c src/core/travel.c -o build/test_ways3 -lm || fail "three lanes: ways test build"
-    $L3 tests/test_works.c ${CORE#src/core/game.c} -o build/test_works3 -lm || fail "three lanes: works test build"
-    $L3 -DCR_PASS_KEY tests/test_shows.c $CORE -o build/test_shows3 -lm || fail "three lanes: meetings test build"
+    $G -Wextra tests/test_pass.c $CORE -o build/test_pass -lm || fail "test of Y in the duel build"
+    $G -Wextra tests/test_shows.c $CORE -o build/test_shows -lm || fail "meetings test build"
     $G -Wextra tests/test_streak.c src/core/game.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/places.c src/core/travel.c -o build/test_streak -lm || fail "streak test build"
     $G -Wextra tests/test_sky.c src/core/places.c src/core/road.c -o build/test_sky -lm || fail "sky test build"
     $G -Wextra tests/test_talk.c src/core/audio.c $DEC $CORE -o build/test_talk -lm || fail "talk test build"
@@ -84,9 +80,8 @@ if is test all; then
     finish
     start test_talk assets/romfs/radio assets/romfs/voice; start test_engine; start test_dev; start test_career # not beside test_daily: both write build/garage.txt
     finish
-    start test_works3; start test_shows3; start test_pass
+    start test_shows; start test_pass
     finish
-    for k in $(seq 0 $((n - 1))); do start test_ways3 "$k" "$n"; done; finish
     start test_react assets/romfs/radio assets/romfs/voice; start test_travel; start test_passages
     finish
     # the two long ones, shared between the processors
@@ -124,12 +119,10 @@ if is 3ds release all; then
     cp $N/CrazyRunner.3dsx build/; echo "OK build/CrazyRunner.3dsx"
     package CrazyRunner "Crazy Runner" $N/cia/banner.png $N/icon.png $N/cia/app.rsf
 fi
-# The version for testing: the same code with CR_DEV, and for now three lanes (a trial: CR_LANES=4 ./build.sh dev gives back the four of the game). For the console it is another game (number, name, folder on the SD card).
+# The version for testing: the same code with CR_DEV. For the console it is another game (number, name, folder on the SD card).
 if is dev; then
     # the pictures take a quarter of an hour to convert: those of the game are used again, except the one with the logo
-    lanes="${CR_LANES:-3}"; case "$lanes" in 3|4) ;; *) fail "CR_LANES is 3 or 4";; esac
     mkdir -p $N/build_dev
-    if [ "$(cat $N/build_dev/lanes 2>/dev/null)" != "$lanes" ]; then rm -f $N/build_dev/*.o; echo "$lanes" > $N/build_dev/lanes; fi # make does not notice
     for f in $N/build/*.t3x; do
         n="$(basename "$f" .t3x)"
         if [ "$n" = intro_fx ] || [ ! -s "$f" ] || [ ! -s "$N/build/$n.h" ] || [ "$f" -ot "src/gen/$n.png" ] || [ "$f" -ot "$N/gfx/$n.t3s" ] || [ "$N/build_dev/$n.t3x" -nt "$f" ]; then continue; fi
@@ -138,7 +131,7 @@ if is dev; then
     sed -e 's/CrazyRun$/CrazyDev/' -e 's/CTR-P-CRZR$/CTR-P-CRZD/' -e 's/0xFA831$/0xFADE1/' $N/cia/app.rsf > build/dev.rsf
     [ "$(grep -cE ': (CrazyDev|CTR-P-CRZD|0xFADE1)$' build/dev.rsf)" = 3 ] || fail "the numbers of the DEV version: see app.rsf"
     rm -f src/platform/n3ds/CrazyRunnerDev.3dsx # make does not notice new songs
-    make -C $N -j3 DEV=1 CR_LANES=$lanes
+    make -C $N -j3 DEV=1
     cp $N/CrazyRunnerDev.3dsx build/; echo "OK build/CrazyRunnerDev.3dsx"
     package CrazyRunnerDev "Crazy Runner DEV" $N/gfx_dev/banner.png $N/gfx_dev/icon.png build/dev.rsf
 fi

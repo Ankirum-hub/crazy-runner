@@ -16,10 +16,10 @@
 
 #define STEP (1.0f / 60.0f)
 #define LANE_W 3.6f
-#ifdef CR_LANES               /* a trial of the version for testing: -DCR_LANES=3, see build.sh dev. The game itself has four */
+#ifdef CR_LANES               /* -DCR_LANES=4: the wider road the game had up to version 339 */
 #define LANES CR_LANES
 #else
-#define LANES 4             /* lane 0 is the slow one, on the left */
+#define LANES 3             /* lane 0 is the slow one, on the left */
 #endif
 #if LANES == 4
 #define ROAD_HALF 7.3f        /* where the player's centre stops against the rail: no room to slip past a truck there */
@@ -30,8 +30,8 @@
 #else
 #error "three lanes or four"
 #endif
-#if defined CR_DEV && !defined CR_PASS_KEY && !defined CR_NO_PASS
-#define CR_PASS_KEY           /* a trial of the version for testing: Y passes the rival, see pass.h */
+#if !defined CR_PASS_KEY && !defined CR_NO_PASS && !defined _WIN32
+#define CR_PASS_KEY           /* Y passes the rival, see pass.h. Not on Windows yet: no key and no sign for it there */
 #endif
 #define TRAFFIC_SPEED 10.0f
 #define SPEED_START 28.0f

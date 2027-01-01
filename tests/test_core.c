@@ -26,7 +26,7 @@ static void scene(int type, float x, float ahead) {
 static u32 run(float steer, int jump_at, bool duck, int steps) {
     u32 ev = 0;
     for (int i = 0; i < steps && g.state == ST_PLAY; i++) {
-        Input in = { steer, i == jump_at, duck, false };
+        Input in = { .steer = steer, .jump = i == jump_at, .duck = duck };
         game_step(&g, &in);
         ev |= g.events;
     }
@@ -777,7 +777,7 @@ int main(int argc, char **argv) {
     menu_act(&g, MA_BACK, &used);
     CHECK(g.state == ST_PLAY && g.score == 900 && menu_page(&g) == MP_NONE, "B resumes");
     { /* 3, 2, 1: the road stands still, a press does nothing, START pauses again */
-      Game keep = g; g.ui_events = 0; Input a = { 1, true, true, false }; float at = g.dist, x = g.x; int n = 0, ticks = 0;
+      Game keep = g; g.ui_events = 0; Input a = { .steer = 1, .jump = true, .duck = true }; float at = g.dist, x = g.x; int n = 0, ticks = 0;
       while (g.hold > 0 && n < 1000) { game_step(&g, &a); ticks += (g.events & EV_FLAT) != 0; n++; }
       CHECK(abs(n - (int)(3 * RESUME_BEAT * 60)) <= 1 && ticks == 3 && g.dist == at && g.x == x && g.time == 12, "frozen for %d steps, %d ticks", n, ticks);
       a.jump = a.duck = false; game_step(&g, &a); CHECK(g.dist > at, "and off it goes");

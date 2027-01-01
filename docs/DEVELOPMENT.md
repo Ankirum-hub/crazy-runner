@@ -38,7 +38,7 @@ Les options ont trois lignes de plus : CONTROLS montre toutes les touches et per
 prêts), VIBRATION coupe celle des manettes Xbox, MY MUSIC ouvre le dossier des morceaux. Règles des touches : `src/platform/win32/keys.c`,
 gardées dans `controls.txt`, testées par `tests/test_keys.c`.
 
-- **Quatre voies** : il reste toujours un passage, et souvent deux ou trois, dont un qui rapporte plus (`tests/test_ways.c` le vérifie à toutes les vitesses).
+- **Trois voies** : il reste toujours un passage, et souvent deux ou trois, dont un qui rapporte plus (`tests/test_ways.c` le vérifie à toutes les vitesses).
 - **Vitesse** : elle monte sans fin, d'environ 10 km/h par minute après les premières minutes (`game_speed`). Au-delà de 370 km/h les rangées s'espacent, pour garder le temps de lire la route.
 - **Score** : un mètre, une pièce ou un saut valent d'autant plus que la voiture va vite. Le multiplicateur est à côté du score : X1 à 100 km/h, X2 à 200, X3 à 300, puis la qualité « Score » de la voiture. La barre de vitesse est pleine à 300 km/h, le chiffre continue.
 - **Camion** : à éviter, ou à prendre par le toit.
@@ -52,7 +52,7 @@ gardées dans `controls.txt`, testées par `tests/test_keys.c`.
 - **NATSUMI CARGO** : le camion de déménagement perd ses cartons. En toucher un ralentit et attire la police, sans finir la partie.
 - **NATSUMI 林業** : le camion de bois perd ses troncs, qui barrent toute la route. Saute ou aplatis-toi ; en toucher un ralentit et attire la police.
 - **Camionnette de patates douces** : on l'entend avant de la voir ; elle sème des pièces, mais elle est trop haute pour être sautée.
-- **Travaux** : ils ne bougent pas et barrent les quatre voies. Les flèches au sol montrent le passage : blanches, la voie est libre ;
+- **Travaux** : ils ne bougent pas et barrent la route. Les flèches au sol montrent le passage : blanches, la voie est libre ;
   orange, saute la tranchée ; vertes, aplatis-toi sous le tube de béton (1,1 m). Les panneaux lumineux et les lampes rouges ferment les autres voies.
 - **Convoi** : après une rampe, les toits de camions se suivent en quinconce. Change de toit par le côté ou
   saute les trous ; les deux autres voies restent ouvertes au sol.
@@ -66,8 +66,8 @@ gardées dans `controls.txt`, testées par `tests/test_keys.c`.
   pendant une minute ; plein d'essence, un turbo au retour sur l'autoroute ; maneki-neko, score + 50 % pendant une minute (`src/core/exits.h`, `tests/test_rest.c`).
 - **Bonus** : l'aimant au bout d'un bras articulé sur le toit attire les
   pièces 10 s, le turbo va 1,4 fois plus vite, triple le score et double les pièces 6 s, avec une vie supplémentaire tant qu'il dure.
-  Essai de la version DEV (`CR_PASS_KEY`, `src/core/pass.h`, `tests/test_pass.c`) : pendant le duel, Y donne 2,5 s de vitesse pour dépasser le
-  rival, sans bonus ni vie, seulement à moins de 14 m derrière lui, puis 25 s d'attente. `CR_NO_PASS` l'enlève.
+- **Dépasser le rival** (`src/core/pass.h`, `tests/test_pass.c`) : pendant le duel, Y donne 2,5 s de vitesse pour dépasser le
+  rival, sans bonus ni vie, seulement à moins de 14 m derrière lui, puis 25 s d'attente. Pas encore sous Windows.
 - **Clé à molette** : après un accident, elle répare la voiture et la course continue (Y ou l'écran tactile, R sous Windows). Les clés s'accumulent.
   On en gagne une avec les six lettres R E P A I R trouvées sur la route (une fois par jour, à la date de la console ; les lettres restent d'une course à l'autre),
   et une tous les 300 000 points cumulés. Au garage : 3 000 pièces. Juste après un accident : 3 000, puis 6 000, 12 000… dans la même course (`garage_crash_price`).
@@ -186,9 +186,9 @@ C'est le même code avec `CR_DEV`, que la console prend pour un autre jeu : num�
 défi, timbres, tuning, carte secrète, capybara), les autres voitures et les tenues restent à acheter. Garder Y appuyé au lancement efface sa
 sauvegarde. MY MUSIC lit les morceaux de `/3ds/CrazyRunner/music`. Le « DEV » rouge du logo, de l'icône et de la bannière vient de
 `tools/dev_art.py`, à relancer si l'une de ces images change. Règles : `start_dev` dans `src/core/garage.c`.
-Essai en cours : la version DEV a **trois voies** au lieu de quatre (`CR_LANES=3`, posé par `build.sh dev` ; `CR_LANES=4 ./build.sh dev` rend les quatre).
-Les modèles qui passent au-dessus de la route sont resserrés au chargement (`src/core/narrow.h`). Essais sous Linux : `CR_FLAGS=-DCR_LANES=3 tests/test_core.sh`,
-images : `CR_FLAGS="-DCR_DEV -DCR_LANES=3" tests/shots.sh ...`. Le jeu normal n'est jamais compilé avec cette option.
+
+**Trois voies** : la route en avait quatre jusqu'à la version 339 ; `-DCR_LANES=4` les rend. Les modèles qui passent au-dessus de la route ont été
+faits pour quatre et sont resserrés au chargement (`src/core/narrow.h`).
 
 L'icône, le logo et l'aperçu 3D du menu HOME viennent des images de `art/` : `tools/art.py` (pillow), puis
 `tools/banner3d.py` (Blender) et `tools/banner_cgfx.py` ([pycgfx](https://github.com/skyfloogle/pycgfx)) ; copier le résultat dans

@@ -31,7 +31,7 @@ static u32 gate(int lane, int how, int *open, int *fast) {
     u32 e = 0; bool up = false;
     for (int i = 0; i < 900 && g.site[0].on && !g.site[0].passed && g.state == ST_PLAY; i++) {
         float d = (g.site[0].s - g.t) / game_velocity(&g);
-        Input in = { 0, how == 2 && !up && d < 0.33f, how == 1, false }; up |= in.jump; g.x = lane_x(lane);
+        Input in = { .jump = how == 2 && !up && d < 0.33f, .duck = how == 1 }; up |= in.jump; g.x = lane_x(lane);
         game_step(&g, &in); e |= g.events;
     }
     CHECK(g.site[0].passed && g.state == ST_PLAY, "nobody is stopped by a toll gate: lane %d, how %d", lane, how);
