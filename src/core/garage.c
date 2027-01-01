@@ -278,7 +278,8 @@ bool garage_open(Game *g) {
     return true;
 }
 int garage_cards(void) { int n = 0; for (int i = 0; i < OUTFIT_COUNT; i++) n += garage_has_outfit(i); return n; }
-static void look_at_card(Game *g, int i) { garage.card = i; garage.card_at = g->state_time; garage.card_new &= ~(1u << i); g->ui_events |= EV_FLAT; }
+static void look_at_card(Game *g, int i) { garage.card = i; garage.card_at = g->state_time; garage.saved_until = 0; garage.card_new &= ~(1u << i); g->ui_events |= EV_FLAT; }
+void garage_card_saved(const Game *g, int what) { garage.saved = what; garage.saved_until = g->state_time + 6; }
 static int album_act(Game *g, int action) {
     int i = garage.card;
     if (garage.album_big) { /* any button puts the card down, the arrows go on to the next one that is won */
@@ -304,6 +305,9 @@ static int album_act(Game *g, int action) {
         try_on(g, i);
         g->ui_events |= EV_FLAT;
         return 0;
+    case GA_SAVE_CARD: /* only what is won */
+        g->ui_events |= garage_has_card(i) ? EV_POWER : EV_POWER_END;
+        return garage_has_card(i) ? GR_CARD : 0;
     case GA_BACK: case GA_SWAP: case GA_ALBUM: garage.album = false; garage.shown_at = g->state_time; g->ui_events |= EV_FLAT; return 0;
     default:
         if (action >= GA_CARD && action < GA_CARD + CARD_COUNT) {
@@ -503,6 +507,7 @@ static int touch_album(int x, int y) {
     for (int i = 0; i < OUTFIT_COUNT; i++)
         if (in(x, y, GB_ALB_X + i % GB_ALB_COLS * GB_ALB_STEP_X, GB_ALB_Y + i / GB_ALB_COLS * GB_ALB_STEP_Y, GB_ALB_W, GB_ALB_H)) return GA_CARD + i;
     if (in(x, y, GB_ALB_SECRET_X, GB_ALB_SECRET_Y, GB_ALB_W, GB_ALB_H)) return GA_CARD + CARD_SECRET;
+    if (garage_has_card(garage.card) && y >= GB_BUTTON_Y && x >= GB_ALBUM_X && x < GB_WEAR_OK_X) return in(x, y, GB_ALBUM_X, GB_BUTTON_Y, GB_ALBUM_W, GB_BUTTON_H) ? GA_SAVE_CARD : GA_NONE;
     return in(x, y, GB_SWAP_X, 0, GB_SWAP_W, GB_SWAP_H) ? GA_SWAP : in(x, y, GB_OK_X, GB_BUTTON_Y, GB_OK_W, GB_BUTTON_H) ? GA_OK : in(x, y, GB_BACK_X, GB_BUTTON_Y, GB_BACK_W, GB_BUTTON_H) ? GA_BACK : GA_NONE;
 }
 int garage_touch(int x, int y) {
