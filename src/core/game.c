@@ -307,6 +307,9 @@ static float spawn_special(Game *g, float s, float rel, float hard, int open) {
 static void sparks(Game *g, float x, float y, float z, int n, Rgb c);
 #include "street.h"
 #include "crash.h"
+#ifdef CR_PASS_KEY
+#include "pass.h"
+#endif
 #include "shows.h"
 
 /* What happens in the free space before a row. The lanes between the way out of the last row and the way into this one
@@ -425,13 +428,15 @@ static void spawn_row(Game *g) {
 /* ---- life cycle ----------------------------------------------------------------- */
 void game_start(Game *g, u32 seed, bool demo) {
     int best = g->best, car = g->car, charm = g->charm, letters = g->letters;
-    bool word_done = g->word_done;
+    bool word_done = g->word_done, fever_known = g->fever_known;
+    u8 fever_runs = g->fever_runs;
     memset(g, 0, sizeof *g);
     g->best = g->mark = best;
     g->car = car;
     g->charm = charm;
     g->letters = letters;
     g->word_done = word_done;
+    g->fever_known = fever_known; g->fever_runs = fever_runs;
     g->rng = seed ? seed : 1;
     g->route = seed;
     g->state = demo ? ST_TITLE : ST_PLAY;
@@ -578,13 +583,7 @@ static void head_on(Game *g, Obstacle *o) {
     }
     smash(g, o);
 }
-#ifdef CR_TURBO_KEY
-#include "turbo.h"
-#endif
 void game_bonus(Game *g, int type) {
-#ifdef CR_TURBO_KEY
-    if (type == PW_TURBO) type = turbo_keep(g);
-#endif
     g->events |= EV_POWER;
     g->popup = 1.4f; g->popup_type = type;
     if (type == PW_LETTER) {
@@ -699,7 +698,13 @@ static void step_play(Game *g, const Input *in, float dt) {
     g->time += dt;
     g->speed = game_speed(g->time);
     g->speed_mul = approach(g->speed_mul, 1, dt * 0.12f);
+#ifdef CR_PASS_KEY
+    pass_step(g, in, dt);
+    const bool fast = g->turbo > 0 || g->pass > 0;
+    g->boost = approach(g->boost, fast ? TURBO_SPEED : 1.0f, dt * (fast ? 1.2f : 0.5f));
+#else
     g->boost = approach(g->boost, g->turbo > 0 ? TURBO_SPEED : 1.0f, dt * (g->turbo > 0 ? 1.2f : 0.5f));
+#endif
     float base = fminf(g->speed * g->speed_mul, SPEED_TAMED), v = game_velocity(g), moved = (v - TRAFFIC_SPEED) * dt;
     g->dist += v * dt;
     g->t += moved;
@@ -707,9 +712,6 @@ static void step_play(Game *g, const Input *in, float dt) {
     g->road.stretch = fmaxf(1, g->speed / SPEED_TAMED);
     stand_still(g, dt);
     exit_step(g, dt);
-#ifdef CR_TURBO_KEY
-    turbo_step(g, in, dt);
-#endif
     travel_step(g);
     road_ensure(&g->road, exit_reach(g));
 
@@ -818,6 +820,7 @@ static void step_play(Game *g, const Input *in, float dt) {
     step_horns(g, dt);
     step_sites(g);
     step_fever(g, fmaxf(v - TRAFFIC_SPEED, 12), dt);
+    step_fever_tip(g, dt);
     step_bank(g, fmaxf(v - TRAFFIC_SPEED, 12), dt);
     step_best(g);
 

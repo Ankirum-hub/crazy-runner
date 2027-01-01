@@ -92,9 +92,6 @@ static bool read_file(const char *path) {
             garage.capsules_won = b < 0 ? 0 : b;
             garage.capsule_coins = c < 0 ? 0 : c > COINS_MAX ? COINS_MAX : c;
         }
-#ifdef CR_TURBO_KEY
-        else if (sscanf(line, "turbokey %d", &a) == 1) garage.turbo_known = a == 1;
-#endif
         else if (daily_read(line) || stamps_read(line) || career_read(line)) continue;
         else if (!strncmp(line, "end", 3)) complete = true;
     }
@@ -137,9 +134,6 @@ bool garage_save(const char *dir) {
     fprintf(f, "volume %d %d %d\n", garage.volume[VOL_RADIO], garage.volume[VOL_FX], garage.volume[VOL_VOICE]);
     fprintf(f, "rivals %d %d %u\n", garage.rivals, garage.bosses, (unsigned)garage.rival_places); /* PlaceId: new places go at the end */
     fprintf(f, "capsules %d %d %d\n", garage.capsules, garage.capsules_won, garage.capsule_coins);
-#ifdef CR_TURBO_KEY
-    if (garage.turbo_known) fprintf(f, "turbokey 1\n");
-#endif
     daily_write(f);
     stamps_write(f);
     career_write(f);
@@ -231,9 +225,6 @@ bool garage_bank(Game *g) {
             if (garage_add_wrench(1)) g->milestones++;
         }
     }
-#ifdef CR_TURBO_KEY
-    if (g->launched && !garage.turbo_known) more = garage.turbo_known = true;
-#endif
     more |= daily_bank(g);
     more |= stamps_bank();
     more |= career_bank();

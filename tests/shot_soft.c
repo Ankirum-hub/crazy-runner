@@ -261,6 +261,9 @@ int main(int argc, char **argv) {
             g.invuln = 0;
             if (getenv("CR_TIP")) { g.show.tip = (u8)atoi(getenv("CR_TIP")); g.show.tip_time = 2; }
         }
+#ifdef CR_PASS_KEY
+        if (getenv("CR_PASS")) { g.show.say_time = g.popup = 0; g.pass_wait = 0; g.pass = (float)atof(getenv("CR_PASS")); if (g.pass > 0) { g.pass_wait = 9; g.boost = TURBO_SPEED; } } /* 0: it can be used; else seconds left of it */
+#endif
         fprintf(stderr, "show %d, gap %.1f, place %d, height %.1f\n", g.show.kind, g.show.gap, g.show.place, g.y);
     }
     if (getenv("CR_BANK")) { /* the coin rain, after so many seconds */
@@ -275,6 +278,10 @@ int main(int argc, char **argv) {
         if (fever > 0) g.life = 0;
         g.combo = combo; if (combo) { g.combo_show = 1; g.combo_paid = game_combo_pay(combo); } else if (fever <= 0 && !best) g.combo_lost = 1;
         if (best) { g.mark = (int)g.points + best * 2; g.mark_at = g.dist + (float)best; } else g.mark = 0;
+    }
+    if (getenv("CR_FTIP")) { /* "advice coins": what is said about the fever (FeverTip) */
+        int tip = 0; sscanf(getenv("CR_FTIP"), "%d %d", &tip, &g.fever_won);
+        g.fever_tip = (u8)tip; g.fever_tip_time = 2; g.popup = 0;
     }
     if (getenv("CR_COINS")) { garage.coins = atoi(getenv("CR_COINS")); garage.total = 63500; garage.letters = g.letters = 3; }
     if (getenv("CR_STATE")) { g.state = (State)atoi(getenv("CR_STATE")); garage.shown = garage.car; } /* 2 the pause, 4 the garage */
@@ -395,13 +402,6 @@ int main(int argc, char **argv) {
         garage_act(&g, GA_PART + 3 * row); for (int i = garage.trying[row]; i != n; i = (i + 1) % part_count(row)) garage_act(&g, GA_RIGHT);
     }
     if (getenv("CR_PAGE")) { int p = atoi(getenv("CR_PAGE")); garage.wardrobe = p == 1; garage.tools = p == 2; menu.sure = p == 3; menu.row = p == 3 ? PR_QUIT : 0; g.hold = p == 4 ? 1 : 0; if (p == 5) { g.turbo = 4; g.life = 1; } if (p == 6) { g.stomp = 140; g.stomp_time = 0.7f; } }
-#ifdef CR_TURBO_KEY
-    if (getenv("CR_STOCK")) { /* a turbo in reserve; 2: picked up for the first time, 3: while another one runs */
-        int k = atoi(getenv("CR_STOCK"));
-        g.stock = true; g.stock_at = g.time - 2; garage.turbo_known = k != 2; g.popup = 0;
-        if (k == 3) { g.turbo = 4; g.life = 1; g.boost = TURBO_SPEED; }
-    }
-#endif
     if (getenv("CR_STAMPS")) { /* "count [page [place]]": so many stamps; page 1: the book, 2: one has just been given */
         int n = 0, p = 0, at = 0; sscanf(getenv("CR_STAMPS"), "%d %d %d", &n, &p, &at);
         for (int i = 0; i < n; i++) stamps_give(i * 7 % PL_COUNT);

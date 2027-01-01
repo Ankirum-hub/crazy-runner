@@ -101,12 +101,36 @@ static void build_combo(const Game *g, int right, int y) {
     const bool lost = g->combo_lost > 0 && !g->combo;
     if (g->state == ST_DEAD || (!g->combo && !lost)) return;
     rounded(right - 82, y, 90, 24, 6, INK, 165);
-    if (lost) { text("COMBO LOST", right - 10, y + 8, 1, RIGHT, false, LESS); return; }
-    snprintf(s, sizeof s, "COMBO %d", g->combo);
-    text(s, right - 10, y + 4, 1, RIGHT, false, g->combo_show > 0 ? WHITE : CYAN);
+    if (lost) snprintf(s, sizeof s, "LINE MISSED"); /* and the row of points is empty again */
+    else snprintf(s, sizeof s, "FEVER %d/%d", g->combo, COMBO_FEVER); /* whole lines, out of those it takes */
+    text(s, right - 10, y + 4, 1, RIGHT, false, lost ? RED : g->combo_show > 0 ? WHITE : CYAN);
     for (int k = 0; k < COMBO_FEVER; k++) rounded(right - 74 + k * 65 / COMBO_FEVER, y + 15, 5, 5, 2, k < g->combo ? PINK : INK, 255);
     if (g->combo_show > 0 && g->combo_paid) {
         snprintf(s, sizeof s, "+%d", g->combo_paid);
         text(s, right - 88, y + 5, 2, RIGHT, true, YELLOW);
+    }
+}
+/* two lines on a dark ground: advice, in the place of the messages */
+static void tip_lines(const char *big, const char *small, int cx, int y, Rgb c) {
+    int a = text_w(big, 2), b = text_w(small, 1), n = (a > b ? a : b) + 20;
+    rounded(cx - n / 2, y - 3, n, 35, 7, INK, 190);
+    text(big, cx, y + 1, 2, CENTER, false, c);
+    text(small, cx, y + 20, 1, CENTER, false, WHITE);
+}
+static void fever_lines(const Game *g, int cx, int y) { /* y: where the messages go */
+    char s[32];
+    if (g->popup > 0 && g->popup_type == PW_FEVER) { /* under the large letters: what it gives */
+        int n = text_w("COINS ON EVERY LANE: TAKE THEM ALL!", 1) + 16;
+        rounded(cx - n / 2, y - 1, n, 13, 5, INK, 185);
+        text("COINS ON EVERY LANE: TAKE THEM ALL!", cx, y + 2, 1, CENTER, false, WHITE);
+        return;
+    }
+    if (g->popup > 0) return;
+    switch (g->fever_tip) {
+    case FT_HOW: tip_lines("GRAB WHOLE COIN LINES!", "10 IN A ROW START THE COIN FEVER", cx, y, YELLOW); break;
+    case FT_NEAR: tip_lines("2 MORE LINES!", "THEN THE COIN FEVER STARTS", cx, y, PINK); break;
+    case FT_LOST: tip_lines("LINE NOT FINISHED!", "THE FEVER COUNT IS BACK TO 0", cx, y, RED); break;
+    case FT_OVER: snprintf(s, sizeof s, "FEVER OVER: +%d COINS", g->fever_won % 10000); tip_lines(s, "10 WHOLE LINES START IT AGAIN", cx, y, PINK); break;
+    default: break;
     }
 }

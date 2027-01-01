@@ -944,11 +944,7 @@ static void build_road(const Game *g, const Biome *b) {
 /* small things drawn by hand on top of the models */
 static float cam_eye[3];
 static const Rgb POWER_RGB[PW_COUNT] = { { 0, 0, 0 }, { 240, 50, 90 }, { 255, 140, 20 }, { 90, 220, 120 }, { 255, 212, 48 }, { 90, 220, 120 }, { 90, 220, 120 }, { 255, 212, 48 }, { 255, 90, 200 }, { 255, 90, 170 }, { 30, 130, 96 }, { 90, 220, 120 }, { 255, 212, 48 }, { 255, 70, 60 },
-                                             { 60, 140, 255 }, { 255, 176, 88 }, { 255, 84, 72 }, { 96, 226, 120 }, { 255, 208, 56 } /* rest areas */,
-#ifdef CR_TURBO_KEY
-                                             { 255, 140, 20 }, { 255, 212, 48 },
-#endif
-                                           };
+                                             { 60, 140, 255 }, { 255, 176, 88 }, { 255, 84, 72 }, { 96, 226, 120 }, { 255, 208, 56 } /* rest areas */ };
 static void local(const Mat34 *m, float x, float y, float z, float *p) {
     for (int k = 0; k < 3; k++) p[k] = m->m[k][0] * x + m->m[k][1] * y + m->m[k][2] * z + m->m[k][3];
 }
@@ -1512,8 +1508,8 @@ static void build_help(const Game *g, bool pc) {
         if (k) icon(k == 1 ? UI_UP14 : UI_DOWN14, tx + text_w(WHAT[k], 2) + 5, y + 13, k == 1 ? CYAN : YELLOW);
     }
 }
-#ifdef CR_TURBO_KEY
-#include "turbo_view.h"
+#ifdef CR_PASS_KEY
+#include "pass_view.h"
 #endif
 static void daily_bar(int x, int y, int w, int h, float part, Rgb c);
 /* ---- the stamp book, see stamps.h ---- */
@@ -1757,13 +1753,10 @@ CONSOLE static void build_top(const Game *g, const char *label) {
         running(g, run);
         int y = 31;
         if (e->state == EX_AHEAD && g->state == ST_PLAY) y = build_exit_sign(g, y);
-#ifdef CR_TURBO_KEY
-        y = build_reserve(g, y);
-#endif
         if (best_close(g)) { rounded(-8, y, 112, 13, 6, INK, 165); snprintf(s, sizeof s, "%d TO BEST", g->mark + 1 - g->score); text(s, 5, y + 3, 1, LEFT, false, PINK); y += 15; }
         if (g->fever > 0) {
             rounded(-8, y, 112, 19, 6, INK, 165);
-            icon(UI_BOLT12, 5, y + 3, PINK); text("FEVER", 21, y + 3, 1, LEFT, false, WHITE);
+            icon(UI_BOLT12, 5, y + 3, PINK); text("COIN FEVER", 21, y + 3, 1, LEFT, false, WHITE);
             rounded(21, y + 12, 77, 4, 2, INK, 255); rounded(21, y + 12, (int)(77 * g->fever / FEVER_TIME), 4, 2, PINK, 255);
             y += 21;
         }
@@ -1794,14 +1787,15 @@ CONSOLE static void build_top(const Game *g, const char *label) {
         const int news = below_news(g, low), panel = below_combo(g, 31, 15), say_x = g->show.kind == SH_RIVAL && news > 33 ? TOP_W / 2 - 60 : TOP_W / 2; /* lower down it would reach the panel of the duel */
         show_panel(g, TOP_W, panel < 72 ? 72 : panel);
         show_message(g, say_x, news);
+#ifdef CR_PASS_KEY
+        if (!build_pass(g, say_x, news) && (g->pass <= 0 || g->show.left <= RIVAL_LAST)) show_duel(g, say_x, news);
+#else
         show_duel(g, say_x, news);
-        if (!choice && g->popup > 0) {
-            static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!", "FEVER!", "NEW BEST!", "COIN RAIN!", "LOST THEM!", "DODGED!", "ROAD BLOCK!",
-                "" /* the choice is shown instead */, "COFFEE!", "RAMEN!", "FULL TANK!", "LUCKY CAT!",
-#ifdef CR_TURBO_KEY
-                "TURBO READY!", "+10 COINS!", /* SPARE_COINS */
 #endif
-            };
+        if (!choice) fever_lines(g, TOP_W / 2, news);
+        if (!choice && g->popup > 0) {
+            static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!", "COIN FEVER!", "NEW BEST!", "COIN RAIN!", "LOST THEM!", "DODGED!", "ROAD BLOCK!",
+                "" /* the choice is shown instead */, "COFFEE!", "RAMEN!", "FULL TANK!", "LUCKY CAT!" };
             if (g->popup_type == PW_LETTER) word_tiles(TOP_W / 2 - 53, 33, 2, g->letters, g->popup > 1.4f && ((int)(g->popup * 5) & 1));
             else if (g->popup_type == PW_DETOUR && g->exit.to) { snprintf(s, sizeof s, "TO %s!", place_name(g->exit.to)); text(s, TOP_W / 2, 33, text_w(s, 3) > 176 ? 2 : 3, CENTER, true, POWER_RGB[PW_DETOUR]); }
             else text(SAY[g->popup_type], TOP_W / 2, 33, 3, CENTER, true, g->popup_type == PW_BANK ? YELLOW : POWER_RGB[g->popup_type]); /* small and high: the road stays visible */
@@ -1823,9 +1817,6 @@ CONSOLE static void build_top(const Game *g, const char *label) {
         else if (g->stomp_time > 0) { snprintf(s, sizeof s, "+%d", g->stomp); text(s, TOP_W / 2 + 62, 118 - (int)((STOMP_TIME - g->stomp_time) * 40), 2, LEFT, true, YELLOW); } /* beside the car */
         if (g->popup <= 0) build_toll_panel(g, TOP_W / 2, 33);
         build_help(g, label[0] == 'E');
-#ifdef CR_TURBO_KEY
-        build_reserve_help(g);
-#endif
         build_gap_sign(g, label[0] == 'E');
     } else if (g->state == ST_PAUSE) {
         rect(0, 74, TOP_W, 56, INK, 170);

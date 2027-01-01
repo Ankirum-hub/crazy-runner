@@ -66,8 +66,8 @@ gardées dans `controls.txt`, testées par `tests/test_keys.c`.
   pendant une minute ; plein d'essence, un turbo au retour sur l'autoroute ; maneki-neko, score + 50 % pendant une minute (`src/core/exits.h`, `tests/test_rest.c`).
 - **Bonus** : l'aimant au bout d'un bras articulé sur le toit attire les
   pièces 10 s, le turbo va 1,4 fois plus vite, triple le score et double les pièces 6 s, avec une vie supplémentaire tant qu'il dure.
-  Essai de la version DEV (`CR_TURBO_KEY`, `src/core/turbo.h`, `tests/test_turbo.c`) : le turbo se garde, un seul à la fois, et se lance avec Y ;
-  un de trop donne 10 pièces. `CR_TURBO_AUTO` rend le turbo automatique à la version DEV.
+  Essai de la version DEV (`CR_PASS_KEY`, `src/core/pass.h`, `tests/test_pass.c`) : pendant le duel, Y donne 2,5 s de vitesse pour dépasser le
+  rival, sans bonus ni vie, seulement à moins de 14 m derrière lui, puis 25 s d'attente. `CR_NO_PASS` l'enlève.
 - **Clé à molette** : après un accident, elle répare la voiture et la course continue (Y ou l'écran tactile, R sous Windows). Les clés s'accumulent.
   On en gagne une avec les six lettres R E P A I R trouvées sur la route (une fois par jour, à la date de la console ; les lettres restent d'une course à l'autre),
   et une tous les 300 000 points cumulés. Au garage : 3 000 pièces. Juste après un accident : 3 000, puis 6 000, 12 000… dans la même course (`garage_crash_price`).
