@@ -114,6 +114,7 @@ void sound_keys(u32 down, u32 held) {
     if (down & KEY_L) audio_tune(-1);
     if (down & KEY_R) audio_tune(1);
 }
+void sound_show(void) { if (ready) audio_show(); }
 void sound_hud(RadioHud *hud, float dt) {
     if (ready) { audio_hud(hud, dt); return; }
     memset(hud, 0, sizeof *hud);

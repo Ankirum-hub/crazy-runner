@@ -12,6 +12,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include "../../core/view.h"
+#include "words.h"
 #include "model_shbin.h"
 #include "loose_shbin.h"
 #include "ink_shbin.h"
@@ -124,7 +125,8 @@ typedef enum { P_MODEL, P_LOOSE, P_INK, P_COUNT } Program;
 static shaderProgram_s program[P_COUNT];
 static DVLB_s *program_file[P_COUNT];
 static int u_mvp, u_fogrow, u_light, u_nx, u_ny, u_inkp;
-static C3D_Tex tex[TEX_COUNT + 3]; /* three more: a new livery or card loads while the GPU may still read the old one */
+#define TEX_WORDS (TEX_COUNT + 3) /* the name of the song, see view_words */
+static C3D_Tex tex[TEX_COUNT + 5]; /* more: a new livery, card or name loads while the GPU may still read the old one */
 static struct { Vtx *v; u16 *i; int ni, no, tex; } gpu_mesh[M_COUNT];
 static RenderList rl, home; /* the top screen; the car on the bottom screen while the title shows */
 static const RenderList *scene; /* the one being drawn */
@@ -184,6 +186,25 @@ static void load_card(void) {
     }
     if (load_picture(next, P[want].data, P[want].size, false, false) && (!P[want].front || load_picture(front, P[want].front, P[want].front_size, false, false))) { card_at = next; view_card_loaded = want; failed = 0; }
     else { view_card_loaded = 0; failed = want; }
+}
+
+/* The name of a song in letters that only the font of the console has. Call outside a frame. */
+static int words_at = TEX_WORDS;
+static void load_words(void) {
+    static char seen[TITLE_MAX];
+    if (!strcmp(seen, view_radio.title)) return;
+    snprintf(seen, sizeof seen, "%s", view_radio.title);
+    view_words = 0;
+    if (!seen[0]) return;
+    const int next = words_at == TEX_WORDS ? TEX_WORDS + 1 : TEX_WORDS;
+    if (!tex[next].data) {
+        if (!C3D_TexInit(&tex[next], WORDS_W, WORDS_H, GPU_LA4)) { memset(&tex[next], 0, sizeof tex[next]); return; }
+        C3D_TexSetFilter(&tex[next], GPU_LINEAR, GPU_LINEAR);
+    }
+    if (R_FAILED(fontEnsureMapped())) return;
+    view_words = words_paint(fontGetSystemFont(), seen, tex[next].data);
+    C3D_TexFlush(&tex[next]);
+    words_at = next;
 }
 
 /* amount of fog = fogrow . position, with the row of the matrix that gives the distance ahead */
@@ -476,10 +497,13 @@ static void draw_top(const Vtx *panel, int n) {
 #endif
     const float iod = slider * 0.55f;
     draw_world(&rl, eye[0], C3D_AspectRatioTop, -iod);
+    const int words = rl.words_top.a ? 6 : 0; /* after the panel, see where nt is counted */
     draw_panel(panel, n, TOP_W, TOP_H, TEX_UI);
+    draw_panel(panel + n, words, TOP_W, TOP_H, words_at);
     if (slider <= 0) return;
     draw_world(&rl, eye[1], C3D_AspectRatioTop, iod);
     draw_panel(panel, n, TOP_W, TOP_H, TEX_UI);
+    draw_panel(panel + n, words, TOP_W, TOP_H, words_at);
 }
 
 static int load_best(void) {
@@ -652,8 +676,8 @@ int main(void) {
     bool ok = same;
     for (int i = 0; i < 2; i++) {
         dyn[i] = linearAlloc(sizeof(Vtx) * MAX_DYN);
-        top[i] = linearAlloc(sizeof(Vtx) * MAX_RECT * 6);
-        bottom[i] = linearAlloc(sizeof(Vtx) * (MAX_RECT + CARD_COUNT) * 6);
+        top[i] = linearAlloc(sizeof(Vtx) * (MAX_RECT + 1) * 6);
+        bottom[i] = linearAlloc(sizeof(Vtx) * (MAX_RECT + CARD_COUNT + 1) * 6);
         ok = ok && dyn[i] && top[i] && bottom[i];
     }
     home.dyn = linearAlloc(sizeof(Vtx) * MAX_DYN);
@@ -691,6 +715,8 @@ int main(void) {
         if ((kd & KEY_SELECT) && game.state != ST_GARAGE) stats = !stats; /* there it opens the comparison */
         sound_keys(kd, kh);
         if (intro_step(&game, intro_dt, kd & ~(u32)(KEY_L | KEY_R | KEY_SELECT) ? IN_BUTTON : kd || kh ? IN_RADIO : IN_NONE)) kd = kh = 0;
+        static bool greeted; /* the radio says what it plays when the title appears */
+        if (!greeted && (!intro.on || intro.t >= INTRO_END)) { greeted = true; sound_show(); }
         intro_dt = 0;
         if (garage_input(kd)) kd = kh = 0;
         Input in = { 0 };
@@ -827,12 +853,15 @@ int main(void) {
         if (stats) snprintf(view_debug, sizeof view_debug, "FPS %.1f  CPU %.0f%%  GPU %.0f%%  SND %.0f%%", fps,
                             C3D_GetProcessingTime() * 6.0f, C3D_GetDrawingTime() * 6.0f, sound_load() * 100);
         sound_hud(&view_radio, (float)steps * STEP);
+        load_words();
         load_livery();
         load_card();
         intro_forget_wide();
         view_build(&game, &rl, "START");
         if (flip) view_build_low(&game, &home); /* one buffer is enough: it is drawn in every second picture only */
         int nt = rect_vertices(rl.top, rl.n_top, top[flip]), nb = rect_vertices(rl.bottom, rl.n_bottom, bottom[flip]), ns = rect_vertices(rl.small, rl.n_small, bottom[flip] + nb);
+        rect_vertices(&rl.words_top, 1, top[flip] + nt);
+        rect_vertices(&rl.words_low, 1, bottom[flip] + nb + ns);
 
         C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
         draw_top(top[flip], nt);
@@ -844,6 +873,7 @@ int main(void) {
             }
             draw_panel(bottom[flip], nb, BOT_W, BOT_H, TEX_UI);
             draw_panel(bottom[flip] + nb, ns, BOT_W, BOT_H, TEX_SMALL);
+            draw_panel(bottom[flip] + nb + ns, rl.words_low.a ? 6 : 0, BOT_W, BOT_H, words_at);
         }
         C3D_FrameEnd(0);
         if (++sent <= 3) boot_step("picture sent");

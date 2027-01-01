@@ -77,6 +77,7 @@ static char my_dir[280];
 static char my_dir[64];
 #endif
 static Clip my_clip[2];        /* two, so that the one on screen is never the one being written */
+static char my_title[2][TITLE_MAX]; /* beside them: RadioHud.title */
 static u32 radio_rng = 1;
 
 static void scan(const char *sub, int depth) {
@@ -108,9 +109,7 @@ static void shuffle_mine(void) {
     if (n_mine > 1 && mine[0] == last) { char *t = mine[0]; mine[0] = mine[n_mine - 1]; mine[n_mine - 1] = t; }
     mine_at = 0;
 }
-/* "03 - Beyonce - Halo.mp3" becomes "BEYONCE - HALO": the game's font only has capitals. */
-static void file_title(char *out, size_t size, const char *path, int number) {
-    static const char LATIN[65] = "AAAAAAACEEEEIIIIDNOOOOOXOUUUUYTSAAAAAAACEEEEIIIIDNOOOOO/OUUUUYTY";
+static const char *title_start(const char *path, const char **stop) { /* without the folders, the number of the track and the extension */
     const char *s = strrchr(path, '/'), *end = strrchr(path, '.');
     s = s ? s + 1 : path;
     const char *t = s;
@@ -120,12 +119,25 @@ static void file_title(char *out, size_t size, const char *path, int number) {
         while (*t == ' ' || *t == '.' || *t == '-' || *t == '_') t++;
         if (t < end) s = t;
     }
+    *stop = end;
+    return s;
+}
+static char long_vowel(u8 a, u8 b) { /* "Tokyo" with its two long o */
+    b &= 0xFE;
+    return a == 0xC4 ? b == 0x80 ? 'A' : b == 0x92 ? 'E' : b == 0xAA ? 'I' : 0 : b == 0x8C ? 'O' : b == 0xAA ? 'U' : 0;
+}
+/* "03 - Beyonce - Halo.mp3" becomes "BEYONCE - HALO": the game's font only has capitals. */
+static void file_title(char *out, size_t size, const char *path, int number) {
+    static const char LATIN[65] = "AAAAAAACEEEEIIIIDNOOOOOXOUUUUYTSAAAAAAACEEEEIIIIDNOOOOO/OUUUUYTY";
+    const char *end, *s = title_start(path, &end);
     size_t n = 0;
+    char to;
     int letters = 0, lost = 0;
     for (; s < end && n + 1 < size; s++) {
         u8 c = (u8)*s;
         if (c == 0xC3 && ((u8)s[1] & 0xC0) == 0x80) c = (u8)LATIN[(u8)*++s & 63];
         else if (c == 0xCC || c == 0xCD) { s++; continue; } /* accent written on its own */
+        else if ((c == 0xC4 || c == 0xC5) && (to = long_vowel(c, (u8)s[1]))) { s++; c = (u8)to; }
         else if (c >= 0x80) { if (c >= 0xC0) lost++; continue; }
         if (c >= 'a' && c <= 'z') c = (u8)(c - 32);
         if (c == '_') c = ' ';
@@ -136,6 +148,48 @@ static void file_title(char *out, size_t size, const char *path, int number) {
     while (n && out[n - 1] == ' ') n--;
     out[n] = 0;
     if (letters < 2 || lost > letters) snprintf(out, size, "SONG %d", number); /* Japanese titles, for instance */
+}
+/* one letter of UTF-8, 0 if it is broken; *s goes after it */
+static u32 utf8_next(const char **s, const char *end) {
+    const u8 *p = (const u8 *)*s;
+    int more = *p < 0x80 ? 0 : *p >= 0xC2 && *p < 0xE0 ? 1 : (*p & 0xF0) == 0xE0 ? 2 : *p >= 0xF0 && *p < 0xF5 ? 3 : -1;
+    u32 c = more <= 0 ? *p : *p & (0x3Fu >> more);
+    if (more < 0 || more >= end - *s) { ++*s; return 0; }
+    for (int i = 1; i <= more; i++) { if ((p[i] & 0xC0) != 0x80) { ++*s; return 0; } c = c << 6 | (p[i] & 0x3F); }
+    *s += more + 1;
+    return c;
+}
+/* A Mac may write the marks of kana on their own: "ka" then the mark for "ga". 0: these two do not go together. */
+static u32 voiced(u32 kana, u32 mark) {
+    const u32 row = kana >= 0x30A0 ? 0x60 : 0, k = kana - row;
+    if (k >= 0x306F && k <= 0x307B && (k - 0x306F) % 3 == 0) return kana + (mark == 0x3099 ? 1 : 2);
+    if (mark != 0x3099) return 0;
+    if (k == 0x3046) return 0x3094 + row;
+    return (k >= 0x304B && k <= 0x3061 && (k & 1)) || k == 0x3064 || k == 0x3066 || k == 0x3068 ? kana + 1 : 0;
+}
+/* The same name as it is written, for a font that has everything; empty when file_title is enough. */
+static void own_title(char *out, size_t size, const char *path) {
+    const char *end, *s = title_start(path, &end);
+    size_t n = 0, before = 0; /* before: where the last letter starts */
+    u32 last = 0;
+    bool needed = false;
+    while (s < end) {
+        u32 c = utf8_next(&s, end);
+        if ((c == 0x3099 || c == 0x309A) && voiced(last, c)) { c = voiced(last, c); n = before; }
+        if (c == '_') c = ' ';
+        if (c < 32 || c > 0xFFFF || (c >= 0xD800 && c < 0xE000) || (c >= 0x200B && c < 0x2010) || (c >= 0xFE00 && c < 0xFE10) || c == 0xFEFF) continue; /* not drawn */
+        if (n + 4 > size) break;
+        needed |= c >= 0x370 && !(c >= 0x1E00 && c < 0x2070); /* not for a quotation mark, nor a letter with an accent */
+        before = n; last = c;
+        if (c < 0x80) out[n++] = (char)c;
+        else {
+            if (c < 0x800) out[n++] = (char)(0xC0 | c >> 6);
+            else { out[n++] = (char)(0xE0 | c >> 12); out[n++] = (char)(0x80 | (c >> 6 & 63)); }
+            out[n++] = (char)(0x80 | (c & 63));
+        }
+    }
+    while (n && out[n - 1] == ' ') n--;
+    out[needed ? n : 0] = 0;
 }
 
 /* ---- radio: one thread writes the ring, another reads it --------------------------- */
@@ -170,7 +224,10 @@ static void next_mine(void) {
     const char *file = mine[mine_at++];
     snprintf(path, sizeof path, "%s/%s", my_dir, file);
     song = song_open(path, true);
-    if (song) file_title(my_clip[slot ^= 1].title, sizeof my_clip[0].title, file, mine_at);
+    if (song) {
+        file_title(my_clip[slot ^= 1].title, sizeof my_clip[0].title, file, mine_at);
+        own_title(my_title[slot], sizeof my_title[0], file);
+    }
     on_air(&my_clip[slot], false);
 }
 static void next_clip(const Station *s) {
@@ -553,11 +610,12 @@ void audio_step(const Game *g) {
 }
 
 static float popup;
+void audio_show(void) { popup = 3.5f; }
 void audio_tune(int step) {
     if (!n_station) return;
     int n = n_station + 1; /* 0 = off */
     wanted = (wanted + 1 + step + n) % n - 1;
-    popup = 3.5f;
+    audio_show();
     play(S_TUNE, 1, 0.35f);
 }
 int audio_station(void) { return wanted; }
@@ -566,19 +624,22 @@ void audio_hud(RadioHud *h, float dt) {
     static u32 shown;
     static const Clip *clip;
     static bool host;
+    static float since;
     int st = wanted;
     memset(h, 0, sizeof *h);
     if (!n_station) return;
     if (popup > 0) popup -= dt;
+    since += dt;
     if (!now_clip) clip = NULL;
     if (now_id != shown && (int32_t)(ring_r - now_at) >= 0) { /* the listener has reached it */
         barrier();
-        shown = now_id; clip = now_clip; host = now_host;
+        shown = now_id; clip = now_clip; host = now_host; since = 0;
     }
     if (st < 0) { snprintf(h->station, sizeof h->station, "RADIO OFF"); h->popup = popup; return; }
     snprintf(h->station, sizeof h->station, "%s%s%s", stations[st].name, stations[st].freq[0] ? " " : "", stations[st].freq);
     const Clip *c = clip;
     if (st == my_station) {
+        if (n_mine && c) { snprintf(h->title, sizeof h->title, "%s", my_title[c - my_clip]); h->title_t = since; }
         if (!n_mine) snprintf(h->line, sizeof h->line, MY_MUSIC_HELP);
         else snprintf(h->line, sizeof h->line, "%s", c ? c->title : failures >= n_mine ? "NO SONG COULD BE READ" : "TUNING...");
     } else if (!c) snprintf(h->line, sizeof h->line, "TUNING...");
@@ -611,7 +672,7 @@ bool audio_init(const char *radio_dir, const char *voice_dir, const char *music_
     }
     wanted = station >= n_station ? 0 : station;
     if (!n_station) wanted = -1;
-    popup = 3.5f;
+    audio_show();
     return true;
 }
 void audio_exit(void) {

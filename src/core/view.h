@@ -119,6 +119,7 @@ typedef struct {
     float deep;               /* how much the two eyes move apart, 1 = as on the road */
     Rect small[CARD_COUNT];   /* pieces of TEX_SMALL, over the bottom panel */
     int n_small;
+    Rect words_top, words_low; /* the name of the song, a piece of the platform's own picture over each panel; a = 0: nowhere */
     bool painted;             /* the opening and the title: nothing else is drawn on the screen */
     struct Shot { int tex, from, n; bool add; } shot[MAX_SHOT]; /* pieces of dyn in front of the camera (no view matrix), drawn last, in this order, without depth */
     int n_shot;
@@ -132,6 +133,11 @@ extern const u8 CARD_ORDER[CARD_LAYERS];
 extern const s16 VIEW_WHITE[2]; /* a plain white spot of the atlas */
 extern char view_debug[64]; /* shown on the bottom screen when not empty */
 extern RadioHud view_radio;   /* filled by the platform; nothing is shown while station is empty */
+/* A platform that can write view_radio.title does so before view_build, in white in the top left corner of a picture of WORDS_W x
+ * WORDS_H, and gives its width here. 0: view_radio.line is shown instead. */
+#define WORDS_W 1024
+#define WORDS_H 16
+extern int view_words;
 
 /* start_label: what to press, e.g. "START" on 3DS, "ENTER" on Windows */
 void view_build(const Game *g, RenderList *rl, const char *start_label);

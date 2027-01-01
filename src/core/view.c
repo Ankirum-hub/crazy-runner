@@ -594,6 +594,7 @@ static const u8 FONT[59][5] = {
 };
 char view_debug[64];
 RadioHud view_radio;
+int view_words;
 static Rect *panel;
 static int *panel_n;
 #ifdef CR_PC
@@ -1442,16 +1443,26 @@ static void build_camera(const Game *g) {
 }
 
 /* ---- HUD ------------------------------------------------------------------------------------ */
+/* The name of the song from the platform's picture, at most `most` wide: a longer one slides along. */
+static int words_w(int most) { return view_words < most ? view_words : most; }
+static Rect words(int x, int y, int most) {
+    const int w = words_w(most), over = view_words - w;
+    const float slide = (float)over / 30, t = fmodf(view_radio.title_t, slide + 3) - 1.5f; /* it stands for 1.5 seconds at each end */
+    const int from = over <= 0 || t < 0 ? 0 : t > slide ? over : (int)(t * 30), unit = 2048 / WORDS_W;
+    return (Rect){ (s16)x, (s16)y, (s16)w, WORDS_H, (s16)(from * unit), 0, (s16)((from + w) * unit), 2048, WHITE.r, WHITE.g, WHITE.b, 255 };
+}
 static void build_radio_popup(int y) { /* a new station: a few seconds on the top screen, whatever the player is doing */
     const RadioHud *r = &view_radio;
     if (r->popup <= 0 || !r->station[0]) return;
-    int w = text_w(r->line, 1), tall = r->line[0] ? 34 : 24; /* no line while a host speaks */
+    int w = view_words ? words_w(330) : text_w(r->line, 1), tall = view_words ? 39 : r->line[0] ? 34 : 24; /* no line while a host speaks */
+    if (y > TOP_H - tall) y = TOP_H - tall;
     if (w < text_w(r->station, 2)) w = text_w(r->station, 2);
     w += 22;
     int x = r->popup < 0.25f ? (int)(-w * (1 - r->popup * 4)) : 0; /* leaves to the left */
     rounded(x - 8, y, w + 8, tall, 8, INK, 235); rect(x, y, 5, tall, PINK, 255);
     text(r->station, x + 14, y + 5, 2, LEFT, false, CYAN);
-    text(r->line, x + 14, y + 23, 1, LEFT, false, WHITE);
+    if (view_words) out->words_top = words(x + 14, y + 21, 330);
+    else text(r->line, x + 14, y + 23, 1, LEFT, false, WHITE);
 }
 static void wrench_icon(int x, int y, int k, Rgb c) { icon_shadow(k > 1 ? UI_WRENCH28 : UI_WRENCH14, x, y, c); }
 /* the word to complete: one tile per letter, bright when found, an outline before; `size` = 1 or 2 */
@@ -1977,8 +1988,9 @@ CONSOLE static void build_bottom(const Game *g, const char *label) {
     if (g->state != ST_DEAD || g->can_repair) text(g->state == ST_DEAD ? K_START " DRIVE AGAIN" : K_START " PAUSE", BOT_W - 8, 9, 1, RIGHT, false, CYAN);
     if (view_radio.station[0]) {
         snprintf(s, sizeof s, K_L " %s " K_R, view_radio.station);
-        glyphs(s, 8, 35, 1, false, YELLOW);
-        text(view_radio.line, 10, 47, 1, LEFT, false, WHITE);
+        glyphs(s, 8, view_words ? 33 : 35, 1, false, YELLOW);
+        if (view_words) out->words_low = words(10, 43, 160); /* clear of the bars that rise on the right */
+        else text(view_radio.line, 10, 47, 1, LEFT, false, WHITE);
     }
     float kmh = g->state == ST_PAUSE ? 0 : game_velocity(g) * 3.6f;
     int lit = (int)(kmh / 300 * 24); /* full at 300 km/h; only the number goes on */
@@ -2682,6 +2694,7 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
     memset(rl->n, 0, sizeof rl->n);
     rl->n_item = rl->n_top = rl->n_bottom = rl->n_small = 0;
     rl->card = rl->painted = false; rl->n_shot = 0; rl->deep = 1;
+    rl->words_top.a = rl->words_low.a = 0;
     choose_place(g, g->state == ST_GARAGE);
     clock_now = g->state_time;
     const Biome *b = bio;
