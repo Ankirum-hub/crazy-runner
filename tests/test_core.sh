@@ -11,7 +11,7 @@ gcc -std=gnu11 -O2 -Wall -Wextra tests/test_ways.c src/core/{game,road,exits,bot
 gcc -std=c11 -O2 -Wall -Wextra tests/test_travel.c src/core/{game,road,exits,bot,cars,garage,menu,outfits,places,travel,daily,career}.c -o build/test_travel -lm && ./build/test_travel || exit 1
 gcc -std=gnu11 -O2 -Wall -Wextra tests/test_passages.c src/gen/meshes.c src/core/{game,road,exits,bot,cars,garage,menu,outfits,places,travel,daily,career}.c -o build/test_passages -lm && ./build/test_passages || exit 1
 n=$(nproc); bad=0
-tests/test_works.sh > build/test_works.log & w=$!
+{ tests/test_works.sh && tests/test_street.sh; } > build/test_works.log 2>&1 & w=$!
 run() { ./build/test_core "$1" "$n"; a=$?; ./build/test_ways "$1" "$n" && return $a; }
 for k in $(seq 0 $((n - 1))); do run "$k" > "build/test_core_$k.log" & pids[k]=$!; done
 for k in $(seq 0 $((n - 1))); do wait "${pids[k]}" || bad=1; cat "build/test_core_$k.log"; done

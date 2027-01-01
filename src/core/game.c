@@ -1,4 +1,5 @@
 #include "game.h"
+#include "places.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,12 +15,17 @@ const Shape *obstacle_shape(const Obstacle *o) {
         [K_DEKO] = { 6.0f, 1.2f, TRUCK_H }, [K_CARGO] = { 6.0f, 1.2f, TRUCK_H }, [K_COACH] = { 7.5f, 1.2f, TRUCK_H }, [K_TANKER] = { 6.0f, 1.2f, TRUCK_H },
         [K_SWEET] = { 1.8f, 0.78f, 2.0f }, [K_RESCUE] = { 3.2f, 1.0f, 1.60f }, [K_LAND] = { 2.35f, 1.2f, 2.75f },
         [K_TAXI] = { 2.0f, 0.80f, SEDAN_H }, [K_FARM] = { 2.1f, 1.2f, 2.9f }, [K_LOGS] = { 6.0f, 1.2f, TRUCK_H }, [K_LOG] = { LOG_R, 20.0f, LOG_CLEAR + 2 * LOG_R },
-        [K_WORKS] = { 2.95f, 1.2f, 3.0f }, [K_TRENCH] = { 2.3f, 1.2f, 0.80f }, [K_PIPE] = { 0.9f, 1.2f, 2.68f } };
+        [K_WORKS] = { 2.95f, 1.2f, 3.0f }, [K_TRENCH] = { 2.3f, 1.2f, 0.80f }, [K_PIPE] = { 0.9f, 1.2f, 2.68f },
+        [K_BLOCK_CAR] = { 0.85f, 1.6f, 1.30f }, [K_BLOCK_BUS] = { 3.2f, 1.2f, 3.0f }, [K_BAR] = { 0.15f, 1.45f, 1.10f } };
     return o->kind ? &KIND[o->kind] : &PLAIN[o->type];
 }
 /* the ramp reaches its full height one metre past the middle of the truck */
 float ramp_height(const Shape *k, float local) { return 0.14f + (k->top - 0.14f) * clampf((local + k->hl) / (k->hl + 1), 0, 1); }
 float obstacle_x(const Obstacle *o, float time) {
+    if (o->signals && o->fly <= 0) {
+        float t = clampf((time - o->turn_at) / SIGNAL_TURN, 0, 1);
+        return o->from_x + (o->to_x - o->from_x) * t * t * (3 - 2 * t);
+    }
     if (o->kind == K_TAXI && o->fly <= 0 && o->turn_at > 0) {
         float t = clampf((time - o->turn_at) / TAXI_TURN, 0, 1);
         return o->from_x + (o->to_x - o->from_x) * t * t * (3 - 2 * t);
@@ -33,7 +39,7 @@ static Obstacle *add_kind(Game *g, int type, int kind, float s, float x) {
     static Obstacle none;
     for (int i = 0; i < MAX_OB; i++)
         if (!g->ob[i].type) {
-            g->ob[i] = (Obstacle){ (u8)type, (u8)rng_int(&g->rng, 252), 0, s, x, 0, (u8)kind, 0, 0, 0, 0 };
+            g->ob[i] = (Obstacle){ (u8)type, (u8)rng_int(&g->rng, 252), 0, s, x, 0, (u8)kind, 0, 0, 0, 0, .brake_at = 0 };
             return &g->ob[i];
         }
     return &none;
@@ -277,6 +283,9 @@ static float spawn_special(Game *g, float s, float rel, float hard, int open) {
 }
 
 #include "works.h"
+static void sparks(Game *g, float x, float y, float z, int n, Rgb c);
+#include "street.h"
+#include "crash.h"
 
 /* What happens in the free space before a row. The lanes between the way out of the last row and the way into this one
  * stay empty, so whoever comes from there can always reach it; the others may hold one or two more vehicles. */
@@ -310,6 +319,8 @@ static void spawn_row(Game *g) {
     if (abs(open - from) > reach) open = from + (open > from ? reach : -reach);
     float p = rng_float(&g->rng);
 
+    if (g->block == 1 && g->police > 0 && sites_free(g) && !works_blocked(g, s, rel) && (len = spawn_block(g, s, rel, hard)) > 0) { g->next_row = s + len; return; }
+    if (g->time >= g->next_toll && g->police <= 0 && sites_free(g) && !works_blocked(g, s, rel) && (len = spawn_toll(g, s, rel)) > 0) { g->next_row = s + len; return; }
     if (g->time >= g->next_works && !works_blocked(g, s, rel)) { g->next_row = s + spawn_works(g, s, rel, hard); return; }
     bool tight = exit_room(g, s) < rel * 5.5f; /* an exit comes: only what is soon behind */
     if (g->time < 4 && !g->demo) p = p * 0.24f; /* gentle first rows */
@@ -405,6 +416,7 @@ void game_start(Game *g, u32 seed, bool demo) {
     g->speed_mul = g->boost = 1;
     g->next_power = 6;
     g->next_letter = 9;
+    g->next_toll = 26;
     g->next_works = demo ? 7 : 12;
     g->grounded = true;
     g->next_row = 70;
@@ -461,7 +473,8 @@ void game_repair(Game *g) {
     g->y = g->vy = g->vx = g->support = g->spin = g->yaw = g->roll = g->pitch = g->flat = g->flat_v = g->slip = 0;
     g->grounded = true;
     g->on_ramp = g->under = false;
-    g->duck_time = g->jump_buffer = g->police = 0;
+    g->duck_time = g->jump_buffer = g->police = g->squash = g->tumble = 0;
+    g->crash = g->ram = g->block = 0;
     g->speed_mul = 0.6f;                 /* picks up speed again */
     g->safe = g->invuln = 3.0f;          /* what stands in the way is knocked aside */
     g->popup = 1.4f; g->popup_type = PW_REPAIRED;
@@ -487,6 +500,8 @@ const char *game_tip(const Game *g) {
     case K_WORKS: return "ROAD WORKS: THE ARROWS SHOW THE WAY THROUGH";
     case K_TRENCH: return "ROAD WORKS: JUMP OVER THE TRENCH";
     case K_PIPE: return "ROAD WORKS: FLATTEN TO PASS UNDER THE PIPE";
+    case K_BLOCK_CAR: return "ROAD BLOCK: JUMP OVER THE CARS OR TAKE THE GAP";
+    case K_BLOCK_BUS: return "ROAD BLOCK: NEVER INTO THE BUS, TAKE THE GAP";
     default: break;
     }
     switch (g->hit_type) {
@@ -506,7 +521,7 @@ static void scrape(Game *g, float side) {
     g->shake = 0.6f;
     g->hit_kind = 0;
     if (g->police > 0) { finish(g, END_BUSTED); return; }
-    g->police = POLICE_TIME;
+    start_chase(g);
     g->invuln = 0.9f;
     g->speed_mul = 0.84f;
 }
@@ -522,7 +537,7 @@ static void smash(Game *g, Obstacle *o) {
 /* A real crash, unless the car is protected or has its extra life. */
 static void head_on(Game *g, Obstacle *o) {
     if (g->safe <= 0) {
-        if (!g->life) { g->hit_type = o->type; g->hit_kind = o->kind; finish(g, END_CRASH); return; }
+        if (!g->life) { g->hit_type = o->type; g->hit_kind = o->kind; finish(g, END_CRASH); start_crash(g, o); return; }
         g->life = 0;
         if (g->turbo > 0) g->events |= EV_POWER_END;
         g->turbo = 0;
@@ -574,18 +589,20 @@ static void collide(Game *g, float moved, float dt) {
                 continue;
             }
             if (g->y >= shape->top - 0.4f) { support = fmaxf(support, shape->top); continue; }
-        } else if (o->kind == K_LOG && g->y + height <= LOG_CLEAR) {
+        } else if ((o->kind == K_LOG && g->y + height <= LOG_CLEAR) || (o->kind == K_BAR && g->y + height <= BAR_CLEAR)) {
             under = true;
             continue;
         } else {
             float top = o->type == OB_RAMP ? ramp_height(shape, -dz + 1.2f) : shape->top;
             float slack = o->type == OB_RAMP ? fmaxf(0.75f, moved * 0.41f + 0.2f) : 0.40f; /* the turbo climbs fast */
             if (g->y >= top - slack) {
+                if (o->kind == K_BAR) continue;
                 if (o->type == OB_SEDAN) {
                     if (g->vy <= 0 && g->y <= top + 0.05f) { /* bounce off the roof */
                         g->vy = 8.2f; g->y = top; g->grounded = false;
                         if (!o->bumped) { game_earn(g, 50); o->bumped = 1; g->stomp = (int)(50 * game_rate(g) + 0.5f); g->stomp_time = STOMP_TIME; }
                         g->events |= EV_STOMP;
+                        honk(g, o);
                     }
                 } else {
                     support = fmaxf(support, top);
@@ -596,7 +613,7 @@ static void collide(Game *g, float moved, float dt) {
             }
         }
         if (g->safe > 0) { smash(g, o); continue; }
-        if (o->kind == K_CRATE) { /* only cardboard: it costs speed and brings the police, not the car */
+        if (o->kind == K_CRATE || o->kind == K_BAR) { /* only cardboard: it costs speed and brings the police, not the car */
             smash(g, o);
             scrape(g, dx < 0 ? 1.0f : -1.0f);
             continue;
@@ -616,6 +633,7 @@ static void collide(Game *g, float moved, float dt) {
         float overlap = wide - fabsf(dx);
         if (overlap < (entered ? 0.50f : 0.90f)) {
             g->x = o->x + (dx < 0 ? -wide : wide);
+            honk(g, o);
             scrape(g, dx < 0 ? 1.0f : -1.0f);
         } else {
             head_on(g, o);
@@ -754,11 +772,15 @@ static void step_play(Game *g, const Input *in, float dt) {
         if (o->type && (o->s - g->t < -22 || o->fly > 1.4f)) o->type = OB_NONE;
     }
     while (!exit_row(g) && g->next_row - g->t < spawn_ahead(g)) spawn_row(g);
+    plan_signals(g);
+    start_signals(g);
+    step_horns(g, dt);
+    step_sites(g);
     step_fever(g, fmaxf(v - TRAFFIC_SPEED, 12), dt);
     step_bank(g, fmaxf(v - TRAFFIC_SPEED, 12), dt);
     step_best(g);
 
-    if (g->police > 0) g->police -= dt;
+    step_chase(g, dt);
     g->score = (int)g->points;
 }
 
@@ -803,12 +825,14 @@ void game_step(Game *g, const Input *in) {
         if (g->state_time > 1.0f && (in->start || (in->jump && !g->can_repair))) { /* a late jump must not throw the run away */ game_start(g, rng_next(&g->rng), false); return; }
         g->speed_mul = approach(g->speed_mul, 0, STEP * (g->end == END_CRASH ? 1.6f : 0.9f));
         g->boost = approach(g->boost, 1, STEP * 2);
+        g->horn_wait -= STEP;
+        bool own = g->end == END_CRASH && step_crash(g);
         g->dist += game_velocity(g) * STEP;
         g->t += (game_velocity(g) - TRAFFIC_SPEED) * STEP;
         stand_still(g, STEP);
         exit_step(g, STEP);
         road_ensure(&g->road, exit_reach(g));
-        if (g->end == END_CRASH && !g->grounded) {
+        if (g->end == END_CRASH && !own && !g->grounded) {
             g->vy -= GRAVITY * 0.7f * STEP;
             g->y += g->vy * STEP;
             g->spin += 9.0f * STEP;

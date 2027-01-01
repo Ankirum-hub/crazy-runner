@@ -176,7 +176,7 @@ static u32 mouse_input(bool moved) { /* returns the buttons it stands for */
     case Z_GARAGE: garage_done(garage_act(&game, v)); return 0;
     case Z_TAB:
         if (v == 0 && garage.compare) garage_done(garage_act(&game, GA_BACK));
-        for (int n = (v - (garage.wardrobe ? 1 : garage.tools ? 2 : 0) + 3) % 3; n > 0; n--) garage_done(garage_act(&game, GA_SWAP));
+        for (int n = (v - (garage.wardrobe ? 1 : garage.tools ? 2 : garage.gacha ? 3 : 0) + 4) % 4; n > 0; n--) garage_done(garage_act(&game, GA_SWAP));
         return 0;
     case Z_ROW:
         if (v >= OPT_CONTROLS) option_ok(); else if (v == OR_CREDITS) garage_done(menu_act(&game, MA_OK, &used));
@@ -781,6 +781,14 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
             garage_act(&game, GA_OUTFIT + outfit);
             Input none = { 0 };
             for (int i = 0; i < more; i++) game_step(&game, &none);
+        }
+        const char *gacha = getenv("CR_GACHA"); /* tests: "capsules coins steps", after CR_GARAGE: the capsule machine, one opened if steps > 0 */
+        if (gacha && sscanf(gacha, "%d %d %d", &outfit, &coins, &more) == 3) {
+            garage.capsules = garage.capsules_won = outfit; garage.capsule_coins = coins;
+            for (int i = 0; i < 3; i++) garage_act(&game, GA_SWAP);
+            if (more) garage_act(&game, GA_OK);
+            Input none = { 0 };
+            for (int i = 0; i < more; i++) { game_step(&game, &none); garage_act(&game, GA_NONE); }
         }
         while (PeekMessageA(&m, NULL, 0, 0, PM_REMOVE)) DispatchMessageA(&m);
         if (getenv("CR_HOME")) { /* tests: "car steps" shows the title screen */

@@ -73,6 +73,10 @@ int main(void) {
     remove("build/garage.txt");
     for (int i = 0; i < PL_COUNT; i++) { stamps_give(i); for (int k = 0; k < i; k++) CHECK(strcmp(place_key(i), place_key(k)) && !strchr(place_key(i), ' '), "key %d", i); }
     CHECK(stamps_full() && stamps_count() == PL_COUNT, "full");
+    stamps_reset(); game_start(&g, 5, false);
+    for (int i = 1; i < PL_COUNT; i++) stamps_give(i);
+    garage_bank(&g); CHECK(!(garage.owned >> CAR_CAPY & 1), "23 stamps: no van");
+    stamps_give(0); garage_bank(&g); CHECK(garage.owned >> CAR_CAPY & 1 && garage_fresh() == CAR_CAPY, "24 stamps win the CAPYBARA VAN");
 
     /* the page */
     bool used;

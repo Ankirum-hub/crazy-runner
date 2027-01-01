@@ -5,19 +5,21 @@
 #include "types.h"
 
 typedef enum { CAR_HORIZON31, CAR_MINIMO, CAR_R12, CAR_P520, CAR_BITE, CAR_MATATA, CAR_HORIZON32, CAR_HORIZON33,
-    CAR_HORIZON34, CAR_RAVEN, CAR_LADY, CAR_PESTO, CAR_E112, CAR_DORITO, CAR_SPACE, CAR_GTO, CAR_B119, CAR_GT45, CAR_COACH, CAR_B53, CAR_SOUL, CAR_XNS, CAR_COUNT } CarId;
+    CAR_HORIZON34, CAR_RAVEN, CAR_LADY, CAR_PESTO, CAR_E112, CAR_DORITO, CAR_SPACE, CAR_GTO, CAR_B119, CAR_GT45, CAR_COACH, CAR_B53, CAR_SOUL, CAR_XNS, CAR_T86, CAR_CAPY, CAR_COP, CAR_COUNT } CarId;
 #define CAR_MAX 32 /* one bit each in Garage.owned */
 
+typedef enum { WIN_BUY, WIN_RIVAL, WIN_STAMPS, WIN_POLICE } CarWin; /* how a car is won; the last three are never for sale: see garage_win */
 typedef struct {
     const char *key;          /* name in the save file: never change it */
     const char *brand, *model; /* capitals only; "~" is drawn as E with an acute accent */
     u8 turn, score, coins;    /* 1..5; 3 is the Horizon 31, the reference */
     int price;                /* coins, 0 = owned from the start */
     u8 paint;                 /* factory paint */
+    u8 win;                   /* CarWin */
 } Car;
 extern const Car CARS[CAR_COUNT];
 
-int car_place(int car);       /* 0 = the cheapest; same price: the order of CarId */
+int car_place(int car);       /* 0 = the cheapest; same price: the order of CarId; the challenge cars come last */
 int car_step(int car, int dir); /* the next one in the garage (dir 1) or the one before (-1), round and round */
 
 /* what the qualities do; exactly 1 at 3 */

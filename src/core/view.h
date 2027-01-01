@@ -31,6 +31,9 @@ typedef enum {
     M_GIRL_RABBIT, M_GIRL_RABBIT_ARM, M_GIRL_RABBIT_SEAT, M_GIRL_RABBIT_HAT,
     M_SCENE, M_SCENE_LAST = M_SCENE + SRC_SCENE_LAST - SRC_SCENE_FIRST, /* the roadside outside Tokyo, in the order of SRC_SCENE_FIRST */
     M_WORKS0, M_WORKS1, M_TRENCH, M_PIPE, M_WORKS_SIGN, M_WORKS_MAN, M_WORKS_ARM, /* road works */
+    M_GACHA, M_GACHA_KNOB, M_CAPSULE_TOP, M_CAPSULE_FOOT, /* the capsule machine of the garage */
+    M_SECRET, M_SECRET_LAST = M_SECRET + CAR_COUNT - 1 - CAR_T86, /* the challenge cars from CAR_T86 on, as dark shapes for the garage */
+    M_TOLL, M_TOLL_OPEN, M_TOLL_FAST, M_TOLL_SHUT, M_TOLL_BAR, M_RIOT, M_CONE, M_POTATO, /* toll gate, road block, accidents */
     M_ART, M_ART_LAST = M_ART + CAR_COUNT - 1, /* M_ART + CarId: the livery over the bodywork, with the TEX_LIVERY picture */
     M_FAR,                    /* id + M_FAR: the simpler version drawn far away; the same mesh if there is none */
     M_COUNT = M_FAR * 2

@@ -24,12 +24,17 @@ const Car CARS[CAR_COUNT] = {
     [CAR_B53]       = { "b53",       "BURITTO", "53",           2, 5, 5, 60000, 14 },
     [CAR_SOUL]      = { "soul",      "ROLI-POLI", "GOLD SOUL",  2, 4, 5, 16000, 13 },
     [CAR_XNS]       = { "xns",       "TANAKA",  "XNS",          5, 3, 3, 9500, 5 },
+    /* the challenge cars: won, never sold */
+    [CAR_T86]       = { "t86",       "TOTOCAT", "86",           5, 4, 3,    0, 1, WIN_RIVAL },
+    [CAR_CAPY]      = { "capyvan",   "TANAKA",  "CAPYBARA VAN", 3, 4, 5,    0, 12, WIN_STAMPS },
+    [CAR_COP]       = { "cop",       "TOTOCAT", "ARROW PATROL", 4, 5, 3,    0, 1, WIN_POLICE },
 };
 _Static_assert(CAR_COUNT <= CAR_MAX, "Garage.owned is too small");
 
+static int rank(int car) { return CARS[car].win ? 1 << 30 : CARS[car].price; }
 int car_place(int car) {
     int n = 0;
-    for (int i = 0; i < CAR_COUNT; i++) n += CARS[i].price < CARS[car].price || (CARS[i].price == CARS[car].price && i < car);
+    for (int i = 0; i < CAR_COUNT; i++) n += rank(i) < rank(car) || (rank(i) == rank(car) && i < car);
     return n;
 }
 int car_step(int car, int dir) {

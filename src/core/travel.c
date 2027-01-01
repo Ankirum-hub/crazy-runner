@@ -69,6 +69,7 @@ void travel_step(Game *g) {
     if (g->demo || g->state != ST_PLAY || g->exit.state == EX_ON || g->time < 6) return; /* the run has to start first */
     int seg = (int)(g->dist / SEG_LEN) - g->exit.shift, leg = route_leg(seg);
     if (leg == t->leg || route_at(seg) < 8) return; /* once the car is out of the tunnel */
+    for (int i = 0; i < MAX_SITE; i++) if (g->site[i].on && g->site[i].what == SITE_TOLL && !g->site[i].passed) return; /* the lanes of a toll gate first */
     t->leg = leg;
     int place = travel_stop(g, leg).place;
     if (!stamps_give(place)) return;

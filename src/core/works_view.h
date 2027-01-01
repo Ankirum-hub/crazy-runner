@@ -49,10 +49,14 @@ static void works_lights(const Game *g, const Obstacle *o, float s, const Mat34 
             for (int j = 0; j < 2; j++) { local(m, 1.45f * (float)k, 0.35f + 0.62f * (float)j, -0.95f, e); glow(e, 0.50f + grow, GREEN, fade * 200 / 255); }
     }
 }
+static void build_block(const Game *g, const Site *w); /* street_view.h */
+static void build_toll(const Game *g, const Site *w);
 static void build_sites(const Game *g) { /* the sign and the guard stand on the wall, on the left */
     static const Rgb RED_LAMP = { 255, 60, 50 }, SIGN_LAMP = { 255, 190, 110 };
     for (int i = 0; i < MAX_SITE; i++) {
         if (!g->site[i].on) continue;
+        if (g->site[i].what == SITE_BLOCK) build_block(g, &g->site[i]);
+        if (g->site[i].what == SITE_TOLL) build_toll(g, &g->site[i]);
         float s = g->site[i].s - g->t - 70, e[3];
         for (int l = 0; l < LANES; l++) if (g->site[i].free >> l & 1 && s < WORKS_SEEN - 70) road_arrows(g, s + 70, lane_x(l), FREE_RGB);
         if (!g->site[i].first) continue;

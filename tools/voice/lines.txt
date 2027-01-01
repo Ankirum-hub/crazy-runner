@@ -43,6 +43,9 @@ car_coach|happy|トリノコーチ！|TORINO COACH!
 car_b53|happy|ブリトー、ゴジュウサン！|BURITTO 53!
 car_soul|happy|ロリポリ、ゴールドソウル！|ROLI-POLI GOLD SOUL!
 car_xns|happy|タナカ、エックスエヌエス！|TANAKA XNS!
+car_t86|happy|トトキャット、ハチロク！|TOTOCAT 86!
+car_capyvan|happy|タナカ、カピバラバン！|TANAKA CAPYBARA VAN!
+car_cop|happy|トトキャット、アロー・パトロール！|TOTOCAT ARROW PATROL!
 livery_kurumi|happy|クルミちゃん！|KURUMI!
 livery_koharu|happy|コハルちゃん！|KOHARU!
 livery_shiori|happy|シオリちゃん！|SHIORI!

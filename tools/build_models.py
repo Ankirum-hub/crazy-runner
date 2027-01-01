@@ -358,6 +358,9 @@ exec(compile(open(os.path.join(ROOT, "tools", "player_cars.py"), encoding="utf-8
 driver.build(model, T, C)
 PAGE = "cars2"
 exec(compile(open(os.path.join(ROOT, "tools", "player_cars2.py"), encoding="utf-8").read(), "player_cars2.py", "exec"))
+PAGE = "cars"  # the challenge cars, with the helpers of both files
+exec(compile(open(os.path.join(ROOT, "tools", "player_cars3.py"), encoding="utf-8").read(), "player_cars3.py", "exec"))
+exec(compile(open(os.path.join(ROOT, "tools", "gacha_models.py"), encoding="utf-8").read(), "gacha_models.py", "exec"))
 PAGE = "atlas"
 
 def coin():
@@ -384,7 +387,7 @@ def roadside():
             k.panel([(x - r, y - r, z), (x + r, y - r, z), (x + r, y + r, z), (x - r, y + r, z)], T("LEAVES", "z", x - r, x + r, y - r, y + r, (236, 228, 240)), tw)
 
 
-import types, traffic_models, works_models
+import types, traffic_models, works_models, street_models
 for FAR in (False, True):
     coin()
     traffic_models.build(types.SimpleNamespace(**globals()), FAR)
@@ -397,6 +400,7 @@ for FAR in (False, True):
 for FAR in (False, True):
     PAGE = "cars"
     works_models.build(types.SimpleNamespace(**globals()), FAR)
+    street_models.build(types.SimpleNamespace(**globals()), FAR)
 PAGE, FAR = "atlas", False
 
 # --- Scenery (Tokyo elevated expressway) -------------------------------------------------

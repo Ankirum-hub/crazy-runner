@@ -769,7 +769,7 @@ def paint_all(gen):
     global CELLS
     import paint_cars
     CELLS = PAGES["cars"]
-    paint_cars.draw(); exit_signs()
+    paint_cars.draw(); __import__("paint_cars3").draw(); exit_signs()
     import paint_cars2
     CELLS = PAGES["cars2"]
     paint_cars2.draw()
