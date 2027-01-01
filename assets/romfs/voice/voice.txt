@@ -63,6 +63,12 @@ outfit_rabbit|BUNNY!
 dressed_1|WOW, SO CUTE! THANK YOU!
 dressed_2|WELL? DOES IT SUIT ME?
 exit_1|LET'S TAKE A DETOUR!
+rest_1|LET'S TAKE A SHORT BREAK!
+rest_2|A PARKING AREA!
+rest_coffee_1|COFFEE, NICE AND WARM!
+rest_ramen_1|RAMEN, LET'S EAT!
+rest_fuel_1|A FULL TANK!
+rest_cat_1|A LUCKY CAT! SOMETHING GOOD IS COMING!
 magnet_1|COME HERE, COINS!
 turbo_1|FULL TURBO!
 saved_1|THAT WAS CLOSE!

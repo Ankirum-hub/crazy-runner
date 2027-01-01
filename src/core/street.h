@@ -242,7 +242,6 @@ static void step_chase(Game *g, float dt) {
 }
 
 /* ---- passing the gates ------------------------------------------------------------------ */
-static void take_power(Game *g, int type);
 static void step_sites(Game *g) {
     for (int i = 0; i < MAX_SITE; i++) {
         Site *w = &g->site[i];
@@ -262,7 +261,7 @@ static void step_sites(Game *g) {
         w->passed = true;
         if (w->what == SITE_BLOCK) {
             if (g->police > 0) { game_earn(g, 300); lost_them(g, PW_LOST); g->events |= EV_POWER; }
-        } else if (lane_at(g->x) == w->fast && g->y < 4) take_power(g, PW_TURBO);
+        } else if (lane_at(g->x) == w->fast && g->y < 4) game_bonus(g, PW_TURBO);
         else if (w->free >> lane_at(g->x) & 1) g->events |= EV_TOLL;
     }
 }

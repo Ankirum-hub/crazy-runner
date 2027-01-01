@@ -98,7 +98,8 @@ typedef enum { HN_NONE, HN_TINY, HN_CAR, HN_TRUCK, HN_SHOW, HN_TUNE } Horn;
 typedef enum { PW_NONE, PW_MAGNET, PW_TURBO, PW_SAVED /* only a message: the extra life was used */,
                PW_LETTER /* the next letter of LETTERS */, PW_WRENCH, PW_REPAIRED, PW_DETOUR /* messages */,
                PW_FEVER, PW_BEST /* messages: see streak.h */, PW_BANK /* the coin rain */,
-               PW_LOST, PW_DODGED, PW_BLOCK /* messages: see street.h */, PW_COUNT } PowerType;
+               PW_LOST, PW_DODGED, PW_BLOCK /* messages: see street.h */,
+               PW_PARKING, PW_REST /* + RestId: what a rest area gave; messages too */, PW_REST_LAST = PW_REST + RS_COUNT - 1, PW_COUNT } PowerType;
 typedef struct { u8 type; float s, x, y; } Power;
 typedef struct { bool on; u8 value; float s, x, y; bool still, side; u8 line; bool rain; } Coin; /* line: see streak.h, 0 = on its own; rain: fell from the truck of the bank; still: belongs to road works; side: on the small road of an exit, x from the middle of that road */
 enum { SITE_WORKS, SITE_TOLL, SITE_BLOCK };
@@ -165,6 +166,9 @@ typedef struct Game {
     float high, crowd;        /* for the camera: height of the ground under the car, trucks blocking the view (0..1) */
     /* bonuses: seconds left */
     float magnet, turbo;
+    float ramen, cat;         /* of a rest area, see exits.h: seconds left */
+    bool coffee, fuel;        /* fuel: a turbo waits for the way back to the highway */
+    float next_rest;          /* time of the run from which an exit leads to a rest area */
     float boost;              /* 1, up to TURBO_SPEED with the turbo */
     float safe;               /* while positive, vehicles in the way are knocked aside */
     int life;                 /* extra life of the turbo: survives one crash, ends with it */
@@ -249,12 +253,13 @@ static inline float game_velocity(const Game *g) { return g->speed * g->speed_mu
 float game_speed(float time);  /* m/s after so many seconds of driving */
 /* The score follows the speed: a metre, a coin or a jump is worth what the speedometer says, 1 at the start of a run,
  * 2 at twice that speed, times the score quality of the car. The turbo triples the score and doubles the coins (chosen by Sacha). */
-static inline float game_rate(const Game *g) { return g->speed * g->speed_mul / SPEED_START * car_score(g->car) * (g->charm == CHARM_VICTORY ? 1.05f : 1.0f) * (g->turbo > 0 ? 3.0f : 1.0f); }
-static inline int game_coin_rate(const Game *g) { return g->turbo > 0 ? 2 : 1; }
+static inline float game_rate(const Game *g) { return g->speed * g->speed_mul / SPEED_START * car_score(g->car) * (g->charm == CHARM_VICTORY ? 1.05f : 1.0f) * (g->turbo > 0 ? 3.0f : 1.0f) * (g->cat > 0 ? 1.5f : 1.0f); }
+static inline float game_coin_rate(const Game *g) { return (g->turbo > 0 ? 2.0f : 1.0f) * (g->ramen > 0 ? 1.5f : 1.0f); }
 /* seconds, with what the lucky charm adds */
 static inline float game_police_time(const Game *g) { return g->charm == CHARM_SAFETY ? 5.0f : POLICE_TIME; }
-static inline float game_magnet_time(const Game *g) { return MAGNET_TIME + (g->charm == CHARM_BONDS ? 3.0f : 0); }
+static inline float game_magnet_time(const Game *g) { return (MAGNET_TIME + (g->charm == CHARM_BONDS ? 3.0f : 0)) * (g->coffee ? 2.0f : 1.0f); }
 static inline float game_turbo_time(const Game *g) { return TURBO_TIME + (g->charm == CHARM_WIND ? 1.5f : 0); }
+void game_bonus(Game *g, int type); /* PowerType: as if the car had picked it up */
 static inline int game_combo_pay(int combo) { return combo < 2 ? 0 : combo < 5 ? 1 : combo < 8 ? 2 : 3; } /* coins, for the line that brings the combo there */
 void game_earn(Game *g, float points); /* the only way to score */
 static inline float lane_x(int l) { return ((float)l - (LANES - 1) * 0.5f) * LANE_W; }

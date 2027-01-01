@@ -15,9 +15,25 @@
 #define EXIT_NOTICE 6.0f      /* seconds before it when the sign lights up on the screen */
 #define EXIT_NO 0x7fffffff    /* no such segment */
 
+/* Now and then the exit leads to a rest area (a "parking area" of the Japanese motorways) instead: the same small road, driven at
+ * the same speed, opens into a wide car park. Two gates stand side by side there, each with the snack or the charm of one bonus:
+ * the player gets the one on the side the car drives through. */
+typedef enum { EX_KIND_COINS, EX_KIND_REST } ExitKind;
+typedef enum { RS_COFFEE /* every magnet lasts twice as long, until the next rest area */, RS_RAMEN /* coins x1.5 */,
+               RS_FUEL /* a turbo when the car is back on the highway */, RS_CAT /* a maneki-neko: score x1.5 */, RS_COUNT } RestId;
+#define REST_FIRST 110.0f     /* seconds of a run before the first one, or up to 30 more */
+#define REST_EVERY 240.0f     /* and between two, or up to 60 more */
+#define REST_TIME 60.0f       /* how long the ramen and the cat last */
+#define REST_X 5.0f           /* where the player's centre stops in the car park */
+#define REST_GATE_X 2.55f     /* middle of a gate */
+#define REST_HALF 12.6f       /* half width of the car park */
+
 typedef enum { EX_NONE, EX_AHEAD, EX_MISSED /* still in sight on the left */, EX_ON, EX_BACK /* the lane that joins the highway */ } ExitState;
 typedef struct {
-    u8 state;
+    u8 state, kind;
+    u8 offer[2];              /* EX_KIND_REST: RestId of the left gate and of the right one */
+    s8 chosen;                /* -1, then the side the car went through */
+    int park, park_end, gate; /* segments of the small road: the car park, its gates */
     bool coins;               /* they are on the road */
     bool rows;                /* traffic is back beyond the junction */
     int from, len;            /* the small road: its first segment, how many */
@@ -35,6 +51,7 @@ typedef struct {
     int taken;
     int to;                   /* the place it leads to, 0 = back to the same way: see travel.h */
     int leg;                  /* the leg of the highway it leaves */
+    u8 rested;                /* what the last rest area gave: RestId + 1, 0 = nothing yet */
 } Exit;
 
 struct Game;
@@ -50,6 +67,7 @@ int exit_reach(const struct Game *g);            /* the highway must exist up to
 Seg exit_seg(const Exit *e, int u);              /* bend and slope of segment u of the small road */
 float exit_sunk(const Exit *e, float u);         /* metres it has gone down */
 int exit_highway(const Exit *e, int seg);        /* segment of the highway beside or under this one of the path, or EXIT_NO */
+static inline bool exit_park(const Exit *e, int u) { return e->kind == EX_KIND_REST && u >= e->park && u < e->park_end; }
 float exit_wide(const Exit *e, int seg);         /* 0..1: how open the extra lane is at the start of this segment */
 Seg path_seg(const struct Game *g, int seg);     /* what the car drives on */
 static inline int exit_end(const Exit *e) { return e->from + e->len; }

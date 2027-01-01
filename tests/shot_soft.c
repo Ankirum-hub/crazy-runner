@@ -273,6 +273,10 @@ int main(int argc, char **argv) {
         float m = 0, mps = 0, to = -1e9f;
         sscanf(at + past, "%f %f", &m, &mps);
         g.exit.next = 0;
+        int offer[2] = { 0, 3 }; /* CR_REST="LEFT RIGHT": a rest area with these two gates (RestId), and METRES counted from them. CR_GOT: what the last one gave */
+        bool rest = getenv("CR_REST") != NULL;
+        if (rest) sscanf(getenv("CR_REST"), "%d %d", offer, offer + 1);
+        g.next_rest = rest ? 0 : 1e9f;
         while (to < m) {
             Input in = { 0 }; bool jump;
             float x = lane_x(1);
@@ -283,11 +287,14 @@ int main(int argc, char **argv) {
             g.invuln = 1; g.police = 0;
             game_step(&g, &in);
             if (g.state != ST_PLAY) { fprintf(stderr, "crashed on the way\n"); return 1; }
-            if (g.exit.state != EX_NONE) to = g.dist - (float)(past ? exit_end(&g.exit) : g.exit.from) * SEG_LEN;
+            if (rest && g.exit.state == EX_AHEAD) { g.exit.offer[0] = (u8)offer[0]; g.exit.offer[1] = (u8)offer[1]; }
+            if (rest && g.exit.state != EX_NONE && !past) to = g.dist - (float)(g.exit.from + g.exit.gate) * SEG_LEN;
+            else if (g.exit.state != EX_NONE) to = g.dist - (float)(past ? exit_end(&g.exit) : g.exit.from) * SEG_LEN;
         }
         g.invuln = 0;
     }
     int a[4]; float at[2];
+    if (getenv("CR_GOT")) { int k = atoi(getenv("CR_GOT")); if (k & 1) g.coffee = true; if (k & 2) g.ramen = 42; if (k & 4) g.fuel = true; if (k & 8) g.cat = 50; if (k & 16) g.magnet = 9; if (k & 32) g.turbo = 4; g.next_rest = g.time + 200; }
     if (getenv("CR_WARDROBE") && sscanf(getenv("CR_WARDROBE"), "%d %d %d %d", a, a + 1, a + 2, a + 3) == 4) {
         Input none = { 0 };
         garage.coins = a[0]; g.state = ST_TITLE;

@@ -15,7 +15,8 @@ DIGITS = "0123456789"
 # name: height of a capital in pixels, slanted, characters, weight, width, space between letters
 SETS = [("1", 8, 0, ALL, 640, .84, .9), ("2", 14, 0, ALL, 700, .80, 1.2), ("2S", 14, 1, ALL, 800, .80, 1.2), ("3", 21, 0, ALL, 750, .78, 1.6), ("3S", 21, 1, ALL, 850, .78, 1.6),
         ("4S", 28, 1, DIGITS, 850, .80, 2), ("5S", 35, 1, "ABCDEGHOPRSTU!", 900, .82, 2), ("7S", 49, 1, DIGITS, 900, .80, 3), ("KEY", 11, 0, ALL, 750, .88, 1)]
-ICONS = [("WRENCH", (14, 28, 80)), ("COIN", (14,)), ("STICK", (26,)), ("UP", (14,)), ("DOWN", (14,)), ("FLAG", (12,)), ("CUP", (12,)), ("EXIT", (12, 24)), ("DEGUCHI", (36,)), ("MAGNET", (12,)), ("BOLT", (12,)), ("NOTE", (12,))]
+ICONS = [("WRENCH", (14, 28, 80)), ("COIN", (14,)), ("STICK", (26,)), ("UP", (14,)), ("DOWN", (14,)), ("FLAG", (12,)), ("CUP", (12,)), ("EXIT", (12, 24)), ("DEGUCHI", (36,)), ("MAGNET", (12,)), ("BOLT", (12,)), ("NOTE", (12,)),
+         ("PARKING", (24, 12)), ("COFFEE", (12, 24)), ("RAMEN", (12, 24)), ("FUEL", (12, 24)), ("CAT", (12, 24)), ("CATBODY", (40,)), ("CATINK", (40,)), ("CATPAW", (40,))]
 RADII = (2, 3, 4, 6, 7, 8, 9, 10, 12, 13, 14)
 EXTRA = [(n, z) for n in ("CROSS", "CIRCLE", "SQUARE", "TRIANGLE") for z in (12, 16)]  # buttons of a PlayStation pad
 PAGE = r"""<meta charset="utf-8"><style>@font-face{font-family:UI;src:url(data:font/woff2;base64,%FONT%);font-weight:100 900}</style><pre id="o"></pre><script>
@@ -47,6 +48,17 @@ const DRAW={ // in a square of 24
  MAGNET(g){g.lineWidth=6;g.beginPath();g.moveTo(5,23);g.lineTo(5,11);g.arc(12,11,7,Math.PI,0);g.lineTo(19,23);g.stroke();g.globalCompositeOperation='destination-out';g.fillRect(0,16,24,2.2)},
  BOLT(g){poly(g,[14.5,0.5,3.5,13.5,11,13.5,8.5,23.5,20.5,9.5,13,9.5])},
  NOTE(g){g.beginPath();g.ellipse(7,19,5,4,-.3,0,TAU);g.fill();g.fillRect(9.4,2,2.6,17);poly(g,[9.4,1,20,4.5,20,10,9.4,6.5])},
+ PARKING(g){g.lineWidth=2.4;g.strokeRect(1.2,1.2,21.6,21.6);g.lineWidth=3.6;g.beginPath();g.moveTo(8.6,20);g.lineTo(8.6,6.2);g.lineTo(12.4,6.2);g.arc(12.4,9.8,3.6,-Math.PI/2,Math.PI/2);g.lineTo(8.6,13.4);g.stroke()},
+ COFFEE(g){poly(g,[4,9,18,9,16.4,23,5.6,23]);g.fillRect(3,6.2,16,3);g.lineWidth=2;g.beginPath();g.arc(18.4,14,3.4,-1.5,1.7);g.stroke();for(const x of [7.5,12.5]){g.beginPath();g.moveTo(x,5);g.quadraticCurveTo(x-1.8,3.4,x,2.4);g.quadraticCurveTo(x+1.6,1.4,x,0);g.stroke()}},
+ RAMEN(g){g.beginPath();g.moveTo(1,11.5);g.lineTo(23,11.5);g.arc(12,11.5,11,0,Math.PI);g.closePath();g.fill();g.fillRect(7,20.5,10,3);g.lineWidth=2;g.lineCap='round';g.beginPath();g.moveTo(9,9.6);g.lineTo(21.5,1.4);g.moveTo(13.5,9.6);g.lineTo(23,4.6);g.stroke();g.beginPath();g.arc(6,9.8,2.8,Math.PI,0);g.fill()},
+ FUEL(g){g.fillRect(3,2,11.5,21);g.fillRect(1.6,20.6,14.4,2.6);g.lineWidth=2.2;g.beginPath();g.moveTo(14.5,12);g.lineTo(17.6,12);g.lineTo(17.6,18.6);g.arc(19.6,18.6,2,Math.PI,0,true);g.lineTo(21.6,8);g.lineTo(17.6,4);g.stroke();g.globalCompositeOperation='destination-out';g.fillRect(5.4,4.6,6.7,5.6)},
+ CAT(g){poly(g,[4.6,1.6,10,5,4.4,9]);poly(g,[17.4,1.6,12,5,17.6,9]);g.beginPath();g.ellipse(11,9,7,5.4,0,0,TAU);g.fill();g.beginPath();g.ellipse(11,18,7,5.8,0,0,TAU);g.fill();g.lineWidth=4;g.lineCap='round';g.beginPath();g.moveTo(16.4,16);g.lineTo(20.8,12.4);g.lineTo(20.8,6);g.stroke();
+   g.globalCompositeOperation='destination-out';g.lineWidth=1.5;for(const x of [8,14]){g.beginPath();g.arc(x,9.6,1.7,Math.PI,0);g.stroke()}g.fillRect(4,13.2,14,1.3)},
+ // the lucky cat of the dashboard: three pictures in the same square, each with its own colour; the paw moves
+ CATBODY(g){poly(g,[3.4,1,9.6,4,3,9.4]);poly(g,[16.6,1,10.4,4,17,9.4]);g.beginPath();g.ellipse(10,8.4,7.4,5.9,0,0,TAU);g.fill();g.beginPath();g.ellipse(10,17.4,7.2,6.2,0,0,TAU);g.fill()},
+ CATINK(g){g.lineCap='round';g.lineWidth=.95;for(const x of [6.9,13.1]){g.beginPath();g.arc(x,8.9,1.45,Math.PI*1.08,-Math.PI*.08);g.stroke()}poly(g,[9.2,9.9,10.8,9.9,10,10.9]);g.lineWidth=.7;g.beginPath();g.arc(9.1,11,.9,0,Math.PI);g.moveTo(11.8,11);g.arc(10.9,11,.9,0,Math.PI);g.stroke();
+   for(const s of [-1,1])for(const k of [0,1]){g.beginPath();g.moveTo(10+s*4.9,10.4+k*1.1);g.lineTo(10+s*8.2,10+k*2);g.stroke()}},
+ CATPAW(g){g.lineWidth=3.9;g.lineCap='round';g.beginPath();g.moveTo(16,16);g.lineTo(20.6,12.6);g.lineTo(20.6,6);g.stroke();g.beginPath();g.arc(20.4,5.2,2.7,0,TAU);g.fill()},
  CROSS(g){g.lineWidth=3.4;g.lineCap='round';g.beginPath();g.moveTo(5,5);g.lineTo(19,19);g.moveTo(19,5);g.lineTo(5,19);g.stroke()},
  CIRCLE(g){ring(g,12,12,8.2,3.2)},
  SQUARE(g){g.lineWidth=3.2;g.strokeRect(4.6,4.6,14.8,14.8)},

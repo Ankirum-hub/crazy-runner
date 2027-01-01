@@ -560,7 +560,7 @@ static void head_on(Game *g, Obstacle *o) {
     }
     smash(g, o);
 }
-static void take_power(Game *g, int type) {
+void game_bonus(Game *g, int type) {
     g->events |= EV_POWER;
     g->popup = 1.4f; g->popup_type = type;
     if (type == PW_LETTER) {
@@ -735,6 +735,8 @@ static void step_play(Game *g, const Input *in, float dt) {
     }
     if (g->magnet > 0 && (g->magnet -= dt) <= 0) { g->magnet = 0; g->events |= EV_POWER_END; }
     if (g->turbo > 0 && (g->turbo -= dt) <= 0) { g->turbo = 0; g->life = 0; g->events |= EV_POWER_END; }
+    if (g->ramen > 0 && (g->ramen -= dt) <= 0) { g->ramen = 0; g->events |= EV_POWER_END; }
+    if (g->cat > 0 && (g->cat -= dt) <= 0) { g->cat = 0; g->events |= EV_POWER_END; }
     if (g->popup > 0) g->popup -= dt;
     if (g->stomp_time > 0) g->stomp_time -= dt;
     if (g->combo_show > 0) g->combo_show -= dt;
@@ -772,7 +774,7 @@ static void step_play(Game *g, const Input *in, float dt) {
         else if (fabsf(dz) < 2.6f && fabsf(p->x - g->x) < 1.7f && fabsf(p->y - mid) < 1.9f) {
             int type = p->type;
             p->type = PW_NONE;
-            take_power(g, type);
+            game_bonus(g, type);
         }
     }
     for (int i = 0; i < MAX_OB; i++) {

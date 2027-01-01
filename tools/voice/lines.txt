@@ -81,6 +81,12 @@ dressed_2|happy|どう？似合うかな？|WELL? DOES IT SUIT ME?
 
 # during a run: short
 exit_1|quick|寄り道しよう！|LET'S TAKE A DETOUR!
+rest_1|quick|ひと休みしよう！|LET'S TAKE A SHORT BREAK!
+rest_2|quick|パーキングエリアだ！|A PARKING AREA!
+rest_coffee_1|happy|コーヒー、あったかーい！|COFFEE, NICE AND WARM!
+rest_ramen_1|happy|ラーメン、いただきます！|RAMEN, LET'S EAT!
+rest_fuel_1|quick|ガソリン、満タン！|A FULL TANK!
+rest_cat_1|happy|招き猫だ！いいこと、ありそう！|A LUCKY CAT! SOMETHING GOOD IS COMING!
 magnet_1|quick|コイン、おいで！|COME HERE, COINS!
 turbo_1|quick|ターボ、全開！|FULL TURBO!
 saved_1|quick|あぶなーい！助かった！|THAT WAS CLOSE!

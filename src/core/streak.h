@@ -92,7 +92,7 @@ static void step_fever(Game *g, float rel, float dt) {
  * A panel over the road where the score passes the best one of the earlier runs. Far away its place follows what the player
  * earns; from BEST_FIXED metres on it stands still. */
 static float best_distance(const Game *g) { /* metres still to drive, with the coins usually found on the way */
-    float left = (float)(g->mark + 1 - g->points), plain = game_rate(g) / (g->turbo > 0 ? 3.0f : 1.0f) * BEST_COINS;
+    float left = (float)(g->mark + 1 - g->points), plain = game_rate(g) / (g->turbo > 0 ? 3.0f : 1.0f) / (g->cat > 0 ? 1.5f : 1.0f) * BEST_COINS; /* the lucky cat only makes it come sooner */
     if (left <= 0) return 0;
     if (g->turbo <= 0) return left / plain;
     float fast = g->turbo * game_velocity(g);

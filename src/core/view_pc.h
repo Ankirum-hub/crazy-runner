@@ -112,6 +112,7 @@ static void pc_dash(const Game *g) { /* the bar and the figures of the console's
     text(s, x + 78, y + 32, 4, RIGHT, true, WHITE);
     text("KM/H", x + 85, y + 46, 2, LEFT, true, CYAN);
     if (g->charm) charm_icon(g->charm, x - 20, y + h - 20); /* the lucky charm on board */
+    build_cat(g, x + w - 44, y - (g->police > 0 ? 52 : 44));
 }
 static bool pc_help(const Game *g) { /* the first seconds of a run: at the foot, clear of the car */
     if (g->time > HELP_TIME || g->state != ST_PLAY) return false;
@@ -207,7 +208,6 @@ static void pc_stamps_band(int y) { /* title screen, under the challenge */
     glyphs(s, x + 36, y + 9, 1, false, stamps_full() ? POWER_RGB[PW_SAVED] : YELLOW);
 }
 static void pc_status(const Game *g) {
-    static const char *const NAME[3] = { "SIDE ROAD", "MAGNET", "TURBO" };
     char s[48];
     const int W = view_w;
     pc_glass(-8, 10, 176, 58);
@@ -218,13 +218,15 @@ static void pc_status(const Game *g) {
     wrench_icon(98, 45, 1, POWER_RGB[PW_WRENCH]);
     snprintf(s, sizeof s, "X%d", garage.wrenches + g->won - g->banked_won); text(s, 115, 48, 1, LEFT, false, WHITE);
     pc_glass(W - 122, 10, 130, 58);
-    if (g->turbo > 0 && g->state != ST_DEAD) { pc_glass(W - 154, 10, 28, 24); text("X2", W - 140, 15, 2, CENTER, false, POWER_RGB[PW_TURBO]); }
+    int rw = coin_rate(g, s, sizeof s);
+    if (rw) { pc_glass(W - 126 - rw, 10, rw, 24); text(s, W - 126 - rw / 2, 15, 2, CENTER, false, POWER_RGB[PW_TURBO]); }
     snprintf(s, sizeof s, "%d", g->coins); text(s, W - 14, 16, 3, RIGHT, true, YELLOW);
     coin_icon(W - 14 - width(s, 3, true) - 20, 20);
     snprintf(s, sizeof s, "BEST %d", g->best); text(s, W - 14, 48, 1, RIGHT, false, PINK);
     if (g->state == ST_DEAD) return;
     const Exit *e = &g->exit;
-    float left[3] = { e->state == EX_ON ? 1 - (g->dist / SEG_LEN - (float)e->from) / (float)e->len : 0, g->magnet / game_magnet_time(g), g->turbo / game_turbo_time(g) };
+    Running run[RUNNING];
+    running(g, run);
     int y = pc_task_line(g);
     if (e->state == EX_AHEAD && g->state == ST_PLAY) y = build_exit_sign(g, y);
     if (best_close(g)) { pc_glass(-8, y, 148, 18); snprintf(s, sizeof s, "%d TO BEST", g->mark + 1 - g->score); text(s, 12, y + 5, 1, LEFT, false, PINK); y += 22; }
@@ -239,13 +241,13 @@ static void pc_status(const Game *g) {
         y += 27;
     }
     build_combo(g, W - 4, g->life ? 96 : 74);
-    for (int k = 0; k < 3; k++) {
-        const Rgb hue = k ? POWER_RGB[k] : SIGN_GREEN;
-        if (left[k] <= 0) continue;
+    for (int k = 0; k < RUNNING; k++) {
+        const Rgb hue = run[k].hue;
+        if (run[k].left <= 0) continue;
         pc_glass(-8, y, 148, 23);
-        icon(k == 0 ? UI_EXIT12 : k == 1 ? UI_MAGNET12 : UI_BOLT12, 12, y + 6, hue);
-        text(NAME[k], 30, y + 4, 1, LEFT, false, WHITE);
-        rounded(30, y + 15, 98, 4, 2, INK, 255); rounded(30, y + 15, (int)(98 * left[k]), 4, 2, hue, 255);
+        icon(run[k].what, 12, y + 6, hue);
+        text(run[k].name, 30, y + 4, 1, LEFT, false, WHITE);
+        rounded(30, y + 15, 98, 4, 2, INK, 255); rounded(30, y + 15, (int)(98 * run[k].left), 4, 2, hue, 255);
         y += 27;
     }
     if (g->life) { pc_glass(W - 122, 74, 130, 18); text("EXTRA LIFE", W - 14, 79, 1, RIGHT, false, POWER_RGB[PW_SAVED]); }
@@ -423,7 +425,8 @@ static void pc_menu(const Game *g, MenuPage page) { /* the page of the console's
     origin_x = origin_y = 0;
 }
 static void pc_hud(const Game *g) {
-    static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!", "FEVER!", "NEW BEST!", "COIN RAIN!", "LOST THEM!", "DODGED!", "ROAD BLOCK!" };
+    static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!", "FEVER!", "NEW BEST!", "COIN RAIN!", "LOST THEM!", "DODGED!", "ROAD BLOCK!",
+                "" /* the choice is shown instead */, "COFFEE!", "RAMEN!", "FULL TANK!", "LUCKY CAT!" };
     pc_begin();
     const int W = view_w;
     MenuPage page = menu_page(g);
@@ -443,9 +446,11 @@ static void pc_hud(const Game *g) {
     if (g->state != ST_DEAD) pc_dash(g);
     pc_radio(VIEW_H - (pc_help(g) ? 44 : 12), true);
     if (g->state == ST_PLAY) {
+        const bool choice = build_rest_choice(g, W / 2, 44); /* in the place of the messages */
+        const int low = choice ? 84 : g->popup > 0 ? 74 : 44;
         show_panel(g, W, below_combo(g, 74, 22));
-        show_message(g, W / 2, below_news(g, g->popup > 0 ? 74 : 44));
-        if (g->popup > 0) {
+        show_message(g, W / 2, below_news(g, low));
+        if (!choice && g->popup > 0) {
             if (g->popup_type == PW_LETTER) word_tiles(W / 2 - 59, 44, 2, g->letters, g->popup > 1.4f && ((int)(g->popup * 5) & 1));
             else if (g->popup_type == PW_DETOUR && g->exit.to) { char s[32]; snprintf(s, sizeof s, "TO %s!", place_name(g->exit.to)); text(s, W / 2, 44, 3, CENTER, true, POWER_RGB[PW_DETOUR]); }
             else text(SAY[g->popup_type], W / 2, 44, 3, CENTER, true, g->popup_type == PW_BANK ? YELLOW : POWER_RGB[g->popup_type]);
@@ -453,11 +458,11 @@ static void pc_hud(const Game *g) {
         if (travel_shows(&g->travel, g->time) && g->exit.state != EX_ON && !toll_ahead(g)) build_new_stamp(g, W / 2, daily.reached && g->time < daily.reached_at + 3 ? 120 : g->popup > 0 ? 74 : 44);
         if (daily.reached && g->time < daily.reached_at + 3) { /* the goal of the day, and what it pays */
             Challenge c = daily_challenge(daily.day);
-            int at = g->popup > 0 ? 74 : 44;
+            int at = low;
             pc_glass(W / 2 - 92, at - 4, 184, 42);
             text("CHALLENGE DONE!", W / 2, at + 1, 2, CENTER, true, POWER_RGB[PW_SAVED]);
             daily_reward(&c, W / 2 + (c.wrenches ? 22 : 30), at + 20);
-        } else if (!travel_shows(&g->travel, g->time) && (g->popup > 0 || !toll_ahead(g))) career_message(W / 2, g->popup > 0 ? 74 : 44);
+        } else if (!travel_shows(&g->travel, g->time) && (g->popup > 0 || !toll_ahead(g))) career_message(W / 2, low);
         if (g->popup <= 0) build_toll_panel(g, W / 2, 44);
         if (g->police > 0) {
             if ((int)(g->state_time * LAMP_RATE) & 1) text("POLICE!", W / 2, 12, 2, CENTER, true, RED);

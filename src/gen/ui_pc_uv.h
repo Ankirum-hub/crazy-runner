@@ -1,12 +1,12 @@
 /* Made by tools/paint_ui.py hd: signs that are only in src/hd/ui.png. */
-#define UI_CROSS12 ((UiIcon){ 476, 394, 12 })
-#define UI_CROSS16 ((UiIcon){ 489, 394, 16 })
-#define UI_CIRCLE12 ((UiIcon){ 506, 394, 12 })
-#define UI_CIRCLE16 ((UiIcon){ 519, 394, 16 })
-#define UI_SQUARE12 ((UiIcon){ 536, 394, 12 })
-#define UI_SQUARE16 ((UiIcon){ 549, 394, 16 })
-#define UI_TRIANGLE12 ((UiIcon){ 566, 394, 12 })
-#define UI_TRIANGLE16 ((UiIcon){ 579, 394, 16 })
+#define UI_CROSS12 ((UiIcon){ 806, 394, 12 })
+#define UI_CROSS16 ((UiIcon){ 819, 394, 16 })
+#define UI_CIRCLE12 ((UiIcon){ 836, 394, 12 })
+#define UI_CIRCLE16 ((UiIcon){ 849, 394, 16 })
+#define UI_SQUARE12 ((UiIcon){ 866, 394, 12 })
+#define UI_SQUARE16 ((UiIcon){ 879, 394, 16 })
+#define UI_TRIANGLE12 ((UiIcon){ 896, 394, 12 })
+#define UI_TRIANGLE16 ((UiIcon){ 909, 394, 16 })
 /* where a letter stands and how far the next one is, in quarters of a pixel of the console */
 static const unsigned char UI_FINE[UF_COUNT][59][2] = {
     { [15] = { 1, 24 }, [16] = { 3, 24 }, [17] = { 2, 24 }, [18] = { 2, 24 }, [19] = { 1, 24 }, [20] = { 2, 24 }, [21] = { 2, 24 }, [22] = { 3, 24 }, [23] = { 2, 24 }, [24] = { 2, 24 }, [0] = { 1, 11 }, [1] = { 3, 19 }, [2] = { 0, 25 }, [3] = { 1, 26 }, [4] = { 2, 36 }, [5] = { 1, 26 }, [6] = { 3, 12 }, [7] = { 4, 17 }, [8] = { 1, 17 }, [9] = { 4, 26 }, [10] = { 3, 26 }, [11] = { 1, 12 }, [12] = { 5, 26 }, [13] = { 2, 12 }, [14] = { 0, 15 }, [25] = { 2, 12 }, [26] = { 1, 12 }, [27] = { 3, 26 }, [28] = { 3, 26 }, [29] = { 3, 26 }, [30] = { 1, 23 }, [31] = { 1, 39 }, [32] = { 0, 28 }, [33] = { 2, 26 }, [34] = { 1, 29 }, [35] = { 2, 28 }, [36] = { 2, 24 }, [37] = { 2, 23 }, [38] = { 1, 29 }, [39] = { 2, 29 }, [40] = { 1, 16 }, [41] = { 1, 23 }, [42] = { 2, 27 }, [43] = { 2, 23 }, [44] = { 2, 35 }, [45] = { 2, 29 }, [46] = { 1, 30 }, [47] = { 2, 25 }, [48] = { 1, 30 }, [49] = { 2, 26 }, [50] = { 1, 26 }, [51] = { 0, 25 }, [52] = { 2, 28 }, [53] = { 0, 28 }, [54] = { 0, 39 }, [55] = { 0, 28 }, [56] = { 0, 27 }, [57] = { 1, 25 }, [58] = { 2, 24 } },

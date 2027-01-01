@@ -21,7 +21,9 @@ typedef enum {
     M_RIM, M_RIM_LAST = M_RIM + RIMS_COUNT - 2, M_WING, M_WING_LAST = M_WING + WING_COUNT - 2, /* number 1 and up of PARTS */
     M_CHARM, M_CHARM_LAST = M_CHARM + CHARM_COUNT - 2, M_MIRROR, M_DECOR, M_DECOR_LAST = M_DECOR + GARAGE_LEVELS - 2, M_PAW, /* furniture of garage levels 2 and up */
     M_COIN, M_TOWER_A, M_TOWER_B, M_TOWER_C, M_TOWER_D, M_TOWER_E, M_TOWER_F,
-    M_LAMP, M_SIGN, M_SIGN2, M_OVERPASS, M_EXIT_SIGN, M_EXIT_GORE, M_SAKURA,
+    M_LAMP, M_SIGN, M_SIGN2, M_OVERPASS, M_EXIT_SIGN, M_EXIT_GORE,
+    M_REST_SIGN, M_REST_GORE, M_REST_VEND, M_REST_SHOP, M_REST_COFFEE, M_REST_RAMEN, M_REST_FUEL, M_REST_CAT, M_REST_PAW, /* rest areas, see rest_view.h */
+    M_SAKURA,
     M_GIRL, M_GIRL_HEAD, M_GIRL_ARM, M_GIRL_LIDS, /* the driver standing: see add_girl in view.c */
     M_GIRL_SEAT, M_GIRL_SEAT_HEAD,               /* the driver at the wheel of an open car, very light */
     M_GIRL_OFFICE, M_GIRL_OFFICE_ARM, M_GIRL_OFFICE_SEAT, M_GIRL_RACER, M_GIRL_RACER_ARM, M_GIRL_RACER_SEAT,

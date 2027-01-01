@@ -776,6 +776,7 @@ def paint_all(gen):
     CELLS = PAGES["cars2"]
     paint_cars2.draw()
     __import__("paint_traffic").country(PAGES["atlas"], CELLS)
+    __import__("paint_rest").draw()
     CELLS = PAGES["atlas"]
     save(os.path.join(gen, "cars.png"), pack("cars"))
     save(os.path.join(gen, "cars2.png"), pack("cars2"))
