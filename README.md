@@ -1,7 +1,4 @@
-<!-- KEY ART: when the main picture is ready, save it as docs/page/key-art.jpg and uncomment the next line.
-<p align="center"><img src="docs/page/key-art.jpg" alt="CRAZY RUNNER" width="100%"></p>
--->
-<p align="center"><img src="docs/page/poster-haruna.jpg" alt="CRAZY RUNNER: Hinata and her ANKI HORIZON 31 on Mount Haruna at night, chased by a black car" width="100%"></p>
+<p align="center"><img src="docs/page/key-art.jpg" alt="CRAZY RUNNER: Hinata leans on the guardrail of a misty mountain pass, next to her ANKI HORIZON 31" width="100%"></p>
 
 <h1 align="center">CRAZY RUNNER</h1>
 
@@ -19,6 +16,8 @@ Dodge the trucks, jump the cars, outrun the police. How far can you go?
 </p>
 
 <p align="center">Free homebrew. No ads, nothing to pay: coins are only picked up on the road.</p>
+
+<p align="center"><img src="docs/page/poster-haruna.jpg" alt="CRAZY RUNNER: Hinata and her ANKI HORIZON 31 on Mount Haruna at night, chased by a black car" width="100%"></p>
 
 ## Meet Hinata
 
@@ -152,7 +151,7 @@ Or download it yourself: [CrazyRunner.cia](https://github.com/Ankirum-hub/crazy-
 
 Written in C, without a game engine. Build instructions and technical notes are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) (in French).
 
-Music, voices and their licences are in [CREDITS.md](CREDITS.md). Some of the music is made with AI, and so are the poster and card illustrations.
+Music, voices and their licences are in [CREDITS.md](CREDITS.md). Some of the music is made with AI, and so are the illustrations.
 
 CRAZY RUNNER is a free fan project. Every brand in it is a parody, and it is not affiliated with Nintendo or any car maker.
 
