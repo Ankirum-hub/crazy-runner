@@ -177,6 +177,9 @@ L'icône, le logo et l'aperçu 3D du menu HOME viennent des images de `art/` : `
 `tools/banner3d.py` (Blender) et `tools/banner_cgfx.py` ([pycgfx](https://github.com/skyfloogle/pycgfx)) ; copier le résultat dans
 `src/platform/n3ds/cia/banner.cgfx`. Pour revenir à une bannière plate : `makebanner -i banner.png` dans `build.ps1`.
 
+Le son joué sur l'icône du menu HOME, `src/platform/n3ds/cia/banner.wav`, vient de `tools/banner_sound.py` (`start`, `voice` ou `jingle`) :
+toujours en stéréo et 3 secondes au plus, sinon la console fait entendre des parasites.
+
 ## Radio et sons
 
 Pour ajouter un morceau : copier le fichier (wav, flac, ogg ou mp3) dans un dossier `music` à la racine, ajouter une
