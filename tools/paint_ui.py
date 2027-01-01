@@ -5,8 +5,10 @@ Every size is drawn 8 times larger, set on whole pixels, then averaged: the 3DS 
 import base64, json, os, re, struct, subprocess, sys, tempfile, shutil, zlib
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "liveries"))
 from render import CANDIDATES
+from stamp_icons import STAMPS
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SIZE = 512
+WIDE = 1024  # two squares side by side: the right half of the space holds the stamps
 K = 4 if "hd" in sys.argv else 1  # texels per pixel of the console
 ALL = "".join(map(chr, range(33, 91))) + "~"
 DIGITS = "0123456789"
@@ -17,14 +19,14 @@ ICONS = [("WRENCH", (14, 28, 80)), ("COIN", (14,)), ("STICK", (26,)), ("UP", (14
 RADII = (2, 3, 4, 6, 7, 8, 9, 10, 12, 13, 14)
 EXTRA = [(n, z) for n in ("CROSS", "CIRCLE", "SQUARE", "TRIANGLE") for z in (12, 16)]  # buttons of a PlayStation pad
 PAGE = r"""<meta charset="utf-8"><style>@font-face{font-family:UI;src:url(data:font/woff2;base64,%FONT%);font-weight:100 900}</style><pre id="o"></pre><script>
-const K=%K%,N=%SIZE%*K,S=8,Q=S/K,EXTRA=%EXTRA%,SETS=%SETS%,ICONS=%ICONS%,RADII=%RADII%,A=new Uint8Array(N*N),out={glyph:{},fine:{},icon:{},corner:{}};
-let px=3,py=0,row=2;for(let y=0;y<2*K;y++)for(let x=0;x<2*K;x++)A[y*N+x]=255; // the plain spot
+const K=%K%,N=%SIZE%*K,M=%WIDE%*K,S=8,Q=S/K,EXTRA=%EXTRA%,SETS=%SETS%,ICONS=%ICONS%,RADII=%RADII%,A=new Uint8Array(M*N),out={glyph:{},fine:{},icon:{},corner:{}};
+let px=3,py=0,row=2;for(let y=0;y<2*K;y++)for(let x=0;x<2*K;x++)A[y*M+x]=255; // the plain spot
 function cell(w,h,draw,power){ // draws in units of one final pixel
-  if(px+w+1>N/K){px=0;py+=row+1;row=0}
+  if(px+w+1>M/K){px=0;py+=row+1;row=0}
   const c=document.createElement('canvas');c.width=w*S;c.height=h*S;const g=c.getContext('2d');g.scale(S,S);g.fillStyle=g.strokeStyle='#fff';draw(g);
   const d=g.getImageData(0,0,w*S,h*S).data;
   if(py+h>N/K)throw 'full';
-  for(let y=0;y<h*K;y++)for(let x=0;x<w*K;x++){let t=0;for(let j=0;j<Q;j++)for(let i=0;i<Q;i++)t+=d[((y*Q+j)*w*S+x*Q+i)*4+3];A[(py*K+y)*N+px*K+x]=Math.round(255*Math.pow(t/(Q*Q*255),K>1?1:power))}
+  for(let y=0;y<h*K;y++)for(let x=0;x<w*K;x++){let t=0;for(let j=0;j<Q;j++)for(let i=0;i<Q;i++)t+=d[((y*Q+j)*w*S+x*Q+i)*4+3];A[(py*K+y)*M+px*K+x]=Math.round(255*Math.pow(t/(Q*Q*255),K>1?1:power))}
   const at=[px,py,w,h];px+=w+1;row=Math.max(row,h);return at}
 const TAU=Math.PI*2;
 function poly(g,p){g.beginPath();for(let i=0;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.closePath();g.fill()}
@@ -49,6 +51,7 @@ const DRAW={ // in a square of 24
  CIRCLE(g){ring(g,12,12,8.2,3.2)},
  SQUARE(g){g.lineWidth=3.2;g.strokeRect(4.6,4.6,14.8,14.8)},
  TRIANGLE(g){g.lineWidth=3;g.lineJoin='round';g.beginPath();g.moveTo(12,3.6);g.lineTo(21,19);g.lineTo(3,19);g.closePath();g.stroke()}};
+%STAMPS%
 document.fonts.load('700 40px UI').then(()=>{
  if(!document.fonts.check('700 40px UI'))throw 'no font';
  const m=document.createElement('canvas').getContext('2d');
@@ -64,6 +67,7 @@ document.fonts.load('700 40px UI').then(()=>{
    set[ch]=[...at,digit?Math.round((adv-(r-l))/2):Math.max(0,Math.round(l)),-up,adv]}
   out.glyph[name]=set}
  for(const [name,sizes] of ICONS)for(const z of sizes)out.icon[name+z]=cell(z,z,g=>{g.scale(z/24,z/24);DRAW[name](g)},0.9);
+ for(let i=0;i<STAMP.length;i++)for(const [z,b] of [[36,0],[72,1]])out.icon['STAMP'+z+'_'+i]=cell(z,z,g=>stamp(g,z,i*2+b),1);
  for(const r of RADII)out.corner[r]=cell(r+1,r+1,g=>{g.beginPath();g.arc(r,r,r,0,TAU);g.fill();g.fillRect(r,0,1,r+1);g.fillRect(0,r,r+1,1)},1); // one more row, so that enlarged corners have no seam
  // the signature of the title, tilted: one picture per line, both in the same square, so that each has its own colour
  const sign=(name,words,cap,wide,y)=>{out.icon[name]=cell(72,72,g=>{g.translate(36,36);g.rotate(-10*Math.PI/180);g.font='900 '+cap/0.7273+'px UI';g.textAlign='center';
@@ -81,7 +85,7 @@ def chunk(k, d):
 
 def main():
     font = os.environ["UI_FONT"]
-    page = PAGE.replace("%SIZE%", str(SIZE)).replace("%K%", str(K)).replace("%EXTRA%", json.dumps(EXTRA if K > 1 else [])).replace("%SETS%", json.dumps(SETS)).replace("%ICONS%", json.dumps(ICONS)).replace("%RADII%", json.dumps(RADII))
+    page = PAGE.replace("%SIZE%", str(SIZE)).replace("%WIDE%", str(WIDE)).replace("%STAMPS%", STAMPS).replace("%K%", str(K)).replace("%EXTRA%", json.dumps(EXTRA if K > 1 else [])).replace("%SETS%", json.dumps(SETS)).replace("%ICONS%", json.dumps(ICONS)).replace("%RADII%", json.dumps(RADII))
     page = page.replace("%FONT%", base64.b64encode(open(font, "rb").read()).decode())
     exe = next(c for c in CANDIDATES if c and os.path.exists(c))
     tmp = tempfile.mkdtemp()
@@ -95,14 +99,14 @@ def main():
         sys.exit("paint_ui: " + (re.search(r"ERROR[^<]*", dom) or [dom[-300:]])[0])
     d = json.loads(found[1].replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&"))
     a = base64.b64decode(d["alpha"])
-    n = SIZE * K
-    raw = b"".join(b"\0" + b"".join(b"\xff\xff\xff" + a[y * n + x:y * n + x + 1] for x in range(n)) for y in range(n))
+    n, m = SIZE * K, WIDE * K
+    raw = b"".join(b"\0" + b"".join(b"\xff\xff\xff" + a[y * m + x:y * m + x + 1] for x in range(m)) for y in range(n))
     gen = os.path.join(ROOT, "src", "gen")
     hd = os.path.join(ROOT, "src", "hd")
     os.makedirs(hd, exist_ok=True)
-    open(os.path.join(hd if K > 1 else gen, "ui.png"), "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", n, n, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+    open(os.path.join(hd if K > 1 else gen, "ui.png"), "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", m, n, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
     own = [n + str(z) for n, z in EXTRA]
-    o = ["/* Made by tools/paint_ui.py: places in ui.png, in texels. Do not edit by hand. */", "#ifndef CR_UI_UV_H", "#define CR_UI_UV_H", "#define UI_SIZE %d" % SIZE,
+    o = ["/* Made by tools/paint_ui.py: places in ui.png, in texels. Do not edit by hand. */", "#ifndef CR_UI_UV_H", "#define CR_UI_UV_H", "#define UI_SIZE %d" % SIZE, "#define UI_WIDE %d" % WIDE,
          "typedef struct { short u, v; unsigned char w, h; signed char x, y; unsigned char adv; } UiGlyph; /* x, y: from the pen on the base line */",
          "enum { " + ", ".join("UF_" + s[0] for s in SETS) + ", UF_COUNT };", "static const UiGlyph UI_GLYPH[UF_COUNT][59] = { /* from '!'; the last one is an E with an acute accent */"]
     for s in SETS:
@@ -111,7 +115,8 @@ def main():
             o.append("        [%d] = { %s }," % (58 if c == "~" else ord(c) - 33, ", ".join(map(str, g))))
         o.append("    },")
     o += ["};", "typedef struct { short u, v, size; } UiIcon;"]
-    o += ["#define UI_%s ((UiIcon){ %d, %d, %d })" % (k, v[0], v[1], v[2]) for k, v in d["icon"].items() if k not in own]
+    o += ["#define UI_%s ((UiIcon){ %d, %d, %d })" % (k, v[0], v[1], v[2]) for k, v in d["icon"].items() if k not in own and not k.startswith("STAMP")]
+    o += ["static const UiIcon UI_STAMP[2][24] = { /* small, large; by PlaceId */"] + ["    { " + ", ".join("{ %d, %d, %d }" % tuple(d["icon"]["STAMP%d_%d" % (z, i)][:3]) for i in range(24)) + " }," for z in (36, 72)] + ["};"]
     o += ["static const UiIcon UI_CORNER[] = { " + ", ".join("[%s] = { %d, %d, %s }" % (r, v[0], v[1], r) for r, v in d["corner"].items()) + " }; /* top left quarter of a disc, by radius */", "#endif", ""]
     if K > 1:
         assert open(os.path.join(gen, "ui_uv.h")).read() == "\n".join(o), "layout differs from src/gen: run build.ps1 ui first"

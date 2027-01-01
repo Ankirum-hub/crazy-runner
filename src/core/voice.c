@@ -130,7 +130,7 @@ static void talk_step(const Game *g) {
         run.leg = leg;
         if (!chat[0] && g->time >= run.next_place) {
             char id[40];
-            snprintf(id, sizeof id, "place_%s", place_key(route_stop(g->route, leg).place));
+            snprintf(id, sizeof id, "place_%s", place_key(travel_stop(g, leg).place));
             later(id, 9);
         }
     }

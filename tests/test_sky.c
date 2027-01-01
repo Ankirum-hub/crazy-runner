@@ -30,11 +30,11 @@ int main(void) {
     CHECK(closest > 2.5f);
     int storm = 0, mist = 0, fire = 0, legs = 0;
     for (unsigned seed = 1; seed <= 500; seed++) {
-        CHECK(route_air(seed, 0) == AIR_PLAIN && route_fireworks(seed, 0, SEASON_FIREWORKS) && !route_fireworks(seed, 0, SEASON_PLAIN));
+        CHECK(route_air(seed, 0, route_stop(seed, 0)) == AIR_PLAIN && route_fireworks(seed, 0, route_stop(seed, 0), SEASON_FIREWORKS) && !route_fireworks(seed, 0, route_stop(seed, 0), SEASON_PLAIN));
         for (int leg = 0; leg < 20; leg++, legs++) {
             Stop s = route_stop(seed, leg);
-            Air a = route_air(seed, leg);
-            storm += a == AIR_THUNDER; mist += a == AIR_MIST; fire += route_fireworks(seed, leg, SEASON_FIREWORKS);
+            Air a = route_air(seed, leg, s);
+            storm += a == AIR_THUNDER; mist += a == AIR_MIST; fire += route_fireworks(seed, leg, s, SEASON_FIREWORKS);
             CHECK(a != AIR_THUNDER || (s.time == TM_STORM && !place_snowy(s.place)));
             CHECK(a != AIR_MIST || s.time != TM_STORM);
         }

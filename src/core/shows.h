@@ -79,7 +79,7 @@ static float spawn_boss(Game *g, float s, float rel, float hard, int open) {
 
 /* ---- the rival ---- */
 static int show_leg(const Game *g) { return route_leg((int)(g->dist / SEG_LEN) - g->exit.shift); }
-static int show_place(const Game *g) { return route_stop(g->route, show_leg(g)).place; }
+static int show_place(const Game *g) { return travel_stop(g, show_leg(g)).place; }
 static void rival_start(Game *g) {
     Show *w = &g->show;
     w->kind = SH_RIVAL;

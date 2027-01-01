@@ -46,6 +46,7 @@ typedef struct {
     float time, dist, t, police, magnet, turbo, clean;
     bool under;
     int leg, exits;
+    int reach;                /* the leg of the place that a mission asked for, 0 = not looked up yet */
     float way;                /* metres of highway driven, without the detours: what is left to the place of a mission */
 } Career;
 extern Career career;
@@ -59,7 +60,6 @@ int career_turn(const Game *g);
 typedef struct { char text[72]; float part; } Goal; /* part: how much of the way is done, 0..1 */
 #define GOAL_NEAR 0.8f        /* from here on it was close */
 int career_goals(const Game *g, Goal *out, int max); /* returns how many */
-extern int career_stamps_left, career_stamps_of; /* for the stamp book: stamps missing for its next reward, out of how many; of = 0: no book */
 
 /* called by garage.c */
 bool career_bank(void);       /* true = save */

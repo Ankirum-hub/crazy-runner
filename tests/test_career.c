@@ -3,6 +3,7 @@
 #include "../src/core/daily.h"
 #include "../src/core/career.h"
 #include "../src/core/places.h"
+#include "../src/core/stamps.h"
 #include "../src/core/menu.h"
 #include <stdio.h>
 #include <string.h>
@@ -105,12 +106,25 @@ int main(void) {
     for (int i = 0; i < n; i++) { CHECK(!i || q[i].part <= q[i - 1].part, "in order"); CHECK(strlen(q[i].text) < 62, "%s", q[i].text); printf("%3.0f%% %s\n", (double)q[i].part * 100, q[i].text); }
     Goal two[2]; CHECK(career_goals(&g, two, 2) == 2 && !strcmp(two[1].text, q[1].text), "the first two");
     g.best = 9900; g.new_best = true; career_goals(&g, q, 12); CHECK(!strstr(q[0].text, "BEST"), "a new best score is not missed");
-    career_stamps_of = 24; career_stamps_left = 1; career_goals(&g, q, 1); CHECK(strstr(q[0].text, "1 STAMP TO"), "%s", q[0].text); career_stamps_of = 0;
+    for (int i = 1; i < PL_COUNT; i++) stamps_give(i);
+    career_goals(&g, q, 1); CHECK(strstr(q[0].text, "1 STAMP TO"), "%s", q[0].text); stamps_reset();
+
+    /* an exit to choose moves the place that a mission waits for: the distance follows */
+    for (int seed = 1; seed <= 40; seed++) {
+        fresh(); only(MK_REACH, 1); career.m[0].place = PL_KYOTO; game_start(&g, (u32)seed, false); g.time = 0;
+        tick(0); tick(0);
+        float before = mission_part(&career.m[0], true);
+        int l = 0; while (travel_stop(&g, l).place != PL_KYOTO) l++;
+        CHECK(l == 2 && career.reach == 2, "asked for on the second leg: %d, %d", l, career.reach);
+        travel_take(&g, 1, travel_stop(&g, 5).place); g.exit.taken++; tick(0);
+        CHECK(travel_stop(&g, 5).place == PL_KYOTO && career.reach == 5 && mission_part(&career.m[0], true) <= before, "now on the fifth: %d", career.reach);
+    }
 
     /* the page */
     { bool used; fresh();
       menu_act(&g, menu_touch(&g, 300, MB_OPTIONS_Y + 5), &used); CHECK(menu_page(&g) == MP_MISSIONS && used, "MISSIONS on the title screen");
-      menu_act(&g, menu_touch(&g, 300, 10), &used); CHECK(menu_page(&g) == MP_DAILY, "the other page"); menu_act(&g, MA_LEFT, &used); CHECK(menu_page(&g) == MP_MISSIONS, "and back");
+      menu_act(&g, menu_touch(&g, 300, 10), &used); CHECK(menu_page(&g) == MP_STAMPS, "the next page");
+      menu_act(&g, menu_touch(&g, 300, 10), &used); CHECK(menu_page(&g) == MP_DAILY, "round again"); menu_act(&g, MA_RIGHT, &used); CHECK(menu_page(&g) == MP_MISSIONS, "and back");
       menu_act(&g, MA_BACK, &used); CHECK(menu_page(&g) == MP_NONE && g.state == ST_TITLE, "closed");
       menu_act(&g, menu_touch(&g, 20, MB_OPTIONS_Y + 5), &used); CHECK(menu_page(&g) == MP_OPTIONS, "the options"); menu_act(&g, MA_BACK, &used);
       menu_act(&g, MA_MISSIONS, &used); menu_act(&g, menu_touch(&g, GB_OK_X + 5, GB_BUTTON_Y + 5), &used); CHECK(g.state == ST_PLAY, "DRIVE"); }

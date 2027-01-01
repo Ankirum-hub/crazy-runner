@@ -430,6 +430,7 @@ void game_start(Game *g, u32 seed, bool demo) {
     g->x = lane_x(1);
     g->last_power = PW_MAGNET + rng_int(&g->rng, 2);
     exit_begin(g);
+    travel_begin(g);
     road_init(&g->road, seed);
     road_ensure(&g->road, 60);
 }
@@ -681,6 +682,7 @@ static void step_play(Game *g, const Input *in, float dt) {
     g->road.stretch = fmaxf(1, g->speed / SPEED_TAMED);
     stand_still(g, dt);
     exit_step(g, dt);
+    travel_step(g);
     road_ensure(&g->road, exit_reach(g));
 
     /* steering: free, with a push towards the outside of bends */

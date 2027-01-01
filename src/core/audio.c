@@ -481,14 +481,15 @@ static void sky_sounds(const Game *g) {
     int seg = e->state == EX_ON ? e->from - e->shift : (int)(g->dist / SEG_LEN) - e->shift, l = route_leg(seg); /* along the highway: see choose_place */
     if (l != leg || route != g->route || day != daily.day) {
         leg = l; route = g->route; day = daily.day;
-        air = route_air(route, leg); shells = route_fireworks(route, leg, route_season(route, day));
+        Stop at = travel_stop(g, leg);
+        air = route_air(route, leg, at); shells = route_fireworks(route, leg, at, route_season(route, day));
     }
     float muffled = route_tunnel(seg) ? 0.35f : 1;
     Strike s;
     if (air == AIR_THUNDER && storm_strike(route, g->time, &s) && s.age >= s.delay && s.age - STEP < s.delay)
         play(S_THUNDER, 0.85f + 0.1f * (float)(s.shape >> 8 & 3), (1.15f - 0.16f * s.delay) * muffled);
     if (shells) for (int k = 0; k < 4; k++) {
-        Shell h = firework_shell(route, g->time, k);
+        Firework h = firework_shell(route, g->time, k);
         const float at = SHELL_RISE + 0.35f;
         if (h.age >= at && h.age - STEP < at) play(S_SHELL, 0.85f + 0.1f * (float)(h.shape >> 8 & 3), 0.28f * muffled);
     }
@@ -520,6 +521,7 @@ void audio_step(const Game *g) {
     if (e & EV_CRASH) play(S_CRASH, 1, 0.80f);
     if (e & EV_BUSTED) play(S_BUSTED, 1, 0.55f);
     if (e & EV_POWER) play(S_POWER, 1, 0.45f);
+    if (e & EV_STAMP) { play(S_STOMP, 0.8f, 0.60f); play(S_POWER, 1.25f, 0.30f); } /* pressed on the paper */
     if (e & EV_SMASH) play(S_SMASH, 1.2f, 0.65f);
     if (e & EV_POWER_END) play(S_POWER_END, 1, 0.40f);
     if (e & EV_HONK && g->horn) { /* no two of a kind sound quite the same */

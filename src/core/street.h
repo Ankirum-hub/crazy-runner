@@ -96,7 +96,7 @@ static void step_horns(Game *g, float dt) {
 static bool open_road(const Game *g, float s, int around) {
     int seg = (int)((g->dist + s - g->t) / SEG_LEN) - g->exit.shift, at = route_at(seg);
     if (at < around || at > LEG_LEN - TUNNEL_LEN - around) return false;
-    return route_stop(g->route, route_leg(seg)).place != PL_SEA || at + around < SEA_BRIDGE_FROM || at > SEA_BRIDGE_TO + around;
+    return travel_stop(g, route_leg(seg)).place != PL_SEA || at + around < SEA_BRIDGE_FROM || at > SEA_BRIDGE_TO + around;
 }
 static bool sites_free(const Game *g) { for (int i = 0; i < MAX_SITE; i++) if (g->site[i].on) return false; return true; }
 /* as in spawn_works: where the still thing starts so that the player meets it at `at` */

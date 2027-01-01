@@ -1,4 +1,5 @@
 #include "view.h"
+#include "stamps.h"
 #include "../gen/atlas_uv.h"
 #include "../gen/places_uv.h"
 #include "../gen/ui_uv.h"
@@ -312,6 +313,7 @@ static bool city(void) { return now.place == PL_TOKYO || now.place == PL_OSAKA; 
 #define LAMP_GAP (city() ? 36.0f : 72.0f) /* metres between street lamps */
 static float tube_from, tube_to; /* distance to the mouth and to the end of the next tunnel */
 static bool in_tube(float s) { return s >= tube_from && s < tube_to; }
+static const float *tube_light; /* on the vehicles inside */
 static float drive_dist, oncoming; /* metres driven; distance that moves the other carriageway */
 static const Biome *bio;
 static float lamp_at(float s) { /* 1 under a lamp, 0 between two */
@@ -367,9 +369,8 @@ static Item *place(int mesh, const Mat34 *m, float s, float radius) {
         it->ny[c] = (U[0] * m->m[0][c] + U[1] * m->m[1][c] + U[2] * m->m[2][c]) / len;
     }
     float l = lamp_at(s);
-    static const float TUBE[3] = { 1.02f, 0.84f, 0.76f };
-    bool tube = in_tube(s) && mesh != SC(PORTAL);
-    for (int c = 0; c < 3; c++) it->light[c] = tube ? TUBE[c] : bio->amb[c] + bio->warm[c] * l;
+    bool tube = in_tube(s) && mesh != SC(PORTAL) && mesh != SC(PS_GROVE) && mesh != SC(PS_SHRINE);
+    for (int c = 0; c < 3; c++) it->light[c] = tube ? tube_light[c] : bio->amb[c] + bio->warm[c] * l;
     float fine = mesh == M_COIN ? 0.05f : 0.2f; /* about one pixel on the console, less on small things */
     if (depth > (mesh == M_COIN ? 22 : 34) * view_detail && FAR_SRC[source(mesh)]) it->mesh = mesh + M_FAR;
     it->outline = depth > (mesh == M_COIN ? 30 : 70) * view_detail ? 0 : (depth < 5 ? 0.022f : fminf(0.0044f * depth, fine)) * VIEW_LINE;
@@ -392,7 +393,7 @@ static Item *add(int mesh, float s, float x, float y, Pose p) {
     }
     if (south_radius(mesh) > 0) return place(mesh, &m, s, south_radius(mesh));
     if (bay_radius(mesh) > 0) return place(mesh, &m, s, bay_radius(mesh));
-    return place(mesh, &m, s, mesh == SC(PORTAL) ? 120 : mesh == M_OVERPASS || mesh == SC(SE_PYLON) || mesh == SC(HI_KEEP) || mesh == SC(AO_DELTA) || mesh == SC(SG_BRIDGE) || mesh == SC(NA_TOWER) ? 47 : mesh > M_SCENE && mesh <= M_SCENE_LAST ? 18 : mesh == M_SIGN || mesh == M_SIGN2 || mesh == M_EXIT_SIGN || (mesh >= M_BOSS_A && mesh <= M_BOSS_DECK) ? 14 : 9);
+    return place(mesh, &m, s, mesh == SC(PORTAL) || mesh == SC(PS_GROVE) || mesh == SC(PS_SHRINE) ? 120 : mesh == SC(PS_TOWER) ? 47 : mesh == M_OVERPASS || mesh == SC(SE_PYLON) || mesh == SC(HI_KEEP) || mesh == SC(AO_DELTA) || mesh == SC(SG_BRIDGE) || mesh == SC(NA_TOWER) ? 47 : mesh > M_SCENE && mesh <= M_SCENE_LAST ? 18 : mesh == M_SIGN || mesh == M_SIGN2 || mesh == M_EXIT_SIGN || (mesh >= M_BOSS_A && mesh <= M_BOSS_DECK) ? 14 : 9);
 }
 static void on_model(const Mat34 *m, float x, float y, float z, float *p) {
     for (int k = 0; k < 3; k++) p[k] = m->m[k][0] * x + m->m[k][1] * y + m->m[k][2] * z + m->m[k][3];
@@ -473,8 +474,9 @@ enum { origin_x, origin_y = 0, fine_x = 0, UNIT = 1 };
 #define CAPS 8
 #endif
 #define UT(texel) ((s16)((texel) * 2048 / UI_SIZE))
+#define UTX(texel) ((s16)((texel) * 2048 / UI_WIDE)) /* the picture is twice as wide as high */
 static void piece(int x, int y, int w, int h, int u0, int v0, int u1, int v1, Rgb c, int a) { /* part of ui.png, in texels; u1 < u0 mirrors it */
-    if (*panel_n < MAX_RECT) panel[(*panel_n)++] = (Rect){ (s16)((x + origin_x) * UNIT + fine_x), (s16)((y + origin_y) * UNIT), (s16)(w * UNIT), (s16)(h * UNIT), UT(u0), UT(v0), UT(u1), UT(v1), c.r, c.g, c.b, (u8)a };
+    if (*panel_n < MAX_RECT) panel[(*panel_n)++] = (Rect){ (s16)((x + origin_x) * UNIT + fine_x), (s16)((y + origin_y) * UNIT), (s16)(w * UNIT), (s16)(h * UNIT), UTX(u0), UT(v0), UTX(u1), UT(v1), c.r, c.g, c.b, (u8)a };
 }
 static void rect(int x, int y, int w, int h, Rgb c, int a) { piece(x, y, w, h, 1, 1, 1, 1, c, a); }
 static const Rgb INK = { 22, 16, 34 }, WHITE = { 255, 252, 240 }, YELLOW = { 255, 212, 48 }, RED = { 240, 48, 60 },
@@ -673,17 +675,17 @@ static bool is_park(int id) { return (hash_u32((u32)(id / 22)) & 3) == 0; } /* s
 
 #include "scenery.h" /* the rest of the country, tunnels, weather */
 #include "exit_view.h" /* the small roads of the exits */
+#include "passages.h" /* what replaces some of the tunnels */
 #include "streak_view.h" /* the combo, the fever, the panel of the best score */
 #include "moods.h" /* seasons, storms, mist, high speed */
 
 static void build_road(const Game *g, const Biome *b) {
-    static const Rgb TUBE_TINT = { 236, 198, 176 };
-    bool closed = tube_to > TUBE_SIGHT && tube_from < TUBE_SIGHT; /* the far end of the tunnel is dark */
+    bool closed = !open_air() && tube_to > TUBE_SIGHT && tube_from < TUBE_SIGHT; /* the far end of the tunnel is dark */
     static const Rgb W = { 255, 255, 255 };
     int base = (int)floorf(g->dist / SEG_LEN) - BACK;
     for (int i = 0; i < NODES; i++) {
         float s = node0 + (float)i * SEG_LEN;
-        glow_tint[i] = now_leg >= 0 && highway_at[i] != EXIT_NO && route_tunnel(highway_at[i]) ? TUBE_TINT : mix(b->shade, b->lamp, lamp_at(s));
+        glow_tint[i] = now_leg >= 0 && highway_at[i] != EXIT_NO && route_tunnel(highway_at[i]) ? PASS[pass_kind].tint : mix(b->shade, b->lamp, lamp_at(s));
     }
     fever_road(g);
     for (int i = NODES - 2; i >= 0; i--) {
@@ -709,8 +711,8 @@ static void build_road(const Game *g, const Biome *b) {
         }
         if (lane_here(i) && small_at[i] < 0) { build_exit_lane(i, id, b); node = highway; }
         if (tunnel) {
-            build_tube(i, id, s);
-            if (k == LEG_LEN - TUNNEL_LEN) build_mouth(s);
+            if (pass_kind) build_passage(i, id, k - (LEG_LEN - TUNNEL_LEN), s); else build_tube(i, id, s);
+            if (k == LEG_LEN - TUNNEL_LEN) { if (pass_kind) build_front(s); else build_mouth(s); }
             continue;
         }
         if (now_leg >= 0 && route_leg(id) != now_leg) continue; /* behind, before the tunnel */
@@ -773,7 +775,7 @@ static void build_road(const Game *g, const Biome *b) {
     static const Rgb BEAM = { 255, 240, 206 };
     for (int k = 0; k < 6; k++) {
         float gap = 42, s = fmodf((float)k * gap + 6 * gap * 4000 + (float)(k * k % 5) * 6 - oncoming, 6 * gap) - 14;
-        if (s > 215 || in_tube(s) || (closed && s > tube_from)) continue;
+        if (s > 215 || (in_tube(s) && !open_air()) || (closed && s > tube_from)) continue;
         Pose p = PLAIN;
         p.yaw = 3.1415927f;
         float x = EDGE + (k & 1 ? 2.5f : 6.5f), e[3];
@@ -1052,11 +1054,13 @@ static void build_gap(const Game *g) {
     }
 }
 /* and above the road, what to press */
+static bool gap_sign_on(const Game *g) {
+    const Obstacle *o = g->popup > 0 ? NULL : first_high(g);
+    float left = o ? (o->s - g->t) / fmaxf(game_velocity(g) - TRAFFIC_SPEED, 12) : -1;
+    return left >= 0 && left <= 3.2f;
+}
 static void build_gap_sign(const Game *g, bool pc) {
-    const Obstacle *o = first_high(g);
-    if (!o || g->popup > 0) return;
-    float left = (o->s - g->t) / fmaxf(game_velocity(g) - TRAFFIC_SPEED, 12);
-    if (left > 3.2f || left < 0) return;
+    if (!gap_sign_on(g)) return;
     const char *say = "FLATTEN", *key = "DOWN";
     int kw = pc ? text_w(key, 2) + 14 : 28, w = kw + 8 + text_w(say, 3) + 8 + 14, x = (TOP_W - w) / 2, y = 36;
     bool lit = (int)(g->state_time * 6) & 1;
@@ -1334,6 +1338,44 @@ static void build_help(const Game *g, bool pc) {
         if (k) icon(k == 1 ? UI_UP14 : UI_DOWN14, tx + text_w(WHAT[k], 2) + 5, y + 13, k == 1 ? CYAN : YELLOW);
     }
 }
+static void daily_bar(int x, int y, int w, int h, float part, Rgb c);
+/* ---- the stamp book, see stamps.h ---- */
+static const Rgb PAPER = { 250, 240, 218 }, FAINT = { 222, 206, 178 }, SOFT = { 142, 112, 104 };
+static Rgb stamp_ink(int place) {
+    static const Rgb PAD[5] = { { 212, 44, 48 }, { 40, 72, 168 }, { 20, 122, 92 }, { 150, 44, 132 }, { 214, 92, 20 } };
+    return PAD[place * 3 % 5];
+}
+static void build_new_stamp(const Game *g, int cx, int y) { /* during a run, on arrival: it falls on the paper, then stays */
+    const Travel *t = &g->travel;
+    float age = g->time - t->stamp_at;
+    char s[32];
+    bool full = stamps_full();
+    rounded(cx - 97, y, 194, 50, 7, INK, 255); rounded(cx - 95, y + 2, 190, 46, 6, PAPER, 255);
+    if (age > 0.10f) icon(UI_STAMP[0][t->stamp], cx - 87, y + 7, stamp_ink(t->stamp));
+    glyphs(full ? "BOOK COMPLETE!" : "NEW STAMP!", cx - 42, y + 7, 1, false, full ? (Rgb){ 212, 44, 48 } : SOFT);
+    glyphs(place_name(t->stamp), cx - 42, y + 18, 2 - (text_w(place_name(t->stamp), 2) > 130), false, INK);
+    snprintf(s, sizeof s, full ? "CAPYBARA VAN IS YOURS" : "%d / %d", stamps_count(), PL_COUNT);
+    glyphs(s, cx - 42, y + 37, 1, false, stamp_ink(t->stamp));
+}
+static void build_stamps_page(void) { /* menu.h: MP_STAMPS */
+    char s[32];
+    int at = menu.row % PL_COUNT, x0 = MB_BOOK_X + MB_BOOK_COLS * MB_BOOK_STEP + 4, mid = (x0 + BOT_W - 4) / 2;
+    bool has = stamps_has(at);
+    rounded(2, 30, x0 - 5, 167, 6, INK, 255); rounded(4, 32, x0 - 9, 163, 5, PAPER, 255);
+    for (int k = 0; k < PL_COUNT; k++) {
+        int x = MB_BOOK_X + k % MB_BOOK_COLS * MB_BOOK_STEP, y = MB_BOOK_Y + k / MB_BOOK_COLS * MB_BOOK_ROW;
+        if (k == at) rounded(x, y + 1, MB_BOOK_STEP, 38, 4, YELLOW, 255);
+        icon(UI_STAMP[0][k], x + 1, y + 2, stamps_has(k) ? stamp_ink(k) : k == at ? shade(YELLOW, 0.84f) : FAINT);
+    }
+    rounded(x0, 30, BOT_W - 2 - x0, 100, 6, INK, 255); rounded(x0 + 2, 32, BOT_W - 6 - x0, 96, 5, PAPER, 255);
+    icon(UI_STAMP[1][at], mid - 36, 35, has ? stamp_ink(at) : FAINT);
+    glyphs(place_name(at), mid - text_w(place_name(at), 1) / 2, 114, 1, false, has ? INK : SOFT);
+    snprintf(s, sizeof s, "%d / %d", stamps_count(), PL_COUNT);
+    text(s, mid, 136, 2, CENTER, false, YELLOW);
+    daily_bar(x0 + 2, 154, BOT_W - 6 - x0, 8, (float)stamps_count() / PL_COUNT, stamps_full() ? POWER_RGB[PW_SAVED] : CYAN);
+    text(stamps_full() ? "COMPLETE!" : "FILL IT, WIN", mid, 168, 1, CENTER, false, stamps_full() ? POWER_RGB[PW_SAVED] : WHITE);
+    text("CAPYBARA VAN", mid, 181, 1, CENTER, false, PINK);
+}
 /* ---- the challenge of the day, see daily.h ---- */
 static void daily_bar(int x, int y, int w, int h, float part, Rgb c) {
     rounded(x, y, w, h, h / 2, INK, 255);
@@ -1405,9 +1447,24 @@ static const Rgb SIGN_GREEN = { 40, 196, 140 };
 static int build_exit_sign(const Game *g, int y) {
     static const Rgb BOARD = { 12, 104, 84 };
     float to = (float)g->exit.from * SEG_LEN - g->dist, t = to / game_velocity(g);
-    char s[16];
+    char s[24];
     if (t > EXIT_NOTICE || to < 0) return y;
     bool now_ = to < (float)g->exit.lane * SEG_LEN * 0.8f, blink = now_ && ((int)(g->state_time * 6) & 1);
+    if (g->exit.to) { /* a fork: where each way leads, and whether its stamp is still missing */
+        const int to_[2] = { g->exit.to, travel_stop(g, g->exit.leg + 1).place };
+        const Rgb SEEN = { 150, 206, 190 };
+        rounded(4, y, 148, 55, 5, INK, 255); rounded(5, y + 1, 146, 53, 4, WHITE, 255); rounded(7, y + 3, 142, 49, 3, BOARD, 255);
+        icon(UI_EXIT12, 11, y + 7, blink ? YELLOW : WHITE);
+        icon(UI_UP14, 10, y + 21, SEEN);
+        for (int k = 0; k < 2; k++) {
+            bool fresh = !stamps_has(to_[k]);
+            text(place_name(to_[k]), 28, y + 9 + k * 15, 1, LEFT, false, k ? SEEN : blink ? YELLOW : WHITE);
+            if (fresh) { rounded(117, y + 7 + k * 15, 30, 12, 3, YELLOW, 255); glyphs("NEW", 132 - text_w("NEW", 1) / 2, y + 9 + k * 15, 1, false, INK); }
+        }
+        snprintf(s, sizeof s, "EXIT IN %dM", ((int)to + 9) / 10 * 10);
+        text(s, 11, y + 40, 1, LEFT, false, YELLOW);
+        return y + 58;
+    }
     rounded(4, y, 108, 36, 5, INK, 255); rounded(5, y + 1, 106, 34, 4, WHITE, 255); rounded(7, y + 3, 102, 30, 3, BOARD, 255);
     icon(UI_DEGUCHI36, 36, y + 3, WHITE);
     icon(UI_EXIT24, 9, y + 6, blink ? YELLOW : WHITE);
@@ -1557,15 +1614,17 @@ CONSOLE static void build_top(const Game *g, const char *label) {
         if (g->popup > 0) {
             static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!", "FEVER!", "NEW BEST!", "COIN RAIN!", "LOST THEM!", "DODGED!", "ROAD BLOCK!" };
             if (g->popup_type == PW_LETTER) word_tiles(TOP_W / 2 - 53, 33, 2, g->letters, g->popup > 1.4f && ((int)(g->popup * 5) & 1));
+            else if (g->popup_type == PW_DETOUR && g->exit.to) { snprintf(s, sizeof s, "TO %s!", place_name(g->exit.to)); text(s, TOP_W / 2, 33, text_w(s, 3) > 176 ? 2 : 3, CENTER, true, POWER_RGB[PW_DETOUR]); }
             else text(SAY[g->popup_type], TOP_W / 2, 33, 3, CENTER, true, g->popup_type == PW_BANK ? YELLOW : POWER_RGB[g->popup_type]); /* small and high: the road stays visible */
         }
+        if (travel_shows(&g->travel, g->time) && g->exit.state != EX_ON && !toll_ahead(g)) build_new_stamp(g, TOP_W / 2, daily.reached && g->time < daily.reached_at + 3 ? 98 : gap_sign_on(g) ? 78 : g->popup > 0 ? 58 : 33);
         if (daily.reached && g->time < daily.reached_at + 3) { /* the goal of the day: what it pays */
             Challenge c = daily_challenge(daily.day);
             int y = g->popup > 0 ? 58 : toll_ahead(g) ? 74 : 33;
             rounded(TOP_W / 2 - 92, y - 2, 184, 38, 8, INK, 190);
             text("CHALLENGE DONE!", TOP_W / 2, y + 2, 2, CENTER, true, POWER_RGB[PW_SAVED]);
             daily_reward(&c, TOP_W / 2 + (c.wrenches ? 22 : 30), y + 19);
-        } else if (g->popup > 0 || !toll_ahead(g)) career_message(TOP_W / 2, g->popup > 0 ? 58 : 33);
+        } else if (!travel_shows(&g->travel, g->time) && (g->popup > 0 || !toll_ahead(g))) career_message(TOP_W / 2, g->popup > 0 ? 58 : 33);
         if (g->police > 0) {
             if ((int)(g->state_time * LAMP_RATE) & 1) text("POLICE!", TOP_W / 2, 8, 2, CENTER, true, RED);
             rounded(TOP_W / 2 - 51, 25, 102, 6, 3, INK, 255);
@@ -1659,6 +1718,9 @@ static void build_home(void) {
     }
     rounded(MB_OPTIONS_X - 8, MB_OPTIONS_Y, MB_OPTIONS_W + 8, MB_OPTIONS_H, 8, INK, 170);
     glyphs(K_B " OPTIONS", MB_OPTIONS_X + 6, MB_OPTIONS_Y + 6, 1, false, CYAN);
+    rounded(MB_STAMPS_X, MB_OPTIONS_Y, MB_STAMPS_W, MB_OPTIONS_H, 8, INK, 170);
+    snprintf(s, sizeof s, "STAMPS %d/%d", stamps_count(), PL_COUNT);
+    glyphs(s, MB_STAMPS_X + (MB_STAMPS_W - text_w(s, 1)) / 2, MB_OPTIONS_Y + 6, 1, false, stamps_full() ? POWER_RGB[PW_SAVED] : YELLOW);
     if (daily.day) build_daily_band();
     rounded(BOT_W - MB_MISSIONS_W, MB_OPTIONS_Y, MB_MISSIONS_W + 8, MB_OPTIONS_H, 8, INK, 170);
     glyphs("MISSIONS >", BOT_W - 8 - text_w("MISSIONS >", 1), MB_OPTIONS_Y + 6, 1, false, YELLOW);
@@ -1684,7 +1746,7 @@ static void build_totals(const Game *g, int y) { /* score, coins and best score 
 }
 static void build_menu(const Game *g, MenuPage page, const char *label) {
     static const Rgb PANEL = { 36, 28, 58 }, HEAD = { 58, 42, 92 }, OFF = { 62, 52, 88 }, RULE = { 82, 66, 120 };
-    static const char *const TITLE[] = { "", "PAUSED", "OPTIONS", "CREDITS", "DAILY CHALLENGE", "MISSIONS" };
+    static const char *const TITLE[] = { "", "PAUSED", "OPTIONS", "CREDITS", "DAILY CHALLENGE", "MISSIONS", "STAMP BOOK" };
     char s[48];
     rect(0, 0, BOT_W, BOT_H, PANEL, 255);
     rect(0, 0, BOT_W, 26, HEAD, 255); rect(0, 26, BOT_W, 2, PINK, 255);
@@ -1703,10 +1765,10 @@ static void build_menu(const Game *g, MenuPage page, const char *label) {
         return;
     }
     button(GB_BACK_X, GB_BUTTON_Y, GB_BACK_W, GB_BUTTON_H, K_B " BACK", OFF, WHITE);
-    if (page == MP_DAILY || page == MP_MISSIONS) {
-        const char *const other = page == MP_DAILY ? "MISSIONS >" : "< TODAY";
+    if (page == MP_DAILY || page == MP_MISSIONS || page == MP_STAMPS) {
+        const char *const other = page == MP_DAILY ? "MISSIONS >" : page == MP_MISSIONS ? "STAMPS >" : daily.day ? "TODAY >" : "MISSIONS >";
         rounded(MB_TAB_X + 4, 3, BOT_W - MB_TAB_X - 10, 20, 5, CYAN, 255); glyphs(other, (MB_TAB_X + 4 + BOT_W - 6 - text_w(other, 1)) / 2, 9, 1, false, INK);
-        if (page == MP_DAILY) build_daily_page(); else build_missions_page();
+        if (page == MP_DAILY) build_daily_page(); else if (page == MP_MISSIONS) build_missions_page(); else build_stamps_page();
         button(GB_OK_X, GB_BUTTON_Y, GB_OK_W, GB_BUTTON_H, K_START " DRIVE", YELLOW, INK);
         return;
     }
@@ -2254,6 +2316,7 @@ CONSOLE static void build_garage_bottom(const Game *g) {
 static void choose_place(const Game *g, bool stay) {
     now = (Stop){ PL_TOKYO, TM_NIGHT };
     now_leg = -1;
+    pass_kind = PS_TUNNEL;
     tube_from = tube_to = 1e6f;
     if (!stay) {
         const Exit *e = &g->exit;
@@ -2262,7 +2325,8 @@ static void choose_place(const Game *g, bool stay) {
         float end = (float)((leg + 1) * LEG_LEN) * SEG_LEN - dist;
         tube_to = end; tube_from = end - TUNNEL_LEN * SEG_LEN;
         now_leg = leg + (e->state != EX_ON && route_at(seg) >= LEG_LEN - 35); /* the exit still lies beyond what can be seen */
-        now = route_stop(g->route, now_leg);
+        now = travel_stop(g, now_leg);
+        pass_kind = passage_of(g->route, leg);
     }
     static Biome b;
     b = now.place == PL_TOKYO && now.time == TM_NIGHT ? TOKYO_NIGHT : HOUR[now.time];
@@ -2276,8 +2340,15 @@ static void choose_place(const Game *g, bool stay) {
     out->place = now.place;
     /* the air turns brown on the way in, and clears towards the exit */
     float in = fminf(1, fmaxf(0, (24 - tube_from) / 30)), end = fminf(1, fmaxf(0, (tube_to - 40) / 110));
-    out->fog = mix(b.fog, TUBE_FOG, in * end);
-    if (tube_from < 0 && tube_to > TUBE_SIGHT) out->clear = out->fog;
+    out->fog = mix(b.fog, PASS[pass_kind].fog, in * end);
+    tube_light = PASS[pass_kind].light;
+    mist = 0;
+    if (open_air()) { /* it gathers over the last 170 m, and clears once the next place can come out of it */
+        mist = fminf(1, fmaxf(0, (170 - tube_from) / 150)) * fminf(1, fmaxf(0, (tube_to - 20) / 180));
+        mist = mist * mist * (3 - 2 * mist);
+        out->fog = mix(b.fog, PASS[PS_MIST].fog, mist);
+    }
+    if (open_air() ? mist >= 1 : tube_from < 0 && tube_to > TUBE_SIGHT) out->clear = out->fog;
 }
 
 #ifdef CR_PC
@@ -2298,6 +2369,7 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
     const Biome *b = bio;
     rl->fog_near = now.time == TM_STORM ? 25 : 45; rl->fog_far = 236;
     mood_fog(g, rl);
+    rl->fog_near += (28 - rl->fog_near) * mist; rl->fog_far -= 34 * mist;
     if (g->state == ST_GARAGE) {
         open_stage();
         drive_dist = stage.dist;
@@ -2319,13 +2391,15 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
     oncoming = g->dist * 1.55f;
     build_nodes(g);
     build_camera(g);
-    if (tube_from > 0 || tube_to < TUBE_SIGHT) { build_sky(g); build_mood_sky(g); }
+    if (open_air() ? mist < 1 : tube_from > 0 || tube_to < TUBE_SIGHT) { build_sky(g); build_mood_sky(g); }
     build_road(g, b);
     build_best(g);
     build_actors(g, b);
     fever_glow(g);
     build_effects(g);
     build_weather(g);
+    build_mist_bank();
+    build_petals(g);
     build_ash(g);
     build_mist(g);
     build_rush(g);

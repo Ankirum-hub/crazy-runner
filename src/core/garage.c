@@ -1,5 +1,6 @@
 #include "garage.h"
 #include "daily.h"
+#include "stamps.h"
 #include "career.h"
 #include <stdio.h>
 #include <string.h>
@@ -22,6 +23,7 @@ static int outfit_of(const char *key) {
 static void reset(void) {
     memset(&garage, 0, sizeof garage);
     daily_reset();
+    stamps_reset();
     career_reset();
     garage.owned = garage.clothes = 1;
     for (int i = 0; i < VOL_COUNT; i++) garage.volume[i] = VOL_MAX;
@@ -61,7 +63,7 @@ static bool read_file(const char *path) {
             garage.capsules_won = b < 0 ? 0 : b;
             garage.capsule_coins = c < 0 ? 0 : c > COINS_MAX ? COINS_MAX : c;
         } else if (sscanf(line, "prizes %d", &a) == 1) garage.prizes = (u32)a; /* MERGE: goes with the prizes of capsules.h */
-        else if (daily_read(line) || career_read(line)) continue;
+        else if (daily_read(line) || stamps_read(line) || career_read(line)) continue;
         else if (!strncmp(line, "end", 3)) complete = true;
     }
     fclose(f);
@@ -96,6 +98,7 @@ bool garage_save(const char *dir) {
     fprintf(f, "rivals %d %d %u\n", garage.rivals, garage.bosses, (unsigned)garage.rival_places); /* PlaceId: new places go at the end */
     fprintf(f, "capsules %d %d %d\nprizes %d\n", garage.capsules, garage.capsules_won, garage.capsule_coins, (int)garage.prizes);
     daily_write(f);
+    stamps_write(f);
     career_write(f);
     fprintf(f, "end\n");
     bool ok = !ferror(f);
@@ -131,12 +134,10 @@ void garage_daily(Game *g) {
     g->word_done = garage.word_day == garage.run_day; /* another day, even an earlier one if the clock was wrong: letters again */
 }
 /* ---- challenge cars ---- */
-/* MERGE: one line for each count, where the branch of the thread that owns it is in:
- * stamps_count() of stamps.h. */
 int garage_test_feat[4];
 int garage_feat(int win, int *need) {
     static const int NEED[4] = { 0, 1, 24, 50 };
-    int have = win == WIN_RIVAL ? garage_beat_rival(RIVAL_HOME) : win == WIN_POLICE ? garage_shaken() : 0;
+    int have = win == WIN_RIVAL ? garage_beat_rival(RIVAL_HOME) : win == WIN_POLICE ? garage_shaken() : win == WIN_STAMPS ? stamps_count() : 0;
     if (garage_test_feat[win]) have = garage_test_feat[win];
     *need = NEED[win];
     return have < 0 ? 0 : have > NEED[win] ? NEED[win] : have;
@@ -187,6 +188,7 @@ bool garage_bank(Game *g) {
         }
     }
     more |= daily_bank(g);
+    more |= stamps_bank();
     more |= career_bank();
     more |= win_cars();
     g->can_repair = g->state == ST_DEAD && g->end == END_CRASH && (garage.wrenches > 0 || garage.coins >= garage_crash_price(g));

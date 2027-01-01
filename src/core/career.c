@@ -2,11 +2,11 @@
 #include "garage.h"
 #include "daily.h"
 #include "places.h"
+#include "stamps.h"
 #include <math.h>
 #include <string.h>
 
 Career career;
-int career_stamps_left, career_stamps_of;
 
 /* The bot earns 480 coins and drives 5.8 km in two minutes. more: what is still missing, at the end of a run. */
 static const struct { const char *key; int goal[3]; bool one_run; const char *text, *more; } KIND[MK_COUNT] = {
@@ -63,7 +63,7 @@ void mission_text(const Mission *m, char *s, size_t n) {
     else snprintf(s, n, KIND[m->kind].text, m->kind == MK_DIST || m->kind == MK_CLEAN ? goal / 1000 : goal);
 }
 static float reach_way(const Mission *m) { /* metres from the start of the run to that place, 0 = nobody knows */
-    return route_wish_leg > 0 && route_wish_place == m->place ? (float)(route_wish_leg * LEG_LEN) * SEG_LEN : 0;
+    return route_wish_leg > 0 && route_wish_place == m->place ? (float)((career.reach ? career.reach : route_wish_leg) * LEG_LEN) * SEG_LEN : 0;
 }
 float mission_part(const Mission *m, bool run) {
     if (m->kind != MK_REACH) return (float)mission_done(m, run) / (float)mission_goal(m);
@@ -96,7 +96,7 @@ static int here(const Game *g) { /* the leg of the road the car is on */
 #endif
     return route_leg(seg);
 }
-static int place_on(const Game *g, int leg) { return route_stop(g->route, leg).place; } /* with the roads the player chooses (travel.h): travel_stop(g, leg).place */
+static int place_on(const Game *g, int leg) { return travel_stop(g, leg).place; }
 /* running: in the middle of a run; it counts from there */
 static void draw(int slot, const Game *g, bool running) {
     int level = LEVEL[career.rank][slot], kind;
@@ -128,7 +128,7 @@ static void new_run(void) {
     career.run_done = career.run_coins = career.run_rank = career.n_news = 0;
     career.news_left = career.time = career.dist = career.t = career.police = career.magnet = career.turbo = career.clean = career.way = 0;
     career.under = false;
-    career.leg = -1; career.exits = 0;
+    career.leg = -1; career.exits = career.reach = 0;
     wish();
 }
 static void pay(int coins, int wrenches) {
@@ -158,7 +158,7 @@ static void finish(int slot, Game *g) {
     career.dirty = true;
     g->ui_events |= EV_POWER;
 }
-static bool blocked_news(const Game *g) { return daily.reached && g->time < daily.reached_at + 3; } /* the challenge of the day speaks first */
+static bool blocked_news(const Game *g) { return (daily.reached && g->time < daily.reached_at + 3) || travel_shows(&g->travel, g->time); } /* the challenge of the day and a new stamp speak first */
 const CareerNews *career_news(void) { return career.n_news ? &career.news[0] : NULL; }
 int career_turn(const Game *g) {
     int k = (int)(g->time / 4) % (MISSIONS + 1) - 1;
@@ -195,6 +195,8 @@ void career_step(Game *g) {
     career.clean = g->events & EV_SCRAPE ? 0 : career.clean + ds;
     if (g->events & EV_SCRAPE) for (int i = 0; i < MISSIONS; i++) if (career.m[i].kind == MK_CLEAN) career.m[i].base = 0;
     int leg = here(g), place = leg != career.leg ? place_on(g, leg) : -1; /* arriving somewhere */
+    if (route_wish_leg > 0 && (place >= 0 || add[MK_EXIT] || !career.reach)) /* an exit to choose may have moved the place a mission waits for */
+        for (int l = leg; l < PL_COUNT; l++) if (place_on(g, l) == route_wish_place) { career.reach = l; break; }
     career.leg = leg;
     career.way = g->dist;
 #ifdef CR_EXITS_H
@@ -269,7 +271,7 @@ int career_goals(const Game *g, Goal *out, int max) {
         daily_text(&c, s, sizeof s);
         OFFER(part_of((float)daily_progress(), (float)c.goal), "TODAY: %s, %d%% DONE", s, daily_progress() * 100 / c.goal);
     }
-    if (career_stamps_of > 0 && career_stamps_left > 0) OFFER(1 - part_of((float)career_stamps_left, (float)career_stamps_of), "%d STAMP%s TO THE NEXT REWARD", career_stamps_left, s_of(career_stamps_left));
+    if (!stamps_full()) { int k = PL_COUNT - stamps_count(); OFFER(part_of((float)stamps_count(), PL_COUNT), "%d STAMP%s TO THE CAPYBARA VAN", k, s_of(k)); }
 #undef OFFER
     return n;
 }

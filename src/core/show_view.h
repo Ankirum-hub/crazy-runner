@@ -76,7 +76,10 @@ static void boss_lights(const Game *g, const Obstacle *o, float s) {
 }
 /* below the extra life and the combo, which stand in the same corner; `life`: the height of the first */
 static int below_combo(const Game *g, int y, int life) { return y + (g->life ? life : 0) + (g->combo || g->combo_lost > 0 ? 26 : 0); }
-static int below_news(const Game *g, int y) { return y + (career_news() || (daily.reached && g->time < daily.reached_at + 3) ? 40 : 0); }
+static int below_news(const Game *g, int y) {
+    if (travel_shows(&g->travel, g->time) || toll_ahead(g)) return y + 65; /* a new stamp, or the lanes of the toll gate */
+    return y + (career_news() || (daily.reached && g->time < daily.reached_at + 3) ? 40 : 0);
+}
 /* the state of the duel, a small panel whose right edge is `right` */
 static void show_panel(const Game *g, int right, int y) {
     const Show *w = &g->show;
@@ -99,7 +102,7 @@ static void show_panel(const Game *g, int right, int y) {
 /* what begins or what was won, in the middle of the screen, `y` = its top */
 static void show_message(const Game *g, int cx, int y) {
     static const struct { const char *big, *small; } SAY[SAY_COUNT] = {
-        [SAY_RIVAL] = { "RIVAL!", "PASS IT WITHIN A MINUTE: DRIVE IN ITS WAKE" }, [SAY_WON] = { "RIVAL BEATEN!", "" }, [SAY_LOST] = { "TOO SLOW!", "THE BLACK CAR WILL BE BACK" },
+        [SAY_RIVAL] = { "RIVAL!", "PASS IT: DRIVE IN ITS WAKE" }, [SAY_WON] = { "RIVAL BEATEN!", "" }, [SAY_LOST] = { "TOO SLOW!", "THE BLACK CAR WILL BE BACK" },
         [SAY_BOSS] = { "GIANT DEKOTORA!", "UP ITS RAMP, THEN ALONG ITS ROOF" }, [SAY_CLIMBED] = { "DEKOTORA CLIMBED!", "" },
         [SAY_GANG] = { "MOON CATS!", "KEEP TO THE FREE EDGE, OR JUMP" }, [SAY_PASSED] = { "GANG PASSED!", "" } };
     const Show *w = &g->show;

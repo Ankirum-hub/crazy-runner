@@ -1,6 +1,7 @@
 /* Part of view.c: what stands along the road outside Tokyo, the tunnels between places, the weather. */
 
 static Node *highway; /* see exit_view.h */
+static bool open_air(void), wooded(void); /* see passages.h */
 static float between[];
 /* ---- the places other than the two cities ------------------------------------------------------------ */
 #define ZONE_LEN 20 /* segments of one kind of roadside */
@@ -302,7 +303,6 @@ static void build_country(int i, int id, float s, int place, int k, float curve,
 /* ---- tunnel between two places -------------------------------------------------------------------------- */
 #define TUBE_SIGHT 205.0f /* nothing is seen farther than this inside */
 #define TUBE_HW 9.55f /* half width of the tunnel: the opening of PORTAL in tools/place_models.py */
-static const Rgb TUBE_FOG = { 74, 48, 44 };
 static void build_tube(int i, int id, float s) {
     static const float SHAPE[8][2] = { { TUBE_HW, 4.4f }, { TUBE_HW, 6.6f }, { TUBE_HW * 0.924f, 9.33f }, { TUBE_HW * 0.707f, 11.64f }, { TUBE_HW * 0.383f, 13.19f }, { 0, 13.73f }, { 0, 0 }, { 0, 0 } };
     static const Rgb BAND[5] = { { 128, 118, 128 }, { 112, 102, 116 }, { 92, 84, 104 }, { 76, 70, 94 }, { 66, 62, 86 } }, SODIUM = { 255, 178, 92 }, LAMP = { 255, 226, 160 };
@@ -367,13 +367,14 @@ static void street_lamps(int i, float s, float y, float x0, const Biome *b) { /*
 }
 /* the darkness at the end of what can be seen, and the outside coming out of it near the exit */
 static void build_tube_end(void) {
-    if (tube_to <= tube_from || tube_to < 8) return;
+    if (tube_to <= tube_from || tube_to < 8 || open_air()) return;
     bool closed = tube_to > TUBE_SIGHT;
     if (closed && tube_from >= TUBE_SIGHT) return;
     float a = closed ? 1 : (tube_to - 50) / (TUBE_SIGHT - 50), p[4][3];
     if (a <= 0) return;
     Node n = sample(closed ? TUBE_SIGHT : tube_to);
-    at(&n, -TUBE_HW - 1, -1, p[0]); at(&n, TUBE_HW + 1, -1, p[1]); at(&n, TUBE_HW + 1, 15, p[2]); at(&n, -TUBE_HW - 1, 15, p[3]);
+    float w = TUBE_HW + (wooded() ? 4 : 1), h = wooded() ? 19 : 15;
+    at(&n, -w, -1, p[0]); at(&n, w, -1, p[1]); at(&n, w, h, p[2]); at(&n, -w, h, p[3]);
     layer = closed ? L_WORLD : L_SHADOW;
     Rgb f = out->fog;
     if (closed) quad(p[0], p[1], p[2], p[3], f);

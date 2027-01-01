@@ -195,6 +195,16 @@ static void pc_daily_band(int y) { /* title screen, under the purse; opens the p
     daily_bar(x + 10, y + 38, view_w - 14 - x - 10 - w - 6, 8, (float)daily_progress() / (float)c.goal, daily.given ? green : CYAN);
     glyphs(s, view_w - 14 - w, y + 38, 1, false, CYAN);
 }
+static void pc_stamps_band(int y) { /* title screen, under the challenge */
+    char s[24];
+    snprintf(s, sizeof s, "STAMPS %d / %d", stamps_count(), PL_COUNT);
+    int w = text_w(s, 1) + 50, x = view_w - w;
+    pc_glass(x, y, w + 8, 26);
+    zone(x, y, w, 26, Z_MENU, MA_STAMPS);
+    rounded(x + 8, y + 5, 22, 16, 3, PAPER, 255);
+    rounded(x + 13, y + 7, 12, 12, 6, stamp_ink(PL_TOKYO), 255); rounded(x + 15, y + 9, 8, 8, 4, PAPER, 255); rounded(x + 17, y + 11, 4, 4, 2, stamp_ink(PL_TOKYO), 255);
+    glyphs(s, x + 36, y + 9, 1, false, stamps_full() ? POWER_RGB[PW_SAVED] : YELLOW);
+}
 static void pc_status(const Game *g) {
     static const char *const NAME[3] = { "SIDE ROAD", "MAGNET", "TURBO" };
     char s[48];
@@ -396,7 +406,7 @@ static void pc_menu(const Game *g, MenuPage page) { /* the page of the console's
     rounded(-4, -4, BOT_W + 8, BOT_H + 8, 6, INK, 255);
     zone(0, 0, BOT_W, BOT_H, Z_PAGE, 0);
     build_menu(g, page, "START");
-    if (page == MP_DAILY || page == MP_MISSIONS) {
+    if (page == MP_DAILY || page == MP_MISSIONS || page == MP_STAMPS) {
         rect(0, GB_BUTTON_Y, BOT_W, GB_BUTTON_H, PC_PANEL, 255);
         int x = pc_back(GB_BACK_X, GB_BUTTON_Y) + 10;
         key_start = "ENTER";
@@ -436,15 +446,17 @@ static void pc_hud(const Game *g) {
         show_message(g, W / 2, below_news(g, g->popup > 0 ? 74 : 44));
         if (g->popup > 0) {
             if (g->popup_type == PW_LETTER) word_tiles(W / 2 - 59, 44, 2, g->letters, g->popup > 1.4f && ((int)(g->popup * 5) & 1));
+            else if (g->popup_type == PW_DETOUR && g->exit.to) { char s[32]; snprintf(s, sizeof s, "TO %s!", place_name(g->exit.to)); text(s, W / 2, 44, 3, CENTER, true, POWER_RGB[PW_DETOUR]); }
             else text(SAY[g->popup_type], W / 2, 44, 3, CENTER, true, g->popup_type == PW_BANK ? YELLOW : POWER_RGB[g->popup_type]);
         }
+        if (travel_shows(&g->travel, g->time) && g->exit.state != EX_ON && !toll_ahead(g)) build_new_stamp(g, W / 2, daily.reached && g->time < daily.reached_at + 3 ? 120 : g->popup > 0 ? 74 : 44);
         if (daily.reached && g->time < daily.reached_at + 3) { /* the goal of the day, and what it pays */
             Challenge c = daily_challenge(daily.day);
             int at = g->popup > 0 ? 74 : 44;
             pc_glass(W / 2 - 92, at - 4, 184, 42);
             text("CHALLENGE DONE!", W / 2, at + 1, 2, CENTER, true, POWER_RGB[PW_SAVED]);
             daily_reward(&c, W / 2 + (c.wrenches ? 22 : 30), at + 20);
-        } else if (g->popup > 0 || !toll_ahead(g)) career_message(W / 2, g->popup > 0 ? 74 : 44);
+        } else if (!travel_shows(&g->travel, g->time) && (g->popup > 0 || !toll_ahead(g))) career_message(W / 2, g->popup > 0 ? 74 : 44);
         if (g->popup <= 0) build_toll_panel(g, W / 2, 44);
         if (g->police > 0) {
             if ((int)(g->state_time * LAMP_RATE) & 1) text("POLICE!", W / 2, 12, 2, CENTER, true, RED);
@@ -479,7 +491,9 @@ static bool pc_title(const Game *g, RenderList *rl) {
     snprintf(s, sizeof s, "%d", garage.coins); text(s, W - 14, 17, 2, RIGHT, true, YELLOW); coin_icon(W - 14 - width(s, 2, true) - 18, 17);
     snprintf(s, sizeof s, "BEST SCORE %d", g->best); text(s, W - 14, 38, 1, RIGHT, false, CYAN);
     if (garage.wrenches > 0) { snprintf(s, sizeof s, "WRENCHES %d", garage.wrenches); text(s, W - 14, 52, 1, RIGHT, false, WHITE); }
-    if (daily.day) { int at = garage.wrenches > 0 ? 70 : 56; pc_daily_band(at); pc_rank_band(at + 56); }
+    int band = garage.wrenches > 0 ? 70 : 56;
+    if (daily.day) { pc_daily_band(band); band += 56; }
+    pc_rank_band(band); pc_stamps_band(band + 38);
     icon(UI_SIGN_BY, W - 83, 199, INK); icon(UI_SIGN_BY, W - 84, 198, YELLOW);
     icon(UI_SIGN_ANKI, W - 82, 200, INK); icon(UI_SIGN_ANKI, W - 84, 198, PINK);
     const bool team = livery_is_team(garage.livery[garage.car]); /* no colour to choose then */

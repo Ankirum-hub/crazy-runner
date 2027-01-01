@@ -1,5 +1,6 @@
 #include "game.h"
 #include "places.h"
+#include "travel.h"
 #include <math.h>
 
 static float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
@@ -83,7 +84,7 @@ static bool plan(Game *g) {
     int want = maxi(60, 2 * e.turn + (int)(v * 6.2f / SEG_LEN));
     /* far enough to be signposted in time, and on a piece of highway that does not exist yet, so that it can be made straight */
     int from = maxi(here(g) + (int)ceilf(v * (EXIT_NOTICE + 0.7f) / SEG_LEN), g->road.next + e.shift + 18);
-    int hw = from - e.shift, at = route_at(hw), place = route_stop(g->route, route_leg(hw)).place;
+    int hw = from - e.shift, at = route_at(hw), leg = route_leg(hw), place = travel_stop(g, leg).place;
     if (place == PL_SEA) { /* little room before the bridge and after it: shorter lanes at great speed */
         e.lane = mini(e.lane, 44); e.merge = mini(e.merge, 24); e.turn = mini(e.turn, 28);
     }
@@ -105,6 +106,8 @@ static bool plan(Game *g) {
     e.waves = maxi(2, (int)lroundf(mid / (v * 1.35f)));
     e.state = EX_AHEAD;
     e.coins = e.rows = false;
+    e.leg = leg;
+    e.to = travel_offer(g, leg);
     g->exit = e;
     road_calm(&g->road, hw - 14, hw + e.turn + 8);
     return true;
@@ -174,6 +177,7 @@ void exit_step(Game *g, float dt) {
         if (g->state == ST_DEAD) break;
         g->events |= EV_POWER;
         g->popup = 1.4f; g->popup_type = PW_DETOUR;
+        if (e->to) { travel_take(g, e->leg, e->to); g->popup = 2.2f; }
         break;
     case EX_ON:
         if (!e->rows && -to > (float)mini(e->turn + 12, e->len / 2 - 1) * SEG_LEN) /* the traffic of the highway is out of sight */

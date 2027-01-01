@@ -11,7 +11,7 @@ WINCC="${WINCC:-$T/llvm-mingw/bin/x86_64-w64-mingw32-gcc}"
 BLENDER="${BLENDER:-$T/Blender.app/Contents/MacOS/Blender}"
 MAKEROM="${MAKEROM:-$T/bin/makerom}"
 BANNERTOOL="${BANNERTOOL:-$T/bin/bannertool}"
-CORE="src/core/game.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/garage.c src/core/menu.c src/core/outfits.c src/core/places.c src/core/daily.c src/core/career.c"
+CORE="src/core/game.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/garage.c src/core/menu.c src/core/outfits.c src/core/places.c src/core/travel.c src/core/daily.c src/core/career.c"
 N=src/platform/n3ds
 mkdir -p build
 fail() { echo "FAILED: $*" >&2; exit 1; }
@@ -38,8 +38,9 @@ if is test all; then
     $G -c src/core/decoders.c -o build/decoders.o & a=$!
     $HOSTCC -std=c11 -O2 -Wall -Wextra tests/test_core.c $CORE -o build/test_core -lm & b=$!
     wait $a || fail "decoder build"; wait $b || fail "test build"
-    $G -Wextra tests/test_ways.c src/core/game.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/places.c -o build/test_ways -lm & a=$!
+    $G -Wextra tests/test_ways.c src/core/game.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/places.c src/core/travel.c -o build/test_ways -lm & a=$!
     $G -Wextra tests/test_works.c ${CORE#src/core/game.c} -o build/test_works -lm & b=$! # it includes game.c itself
+    $G -Wextra tests/test_street.c ${CORE#src/core/game.c} -o build/test_street -lm || fail "street test build"
     wait $a || fail "ways test build"; wait $b || fail "works test build"
     $G -Wextra tests/test_room.c src/core/view.c src/gen/meshes.c $CORE -o build/test_room -lm || fail "room test build"
     $G -Wextra tests/test_audio.c src/core/audio.c $DEC $CORE -o build/test_audio -lm & a=$!
@@ -48,8 +49,10 @@ if is test all; then
     $G -Wextra tests/test_voice.c src/core/audio.c $DEC $CORE -o build/test_voice -lm & a=$!
     $G -Wextra tests/test_react.c src/core/audio.c $DEC $CORE -o build/test_react -lm || fail "reaction test build"
     $G -Wextra tests/test_daily.c $CORE -o build/test_daily -lm || fail "daily test build"
+    $G -Wextra tests/test_travel.c $CORE -o build/test_travel -lm || fail "travel test build"
+    $G -Wextra tests/test_passages.c src/gen/meshes.c $CORE -o build/test_passages -lm || fail "passages test build"
     $G -Wextra tests/test_career.c $CORE -o build/test_career -lm || fail "career test build"
-    $G -Wextra tests/test_streak.c src/core/game.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/places.c -o build/test_streak -lm || fail "streak test build"
+    $G -Wextra tests/test_streak.c src/core/game.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/places.c src/core/travel.c -o build/test_streak -lm || fail "streak test build"
     $G -Wextra tests/test_sky.c src/core/places.c src/core/road.c -o build/test_sky -lm || fail "sky test build"
     $G -Wextra tests/test_talk.c src/core/audio.c $DEC $CORE -o build/test_talk -lm || fail "talk test build"
     $G -Wextra tests/test_engine.c src/core/engine.c src/core/cars.c -o build/test_engine -lm || fail "engine test build"
@@ -70,17 +73,17 @@ if is test all; then
     start test_songs assets/romfs/radio
     start test_voice assets/romfs/radio assets/romfs/voice build/voice_test.wav
     start test_music tests/music assets/romfs/radio
-    start test_daily; start test_keys; start test_career; start test_streak; start test_sky
+    start test_daily; start test_keys; start test_streak; start test_sky
     finish
-    start test_talk assets/romfs/radio assets/romfs/voice; start test_engine
+    start test_talk assets/romfs/radio assets/romfs/voice; start test_engine; start test_career # not beside test_daily: both write build/garage.txt
     finish
-    start test_react assets/romfs/radio assets/romfs/voice
+    start test_react assets/romfs/radio assets/romfs/voice; start test_travel; start test_passages
     finish
     # the two long ones, shared between the processors
     n=$(sysctl -n hw.ncpu 2>/dev/null || nproc)
     for k in $(seq 0 $((n - 1))); do start test_core "$k" "$n"; done; finish
     start test_works; for k in $(seq 1 $((n - 1))); do start test_room "$((k - 1))" "$((n - 1))"; done; finish
-    for k in $(seq 0 $((n - 1))); do start test_ways "$k" "$n"; done; finish
+    start test_street; for k in $(seq 0 $((n - 1))); do start test_ways "$k" "$n"; done; finish
     [ -z "$bad" ] || fail "$bad"
 fi
 

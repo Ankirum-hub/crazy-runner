@@ -64,7 +64,7 @@ int main(void) {
     for (u32 seed = 1; seed <= 400 && visits < 5; seed++) {
         game_start(&g, seed, false);
         int leg = 0;
-        while (leg < 8 && route_stop(g.route, leg).place != RIVAL_HOME) leg++;
+        while (leg < 8 && travel_stop(&g, leg).place != RIVAL_HOME) leg++;
         if (leg == 8) continue;
         visits++;
         g.time = 60; g.show.next = g.exit.next = 1e9f; g.dist = ((float)leg + 0.2f) * LEG_LEN * SEG_LEN;

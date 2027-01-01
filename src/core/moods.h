@@ -31,8 +31,8 @@ static void choose_mood(const Game *g, bool stay, Biome *b) {
     rush = 0;
     if (stay) return;
     season = route_season(g->route, daily.day);
-    air = route_air(g->route, now_leg);
-    shells = route_fireworks(g->route, now_leg, season);
+    air = route_air(g->route, now_leg, now);
+    shells = route_fireworks(g->route, now_leg, now, season);
     rush = fminf(1.3f, fmaxf(0, (game_velocity(g) * 3.6f - 300) / 100));
     if (air == AIR_THUNDER && g->state == ST_PLAY && storm_strike(g->route, g->time, &strike)) flash = storm_flash(&strike);
     if (flash > 0) { /* the whole land lights up, cold */
@@ -85,7 +85,7 @@ static void bolt(void) {
         a = a1; y = y1;
     }
 }
-static void one_shell(const Shell *h, float turn) {
+static void one_shell(const Firework *h, float turn) {
     static const Rgb COLOUR[6] = { { 255, 92, 84 }, { 96, 176, 255 }, { 120, 255, 150 }, { 255, 214, 96 }, { 236, 120, 255 }, { 255, 168, 72 } };
     static const Rgb GOLD = { 255, 206, 120 }, WHITE_HOT = { 255, 246, 226 };
     if (h->age < 0 || h->age > SHELL_LIFE) return;
@@ -127,7 +127,7 @@ static void build_mood_sky(const Game *g) {
     }
     if (shells && g->state != ST_GARAGE) {
         float turn = 0.22f * sinf(g->heading * 0.5f); /* they stay in sight in the bends */
-        for (int k = 0; k < 5; k++) { Shell h = firework_shell(g->route, g->time, k); one_shell(&h, turn); }
+        for (int k = 0; k < 5; k++) { Firework h = firework_shell(g->route, g->time, k); one_shell(&h, turn); }
     }
 }
 

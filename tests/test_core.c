@@ -2,6 +2,7 @@
  * test_core            everything, about a minute
  * test_core K N        share K (0 to N-1) of the long runs; the rules with share 0. Start them side by side: tests/test_core.sh */
 #include "../src/core/menu.h"
+#include "../src/core/stamps.h"
 #include "../src/core/places.h"
 #include <math.h>
 #include <stdio.h>
@@ -391,7 +392,7 @@ int main(int argc, char **argv) {
     g.state = ST_TITLE;
     CHECK(garage_open(&g) && garage_act(&g, GA_LEFT) == 0 && garage.shown == CAR_COP, "goes round to the challenge cars");
     { Garage keep = garage; /* they are won, never sold */
-      garage.coins = 9999; garage.owned = 1;
+      garage.coins = 9999; garage.owned = 1; stamps_reset(); /* the runs above have filled some of the book */
       for (int c = CAR_T86; c <= CAR_COP; c++) {
           int need, win = CARS[c].win, paint = garage.paint[c], livery = garage.livery[c];
           char s[48]; garage_feat_text(win, s, sizeof s);
