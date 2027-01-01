@@ -10,7 +10,7 @@ static void stand_as(int mesh, float s, float off, float y, float size, float ya
 }
 static void shine(int i, float s, float off, float y, float r, Rgb c, int alpha) { /* a lit place seen from afar */
     float e[3];
-    if (s < 2 || s > 170) return;
+    if (s < 2 || s > 170 || off > widest) return;
     at(&node[i], hand * (edge + off), y, e);
     glow(e, r, c, s < 120 ? alpha : (int)((float)alpha * (170 - s) / 50));
 }

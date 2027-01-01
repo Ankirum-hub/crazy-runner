@@ -360,7 +360,9 @@ static Node sample(float s) {
     return (Node){ a->x + (b->x - a->x) * f, a->y + (b->y - a->y) * f, a->z + (b->z - a->z) * f,
                    a->h + (b->h - a->h) * f, a->p + (b->p - a->p) * f };
 }
+static float mirror = 1; /* -1: what is made for the right side stands on the left, see exit_view.h */
 static void at(const Node *n, float x, float y, float *p) {
+    x *= mirror;
     p[0] = n->x + cosf(n->h) * x; p[1] = n->y + y; p[2] = n->z - sinf(n->h) * x;
 }
 static Rgb glow_tint[NODES]; /* light of the street lamps along the road */
@@ -406,10 +408,16 @@ static Item *place(int mesh, const Mat34 *m, float s, float radius) {
     if (it->mesh >= M_FAR && (mesh == SC(TK_FLATS) || mesh == SC(TK_ALLEY) || mesh == SC(TK_HALL))) it->outline = 0; /* dark on the night sky, like the other towers of Tokyo; the line cost as much as the walls */
     return it;
 }
+static float edge, widest; /* scenery.h */
+static float land_slope; /* between the two roads of an exit the land rises by this much per metre from the edge */
 static Item *add(int mesh, float s, float x, float y, Pose p) {
+    if (widest < 1000) {
+        if (fabsf(x) > edge + widest) return NULL;
+        y += land_slope * (fabsf(x) - edge);
+    }
     mesh = in_season(mesh);
     Node n = sample(s);
-    float h = n.h + p.yaw, t = atanf(n.p) + p.pitch;
+    float h = n.h + p.yaw * mirror, t = atanf(n.p) + p.pitch;
     float ch = cosf(h), sh = sinf(h), ct = cosf(t), st = sinf(t), cr = cosf(p.roll), sr = sinf(p.roll), o[3];
     at(&n, x, y, o);
     float F[3] = { sh * ct, st, ch * ct }, R0[3] = { ch, 0, -sh };
