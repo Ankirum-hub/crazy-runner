@@ -137,7 +137,8 @@ typedef enum { END_NONE, END_CRASH, END_BUSTED } EndReason;
 enum { EV_JUMP = 1, EV_COIN = 2, EV_SCRAPE = 4, EV_CRASH = 8, EV_BUSTED = 16, EV_LAND = 32,
        EV_LAUNCH = 64, EV_STOMP = 128, EV_FLAT = 256,
        EV_POWER = 512 /* bonus picked up */, EV_SMASH = 1024 /* vehicle knocked away */, EV_POWER_END = 2048, EV_HONK = 4096 /* Game.horn */, EV_LUNGE = 8192 /* a patrol car */, EV_TOLL = 16384, EV_RAIL = 32768 /* a patrol car hits the rail */, EV_STAMP = 65536 /* a new place in the stamp book */,
-       EV_COMBO = 1 << 24 /* a whole line of coins */, EV_COMBO_LOST = 1 << 25, EV_FEVER = 1 << 26, EV_BEST = 1 << 27 }; /* hooks for sound */
+       EV_COMBO = 1 << 24 /* a whole line of coins */, EV_COMBO_LOST = 1 << 25, EV_FEVER = 1 << 26, EV_BEST = 1 << 27,
+       EV_PASS = 1 << 28 /* Y in the duel: sounds like a ramp, but is not one for the missions */ }; /* hooks for sound */
 
 /* The meetings of the road: see shows.h */
 typedef enum { SH_NONE, SH_RIVAL, SH_BOSS, SH_GANG } ShowKind;

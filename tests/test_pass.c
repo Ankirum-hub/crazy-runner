@@ -34,6 +34,7 @@ int main(void) {
     float rate = game_rate(&g) / g.speed, coin = game_coin_rate(&g);
     step(true);
     CHECK(g.passes == 1 && g.pass > 2 && !g.life && g.turbo <= 0 && game_coin_rate(&g) == coin && fabsf(game_rate(&g) / g.speed - rate) < 1e-4f, "speed and nothing else");
+    CHECK((g.events & EV_PASS) && !(g.events & EV_LAUNCH), "heard, but not a ramp for the missions");
     for (int i = 0; i < 30; i++) step(true);
     CHECK(fabsf(g.boost - TURBO_SPEED) < 0.01f && g.passes == 1, "faster, once");
     for (int i = 0; i < 130; i++) step(false);

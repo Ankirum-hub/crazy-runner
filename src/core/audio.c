@@ -572,7 +572,7 @@ void audio_step(const Game *g) {
     if (e & EV_JUMP) play(S_JUMP, 1, 0.32f);
     if (e & EV_FLAT) play(S_FLAT, 1, 0.42f);
     if (e & EV_LAND) play(S_LAND, 1, 0.60f);
-    if (e & EV_LAUNCH) play(S_LAUNCH, 1, 0.55f);
+    if (e & (EV_LAUNCH | EV_PASS)) play(S_LAUNCH, 1, 0.55f);
     if (e & EV_STOMP) play(S_STOMP, 1, 0.50f);
     if (e & EV_SCRAPE) play(S_SCRAPE, 1, 0.55f);
     if (e & EV_CRASH) play(S_CRASH, 1, 0.80f);

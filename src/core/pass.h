@@ -12,6 +12,6 @@ static void pass_step(Game *g, const Input *in, float dt) {
     g->pass = PASS_TIME;
     g->pass_wait = PASS_WAIT;
     g->passes++;
-    g->events |= EV_LAUNCH;
+    g->events |= EV_PASS;
     sparks(g, g->x, g->y + 0.5f, -1.5f, 20, (Rgb){ 255, 140, 20 });
 }
