@@ -269,7 +269,7 @@ static bool upload(void) {
     return ok;
 }
 
-static void draw_card(const C3D_Mtx *pv) { /* the album, see CARD_ORDER in view.h */
+static void draw_card(void) { /* the album, see CARD_ORDER in view.h */
     set_fog(NULL);
     for (int k = 0; k < CARD_LAYERS; k++) {
         const int l = CARD_ORDER[k];
@@ -339,7 +339,7 @@ static void draw_world(const RenderList *what, C3D_RenderTarget *t, float aspect
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, u_mvp, &pv);
     C3D_CullFace(GPU_CULL_NONE);
     use_buffer(scene->dyn);
-    if (scene->card) { draw_card(&pv); return; }
+    if (scene->card) { draw_card(); return; }
     /* solid things from front to back, so that hidden pixels are not written; see-through things after them */
     draw_items(&pv);
     use_buffer(scene->dyn);
