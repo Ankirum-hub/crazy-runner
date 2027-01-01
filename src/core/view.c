@@ -439,6 +439,21 @@ static void lay(float s0, float s1, float x0, float x1, float y, Uv t, Rgb c, in
         pic(p[0], p[1], p[2], p[3], q, c, c, alpha);
     }
 }
+/* the player's headlights on the road, from z0 to z1 metres ahead of the middle of the car: they turn with it, and follow bends and slopes */
+static void lay_beam(float z0, float z1, float x, float hw, float yaw, float y, Rgb tone) {
+    enum { ROWS = 5 };
+    const Uv t = UV(BEAM);
+    float c = cosf(yaw), n = sinf(yaw), p[ROWS + 1][2][3];
+    for (int k = 0; k <= ROWS; k++) for (int d = 0; d < 2; d++) {
+        float z = z0 + (z1 - z0) * (float)k / ROWS, w = d ? hw : -hw;
+        Node a = sample(z * c - w * n);
+        at(&a, x + z * n + w * c, y, p[k][d]);
+    }
+    for (int k = 0; k < ROWS; k++) {
+        Uv q = { t.u0, (s16)(t.v1 + (t.v0 - t.v1) * (k + 1) / ROWS), t.u1, (s16)(t.v1 + (t.v0 - t.v1) * k / ROWS) };
+        pic(p[k][0], p[k][1], p[k + 1][1], p[k + 1][0], q, tone, tone, 150);
+    }
+}
 static void shadow(float s, float x, float y, float hw, float hl, Rgb c) {
     Layer was = layer;
     layer = L_SHADOW;
@@ -1197,7 +1212,7 @@ static void build_actors(const Game *g, const Biome *b) {
     const CarLook *look = &CAR_LOOK[g->car];
     shadow(0, g->x, g->support + 0.045f, look->hw * p.sx, look->hl, SHADE);
     layer = L_BEAM; /* headlights on the road */
-    if (g->state != ST_DEAD) lay(look->hl - 0.3f, 30, g->x - 3.4f * look->hw + g->yaw * 5, g->x + 3.4f * look->hw + g->yaw * 5, g->support + 0.05f, UV(BEAM), HEAD, 150, 5);
+    if (g->state != ST_DEAD) lay_beam(look->hl - 0.3f, 30, g->x, 3.4f * look->hw, g->yaw, g->support + 0.05f, HEAD);
     float turn = fmodf(g->dist / (look->wy * look->ws), 6.2831853f), steer = g->state == ST_DEAD ? 0 : g->yaw * 0.9f;
     Item *car = blink ? NULL : add_car(g->car, 0, g->x, g->y, p, steer, turn);
     if (car) {
