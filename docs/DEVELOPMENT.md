@@ -82,6 +82,9 @@ gardées dans `controls.txt`, testées par `tests/test_keys.c`.
 
 ## Menus
 
+Sur 3DS, l'illustration de Hinata au bord de la route s'affiche pendant le chargement, la caméra s'approche, puis le titre arrive ; un bouton passe l'animation. Après 15 secondes sans
+toucher à rien, la voiture roule toute seule ; un bouton ramène au titre. Images : `art/intro`, puis `python3 tools/paint_intro.py`.
+
 La pause permet de reprendre (3, 2, 1, puis la route repart), recommencer, régler les options ou quitter vers l'écran titre ; quitter demande une confirmation, et le
 score et les pièces de la course comptent quand même. Les options règlent le volume de la radio, des bruitages et de la voix de Hinata,
 et mènent aux crédits. Règles dans `src/core/menu.c`, dessin dans `build_menu` (`src/core/view.c`), volumes gardés dans `garage.txt`.
