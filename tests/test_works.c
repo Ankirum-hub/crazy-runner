@@ -25,7 +25,7 @@ static void one(int type, int kind) { /* an empty straight road with one piece o
 static void straight(void) { for (int i = 0; i < ROAD_RING; i++) g.road.seg[i].curve = 0; }
 static u32 go(int jump_at, bool duck, int steps) {
     u32 e = 0;
-    for (int i = 0; i < steps && g.state == ST_PLAY; i++) { Input in = { 0, i == jump_at, duck, false }; straight(); game_step(&g, &in); e |= g.events; }
+    for (int i = 0; i < steps && g.state == ST_PLAY; i++) { Input in = { .jump = i == jump_at, .duck = duck }; straight(); game_step(&g, &in); e |= g.events; }
     return e;
 }
 static bool passable(const Obstacle *o) { return o->kind == K_TRENCH || o->kind == K_PIPE; }

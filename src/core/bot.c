@@ -48,8 +48,24 @@ static float plan_cost(const Game *g, const Near *near, int n, float target, flo
     return cost;
 }
 
+#ifdef CR_TURBO_KEY
+/* when to launch the turbo: to pass the rival, where there are many coins, or before another one comes */
+static bool bot_turbo(const Game *g) {
+    if (!g->stock || g->turbo > 0) return false;
+    const Show *w = &g->show;
+    if (w->kind == SH_RIVAL && w->left > 0) return w->left < 15 || (w->gap > 0 && w->gap < 30);
+    float reach = game_velocity(g) * TURBO_SPEED * 2.5f;
+    int coins = 0;
+    for (int i = 0; i < MAX_COIN; i++) coins += g->coin[i].on && !g->coin[i].side && g->coin[i].s > g->t && g->coin[i].s < g->t + reach;
+    for (int i = 0; i < MAX_POWER; i++) if (g->power[i].type == PW_TURBO && g->power[i].s > g->t && g->power[i].s < g->t + reach) return true;
+    return coins >= 12 || g->time - g->stock_at > 15;
+}
+#endif
 void bot_drive(const Game *g, Input *in) {
     memset(in, 0, sizeof *in);
+#ifdef CR_TURBO_KEY
+    in->turbo = bot_turbo(g);
+#endif
     float side;
     if (exit_bot(g, &side, &in->jump)) {
         in->steer = fmaxf(-1, fminf(1, side - g->x));

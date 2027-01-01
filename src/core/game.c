@@ -578,7 +578,13 @@ static void head_on(Game *g, Obstacle *o) {
     }
     smash(g, o);
 }
+#ifdef CR_TURBO_KEY
+#include "turbo.h"
+#endif
 void game_bonus(Game *g, int type) {
+#ifdef CR_TURBO_KEY
+    if (type == PW_TURBO) type = turbo_keep(g);
+#endif
     g->events |= EV_POWER;
     g->popup = 1.4f; g->popup_type = type;
     if (type == PW_LETTER) {
@@ -701,6 +707,9 @@ static void step_play(Game *g, const Input *in, float dt) {
     g->road.stretch = fmaxf(1, g->speed / SPEED_TAMED);
     stand_still(g, dt);
     exit_step(g, dt);
+#ifdef CR_TURBO_KEY
+    turbo_step(g, in, dt);
+#endif
     travel_step(g);
     road_ensure(&g->road, exit_reach(g));
 
