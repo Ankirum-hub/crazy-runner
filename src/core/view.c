@@ -1770,8 +1770,10 @@ CONSOLE static void build_top(const Game *g, const char *label) {
     if (g->state == ST_PLAY) {
         const bool choice = build_rest_choice(g, TOP_W / 2 + 10 /* clear of what is running */, 33); /* in the place of the messages */
         const int low = choice ? 72 : g->popup > 0 ? 58 : 33;
-        show_panel(g, TOP_W, below_combo(g, 31, 15));
-        show_message(g, TOP_W / 2, below_news(g, low));
+        const int news = below_news(g, low), panel = below_combo(g, 31, 15), say_x = g->show.kind == SH_RIVAL && news > 33 ? TOP_W / 2 - 60 : TOP_W / 2; /* lower down it would reach the panel of the duel */
+        show_panel(g, TOP_W, panel < 72 ? 72 : panel);
+        show_message(g, say_x, news);
+        show_duel(g, say_x, news);
         if (!choice && g->popup > 0) {
             static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!", "FEVER!", "NEW BEST!", "COIN RAIN!", "LOST THEM!", "DODGED!", "ROAD BLOCK!",
                 "" /* the choice is shown instead */, "COFFEE!", "RAMEN!", "FULL TANK!", "LUCKY CAT!" };
@@ -1811,12 +1813,12 @@ CONSOLE static void build_top(const Game *g, const char *label) {
         if (!new_rank_line(TOP_W / 2, 71)) text(game_tip(g), TOP_W / 2, 71, 1, CENTER, false, CYAN);
         snprintf(s, sizeof s, "SCORE %d", g->score);
         text(s, TOP_W / 2, 83, 3, CENTER, false, WHITE);
-        if (g->new_best) text("NEW BEST!", TOP_W / 2, 107, 2, CENTER, true, PINK);
+        if (g->new_best) text("NEW BEST!", TOP_W / 2, 106, 2, CENTER, true, PINK);
         else { snprintf(s, sizeof s, "BEST %d", g->best); text(s, TOP_W / 2, 110, 1, CENTER, false, CYAN); }
         snprintf(s, sizeof s, "%.1f KM     %d:%02d     TOP SPEED %d KM/H", g->dist / 1000, (int)g->time / 60, (int)g->time % 60, (int)(g->top_speed * 3.6f));
-        text(s, TOP_W / 2, 122, 1, CENTER, false, WHITE);
+        text(s, TOP_W / 2, 125, 1, CENTER, false, WHITE);
         earned_line(g, s, sizeof s);
-        text(s, TOP_W / 2, 133, 1, CENTER, false, YELLOW);
+        text(s, TOP_W / 2, 135, 1, CENTER, false, YELLOW);
         Goal goal[2];
         int goals = career_goals(g, goal, 2);
         if (garage_news(s, sizeof s)) text(s, TOP_W / 2, 144, 1, CENTER, false, PINK);

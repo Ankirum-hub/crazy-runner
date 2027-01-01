@@ -41,11 +41,33 @@ static void duel(int place, bool win) {
     CHECK(((g.rival_places >> place) & 1) == (u32)win, "duel %d: the place is not kept", win);
 }
 
+/* the advice: never two at once nor over the message, nothing in the last seconds, each a few times at most; and it changes nothing in the duel */
+static void tips(void) {
+    int given[TIP_COUNT] = { 0 };
+    for (u32 seed = 1; seed <= 12; seed++) {
+        begin(seed, 60, SH_RIVAL);
+        g.next_row = 2.5f * g.speed;
+        int was = TIP_NONE, all = 0;
+        while (g.show.kind == SH_RIVAL && g.show.left > 0) {
+            Input in;
+            bot_drive(&g, &in); g.life = 1; g.police = 0; /* never the end of the run */
+            game_step(&g, &in);
+            CHECK(!g.show.tip || (g.show.say_time <= 0 && g.show.left > RIVAL_LAST), "seed %u: advice at the wrong time", seed);
+            if (g.show.tip && g.show.tip != was) { given[g.show.tip]++; all++; }
+            was = g.show.tip;
+        }
+        CHECK(all >= 2 && all <= 7, "seed %u: %d pieces of advice", seed, all);
+    }
+    CHECK(given[TIP_WAKE] && given[TIP_COINS] && given[TIP_LEAD], "advice never given: %d %d %d", given[TIP_WAKE], given[TIP_COINS], given[TIP_LEAD]);
+    printf("advice in 12 duels: wake %d, coins %d, turbo %d, in front %d, scrape %d\n", given[1], given[2], given[3], given[4], given[5]);
+}
+
 int main(void) {
     const char *dir = "build";
     remove("build/garage.txt"); remove("build/garage.new");
     garage_load(dir, 0);
     game_init(&g, 1, 0);
+    tips();
     duel(RIVAL_HOME, false);
     garage_bank(&g);
     CHECK(!garage_beat_rival(RIVAL_HOME), "lost, and yet beaten");

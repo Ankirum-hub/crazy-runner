@@ -450,6 +450,7 @@ static void pc_hud(const Game *g) {
         const int low = choice ? 84 : g->popup > 0 ? 74 : 44;
         show_panel(g, W, below_combo(g, 74, 22));
         show_message(g, W / 2, below_news(g, low));
+        show_duel(g, W / 2, below_news(g, low));
         if (!choice && g->popup > 0) {
             if (g->popup_type == PW_LETTER) word_tiles(W / 2 - 59, 44, 2, g->letters, g->popup > 1.4f && ((int)(g->popup * 5) & 1));
             else if (g->popup_type == PW_DETOUR && g->exit.to) { char s[32]; snprintf(s, sizeof s, "TO %s!", place_name(g->exit.to)); text(s, W / 2, 44, 3, CENTER, true, POWER_RGB[PW_DETOUR]); }
