@@ -257,6 +257,10 @@ int main(int argc, char **argv) {
         g.combo = combo; if (combo) { g.combo_show = 1; g.combo_paid = game_combo_pay(combo); } else if (fever <= 0 && !best) g.combo_lost = 1;
         if (best) { g.mark = (int)g.points + best * 2; g.mark_at = g.dist + (float)best; } else g.mark = 0;
     }
+    if (getenv("CR_FTIP")) { /* "advice coins": what is said about the fever (FeverTip) */
+        int tip = 0; sscanf(getenv("CR_FTIP"), "%d %d", &tip, &g.fever_won);
+        g.fever_tip = (u8)tip; g.fever_tip_time = 2; g.popup = 0;
+    }
     if (getenv("CR_COINS")) { garage.coins = atoi(getenv("CR_COINS")); garage.total = 63500; garage.letters = g.letters = 3; }
     if (getenv("CR_STATE")) { g.state = (State)atoi(getenv("CR_STATE")); garage.shown = garage.car; } /* 2 the pause, 4 the garage */
     if (getenv("CR_STREET")) { /* "toll METRES", "block METRES", "ram RAM_", "turn METRES", "brake METRES", "crash OB_ K_ SECONDS": see street.h and crash.h */

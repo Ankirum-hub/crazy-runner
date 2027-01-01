@@ -15,8 +15,23 @@ static void gain_coins(Game *g, int value) { /* the only way to earn coins on th
     g->coins += (int)g->coin_part;
     g->coin_part -= (float)(int)g->coin_part;
 }
+/* What the player is told about the fever: how to start it, on the first runs; that it is near; why the count is back to 0;
+ * what it brought. One at a time, none during a duel or an exit, which have their own. */
+static void fever_say(Game *g, int tip) {
+    if (g->demo || g->fever_told >> tip & 1 || g->show.kind == SH_RIVAL || g->show.say_time > 0 || g->exit.state != EX_NONE) return;
+    if (tip != FT_OVER) g->fever_told |= (u8)(1 << tip); /* once in a run */
+    g->fever_tip = (u8)tip; g->fever_tip_time = tip == FT_HOW ? 4.0f : 2.6f;
+}
+static void step_fever_tip(Game *g, float dt) {
+    if (g->fever_tip_time > 0) g->fever_tip_time -= dt;
+    if (g->show.kind == SH_RIVAL || g->show.say_time > 0 || g->exit.state == EX_ON) g->fever_tip_time = 0;
+    if (g->fever_tip_time <= 0) g->fever_tip = FT_NONE;
+    if (g->fever_known || g->fever_runs >= FEVER_TEACH || g->time < 5.5f || g->popup > 0 || g->fever > 0 || g->fever_tip || g->fever_told >> FT_HOW & 1) return;
+    fever_say(g, FT_HOW);
+    if (g->fever_tip == FT_HOW) g->fever_runs++;
+}
 static void combo_lost(Game *g) {
-    if (g->combo >= 2) { g->combo_lost = 1.0f; g->events |= EV_COMBO_LOST; }
+    if (g->combo >= 2) { fever_say(g, FT_LOST); g->combo_lost = COMBO_LOST_SHOW; g->events |= EV_COMBO_LOST; }
     g->combo = 0;
     g->combo_show = 0;
 }
@@ -35,11 +50,13 @@ static void coin_taken(Game *g, Coin *c) {
         g->combo_paid = g->coins - before;
     }
     g->events |= EV_COMBO;
+    if (g->combo == COMBO_FEVER - 2) fever_say(g, FT_NEAR);
     if (g->combo < COMBO_FEVER) return;
     g->combo = 0;
     g->fever = FEVER_TIME;
     g->fever_row = 0;
-    g->popup = 1.4f; g->popup_type = PW_FEVER;
+    g->fever_won = g->coins; g->fever_known = true; g->fever_tip = FT_NONE; g->fever_tip_time = 0;
+    g->popup = 2.6f; g->popup_type = PW_FEVER;
     g->events |= EV_FEVER;
 }
 static void coin_missed(Game *g, Coin *c) { /* it is behind the car, out of reach even for the magnet */
@@ -76,7 +93,7 @@ static bool fever_height(const Game *g, float s, float x, float rel, float *y) {
 static void step_fever(Game *g, float rel, float dt) {
     if (g->fever <= 0 || g->exit.state == EX_ON) return; /* the small road has its own coins: the fever waits */
     g->fever -= dt;
-    if (g->fever <= 0) { g->fever = 0; g->events |= EV_POWER_END; return; }
+    if (g->fever <= 0) { g->fever = 0; g->events |= EV_POWER_END; g->fever_won = g->coins - g->fever_won; fever_say(g, FT_OVER); return; }
     float far = g->t + fminf(rel * 1.7f, spawn_ahead(g) - rel * 0.85f), last = g->t + rel * g->fever; /* none is left over at the end */
     if (g->fever_row < g->t + rel * 0.55f) g->fever_row = g->t + rel * 0.55f;
     for (; g->fever_row < far && g->fever_row < last; g->fever_row += rel * FEVER_GAP)

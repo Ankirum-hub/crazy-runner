@@ -231,7 +231,7 @@ static void pc_status(const Game *g) {
     if (e->state == EX_AHEAD && g->state == ST_PLAY) y = build_exit_sign(g, y);
     if (best_close(g)) { pc_glass(-8, y, 148, 18); snprintf(s, sizeof s, "%d TO BEST", g->mark + 1 - g->score); text(s, 12, y + 5, 1, LEFT, false, PINK); y += 22; }
     if (g->fever > 0) {
-        pc_glass(-8, y, 148, 23); icon(UI_BOLT12, 12, y + 6, PINK); text("FEVER", 30, y + 4, 1, LEFT, false, WHITE);
+        pc_glass(-8, y, 148, 23); icon(UI_BOLT12, 12, y + 6, PINK); text("COIN FEVER", 30, y + 4, 1, LEFT, false, WHITE);
         rounded(30, y + 15, 98, 4, 2, INK, 255); rounded(30, y + 15, (int)(98 * g->fever / FEVER_TIME), 4, 2, PINK, 255);
         y += 27;
     }
@@ -425,7 +425,7 @@ static void pc_menu(const Game *g, MenuPage page) { /* the page of the console's
     origin_x = origin_y = 0;
 }
 static void pc_hud(const Game *g) {
-    static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!", "FEVER!", "NEW BEST!", "COIN RAIN!", "LOST THEM!", "DODGED!", "ROAD BLOCK!",
+    static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!", "COIN FEVER!", "NEW BEST!", "COIN RAIN!", "LOST THEM!", "DODGED!", "ROAD BLOCK!",
                 "" /* the choice is shown instead */, "COFFEE!", "RAMEN!", "FULL TANK!", "LUCKY CAT!" };
     pc_begin();
     const int W = view_w;
@@ -451,6 +451,7 @@ static void pc_hud(const Game *g) {
         show_panel(g, W, below_combo(g, 74, 22));
         show_message(g, W / 2, below_news(g, low));
         show_duel(g, W / 2, below_news(g, low));
+        if (!choice) fever_lines(g, W / 2, below_news(g, low));
         if (!choice && g->popup > 0) {
             if (g->popup_type == PW_LETTER) word_tiles(W / 2 - 59, 44, 2, g->letters, g->popup > 1.4f && ((int)(g->popup * 5) & 1));
             else if (g->popup_type == PW_DETOUR && g->exit.to) { char s[32]; snprintf(s, sizeof s, "TO %s!", place_name(g->exit.to)); text(s, W / 2, 44, 3, CENTER, true, POWER_RGB[PW_DETOUR]); }

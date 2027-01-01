@@ -407,13 +407,15 @@ static void spawn_row(Game *g) {
 /* ---- life cycle ----------------------------------------------------------------- */
 void game_start(Game *g, u32 seed, bool demo) {
     int best = g->best, car = g->car, charm = g->charm, letters = g->letters;
-    bool word_done = g->word_done;
+    bool word_done = g->word_done, fever_known = g->fever_known;
+    u8 fever_runs = g->fever_runs;
     memset(g, 0, sizeof *g);
     g->best = g->mark = best;
     g->car = car;
     g->charm = charm;
     g->letters = letters;
     g->word_done = word_done;
+    g->fever_known = fever_known; g->fever_runs = fever_runs;
     g->rng = seed ? seed : 1;
     g->route = seed;
     g->state = demo ? ST_TITLE : ST_PLAY;
@@ -791,6 +793,7 @@ static void step_play(Game *g, const Input *in, float dt) {
     step_horns(g, dt);
     step_sites(g);
     step_fever(g, fmaxf(v - TRAFFIC_SPEED, 12), dt);
+    step_fever_tip(g, dt);
     step_bank(g, fmaxf(v - TRAFFIC_SPEED, 12), dt);
     step_best(g);
 

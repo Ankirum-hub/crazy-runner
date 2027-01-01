@@ -168,13 +168,6 @@ static void show_panel(const Game *g, int right, int y) {
     else snprintf(s, sizeof s, lead ? "YOU LEAD BY %d M" : "%d M TO CATCH UP", m % 1000);
     text(s, x + 8 + bar / 2, y + 35, 1, CENTER, false, w->wake > 0.5f && !lead ? CYAN : WHITE);
 }
-/* two lines on a dark ground, the same for advice and for the last seconds */
-static void duel_lines(const char *big, const char *small, int cx, int y, Rgb c) {
-    int a = text_w(big, 2), b = text_w(small, 1), n = (a > b ? a : b) + 20;
-    rounded(cx - n / 2, y - 3, n, 35, 7, INK, 190);
-    text(big, cx, y + 1, 2, CENTER, false, c);
-    text(small, cx, y + 20, 1, CENTER, false, WHITE);
-}
 static void show_duel(const Game *g, int cx, int y) { /* in the place of the messages */
     static const struct { const char *big, *small; } TIP[TIP_COUNT] = {
         [TIP_WAKE] = { "FOLLOW THE ARROWS!", "BEHIND THE BLACK CAR YOU GO FASTER" }, [TIP_COINS] = { "GRAB COINS!", "EACH ONE BRINGS YOU CLOSER" },
@@ -191,7 +184,7 @@ static void show_duel(const Game *g, int cx, int y) { /* in the place of the mes
         rounded(cx - n / 2, y - 3, n, 36, 7, INK, 190);
         text(s, cx - n / 2 + 20, y + 1, 4, CENTER, true, YELLOW);
         text(what, cx - n / 2 + 37, y + 9, 2, LEFT, false, lead ? POWER_RGB[PW_SAVED] : RED);
-    } else if (w->tip && w->tip_time > 0) duel_lines(TIP[w->tip].big, TIP[w->tip].small, cx, y, w->tip == TIP_HIT ? RED : w->tip == TIP_LEAD ? POWER_RGB[PW_SAVED] : w->tip == TIP_WAKE ? CYAN : YELLOW);
+    } else if (w->tip && w->tip_time > 0) tip_lines(TIP[w->tip].big, TIP[w->tip].small, cx, y, w->tip == TIP_HIT ? RED : w->tip == TIP_LEAD ? POWER_RGB[PW_SAVED] : w->tip == TIP_WAKE ? CYAN : YELLOW);
 }
 /* what begins or what was won, in the middle of the screen, `y` = its top */
 static void show_message(const Game *g, int cx, int y) {
