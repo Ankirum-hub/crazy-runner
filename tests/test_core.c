@@ -578,6 +578,10 @@ int main(int argc, char **argv) {
       CHECK(!garage.card_new, "every card was looked at");
       for (int i = 0; i < OUTFIT_COUNT; i++) { garage_act(&g, GA_CARD + i); garage_act(&g, GA_PAINT_NEXT); CHECK(garage.card != i && garage.card < OUTFIT_COUNT, "the other row"); garage_act(&g, GA_PAINT_NEXT); CHECK(garage.card == i, "and back"); }
       CHECK(garage_touch(GB_ALB_SECRET_X + 5, GB_ALB_SECRET_Y + 5) == GA_CARD + CARD_SECRET && garage_touch(GB_ALB_X + GB_ALB_STEP_X + 3, GB_ALB_Y + GB_ALB_STEP_Y + 3) == GA_CARD + GB_ALB_COLS + 1, "touch, cards");
+      CHECK(garage_act(&g, GA_SAVE_CARD) == GR_CARD, "the last card, won, can be saved"); garage_card_saved(&g, 2); CHECK(garage.saved == 2 && garage.saved_until > g.state_time, "and the player is told");
+      CHECK(garage_touch(GB_ALBUM_X + 9, GB_BUTTON_Y + 5) == GA_SAVE_CARD && garage_touch(GB_WEAR_OK_X + 9, GB_BUTTON_Y + 5) == GA_OK, "touch, save and large");
+      garage_act(&g, GA_CARD + CARD_SECRET); garage.clothes &= ~2u; CHECK(!garage_act(&g, GA_SAVE_CARD), "the secret card only once it is won");
+      garage_act(&g, GA_CARD + 1); CHECK(!garage_act(&g, GA_SAVE_CARD) && garage_touch(GB_ALBUM_X + 9, GB_BUTTON_Y + 5) != GA_SAVE_CARD, "nor a locked one"); garage.clothes |= 2;
       garage_act(&g, GA_CARD + 2); garage_act(&g, GA_OK); CHECK(garage.album_big && garage_touch(5, 5) == GA_BACK, "large");
       garage.clothes = 1 | 4; garage_act(&g, GA_RIGHT); CHECK(garage.card == 0 && garage.album_big, "large: only the cards that are won");
       garage_act(&g, GA_BACK); CHECK(garage.album && !garage.album_big, "small again");

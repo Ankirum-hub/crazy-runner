@@ -1,8 +1,8 @@
 /* Pictures of the game without a graphics card: the same sums as src/platform/win32/main.c, done by the processor. For
  * Linux machines; see tests/shots.sh, which prepares the textures. Usage: shot_soft out.ppm steps seed ["place hour" [segment]]
  * In the environment: CR_OUTFIT=n Hinata's clothes, CR_CAR=n, CR_MODEL="mesh angle height" one model alone, CR_WARDROBE="coins car outfit steps"
- * the wardrobe, CR_ALBUM="cards card big seconds" the album with so many cards,
- * CR_RECORD="score old seconds wrenches" the best score is beaten, CR_LOW=1 only the lower screen, large.
+ * the wardrobe, CR_ALBUM="cards card big seconds [saved]" the album with so many cards, CR_RECORD="score old seconds wrenches" the best
+ * score is beaten, CR_LOW=1 only the lower screen, large.
  * segment: how far into the leg of the road (0 to LEG_LEN) the car is put after the bot has driven `steps`. */
 #include "../src/core/view.h"
 #include "../src/core/stamps.h"
@@ -57,7 +57,7 @@ static void texel(const Tex *t, int l, float u, float v, bool ru, bool rv, float
         o[c] = ((float)p[(Y[0] * w + X[0]) * 4 + c] * (1 - fx) * (1 - fy) + (float)p[(Y[0] * w + X[1]) * 4 + c] * fx * (1 - fy) + (float)p[(Y[1] * w + X[0]) * 4 + c] * (1 - fx) * fy + (float)p[(Y[1] * w + X[1]) * 4 + c] * fx * fy) / 255;
 }
 typedef struct { float p[3], a[9]; } V; /* camera space; colour rgb, fog/alpha, u, v, matcap s, t */
-typedef struct { int tex; bool solid, add, cull, sky; } Mode;
+typedef struct { int tex; bool solid, add, cull, sky, hole; } Mode;
 static void triangle(const V *in, const Mode *m) {
     V q[4]; int n = 0;
     for (int i = 0; i < 3; i++) {
@@ -108,6 +108,7 @@ static void triangle(const V *in, const Mode *m) {
                 texel(t, lod, a[4] + gg[0] * o / (float)t->w, a[5] + gg[1] * o / (float)t->h, ru, rv, e);
                 for (int j = 0; j < 4; j++) c[j] += e[j] / (float)taps;
             }
+            if (m->hole) { zb[y][x] = z; continue; } /* only the depth */
             float *d = fb[y][x];
             if (m->solid) {
                 if (c[3] < .5f) continue;
@@ -123,10 +124,11 @@ static void triangle(const V *in, const Mode *m) {
         }
     }
 }
-static void camera(const float *p, float *o) { for (int r = 0; r < 3; r++) o[r] = rl.view.m[r][0] * p[0] + rl.view.m[r][1] * p[1] + rl.view.m[r][2] * p[2] + rl.view.m[r][3]; }
+static float eye; /* the distance from the middle to an eye of the console, less than 0: the left one */
+static void camera(const float *p, float *o) { for (int r = 0; r < 3; r++) o[r] = rl.view.m[r][0] * p[0] + rl.view.m[r][1] * p[1] + rl.view.m[r][2] * p[2] + rl.view.m[r][3]; o[0] -= eye * (0.868f - o[2] / rl.focus); } /* as Mtx_PerspStereo of citro3d */
 static float fog_at(float z) { return fminf(fmaxf((z - rl.fog_near) / (rl.fog_far - rl.fog_near), 0), 1); }
 static void draw_layer(int l) {
-    Mode m = { l == L_SKY ? TEX_SKY + rl.place : l == L_ROAD ? TEX_ROAD : l == L_PLACE ? rl.card ? TEX_CARD : TEX_PLACE + rl.place : TEX_ATLAS, l <= L_WORLD, l == L_BEAM || l == L_GLOW, false, l == L_SKY };
+    Mode m = { l == L_SKY ? TEX_SKY + rl.place : l == L_ROAD ? TEX_ROAD : rl.card && l != L_WORLD ? l == L_PLACE ? TEX_CARD : l == L_SMOKE ? TEX_FRONT : TEX_ATLAS : l == L_PLACE ? TEX_PLACE + rl.place : TEX_ATLAS, l <= L_WORLD, l == L_BEAM || l == L_GLOW, false, l == L_SKY && !rl.card, rl.card && l == L_SKY };
     for (int i = 0; i + 2 < rl.n[l]; i += 3) {
         V t[3];
         for (int k = 0; k < 3; k++) {
@@ -144,7 +146,7 @@ static void draw_item(const Item *it) {
     const Mesh *me = view_mesh(it->mesh);
     const Vtx *vs = mv[it->mesh];
     const float N = .47f / 4 / 127, Q = .47f / 127;
-    Mode m = { view_page(me), true, false, true, false };
+    Mode m = { view_page(me), true, false, true, false, false };
     for (int i = 0; i < me->ni + (it->outline > 0 ? me->no : 0); i += 3) {
         bool ink = i >= me->ni;
         V t[3];
@@ -308,13 +310,13 @@ int main(int argc, char **argv) {
     if (g.state == ST_DEAD && g.end == END_NONE) { g.end = END_CRASH; g.hit_type = OB_TRUCK; g.state_time = 1.5f; g.score = 41250; garage_bank(&g); }
     if (getenv("CR_ALBUM")) {
         static const char *const FILE_OF[] = {
-#define CARD(n) "card_" #n,
+#define CARD(n) #n,
             CARD_FILES(CARD)
         };
-        int n = 0, c = 0, big = 0; float t = 3; sscanf(getenv("CR_ALBUM"), "%d %d %d %f", &n, &c, &big, &t);
+        int n = 0, c = 0, big = 0, saved = -1; float t = 3; sscanf(getenv("CR_ALBUM"), "%d %d %d %f %d", &n, &c, &big, &t, &saved);
         g.state = ST_TITLE; garage_open(&g); garage_act(&g, GA_SWAP); garage_act(&g, GA_ALBUM);
-        garage.clothes = (1u << n) - 1; garage.card = c; garage.album_big = big; garage.card_at = 0; g.state_time = t;
-        load(TEX_CARD, FILE_OF[view_card(&g) - 1], true); load(TEX_SMALL, "cards", false);
+        garage.clothes = (1u << n) - 1; garage.card = c; garage.album_big = big; garage.card_at = 0; g.state_time = t; if (saved >= 0) garage_card_saved(&g, saved);
+        char card[40]; snprintf(card, sizeof card, "card_%s", FILE_OF[view_card(&g) - 1]); load(TEX_CARD, card, true); snprintf(card, sizeof card, "front_%s", FILE_OF[view_card(&g) - 1]); load(TEX_FRONT, card, true); load(TEX_SMALL, "cards", false);
         view_card_loaded = view_card(&g);
     }
     if (getenv("CR_RECORD")) { /* seconds: since the result shows; wrenches -1: nothing to repair with */
@@ -387,9 +389,14 @@ int main(int argc, char **argv) {
     }
     snprintf(name, sizeof name, "sky_%s", PLACE_FILE[rl.place]); load(TEX_SKY + rl.place, name, false);
     for (int y = 0; y < PH; y++) for (int x = 0; x < PW; x++) { fb[y][x][0] = rl.clear.r / 255.f; fb[y][x][1] = rl.clear.g / 255.f; fb[y][x][2] = rl.clear.b / 255.f; }
+    if (getenv("CR_EYE")) eye = (float)atof(getenv("CR_EYE")) * 0.55f / 2 * rl.deep * rl.focus / FOCUS; /* -1 or 1: as that eye sees it with the 3D slider at its end */
+    if (rl.card) for (int k = 0; k < CARD_LAYERS; k++) draw_layer(CARD_ORDER[k]);
+    else {
     for (int l = L_SKY; l <= L_BEAM; l++) draw_layer(l);
     for (int i = 0; i < rl.n_item; i++) draw_item(&rl.item[i]);
     draw_layer(L_SMOKE); draw_layer(L_GLOW);
+    }
+    eye = 0;
     if (!getenv("CR_NOHUD")) {
         float k = 3, q = H * .27f / BOT_H, pad = H * .02f;
         if (getenv("CR_LOW")) { q = (float)H / BOT_H; pad = 0; } else

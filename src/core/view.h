@@ -56,8 +56,8 @@ void view_mesh_vertices(int id, Vtx *out); /* copy with the instance's paint app
  * livery_<file> as TEX_LIVERY and sets view_livery_loaded. The car wears its livery only while the two agree. */
 int view_livery(const Game *g); /* the one to show now, 0 = none */
 extern int view_livery_loaded;
-/* The same for the card of the album on the top screen: picture number n of CARD_FILES (gen/cards.h) from 1, 0 = none, as TEX_CARD.
- * After them comes record_face.png, when the best score is beaten. */
+/* The same for the card of the album on the top screen: picture number n of CARD_FILES (gen/cards.h) from 1, 0 = none, as TEX_CARD
+ * and TEX_FRONT. After them comes record_face.png, when the best score is beaten: TEX_CARD alone. */
 int view_card(const Game *g);
 extern int view_card_loaded;
 
@@ -82,7 +82,7 @@ typedef enum {
     L_COUNT
 } Layer;
 /* TEX_PLACE + PlaceId: place_*.png, none for Tokyo; TEX_SKY + PlaceId: sky_*.png, four hours one below the other */
-typedef enum { TEX_ATLAS, TEX_ROAD, TEX_MATCAP, TEX_CARS, TEX_CARS2, TEX_UI /* white letters and shapes, 1 texel = 1 pixel of the console */, TEX_LIVERY, TEX_CARD /* the card of the album */, TEX_SMALL /* cards.png, all the cards in small */, TEX_PLACE, TEX_SKY = TEX_PLACE + PL_COUNT, TEX_COUNT = TEX_SKY + PL_COUNT } TexId;
+typedef enum { TEX_ATLAS, TEX_ROAD, TEX_MATCAP, TEX_CARS, TEX_CARS2, TEX_UI /* white letters and shapes, 1 texel = 1 pixel of the console */, TEX_LIVERY, TEX_CARD /* the card of the album: what is behind her */, TEX_FRONT /* herself and the frame */, TEX_SMALL /* cards.png, all the cards in small */, TEX_PLACE, TEX_SKY = TEX_PLACE + PL_COUNT, TEX_COUNT = TEX_SKY + PL_COUNT } TexId;
 static inline int view_page(const Mesh *m) { return m->page == 0 ? TEX_ATLAS : m->page == 1 ? TEX_CARS : m->page == 2 ? TEX_CARS2 : TEX_PLACE + m->page - 2; }
 typedef struct { s16 x, y, w, h, u0, v0, u1, v1; u8 r, g, b, a; } Rect; /* a piece of TEX_UI; u, v in the units of Vtx */
 
@@ -112,12 +112,17 @@ typedef struct {
     int n_item;
     Rect top[MAX_RECT], bottom[MAX_RECT];
     int n_top, n_bottom;
-    bool card;                /* the layer L_PLACE wears TEX_CARD */
+    bool card;                /* the album, the face of record_view.h: the layers are drawn in the order of CARD_ORDER */
+    float deep;               /* how much the two eyes move apart, 1 = as on the road */
     Rect small[CARD_COUNT];   /* pieces of TEX_SMALL, over the bottom panel */
     int n_small;
 } RenderList;
 
 extern const int LAYER_AT[L_COUNT + 1];
+/* The album: L_SKY is a sheet with a hole that is not seen, it only writes its depth, so that the planes of the card show through
+ * its window and nowhere else; L_PLACE wears TEX_CARD, L_SMOKE wears TEX_FRONT. */
+#define CARD_LAYERS 7
+extern const u8 CARD_ORDER[CARD_LAYERS];
 extern const s16 VIEW_WHITE[2]; /* a plain white spot of the atlas */
 extern char view_debug[64]; /* shown on the bottom screen when not empty */
 extern RadioHud view_radio;   /* filled by the platform; nothing is shown while station is empty */

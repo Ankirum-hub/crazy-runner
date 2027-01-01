@@ -94,6 +94,19 @@
 #include "card_secret_t3x.h"
 #include "card_back_t3x.h"
 #include "card_mystery_t3x.h"
+#include "front_school_t3x.h"
+#include "front_office_t3x.h"
+#include "front_racer_t3x.h"
+#include "front_maid_t3x.h"
+#include "front_hakama_t3x.h"
+#include "front_idol_t3x.h"
+#include "front_designer_t3x.h"
+#include "front_princess_t3x.h"
+#include "front_kimono_t3x.h"
+#include "front_rabbit_t3x.h"
+#include "front_secret_t3x.h"
+#include "front_back_t3x.h"
+#include "front_mystery_t3x.h"
 #include "record_face_t3x.h"
 
 #define TRANSFER (GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(0) | GX_TRANSFER_RAW_COPY(0) | \
@@ -106,7 +119,7 @@ typedef enum { P_MODEL, P_LOOSE, P_INK, P_COUNT } Program;
 static shaderProgram_s program[P_COUNT];
 static DVLB_s *program_file[P_COUNT];
 static int u_mvp, u_fogrow, u_light, u_nx, u_ny, u_inkp;
-static C3D_Tex tex[TEX_COUNT + 2]; /* two more: a new livery or card loads while the GPU may still read the old one */
+static C3D_Tex tex[TEX_COUNT + 3]; /* three more: a new livery or card loads while the GPU may still read the old one */
 static struct { Vtx *v; u16 *i; int ni, no, tex; } gpu_mesh[M_COUNT];
 static RenderList rl, home; /* the top screen; the car on the bottom screen while the title shows */
 static const RenderList *scene; /* the one being drawn */
@@ -121,7 +134,7 @@ static void uniform(int u, float x, float y, float z, float w) { C3D_FVUnifSet(G
 
 static bool load_picture(int id, const void *data, size_t size, bool repeat, bool repeat_v) {
     /* video memory is faster; ordinary memory if it is full. The places stay out of it, to leave room for a livery */
-    bool place = (id > TEX_PLACE && id != TEX_SKY && id < TEX_COUNT) || id == TEX_CARD || id == TEX_COUNT + 1 || id == TEX_SMALL;
+    bool place = (id > TEX_PLACE && id != TEX_SKY && id < TEX_COUNT) || id == TEX_CARD || id == TEX_FRONT || id > TEX_COUNT || id == TEX_SMALL;
     Tex3DS_Texture t = place ? NULL : Tex3DS_TextureImport(data, size, &tex[id], NULL, true);
     if (!t) t = Tex3DS_TextureImport(data, size, &tex[id], NULL, false);
     if (!t) return false;
@@ -151,17 +164,21 @@ static void load_livery(void) {
 /* The card of the album, in the same way. */
 static int card_at = TEX_CARD;
 static void load_card(void) {
-#define CARD(n) { card_##n##_t3x, card_##n##_t3x_size },
-    const struct { const void *data; size_t size; } P[] = { { NULL, 0 }, CARD_FILES(CARD) { record_face_t3x, record_face_t3x_size } };
+#define CARD(n) { card_##n##_t3x, card_##n##_t3x_size, front_##n##_t3x, front_##n##_t3x_size },
+    const struct { const void *data; size_t size; const void *front; size_t front_size; } P[] = { { NULL, 0, NULL, 0 }, CARD_FILES(CARD) { record_face_t3x, record_face_t3x_size, NULL, 0 } };
 #undef CARD
     _Static_assert(sizeof P / sizeof *P == CARD_COUNT + 4, "run tools/paint_cards.py");
     int want = view_card(&game);
     static int failed;
     if (!want || want == view_card_loaded || want == failed) return;
-    int next = card_at == TEX_CARD ? TEX_COUNT + 1 : TEX_CARD;
-    if (tex[next].data) { C3D_TexDelete(&tex[next]); memset(&tex[next], 0, sizeof tex[next]); }
-    if (load_picture(next, P[want].data, P[want].size, false, false)) { card_at = next; view_card_loaded = want; failed = 0; }
-    else { memset(&tex[next], 0, sizeof tex[next]); view_card_loaded = 0; failed = want; }
+    const int next = card_at == TEX_CARD ? TEX_COUNT + 1 : TEX_CARD, front = next == TEX_CARD ? TEX_FRONT : TEX_COUNT + 2;
+    for (int k = next;; k = front) {
+        if (tex[k].data) C3D_TexDelete(&tex[k]);
+        memset(&tex[k], 0, sizeof tex[k]);
+        if (k == front) break;
+    }
+    if (load_picture(next, P[want].data, P[want].size, false, false) && (!P[want].front || load_picture(front, P[want].front, P[want].front_size, false, false))) { card_at = next; view_card_loaded = want; failed = 0; }
+    else { view_card_loaded = 0; failed = want; }
 }
 
 /* amount of fog = fogrow . position, with the row of the matrix that gives the distance ahead */
@@ -253,13 +270,25 @@ static bool upload(void) {
     return ok;
 }
 
+static void draw_card(void) { /* the album, see CARD_ORDER in view.h */
+    set_fog(NULL);
+    for (int k = 0; k < CARD_LAYERS; k++) {
+        const int l = CARD_ORDER[k];
+        if (!scene->n[l]) continue;
+        const bool solid = l <= L_WORLD;
+        set_mode(solid ? D_SOLID : l == L_BEAM || l == L_GLOW ? D_LIGHT : D_CLEAR);
+        C3D_DepthTest(true, GPU_GEQUAL, l == L_SKY ? GPU_WRITE_DEPTH : solid ? GPU_WRITE_ALL : GPU_WRITE_COLOR);
+        C3D_TexBind(0, &tex[l == L_PLACE ? card_at : l == L_SMOKE ? card_at == TEX_CARD ? TEX_FRONT : TEX_COUNT + 2 : TEX_ATLAS]);
+        C3D_DrawArrays(GPU_TRIANGLES, LAYER_AT[l], scene->n[l]);
+    }
+}
 static void draw_layer(int l, const C3D_Mtx *pv) {
     if (!scene->n[l]) return;
     bool solid = l <= L_WORLD;
     set_mode(solid ? D_SOLID : l == L_BEAM || l == L_GLOW ? D_LIGHT : D_CLEAR);
     set_fog(l >= L_ROAD && l <= L_WORLD ? pv : NULL);
     C3D_DepthTest(true, GPU_GEQUAL, solid ? GPU_WRITE_ALL : GPU_WRITE_COLOR);
-    C3D_TexBind(0, &tex[l == L_SKY ? TEX_SKY + scene->place : l == L_ROAD ? TEX_ROAD : l == L_PLACE ? scene->card ? card_at : TEX_PLACE + scene->place : TEX_ATLAS]);
+    C3D_TexBind(0, &tex[l == L_SKY ? TEX_SKY + scene->place : l == L_ROAD ? TEX_ROAD : l == L_PLACE ? TEX_PLACE + scene->place : TEX_ATLAS]);
     C3D_DrawArrays(GPU_TRIANGLES, LAYER_AT[l], scene->n[l]);
 }
 static C3D_Mtx item_mvp[MAX_ITEM];
@@ -302,7 +331,7 @@ static void draw_items(const C3D_Mtx *pv) {
 static void draw_world(const RenderList *what, C3D_RenderTarget *t, float aspect, float iod) {
     scene = what;
     C3D_Mtx proj, view = to_mtx(&scene->view), pv;
-    Mtx_PerspStereoTilt(&proj, FOV_Y, aspect, NEAR_Z, FAR_Z, iod * scene->focus / FOCUS, scene->focus, true); /* so the far end keeps the same depth */
+    Mtx_PerspStereoTilt(&proj, FOV_Y, aspect, NEAR_Z, FAR_Z, iod * scene->deep * scene->focus / FOCUS, scene->focus, true); /* so the far end keeps the same depth */
     Mtx_Multiply(&pv, &proj, &view);
     C3D_RenderTargetClear(t, C3D_CLEAR_ALL, (u32)scene->clear.r << 24 | (u32)scene->clear.g << 16 | (u32)scene->clear.b << 8 | 0xFF, 0);
     C3D_FrameDrawOn(t);
@@ -311,6 +340,7 @@ static void draw_world(const RenderList *what, C3D_RenderTarget *t, float aspect
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, u_mvp, &pv);
     C3D_CullFace(GPU_CULL_NONE);
     use_buffer(scene->dyn);
+    if (scene->card) { draw_card(); return; }
     /* solid things from front to back, so that hidden pixels are not written; see-through things after them */
     draw_items(&pv);
     use_buffer(scene->dyn);
@@ -370,10 +400,39 @@ static void save_best(int v) {
     if (f) { fprintf(f, "%d %d\n", v, garage.paint[0]); fclose(f); }
 }
 
+/* The card looked at, as files for the player: a picture for a telephone or a computer, and one in 3D with a name and a folder
+ * that cameras may look for. The folder is our own, so that no photo of the player can be written over. */
+static bool copy_file(const char *from, const char *to) {
+    static u8 part[16384];
+    FILE *a = fopen(from, "rb"), *b = a ? fopen(to, "wb") : NULL;
+    bool ok = a && b;
+    for (size_t n; ok && (n = fread(part, 1, sizeof part, a)) > 0;) ok = fwrite(part, 1, n, b) == n;
+    if (a) { ok = ok && !ferror(a); fclose(a); }
+    if (b) { ok = fclose(b) == 0 && ok; if (!ok) remove(to); } /* the SD card is full */
+    return ok;
+}
+static void save_card(void) {
+#define CARD(n) #n,
+    static const char *const NAME[] = { CARD_FILES(CARD) };
+#undef CARD
+    char from[64], to[96];
+    const int i = garage.card;
+    mkdir("sdmc:/3ds", 0777); mkdir(SAVE_DIR, 0777); mkdir(SAVE_DIR "/cards", 0777);
+    snprintf(from, sizeof from, "romfs:/cards/%s.jpg", NAME[i]);
+    snprintf(to, sizeof to, SAVE_DIR "/cards/hinata-%02d-%s.jpg", i + 1, NAME[i]);
+    int done = copy_file(from, to);
+    mkdir("sdmc:/DCIM", 0777); mkdir("sdmc:/DCIM/300CRAZY", 0777);
+    snprintf(from, sizeof from, "romfs:/cards/%s.mpo", NAME[i]);
+    snprintf(to, sizeof to, "sdmc:/DCIM/300CRAZY/HINA%04d.MPO", i + 1);
+    if (done && copy_file(from, to)) done = 2;
+    garage_card_saved(&game, done);
+}
+
 /* what the garage asks for: a new coat of paint, a save */
 static void garage_done(int todo) {
     if (todo & GR_REPAINT) adapt_mesh(M_CAR + (game.state == ST_GARAGE ? garage.shown : garage.car));
     if (todo & GR_SAVE) garage_save(SAVE_DIR);
+    if (todo & GR_CARD) save_card();
 }
 /* Buttons of the garage, and the one that opens it. True if the press was for the garage and not for the game. */
 static bool garage_input(u32 kd) {
@@ -401,7 +460,7 @@ static bool garage_input(u32 kd) {
         return true;
     }
     int a = kd & KEY_LEFT ? GA_LEFT : kd & KEY_RIGHT ? GA_RIGHT : kd & KEY_UP ? GA_PAINT_PREV : kd & KEY_DOWN ? GA_PAINT_NEXT :
-            kd & KEY_A ? GA_OK : kd & KEY_B ? GA_BACK : kd & KEY_X ? GA_SWAP : kd & KEY_START ? GA_DRIVE : kd & KEY_Y ? garage.wardrobe ? GA_ALBUM : GA_LIVERY : kd & KEY_SELECT ? GA_COMPARE : kd & KEY_TOUCH ? garage_touch(t.px, t.py) : GA_NONE;
+            kd & KEY_A ? GA_OK : kd & KEY_B ? GA_BACK : kd & KEY_X ? GA_SWAP : kd & KEY_START ? GA_DRIVE : kd & KEY_Y ? garage.album ? GA_SAVE_CARD : garage.wardrobe ? GA_ALBUM : GA_LIVERY : kd & KEY_SELECT ? GA_COMPARE : kd & KEY_TOUCH ? garage_touch(t.px, t.py) : GA_NONE;
     garage_done(garage_act(&game, a));
     return true;
 }
@@ -560,6 +619,7 @@ int main(void) {
         if (frames == 0) { garage.clothes |= 0x3F; garage_open(&game); garage_act(&game, GA_SWAP); garage_act(&game, GA_ALBUM); }
         if (frames >= 20 && frames < 140 && frames % 10 == 0) garage_act(&game, GA_RIGHT); /* every card is loaded once */
         if (frames == 150) { garage_act(&game, GA_CARD + OUT_IDOL); garage_act(&game, GA_OK); }
+        if (frames == 310) garage_done(garage_act(&game, GA_SAVE_CARD));
         if (frames == 300) { dump(SAVE_DIR "/big.raw", GFX_TOP, GFX_LEFT, 400); garage_act(&game, GA_BACK); }
         if (++frames > 420) {
 #elif CR_SELFTEST == 11 /* the best score is beaten: her face, then a new run at once */

@@ -286,6 +286,7 @@ static Node *node; /* the road being built: see exit_view.h */
 static float node0; /* distance from the player to node[0] */
 static RenderList *out;
 
+const u8 CARD_ORDER[CARD_LAYERS] = { L_WORLD, L_SHADOW, L_BEAM, L_SKY, L_PLACE, L_SMOKE, L_GLOW };
 const int LAYER_AT[L_COUNT + 1] = { 0, 240, 960, 3860, 11460, 12760, 13960, 15360, MAX_DYN };
 const s16 VIEW_WHITE[2] = { (UV_WHITE_U0 + UV_WHITE_U1) / 2, (UV_WHITE_V0 + UV_WHITE_V1) / 2 };
 typedef struct { s16 u0, v0, u1, v1; } Uv;
@@ -2636,7 +2637,7 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
     rl->focus = FOCUS;
     memset(rl->n, 0, sizeof rl->n);
     rl->n_item = rl->n_top = rl->n_bottom = rl->n_small = 0;
-    rl->card = false;
+    rl->card = false; rl->deep = 1;
     choose_place(g, g->state == ST_GARAGE);
     clock_now = g->state_time;
     const Biome *b = bio;
@@ -2693,7 +2694,7 @@ void view_build_low(const Game *g, RenderList *rl) {
     last = g->state_time;
     memset(rl->n, 0, sizeof rl->n);
     rl->n_item = rl->n_top = rl->n_bottom = rl->n_small = 0;
-    rl->card = false;
+    rl->card = false; rl->deep = 1;
     if (g->state != ST_TITLE || (menu_page(g) && !VIEW_ONE)) { car = -1; return; }
     if (d > 0 && d < 0.5f) clock += d;
     if (car != garage.car) { car = garage.car; since = clock; }
@@ -2717,7 +2718,7 @@ void view_model(RenderList *rl, int mesh, float angle, float height) {
     rl->place = page >= TEX_PLACE ? page - TEX_PLACE : 0;
     memset(rl->n, 0, sizeof rl->n);
     rl->n_item = rl->n_top = rl->n_bottom = rl->n_small = 0;
-    rl->card = false;
+    rl->card = false; rl->deep = 1;
     rl->fog = rl->clear = (Rgb){ 120, 124, 150 }; rl->fog_near = 100; rl->fog_far = 236;
     game_start(&g, 1, false);
     build_nodes(&g);

@@ -1,8 +1,7 @@
 /* The best score is beaten: instead of the ordinary result, Hinata's face fills the right half of the top screen and the new score
  * the left one. Included by view.c. Only a picture: the buttons, and the moment from which they answer, are those of every result.
  * The road is not drawn meanwhile. Until the picture is in memory the ordinary result shows. */
-#define RECORD_D 1.5f         /* distance of the plane of the screen; she stands a little behind it, the rays far behind */
-#define RECORD_Z 1.72f
+#define RECORD_Z 1.72f        /* she stands in the plane of the screen, like the words; the rays and the sparks lie behind it */
 #define RECORD_TOP 226.0f     /* where the slanted edge beside her meets the top and the foot of the screen, in its pixels */
 #define RECORD_FOOT 178.0f
 static float record_edge(float y) { return RECORD_TOP + (RECORD_FOOT - RECORD_TOP) * y / TOP_H; }
@@ -21,7 +20,8 @@ static void record_band(float from, float to, float push, float z, Rgb c) { /* a
 CONSOLE static void build_record(const Game *g) {
     static const Rgb NIGHT = { 30, 20, 56 }, RAY = { 52, 34, 92 }, LILAC = { 196, 150, 255 };
     const float eye[3] = { 0, 0, 0 }, to[3] = { 0, 0, 1 }, t = g->state_time - result_at(g), push = 250 * expf(-9 * t); /* she comes in from the right */
-    out->focus = RECORD_D;
+    out->focus = RECORD_Z / 0.868f; /* see album_camera */
+    out->deep = 2.5f;               /* with the 3D slider at its end the rays are 14 pixels apart */
     look_at(eye, to);
     layer = L_WORLD;
     float p[4][3];

@@ -45,6 +45,8 @@ typedef struct {
     bool album_big;           /* there: the card fills the top screen */
     int card;                 /* the one looked at: an OutfitId, or CARD_SECRET */
     float card_at;            /* since when, on the clock Game.state_time */
+    int saved;                /* there, until saved_until: what the platform could write of the card, 0 nothing, 1 the picture, 2 also the one in 3D */
+    float saved_until;
     u32 card_new;             /* won since the game was started and not looked at yet, one bit each */
     int tried;                /* the outfit she tries on there, owned or not */
     int shown;                /* the car on the turntable, owned or not */
@@ -108,9 +110,10 @@ int garage_milestone(int k);  /* points of all runs together that give wrench nu
 int garage_next_milestone(void);
 bool garage_touch_repair(const Game *g, int x, int y);
 
-typedef enum { GA_NONE, GA_LEFT, GA_RIGHT, GA_PAINT_PREV, GA_PAINT_NEXT, GA_OK, GA_BACK, GA_DRIVE, GA_LIVERY, GA_SWAP /* next page: cars, wardrobe, tools, tuning, capsules */, GA_OPEN /* title: the garage */, GA_COMPARE /* opens and closes the comparison */, GA_ALBUM /* wardrobe: opens and closes the cards */,
+typedef enum { GA_NONE, GA_LEFT, GA_RIGHT, GA_PAINT_PREV, GA_PAINT_NEXT, GA_OK, GA_BACK, GA_DRIVE, GA_LIVERY, GA_SWAP /* next page: cars, wardrobe, tools, tuning, capsules */, GA_OPEN /* title: the garage */, GA_COMPARE /* opens and closes the comparison */, GA_ALBUM /* wardrobe: opens and closes the cards */, GA_SAVE_CARD /* album: the card as a file for the player */,
                GA_PAINT = 100, GA_OUTFIT = 200, GA_PART = 300, GA_CARD = 400 } GarageAction; /* GA_PAINT + n: that paint, GA_OUTFIT + n: that outfit, GA_PART + 3 * row + 0, 1 or 2: that row of TUNING, the one before, the next; GA_CARD + n: that card */
-enum { GR_REPAINT = 1, GR_SAVE = 2 }; /* what the platform has to do: copy the shown car's vertices again, save */
+enum { GR_REPAINT = 1, GR_SAVE = 2, GR_CARD = 4 }; /* what the platform has to do: copy the shown car's vertices again, save, write the pictures of garage.card then call garage_card_saved */
+void garage_card_saved(const Game *g, int what);
 bool garage_open(Game *g);    /* from the title or after a run */
 int garage_act(Game *g, int action);  /* in the garage and on the title screen, where only cars already bought are offered */
 GarageNote garage_note(const Game *g); /* what to tell the player now */
