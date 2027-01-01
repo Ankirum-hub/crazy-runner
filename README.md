@@ -25,7 +25,7 @@ Dodge the trucks, jump the cars, outrun the police. How far can you go?
 
 Orange hair, purple eyes and a look that says you are already in her way.
 
-**Hinata is 20 and she drives your car.** She rides with you from the first tunnel to the last crash. She calls out the places as you reach them, tells you when your best score is close, and has something to say about every car you buy. All of it in Japanese.
+**Hinata drives your car.** She rides with you from the first tunnel to the last crash. She calls out the places as you reach them, tells you when your best score is close, and has something to say about every car you buy. All of it in Japanese.
 
 She starts with her uniform and an ANKI HORIZON 31. The rest is up to you: nine more outfits are waiting in her wardrobe.
 
