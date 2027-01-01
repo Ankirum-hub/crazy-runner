@@ -1,7 +1,8 @@
 /* Pictures of the game without a graphics card: the same sums as src/platform/win32/main.c, done by the processor. For
  * Linux machines; see tests/shots.sh, which prepares the textures. Usage: shot_soft out.ppm steps seed ["place hour" [segment]]
  * In the environment: CR_OUTFIT=n Hinata's clothes, CR_CAR=n, CR_MODEL="mesh angle height" one model alone, CR_WARDROBE="coins car outfit steps"
- * the wardrobe, CR_ALBUM="cards card big seconds" the album with so many cards, CR_LOW=1 only the lower screen, large.
+ * the wardrobe, CR_ALBUM="cards card big seconds" the album with so many cards,
+ * CR_RECORD="score old seconds wrenches" the best score is beaten, CR_LOW=1 only the lower screen, large.
  * segment: how far into the leg of the road (0 to LEG_LEN) the car is put after the bot has driven `steps`. */
 #include "../src/core/view.h"
 #include "../src/core/stamps.h"
@@ -315,6 +316,13 @@ int main(int argc, char **argv) {
         garage.clothes = (1u << n) - 1; garage.card = c; garage.album_big = big; garage.card_at = 0; g.state_time = t;
         load(TEX_CARD, FILE_OF[view_card(&g) - 1], true); load(TEX_SMALL, "cards", false);
         view_card_loaded = view_card(&g);
+    }
+    if (getenv("CR_RECORD")) { /* seconds: since the result shows; wrenches -1: nothing to repair with */
+        int score = 0, old = 0, n = 0; float t = 2; sscanf(getenv("CR_RECORD"), "%d %d %f %d", &score, &old, &t, &n);
+        if (g.end == END_NONE) { g.end = END_CRASH; g.hit_type = OB_TRUCK; }
+        g.state = ST_DEAD; g.score = g.best = score; g.mark = old; g.new_best = true; g.state_time = result_at(&g) + t;
+        garage.wrenches = n < 0 ? 0 : n; garage.coins = n < 0 ? 0 : 4210; g.can_repair = n >= 0;
+        load(TEX_CARD, "record_face", true); view_card_loaded = view_card(&g);
     }
     if (getenv("CR_CAR")) garage.shown = atoi(getenv("CR_CAR"));
     if (getenv("CR_OWN")) { garage.car = g.car = atoi(getenv("CR_OWN")); garage.owned |= 1u << garage.car; }

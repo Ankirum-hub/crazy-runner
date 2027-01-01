@@ -170,6 +170,7 @@ static float track(const CarLook *c, int front) { return front || !c->wxr ? c->w
 int view_livery_loaded;
 int view_card_loaded;
 int view_card(const Game *g) {
+    if (game_record_beaten(g)) return CARD_COUNT + 3; /* her face: see record_view.h */
     return g->state != ST_GARAGE || !garage.album ? 0 : garage_has_card(garage.card) ? garage.card + 1 : garage.card == CARD_SECRET ? CARD_COUNT + 2 : CARD_COUNT + 1;
 }
 int view_livery(const Game *g) { return garage.livery[g->state == ST_GARAGE ? garage.shown : g->car]; }
@@ -2617,6 +2618,7 @@ static void choose_place(const Game *g, bool stay) {
 #endif
 
 #include "album_view.h"
+#include "record_view.h"
 static void indoors(RenderList *rl) { /* the workshop: even light of the neon tubes, a flat road for the places of the car and of Hinata */
     static const Biome INDOORS = { .amb = { 0.98f, 0.98f, 1.06f } };
     bio = &INDOORS;
@@ -2656,6 +2658,9 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
 #endif
         return;
     }
+#ifndef CR_PC
+    if (record_shown(g)) { build_record(g); build_record_top(g, start_label); build_bottom(g, start_label); return; }
+#endif
     drive_dist = g->dist;
     oncoming = g->dist * 1.55f;
     build_nodes(g);

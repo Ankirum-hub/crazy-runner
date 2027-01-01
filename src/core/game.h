@@ -275,6 +275,7 @@ int obstacle_horn(const Obstacle *o);
 const char *crash_title(const Game *g);
 #define CRASH_SHOW 1.6f       /* seconds of accident before the result covers it */
 static inline float result_at(const Game *g) { return g->end == END_CRASH ? CRASH_SHOW : 0.7f; }
+static inline bool game_record_beaten(const Game *g) { return g->state == ST_DEAD && g->new_best && g->mark >= BEST_LEAST; } /* there was a score worth beating */
 float crate_fall(const Game *g, const Obstacle *o); /* K_CRATE, K_LOG: 0 = still in the truck, 1 = on the road */
 float coin_x(const Game *g, const Coin *c); /* across the road the car is on; far away if the coin is on another one */
 /* enough road ahead for the crates, trunks and taxis at any speed */

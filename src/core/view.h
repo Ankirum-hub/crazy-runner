@@ -56,7 +56,8 @@ void view_mesh_vertices(int id, Vtx *out); /* copy with the instance's paint app
  * livery_<file> as TEX_LIVERY and sets view_livery_loaded. The car wears its livery only while the two agree. */
 int view_livery(const Game *g); /* the one to show now, 0 = none */
 extern int view_livery_loaded;
-/* The same for the card of the album on the top screen: picture number n of CARD_FILES (gen/cards.h) from 1, 0 = none, as TEX_CARD. */
+/* The same for the card of the album on the top screen: picture number n of CARD_FILES (gen/cards.h) from 1, 0 = none, as TEX_CARD.
+ * After them comes record_face.png, when the best score is beaten. */
 int view_card(const Game *g);
 extern int view_card_loaded;
 

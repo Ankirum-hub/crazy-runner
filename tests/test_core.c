@@ -585,6 +585,18 @@ int main(int argc, char **argv) {
       garage_act(&g, GA_DRIVE); CHECK(g.state == ST_PLAY && !garage.album && !garage.wardrobe, "to the road from the album");
       garage.clothes = clothes; garage.outfit = outfit; garage.coins = coins; garage.card_new = 0; }
 
+    /* the best score is beaten: her face takes the place of the ordinary result, and never holds the player back */
+    { int end[2] = { END_CRASH, END_BUSTED };
+      for (int k = 0; k < 4; k++) {
+          int old = k < 2 ? 5000 : k == 2 ? BEST_LEAST - 1 : 50000;
+          game_init(&g, 3, old); game_start(&g, 5, false);
+          g.state = ST_DEAD; g.end = (u8)end[k & 1]; g.state_time = 0; g.score = 9000; game_record(&g);
+          CHECK(game_record_beaten(&g) == (k < 2), "her face: only for a score that beats a real one");
+          Input go = { .start = true }, none = { 0 };
+          int n = 0; while (g.state == ST_DEAD && n < 200) { game_step(&g, g.state_time > 1 ? &go : &none); n++; }
+          CHECK(n <= 63 && g.state == ST_PLAY && !game_record_beaten(&g), "a new run one second after the accident, as before");
+      } }
+
     /* wrenches for sale: the third page */
     game_init(&g, 3, 777); garage_open(&g);
     garage.coins = 2 * WRENCH_PRICE + 7; garage.wrenches = 0; int owned = (int)garage.owned;
