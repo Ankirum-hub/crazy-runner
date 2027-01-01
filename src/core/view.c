@@ -2154,11 +2154,19 @@ static void build_gacha(float t, float clock) {
     add(M_CAPSULE_FOOT, z, x, y - 0.13f * open, q);
     if (open <= 0) return;
     float e[3], s = t - CAPSULE_SHOW;
-    Node n = sample(z - 0.05f);
-    at(&n, x, y + 0.03f, e);
+    Node n = sample(z + 0.25f); /* the light is behind the prize */
+    at(&n, x, y + 0.05f, e);
     glow(e, 0.36f + 0.5f * expf(-5 * s), SHINE, 210);
+    n = sample(z - 0.05f); at(&n, x, y + 0.03f, e); /* the stars are in front */
     layer = L_SMOKE;
-    sprite(e, 0.13f * open, 0.13f * open, clock * 0.8f, UV(STAR), garage.prize < 0 ? YELLOW : (Rgb){ 255, 246, 200 }, 255);
+    if (garage.prize < 0) sprite(e, 0.13f * open, 0.13f * open, clock * 0.8f, UV(STAR), YELLOW, 255); /* coins */
+    else { /* the rim or the charm itself, in the order of garage_prize_name; a rim shows its outer side, a charm hangs from its cord */
+        const bool rim = garage.prize < RIMS_COUNT - 1;
+        const float k = (rim ? 0.60f : 0.62f) * open, sway = 0.35f * sinf(clock * 1.6f);
+        Item *it = add(rim ? M_RIM + garage.prize : M_CHARM + garage.prize - (RIMS_COUNT - 1), z, x, y + (rim ? 0.06f : 0.06f + 0.31f * k),
+                       (Pose){ (rim ? 1.5707963f : 0) + sway, 0, 0, k, k, k });
+        if (it) { it->outline = 0.008f * VIEW_LINE; for (int c = 0; c < 3; c++) it->light[c] = fmaxf(it->light[c], 1); }
+    }
     for (int k = 0; k < 14 && s < 1.6f; k++) { /* stars thrown all around */
         float a = (float)k * 0.449f, d = 0.75f * (1 - expf(-3 * s)) * (0.7f + 0.3f * (float)(k % 3)), f[3] = { e[0] + d * cosf(a), e[1] + d * sinf(a) * 0.8f - 0.18f * s * s, e[2] };
         float w = 0.05f * (1 - s / 1.6f);
