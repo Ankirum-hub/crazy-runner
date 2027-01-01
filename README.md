@@ -80,23 +80,24 @@ From the neon of Osaka to the snow of Hokkaido, with a stamp to collect in each 
 
 <table>
 <tr>
-<td width="33%"><img src="docs/page/tokyo.png" alt="Tokyo"><br><b>TOKYO</b></td>
-<td width="33%"><img src="docs/page/osaka.png" alt="Osaka"><br><b>OSAKA</b></td>
-<td width="33%"><img src="docs/page/hokkaido.png" alt="Hokkaido"><br><b>HOKKAIDO</b></td>
+<td width="50%"><img src="docs/page/tokyo.png" alt="Tokyo"><br><b>TOKYO</b></td>
+<td width="50%"><img src="docs/page/osaka.png" alt="Osaka"><br><b>OSAKA</b></td>
 </tr>
 <tr>
-<td><img src="docs/page/ito.png" alt="Ito"><br><b>ITO</b></td>
-<td><img src="docs/page/himeji.png" alt="Himeji"><br><b>HIMEJI</b></td>
-<td><img src="docs/page/sea.png" alt="Inland Sea"><br><b>INLAND SEA</b></td>
+<td width="50%"><img src="docs/page/hokkaido.png" alt="Hokkaido"><br><b>HOKKAIDO</b></td>
+<td width="50%"><img src="docs/page/ito.png" alt="Ito"><br><b>ITO</b></td>
 </tr>
 <tr>
-<td><img src="docs/page/nagoya.png" alt="Nagoya"><br><b>NAGOYA</b></td>
-<td><img src="docs/page/aomori.png" alt="Aomori"><br><b>AOMORI</b></td>
-<td><img src="docs/page/shirakawa.png" alt="Shirakawa-go"><br><b>SHIRAKAWA-GO</b></td>
+<td width="50%"><img src="docs/page/himeji.png" alt="Himeji"><br><b>HIMEJI</b></td>
+<td width="50%"><img src="docs/page/sea.png" alt="Inland Sea"><br><b>INLAND SEA</b></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/page/aomori.png" alt="Aomori"><br><b>AOMORI</b></td>
+<td width="50%"><img src="docs/page/shirakawa.png" alt="Shirakawa-go"><br><b>SHIRAKAWA-GO</b></td>
 </tr>
 </table>
 
-Also on the map: Kyoto, Mount Fuji, Mount Haruna, the Wangan, Yokohama, Hamamatsu, Morioka, Hakodate, Shikoku, Fukuoka, Nagasaki, Kagoshima, Okinawa, the countryside and a small town.
+Also on the map: Kyoto, Nagoya, Mount Fuji, Mount Haruna, the Wangan, Yokohama, Hamamatsu, Morioka, Hakodate, Shikoku, Fukuoka, Nagasaki, Kagoshima, Okinawa, the countryside and a small town.
 
 ## The garage
 
@@ -129,20 +130,13 @@ The menus also work with the stylus.
 
 You need a **New Nintendo 3DS or New 2DS with custom firmware** and the homebrew app [FBI](https://github.com/Steveice10/FBI).
 
-<table>
-<tr>
-<td align="center"><img src="docs/qr-cia.png" alt="QR code of the game" width="220"></td>
-<td>
+<p align="center"><img src="docs/qr-cia.png" alt="QR code of the game" width="240"></p>
 
 1. Open **FBI** and choose **Remote Install**.
 2. Choose **Scan QR Code** and point the console at this code.
 3. CRAZY RUNNER appears on the HOME Menu.
 
 The code always gives the latest version.
-
-</td>
-</tr>
-</table>
 
 Or download it yourself: [CrazyRunner.cia](https://github.com/Ankirum-hub/crazy-runner/raw/main/3ds/CrazyRunner.cia) for FBI, or [CrazyRunner.3dsx](https://github.com/Ankirum-hub/crazy-runner/raw/main/3ds/CrazyRunner.3dsx) for the Homebrew Launcher (copy it to `/3ds/` on the SD card).
 
@@ -152,7 +146,7 @@ Or download it yourself: [CrazyRunner.cia](https://github.com/Ankirum-hub/crazy-
 
 **Your own music:** put mp3, ogg or flac files in `/3ds/CrazyRunner/music` on the SD card and tune in to MY MUSIC.
 
-> Version 2 is brand new and has been tested in an emulator. If something goes wrong on your console, [tell us](https://github.com/Ankirum-hub/crazy-runner/issues).
+> Version 2 is brand new and has only been tested in an emulator so far. If something goes wrong on your console, [tell us](https://github.com/Ankirum-hub/crazy-runner/issues).
 
 ## Behind the game
 
