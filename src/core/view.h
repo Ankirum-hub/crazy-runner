@@ -57,7 +57,7 @@ void view_mesh_vertices(int id, Vtx *out); /* copy with the instance's paint app
 int view_livery(const Game *g); /* the one to show now, 0 = none */
 extern int view_livery_loaded;
 /* The same for the card of the album on the top screen: picture number n of CARD_FILES (gen/cards.h) from 1, 0 = none, as TEX_CARD
- * and TEX_FRONT. */
+ * and TEX_FRONT. After them comes record_face.png, when the best score is beaten: TEX_CARD alone. */
 int view_card(const Game *g);
 extern int view_card_loaded;
 
@@ -114,7 +114,7 @@ typedef struct {
     int n_item;
     Rect top[MAX_RECT], bottom[MAX_RECT];
     int n_top, n_bottom;
-    bool card;                /* the album: the layers are drawn in the order of CARD_ORDER */
+    bool card;                /* the album, the face of record_view.h: the layers are drawn in the order of CARD_ORDER */
     float deep;               /* how much the two eyes move apart, 1 = as on the road */
     Rect small[CARD_COUNT];   /* pieces of TEX_SMALL, over the bottom panel */
     int n_small;

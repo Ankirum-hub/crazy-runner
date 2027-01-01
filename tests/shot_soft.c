@@ -1,7 +1,8 @@
 /* Pictures of the game without a graphics card: the same sums as src/platform/win32/main.c, done by the processor. For
  * Linux machines; see tests/shots.sh, which prepares the textures. Usage: shot_soft out.ppm steps seed ["place hour" [segment]]
  * In the environment: CR_OUTFIT=n Hinata's clothes, CR_CAR=n, CR_MODEL="mesh angle height" one model alone, CR_WARDROBE="coins car outfit steps"
- * the wardrobe, CR_ALBUM="cards card big seconds [saved]" the album with so many cards, CR_LOW=1 only the lower screen, large.
+ * the wardrobe, CR_ALBUM="cards card big seconds [saved]" the album with so many cards, CR_RECORD="score old seconds wrenches" the best
+ * score is beaten, CR_INTRO="load t since clock [road]" the opening and the title of the console (see Intro in menu.h), CR_LOW=1 only the lower screen, large.
  * segment: how far into the leg of the road (0 to LEG_LEN) the car is put after the bot has driven `steps`. */
 #include "../src/core/view.h"
 #include "../src/core/stamps.h"
@@ -74,7 +75,7 @@ static void triangle(const V *in, const Mode *m) {
     for (int i = 0; i < n; i++) { s[i][2] = 1 / q[i].p[2]; s[i][0] = PW / 2 + q[i].p[0] * s[i][2] * f; s[i][1] = PH / 2 - q[i].p[1] * s[i][2] * f; }
     const Tex *t = &tex[m->tex];
     const Tex *cap = &tex[TEX_MATCAP];
-    bool ru = m->tex == TEX_SKY + rl.place || m->tex == TEX_ROAD, rv = m->tex == TEX_ROAD;
+    bool ru = m->tex == TEX_SKY + rl.place || m->tex == TEX_ROAD || m->tex == TEX_INTRO, rv = m->tex == TEX_ROAD;
     for (int i = 1; i + 1 < n; i++) {
         const float *A = s[0], *B = s[i], *C = s[i + 1];
         float area = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]);
@@ -162,6 +163,23 @@ static void draw_item(const Item *it) {
         }
         triangle(t, &m);
     }
+}
+static void draw_shots(void) { /* the pieces in front of the camera */
+    memset(zb, 0, sizeof zb);
+    const Mat34 kept = rl.view;
+    rl.view = (Mat34){ { { 1, 0, 0, 0 }, { 0, 1, 0, 0 }, { 0, 0, 1, 0 } } };
+    for (int i = 0; i < rl.n_shot; i++) for (int j = 0; j < rl.shot[i].n; j += 3) {
+        Mode m = { rl.shot[i].tex, false, rl.shot[i].add, false, false, false };
+        V t[3];
+        for (int k = 0; k < 3; k++) {
+            const Vtx *v = &dyn[rl.shot[i].from + j + k];
+            camera(&v->x, t[k].p);
+            float *a = t[k].a;
+            a[0] = v->r / 255.f; a[1] = v->g / 255.f; a[2] = v->b / 255.f; a[3] = v->a / 255.f; a[4] = v->u / 2048.f; a[5] = v->v / 2048.f; a[6] = a[7] = 0;
+        }
+        triangle(t, &m);
+    }
+    rl.view = kept;
 }
 static void rects_of(int picture, const Rect *r, int n, float ox, float oy, float k) {
     const Tex *t = &tex[picture];
@@ -318,6 +336,19 @@ int main(int argc, char **argv) {
         char card[40]; snprintf(card, sizeof card, "card_%s", FILE_OF[view_card(&g) - 1]); load(TEX_CARD, card, true); snprintf(card, sizeof card, "front_%s", FILE_OF[view_card(&g) - 1]); load(TEX_FRONT, card, true); load(TEX_SMALL, "cards", false);
         view_card_loaded = view_card(&g);
     }
+    if (getenv("CR_RECORD")) { /* seconds: since the result shows; wrenches -1: nothing to repair with */
+        int score = 0, old = 0, n = 0; float t = 2; sscanf(getenv("CR_RECORD"), "%d %d %f %d", &score, &old, &t, &n);
+        if (g.end == END_NONE) { g.end = END_CRASH; g.hit_type = OB_TRUCK; }
+        g.state = ST_DEAD; g.score = g.best = score; g.mark = old; g.new_best = true; g.state_time = result_at(&g) + t;
+        garage.wrenches = n < 0 ? 0 : n; garage.coins = n < 0 ? 0 : 4210; g.can_repair = n >= 0;
+        load(TEX_CARD, "record_face", true); view_card_loaded = view_card(&g);
+    }
+    if (getenv("CR_INTRO")) {
+        int road = 0;
+        sscanf(getenv("CR_INTRO"), "%f %f %f %f %d", &intro.load, &intro.t, &intro.since, &intro.clock, &road);
+        intro.on = intro.wide = true; intro.road = road; g.state = ST_TITLE; garage.coins = 6876;
+        load(TEX_INTRO, "intro_fx", false); load(TEX_INTRO_WIDE, "intro_wide", false); load(TEX_INTRO_WIDE_TOP, "intro_wide_top", false); load(TEX_INTRO_NEAR, "intro_near", false); load(TEX_INTRO_NEAR_TOP, "intro_near_top", false);
+    }
     if (getenv("CR_CAR")) garage.shown = atoi(getenv("CR_CAR"));
     if (getenv("CR_OWN")) { garage.car = g.car = atoi(getenv("CR_OWN")); garage.owned |= 1u << garage.car; }
     garage.compare = getenv("CR_COMPARE") != NULL;
@@ -388,6 +419,7 @@ int main(int argc, char **argv) {
     for (int i = 0; i < rl.n_item; i++) draw_item(&rl.item[i]);
     draw_layer(L_SMOKE); draw_layer(L_GLOW);
     }
+    draw_shots();
     eye = 0;
     if (!getenv("CR_NOHUD")) {
         float k = 3, q = H * .27f / BOT_H, pad = H * .02f;

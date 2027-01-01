@@ -37,6 +37,31 @@ int main(int argc, char **argv) {
     const int share = argc > 2 ? atoi(argv[1]) : 0, shares = argc > 2 ? atoi(argv[2]) : 1;
     u32 e;
     if (!share) {
+    /* the opening and the title screen of the console */
+    { const float dt = 1 / 60.0f;
+      memset(&g, 0, sizeof g); g.state = ST_TITLE; menu.page = MP_NONE;
+      CHECK(!intro_step(&g, 20, IN_BUTTON) && !intro.road, "no pictures: every button is for the title");
+      intro = (Intro){ .on = true, .load = 1 };
+      for (int i = 0; i < 300; i++) intro_step(&g, dt, IN_NONE);
+      CHECK(intro.t == INTRO_END && !intro.road, "the opening ends by itself");
+      intro = (Intro){ .on = true, .load = 1 };
+      CHECK(!intro_step(&g, dt, IN_RADIO) && intro.t < INTRO_END, "the radio does not end it");
+      CHECK(intro_step(&g, dt, IN_BUTTON) && intro.t == INTRO_END, "a button ends it, and does nothing else");
+      CHECK(!intro_step(&g, dt, IN_BUTTON), "the next one is for the title");
+      for (int i = 0; i < 14 * 60; i++) intro_step(&g, dt, IN_NONE);
+      intro_step(&g, dt, IN_RADIO);
+      for (int i = 0; i < 14 * 60; i++) intro_step(&g, dt, IN_NONE);
+      CHECK(!intro.road, "the radio tells that somebody is there");
+      menu.page = MP_OPTIONS; for (int i = 0; i < 40 * 60; i++) intro_step(&g, dt, IN_NONE);
+      CHECK(!intro.road, "no road while a page is open");
+      menu.page = MP_NONE; for (int i = 0; i < 16 * 60; i++) intro_step(&g, dt, IN_NONE);
+      CHECK(intro.road, "nobody for 15 seconds: the car drives");
+      CHECK(!intro_step(&g, dt, IN_RADIO) && intro.road, "the radio changes on the road");
+      CHECK(intro_step(&g, dt, IN_BUTTON) && !intro.road, "a button brings the title back, and does nothing else");
+      for (int i = 0; i < 16 * 60; i++) intro_step(&g, dt, IN_NONE);
+      g.state = ST_PLAY; CHECK(!intro_step(&g, dt, IN_BUTTON) && !intro.road, "during a run every button is for the run");
+      g.state = ST_TITLE; intro_step(&g, dt, IN_NONE); CHECK(intro.t == INTRO_END && !intro.road, "back from a run: the title, without the opening");
+      intro = (Intro){ 0 }; }
     scene(OB_TRUCK, 0, 30); run(0, -1, false, 200);
     CHECK(g.state == ST_DEAD && g.end == END_CRASH, "truck head-on must crash");
     scene(OB_SEDAN, 0, 30); run(0, -1, false, 200);
@@ -588,6 +613,18 @@ int main(int argc, char **argv) {
       garage_act(&g, GA_BACK); CHECK(!garage.album && garage.wardrobe, "back to the wardrobe"); garage_act(&g, GA_ALBUM);
       garage_act(&g, GA_DRIVE); CHECK(g.state == ST_PLAY && !garage.album && !garage.wardrobe, "to the road from the album");
       garage.clothes = clothes; garage.outfit = outfit; garage.coins = coins; garage.card_new = 0; }
+
+    /* the best score is beaten: her face takes the place of the ordinary result, and never holds the player back */
+    { int end[2] = { END_CRASH, END_BUSTED };
+      for (int k = 0; k < 4; k++) {
+          int old = k < 2 ? 5000 : k == 2 ? BEST_LEAST - 1 : 50000;
+          game_init(&g, 3, old); game_start(&g, 5, false);
+          g.state = ST_DEAD; g.end = (u8)end[k & 1]; g.state_time = 0; g.score = 9000; game_record(&g);
+          CHECK(game_record_beaten(&g) == (k < 2), "her face: only for a score that beats a real one");
+          Input go = { .start = true }, none = { 0 };
+          int n = 0; while (g.state == ST_DEAD && n < 200) { game_step(&g, g.state_time > 1 ? &go : &none); n++; }
+          CHECK(n <= 63 && g.state == ST_PLAY && !game_record_beaten(&g), "a new run one second after the accident, as before");
+      } }
 
     /* wrenches for sale: the third page */
     game_init(&g, 3, 777); garage_open(&g);

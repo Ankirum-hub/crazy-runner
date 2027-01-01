@@ -112,6 +112,7 @@
 #include "front_secret_t3x.h"
 #include "front_back_t3x.h"
 #include "front_mystery_t3x.h"
+#include "record_face_t3x.h"
 
 #define TRANSFER (GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(0) | GX_TRANSFER_RAW_COPY(0) | \
     GX_TRANSFER_IN_FORMAT(GX_TRANSFER_FMT_RGBA8) | GX_TRANSFER_OUT_FORMAT(GX_TRANSFER_FMT_RGB8) | \
@@ -169,9 +170,9 @@ static void load_livery(void) {
 static int card_at = TEX_CARD;
 static void load_card(void) {
 #define CARD(n) { card_##n##_t3x, card_##n##_t3x_size, front_##n##_t3x, front_##n##_t3x_size },
-    const struct { const void *data; size_t size; const void *front; size_t front_size; } P[] = { { NULL, 0, NULL, 0 }, CARD_FILES(CARD) };
+    const struct { const void *data; size_t size; const void *front; size_t front_size; } P[] = { { NULL, 0, NULL, 0 }, CARD_FILES(CARD) { record_face_t3x, record_face_t3x_size, NULL, 0 } };
 #undef CARD
-    _Static_assert(sizeof P / sizeof *P == CARD_COUNT + 3, "run tools/paint_cards.py");
+    _Static_assert(sizeof P / sizeof *P == CARD_COUNT + 4, "run tools/paint_cards.py");
     int want = view_card(&game);
     static int failed;
     if (!want || want == view_card_loaded || want == failed) return;
@@ -181,7 +182,7 @@ static void load_card(void) {
         memset(&tex[k], 0, sizeof tex[k]);
         if (k == front) break;
     }
-    if (load_picture(next, P[want].data, P[want].size, false, false) && load_picture(front, P[want].front, P[want].front_size, false, false)) { card_at = next; view_card_loaded = want; failed = 0; }
+    if (load_picture(next, P[want].data, P[want].size, false, false) && (!P[want].front || load_picture(front, P[want].front, P[want].front_size, false, false))) { card_at = next; view_card_loaded = want; failed = 0; }
     else { view_card_loaded = 0; failed = want; }
 }
 
@@ -712,6 +713,13 @@ int main(void) {
         if (frames == 310) garage_done(garage_act(&game, GA_SAVE_CARD));
         if (frames == 300) { dump(SAVE_DIR "/big.raw", GFX_TOP, GFX_LEFT, 400); garage_act(&game, GA_BACK); }
         if (++frames > 420) {
+#elif CR_SELFTEST == 11 /* the best score is beaten: her face, then a new run at once */
+        if (frames == 0) { garage.coins = 4210; game_start(&game, 5, false); game.mark = game.best = 1000; }
+        if (frames < 150) bot_drive(&game, &in);
+        if (frames == 150) { game.points += 41250; game.score += 41250; game.ob[0] = (Obstacle){ OB_TRUCK, 0, 0, game.t + 9, game.x, 0, 0, 0, 0 }; game.safe = game.invuln = 0; }
+        if (frames > 150) in = (Input){ 0 };
+        if (frames == 330) { dump(SAVE_DIR "/record.raw", GFX_TOP, GFX_LEFT, 400); in.start = true; }
+        if (++frames > 360) {
 #elif CR_SELFTEST == 6 /* the wrenches */
         if (frames == 0) { garage.coins = 9876; garage.letters = 3; garage.total = 48210; game.word_done = false; garage_open(&game); garage_act(&game, GA_SWAP); garage_act(&game, GA_SWAP); for (int i = 0; i < 3; i++) garage_act(&game, GA_OK); }
         if (++frames > 200) {

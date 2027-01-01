@@ -6,7 +6,7 @@
 #define PIC_H 1024.0f
 #define PIC_SEEN 1488.0f    /* width in sight: a little is left at the edges for the distance between the eyes */
 #define NEAR_SCALE 0.715f   /* a point x, y of the near picture is at 0.715 x + 253.4, 0.715 y + 256 in the wide one */
-typedef struct { float cx, cy, w; } Look; /* what is in sight, in pixels of the picture */
+typedef struct { float cx, cy, w; } InSight; /* what is in sight, in pixels of the picture */
 static struct Shot *shot;
 static Vtx *shot_room(int tex, bool add, int n) {
     int at = out->painted ? 0 : LAYER_AT[L_GLOW] + out->n[L_GLOW]; /* over the road: behind its last layer */
@@ -34,14 +34,15 @@ static void shot_quad(int tex, bool add, float x0, float y0, float x1, float y1,
     o[0] = o[3] = vtx(p[2], c, l, u0, v1); o[1] = vtx(p[3], c, r, u1, v1);
     o[2] = o[4] = vtx(p[1], c, r, u1, v0); o[5] = vtx(p[0], c, l, u0, v0);
 }
-static float look_x(const Look *k, float x) { return (x - k->cx) * TOP_W / k->w + TOP_W / 2; }
-static float look_y(const Look *k, float y) { return (y - k->cy) * TOP_W / k->w + TOP_H / 2; }
-static void glow_at(const Look *k, float x, float y, float rx, float ry, float near, Rgb c, float a) {
+static float look_x(const InSight *k, float x) { return (x - k->cx) * TOP_W / k->w + TOP_W / 2; }
+static float look_y(const InSight *k, float y) { return (y - k->cy) * TOP_W / k->w + TOP_H / 2; }
+static void glow_at(const InSight *k, float x, float y, float rx, float ry, float near, Rgb c, float a) {
     static const float UVS[4] = { 264 * 4, 130 * 8, 328 * 4, 194 * 8 };
     shot_quad(TEX_INTRO, true, look_x(k, x - rx), look_y(k, y - ry), look_x(k, x + rx), look_y(k, y + ry), (float[4]){ near, near, near, near }, UVS, c, a, a);
 }
 typedef struct { float x0, y0, x1, y1, near; } Piece; /* of the picture of the two: the car, and her */
-static void paint_shot(int which, const Look *k, float alpha, float clock) {
+/* alpha of the scenery, and of the two in front of it: they take over first, so that nothing shines through them */
+static void paint_shot(int which, const InSight *k, float alpha, float front, float clock) {
     static const Piece PIECE[2][2] = { { { 285, 540, 850, 885, 0.66f }, { 915, 385, 1275, 975, 0.90f } }, { { 40, 395, 822, 870, 0.68f }, { 885, 190, 1375, 995, 0.90f } } };
     static const float HORIZON[2] = { 590, 480 };
     static const struct { float x[4], y, r; float mirror[2], my; } LAMP[2] = { { { 488, 529, 743, 783 }, 707, 62, { 508, 745 }, 935 }, { { 325, 384, 682, 740 }, 629, 84, { 335, 690 }, 935 } };
@@ -56,20 +57,20 @@ static void paint_shot(int which, const Look *k, float alpha, float clock) {
     }
     /* two banks of mist over the far end of the road, each at its pace */
     for (int b = 0; b < 2; b++) for (int i = 0; i < 8; i++) {
-        static const float SHOWN[9] = { 0, 0.55f, 0.9f, 1, 1, 1, 0.8f, 0.3f, 0 };
+        static const float SHOWN[2][9] = { { 0, 0.55f, 0.9f, 1, 1, 1, 0.8f, 0.3f, 0 }, { 0, 0.5f, 0.9f, 1, 0.75f, 0.25f, 0, 0, 0 } /* the guard rail stays clear */ };
         const float x0 = PIC_W * (float)i / 8, x1 = PIC_W * (float)(i + 1) / 8, mid = HORIZON[which] + (b ? 30 : -75), tall = b ? 95 : 130;
         const float u = fmodf(clock * (b ? 0.022f : -0.013f) + 8, 1) * 2048 + (b ? 900 : 0), s = b ? 0.55f : 0.40f;
         const float n = b ? 0.26f : 0.14f;
         shot_quad(TEX_INTRO, false, look_x(k, x0), look_y(k, mid - tall), look_x(k, x1), look_y(k, mid + tall), (float[4]){ n, n, n, n },
-            (float[4]){ u + 256 * (float)i, 8, u + 256 * (float)(i + 1), 127 * 8 }, MIST, SHOWN[i] * s * alpha, SHOWN[i + 1] * s * alpha);
+            (float[4]){ u + 256 * (float)i, 8, u + 256 * (float)(i + 1), 127 * 8 }, MIST, SHOWN[b][i] * s * alpha, SHOWN[b][i + 1] * s * alpha);
     }
-    const float beat = (0.62f + 0.22f * sinf(clock * 2.1f) + 0.07f * sinf(clock * 7.3f)) * alpha;
-    for (int i = 0; i < 2; i++) glow_at(k, LAMP[which].mirror[i], LAMP[which].my, 105, 130, 0.72f, RED_LAMP, 0.55f * beat); /* on the wet road */
+    const float beat = (0.62f + 0.22f * sinf(clock * 2.1f) + 0.07f * sinf(clock * 7.3f));
+    for (int i = 0; i < 2; i++) glow_at(k, LAMP[which].mirror[i], LAMP[which].my, 105, 130, 0.72f, RED_LAMP, 0.55f * beat * alpha); /* on the wet road */
     for (int i = 0; i < 2; i++) {
         const Piece *p = &PIECE[which][i];
         shot_quad(top, false, look_x(k, p->x0), look_y(k, p->y0), look_x(k, p->x1), look_y(k, p->y1), (float[4]){ p->near, p->near, p->near, p->near },
-            (float[4]){ p->x0 * 2048 / PIC_W, p->y0 * INTRO_V / PIC_H, p->x1 * 2048 / PIC_W, p->y1 * INTRO_V / PIC_H }, W, alpha, alpha);
-        if (!i) for (int j = 0; j < 4; j++) glow_at(k, LAMP[which].x[j], LAMP[which].y, LAMP[which].r, LAMP[which].r, 0.70f, RED_LAMP, 0.60f * beat);
+            (float[4]){ p->x0 * 2048 / PIC_W, p->y0 * INTRO_V / PIC_H, p->x1 * 2048 / PIC_W, p->y1 * INTRO_V / PIC_H }, W, front, front);
+        if (!i) for (int j = 0; j < 4; j++) glow_at(k, LAMP[which].x[j], LAMP[which].y, LAMP[which].r, LAMP[which].r, 0.70f, RED_LAMP, 0.60f * beat * front);
     }
 }
 static float ease(float t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
@@ -88,10 +89,10 @@ static void paint_stage(void) {
 }
 static void build_intro(void) {
     const float e = ease((intro.t - INTRO_MOVE) / (INTRO_LOGO - INTRO_MOVE)), f = ease((e - 0.86f) / 0.14f);
-    const Look wide = { 768 + (768 * NEAR_SCALE + 253.4f - 768) * e, 512 + (525 * NEAR_SCALE + 256 - 512) * e, PIC_SEEN * (1 + (NEAR_SCALE - 1) * e) }, near = { 768, 525, PIC_SEEN };
+    const InSight wide = { 768 + (768 * NEAR_SCALE + 253.4f - 768) * e, 512 + (525 * NEAR_SCALE + 256 - 512) * e, PIC_SEEN * (1 + (NEAR_SCALE - 1) * e) }, near = { 768, 525, PIC_SEEN };
     paint_stage();
-    if (f < 1 && intro.wide) paint_shot(0, &wide, 1, intro.clock);
-    if (f > 0 || !intro.wide) paint_shot(1, &near, intro.wide ? f : 1, intro.clock);
+    if (f < 1 && intro.wide) paint_shot(0, &wide, 1, 1, intro.clock);
+    if (f > 0 || !intro.wide) paint_shot(1, &near, intro.wide ? fmaxf(0, 2 * f - 1) : 1, intro.wide ? fminf(1, 2 * f) : 1, intro.clock);
     const float drop = 1 - ease((intro.t - INTRO_LOGO) / 0.4f);
     if (intro.t > INTRO_LOGO) paint_logo(112, 7 - 90 * drop * drop, 150);
 }
