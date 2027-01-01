@@ -8,7 +8,8 @@ static int bad;
 static Game g;
 static float lane; /* where the car is held, whatever the bends do */
 static void empty(int best) { /* a road without traffic */
-    memset(&g, 0, sizeof g); g.best = best; game_start(&g, 7, false);
+    bool known = g.fever_known; u8 runs = g.fever_runs; /* they last from run to run */
+    memset(&g, 0, sizeof g); g.fever_known = known; g.fever_runs = runs; g.best = best; game_start(&g, 7, false);
     g.next_row = g.next_power = g.next_letter = g.next_works = g.exit.next = 1e9f; g.x = 0;
 }
 static u32 go(int steps) { u32 e = 0; Input in = { 0 }; for (int i = 0; i < steps; i++) { g.x = lane; g.vx = 0; game_step(&g, &in); e |= g.events; } return e; }
@@ -31,6 +32,20 @@ int main(void) {
     int had = g.coins; lane = lane_x(1); go((int)(FEVER_TIME * 60) + 60);
     CHECK(g.fever == 0 && g.coins - had > 15 && g.coins - had < 45, "one lane of fever is worth %d coins", g.coins - had);
     go(300); int left = 0; for (int i = 0; i < MAX_COIN; i++) left += g.coin[i].on; CHECK(left == 0, "%d coins left behind by the fever", left);
+
+    /* what is said about it */
+    lane = 0; empty(0); CHECK(g.fever_known, "the fever is known from now on"); go(900); CHECK(!g.fever_tip && !g.fever_told, "no need to explain it again");
+    g.fever_known = false; g.fever_runs = 0;
+    for (int r = 1; r <= FEVER_TEACH + 1; r++) {
+        empty(0); int seen = 0; for (int i = 0; i < 900; i++) { go(1); seen += g.fever_tip == FT_HOW; }
+        CHECK(r <= FEVER_TEACH ? seen > 180 && seen < 300 : !seen, "run %d: explained for %d steps", r, seen);
+    }
+    empty(0); int near_at = 0;
+    for (int k = 1; k <= COMBO_FEVER; k++) { line(k, 0, 5, false); for (int i = 0; i < 100; i++) { go(1); if (g.fever_tip == FT_NEAR && !near_at) near_at = k; if (g.fever > 0) break; } }
+    CHECK(near_at == COMBO_FEVER - 2, "nearly there, said at line %d", near_at);
+    had = g.coins; while (g.fever > 0) go(1);
+    CHECK(g.fever_tip == FT_OVER && g.fever_won >= g.coins - had && g.fever_won < g.coins - had + 6, "it brought %d, not %d", g.coins - had, g.fever_won);
+    go(300); line(1, 0, 5, false); go(100); line(2, 0, 5, false); go(100); line(3, 0, 2, false); go(100); CHECK(g.fever_tip == FT_LOST, "a line not finished is explained");
 
     lane = 0; empty(0); go(300); g.power[0] = (Power){ PW_BANK, g.t + 5, 0, 1.1f }; go(20); CHECK(g.bank > 0, "coin rain");
     had = g.coins; go(700); CHECK(g.bank == 0, "it ends"); printf("coin rain, going straight on: %d coins\n", g.coins - had);

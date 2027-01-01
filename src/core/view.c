@@ -1753,7 +1753,7 @@ CONSOLE static void build_top(const Game *g, const char *label) {
         if (best_close(g)) { rounded(-8, y, 112, 13, 6, INK, 165); snprintf(s, sizeof s, "%d TO BEST", g->mark + 1 - g->score); text(s, 5, y + 3, 1, LEFT, false, PINK); y += 15; }
         if (g->fever > 0) {
             rounded(-8, y, 112, 19, 6, INK, 165);
-            icon(UI_BOLT12, 5, y + 3, PINK); text("FEVER", 21, y + 3, 1, LEFT, false, WHITE);
+            icon(UI_BOLT12, 5, y + 3, PINK); text("COIN FEVER", 21, y + 3, 1, LEFT, false, WHITE);
             rounded(21, y + 12, 77, 4, 2, INK, 255); rounded(21, y + 12, (int)(77 * g->fever / FEVER_TIME), 4, 2, PINK, 255);
             y += 21;
         }
@@ -1785,8 +1785,9 @@ CONSOLE static void build_top(const Game *g, const char *label) {
         show_panel(g, TOP_W, panel < 72 ? 72 : panel);
         show_message(g, say_x, news);
         show_duel(g, say_x, news);
+        if (!choice) fever_lines(g, TOP_W / 2, news);
         if (!choice && g->popup > 0) {
-            static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!", "FEVER!", "NEW BEST!", "COIN RAIN!", "LOST THEM!", "DODGED!", "ROAD BLOCK!",
+            static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!", "COIN FEVER!", "NEW BEST!", "COIN RAIN!", "LOST THEM!", "DODGED!", "ROAD BLOCK!",
                 "" /* the choice is shown instead */, "COFFEE!", "RAMEN!", "FULL TANK!", "LUCKY CAT!" };
             if (g->popup_type == PW_LETTER) word_tiles(TOP_W / 2 - 53, 33, 2, g->letters, g->popup > 1.4f && ((int)(g->popup * 5) & 1));
             else if (g->popup_type == PW_DETOUR && g->exit.to) { snprintf(s, sizeof s, "TO %s!", place_name(g->exit.to)); text(s, TOP_W / 2, 33, text_w(s, 3) > 176 ? 2 : 3, CENTER, true, POWER_RGB[PW_DETOUR]); }

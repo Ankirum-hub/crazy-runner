@@ -75,6 +75,8 @@
 #define COMBO_FEVER 10         /* whole lines of coins in a row that start the fever: see streak.h */
 #define COMBO_SHOW 1.2f        /* seconds the gain of a line is shown */
 #define FEVER_TIME 7.0f
+#define COMBO_LOST_SHOW 2.0f  /* seconds */
+#define FEVER_TEACH 3         /* runs that explain it, unless one is had before */
 #define FEVER_GAP 0.20f        /* seconds between two rows of its coins */
 #define BANK_TIME 10.0f        /* the coin rain: see streak.h */
 #define BANK_GAP 0.20f         /* seconds between two coins that fall */
@@ -133,6 +135,7 @@ enum { EV_JUMP = 1, EV_COIN = 2, EV_SCRAPE = 4, EV_CRASH = 8, EV_BUSTED = 16, EV
 /* The meetings of the road: see shows.h */
 typedef enum { SH_NONE, SH_RIVAL, SH_BOSS, SH_GANG } ShowKind;
 typedef enum { SAY_NONE, SAY_RIVAL, SAY_WON, SAY_LOST, SAY_BOSS, SAY_CLIMBED, SAY_GANG, SAY_PASSED, SAY_COUNT } ShowSay;
+typedef enum { FT_NONE, FT_HOW, FT_NEAR, FT_LOST, FT_OVER, FT_COUNT } FeverTip; /* what is said about the fever, see streak.h */
 typedef enum { TIP_NONE, TIP_WAKE, TIP_COINS, TIP_TURBO, TIP_LEAD, TIP_HIT, TIP_COUNT } DuelTip; /* advice during a duel, when it is of use */
 typedef struct {
     u8 kind, last;            /* ShowKind: the one going on, and the one before */
@@ -246,6 +249,10 @@ typedef struct Game {
     int combo, combo_paid;    /* whole lines in a row; coins the last one paid */
     float combo_show, combo_lost; /* seconds left of what is said about them */
     float fever, fever_row;   /* seconds left; where its next row of coins goes */
+    u8 fever_tip, fever_told; /* FeverTip on the screen; one bit for each one given in this run */
+    float fever_tip_time;     /* seconds left of it */
+    int fever_won;            /* coins earned during the last fever */
+    u8 fever_runs; bool fever_known; /* since the game was switched on: runs that explained the fever, and whether one was had */
     float bank, bank_next;    /* coin rain: seconds left, and until the next coin falls */
     float bank_x, bank_y, bank_vy;
     int bank_lane;
