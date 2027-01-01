@@ -4,6 +4,6 @@ Test build of [Crazy Runner](https://github.com/Ankirum-hub/crazy-runner) for th
 
 - It installs next to the normal game and keeps its own separate save.
 - It may be unfinished or unstable.
-- Current build: version 343.
+- Current build: version 360.
 
 Files: `3ds/CrazyRunnerDev.cia` (install with FBI) and `3ds/CrazyRunnerDev.3dsx` (Homebrew Launcher).
