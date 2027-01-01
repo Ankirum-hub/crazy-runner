@@ -87,6 +87,16 @@ int main(int argc, char **argv) {
     check(h.title_t > 0.5f && h.popup <= 0, "the time of the title, the end of the popup");
     audio_show(); audio_hud(&h, STEP); check(h.popup > 3, "shown again when asked");
     audio_tune(1); audio_hud(&h, STEP); check(!h.title[0], "no title when the radio is off");
+    audio_tune(1); /* a station of the game, then back: for a moment its song is still the one on the air */
+    int on_air = 0;
+    for (int i = 0; i < 60 * 40 && on_air < 30; i++) { while (audio_decode()) {} audio_mix(out, 533); audio_hud(&h, STEP); on_air += h.line[0] && strcmp(h.line, "TUNING..."); }
+    check(on_air == 30 && !h.title[0], "a song of the first station, without a title of ours");
+    audio_tune(-1); audio_tune(-1); audio_hud(&h, STEP);
+    check(!strcmp(h.station, "MY MUSIC") && !strcmp(h.line, "TUNING...") && !h.title[0], "nothing of the other station in MY MUSIC");
+    for (int i = 0; i < 300; i++) { while (audio_decode()) {} audio_mix(out, 533); audio_hud(&h, STEP); }
+    check(!strcmp(h.title, "真夜中のドライブ"), "then the song");
+    audio_tune(1); audio_tune(1); audio_hud(&h, STEP);
+    check(!strcmp(h.line, "TUNING...") && !h.title[0], "nor of MY MUSIC in the other station");
     audio_exit();
     n_station = n_mine = 0;
     snprintf(p, sizeof p, "%s/nothing", argv[1]);

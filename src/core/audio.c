@@ -638,6 +638,7 @@ void audio_hud(RadioHud *h, float dt) {
     if (st < 0) { snprintf(h->station, sizeof h->station, "RADIO OFF"); h->popup = popup; return; }
     snprintf(h->station, sizeof h->station, "%s%s%s", stations[st].name, stations[st].freq[0] ? " " : "", stations[st].freq);
     const Clip *c = clip;
+    if (c && (c == &my_clip[0] || c == &my_clip[1]) != (st == my_station)) c = NULL; /* still the song of the station before: its title is not in my_title */
     if (st == my_station) {
         if (n_mine && c) { snprintf(h->title, sizeof h->title, "%s", my_title[c - my_clip]); h->title_t = since; }
         if (!n_mine) snprintf(h->line, sizeof h->line, MY_MUSIC_HELP);
