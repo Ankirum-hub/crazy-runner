@@ -178,7 +178,7 @@ void voice_step(const Game *g) {
         } else if (wardrobe && garage.tried != tried) {
             tried = garage.tried;
             snprintf(id, sizeof id, "outfit_%s", OUTFITS[tried].key);
-            soon(id, 0.3f, false);
+            if (garage_hidden(tried)) next[0] = 0; else soon(id, 0.3f, false); /* she keeps the secret */
         } else if (garage.shown != car) { /* waits a little: not every name when the player flicks through the cars */
             car = garage.shown;
             livery = garage.livery[car];

@@ -3,7 +3,7 @@
 #include "../gen/cards.h"
 static const Rgb CARD_RGB[] = { CARD_COLOURS };
 _Static_assert(sizeof CARD_RGB / sizeof *CARD_RGB == CARD_COUNT, "run tools/paint_cards.py after a change of the outfits");
-_Static_assert(OUTFIT_COUNT <= 10, "the album has room for two rows of five cards");
+_Static_assert(OUTFITS_SOLD <= 10, "the album has room for two rows of five cards");
 #define ALBUM_Y 1.0f        /* height of the middle of the card, which is 1 wide and 1.5 high */
 #define ALBUM_X -0.74f      /* beside the words */
 static float album_distance(void) { return garage.album_big ? 0.86f : 1.70f; } /* from the camera to the card */
@@ -145,23 +145,23 @@ CONSOLE static void build_album_top(const Game *g) {
     text("HINATA'S ALBUM", x, 34, 1, LEFT, false, CYAN);
     text(card_name(i), x, 50, text_w(card_name(i), 3) > TOP_W - x - 8 ? 2 : 3, LEFT, true, YELLOW);
     rect(x, 79, 196, 3, k, 255);
-    if (secret) snprintf(s, sizeof s, "THE LAST ONE"); else snprintf(s, sizeof s, "CARD %d OF %d", i + 1, OUTFIT_COUNT);
+    if (secret) snprintf(s, sizeof s, "THE LAST ONE"); else snprintf(s, sizeof s, "CARD %d OF %d", i + 1, OUTFITS_SOLD);
     text(s, x, 92, 1, LEFT, false, WHITE);
     if (won) text(secret ? "SECRET CARD!" : "IN YOUR ALBUM", x, 110, 2, LEFT, false, secret ? YELLOW : CYAN);
     else {
         padlock(x, 111, DEAR);
         text("LOCKED", x + 18, 110, 2, LEFT, false, DEAR);
-        if (secret) snprintf(s, sizeof s, "COLLECT ALL %d CARDS TO WIN IT", OUTFIT_COUNT); else snprintf(s, sizeof s, "BUY THE OUTFIT: %d COINS", OUTFITS[i].price);
+        if (secret) snprintf(s, sizeof s, "COLLECT ALL %d CARDS TO WIN IT", OUTFITS_SOLD); else snprintf(s, sizeof s, "BUY THE OUTFIT: %d COINS", OUTFITS[i].price);
         glyphs(s, x, 134, 1, false, WHITE);
     }
     if (won && g->state_time < garage.saved_until) {
         glyphs(garage.saved ? "SAVED ON THE SD CARD:" : "THE SD CARD DID NOT TAKE IT", x, 134, 1, false, garage.saved ? YELLOW : DEAR);
         if (garage.saved) { glyphs("3DS/CRAZYRUNNER/CARDS", x, 147, 1, false, WHITE); if (garage.saved > 1) glyphs("AND IN 3D: DCIM/300CRAZY", x, 159, 1, false, WHITE); }
     }
-    snprintf(s, sizeof s, "%d / %d CARDS", n, OUTFIT_COUNT);
-    text(s, x, 172, 1, LEFT, false, n == OUTFIT_COUNT ? YELLOW : WHITE);
+    snprintf(s, sizeof s, "%d / %d CARDS", n, OUTFITS_SOLD);
+    text(s, x, 172, 1, LEFT, false, n == OUTFITS_SOLD ? YELLOW : WHITE);
     rounded(x, 186, 196, 10, 4, INK, 255);
-    if (n) rounded(x + 2, 188, 192 * n / OUTFIT_COUNT, 6, 3, n == OUTFIT_COUNT ? YELLOW : CYAN, 255);
+    if (n) rounded(x + 2, 188, 192 * n / OUTFITS_SOLD, 6, 3, n == OUTFITS_SOLD ? YELLOW : CYAN, 255);
     rect(0, TOP_H - 17, TOP_W, 17, INK, 190);
     snprintf(s, sizeof s, "< > CARD    %s    " K_X " OUTFITS    " K_START " DRIVE", won ? K_A " LARGE    " K_Y " SAVE" : secret ? K_B " BACK" : K_A " TRY IT ON");
     glyphs(s, (TOP_W - text_w(s, 1)) / 2, TOP_H - 12, 1, false, WHITE);
@@ -196,10 +196,11 @@ CONSOLE static void build_reveal_bottom(void) {
     const char *name = !garage.turned ? "? ? ?" : secret ? CARD_SECRET_NAME : OUTFITS[i].name;
     text(name, BOT_W / 2, 62, text_w(name, 3) > BOT_W - 20 ? 2 : 3, CENTER, true, garage.turned ? YELLOW : WHITE);
     rect(60, 92, 200, 3, garage.turned ? CARD_RGB[i] : CARD_RGB[CARD_SECRET], 255);
-    if (secret) snprintf(s, sizeof s, "ALL %d CARDS COLLECTED!", OUTFIT_COUNT); else snprintf(s, sizeof s, "%d / %d CARDS", n, OUTFIT_COUNT);
-    text(s, BOT_W / 2, 118, 1, CENTER, false, n == OUTFIT_COUNT ? YELLOW : WHITE);
+    if (secret) snprintf(s, sizeof s, "ALL %d CARDS COLLECTED!", OUTFITS_SOLD); else snprintf(s, sizeof s, "%d / %d CARDS", n, OUTFITS_SOLD);
+    text(s, BOT_W / 2, 118, 1, CENTER, false, n == OUTFITS_SOLD ? YELLOW : WHITE);
     rounded(60, 138, 200, 12, 5, INK, 255);
-    rounded(62, 140, 196 * n / OUTFIT_COUNT, 8, 4, n == OUTFIT_COUNT ? YELLOW : CYAN, 255);
+    rounded(62, 140, 196 * n / OUTFITS_SOLD, 8, 4, n == OUTFITS_SOLD ? YELLOW : CYAN, 255);
+    if (secret && garage.turned) { snprintf(s, sizeof s, "NEW OUTFIT: %s", OUTFITS[OUT_CAPYBARA].name); text(s, BOT_W / 2, 166, 2, CENTER, false, CYAN); }
     button((BOT_W - GB_OK_W) / 2, GB_BUTTON_Y, GB_OK_W, GB_BUTTON_H, garage.turned ? K_A " OK" : K_A " PASS", YELLOW, INK);
 }
 CONSOLE static void build_album_bottom(void) {
@@ -208,7 +209,7 @@ CONSOLE static void build_album_bottom(void) {
     const int at = garage.card;
     panel = out->bottom; panel_n = &out->n_bottom;
     rect(0, 0, BOT_W, BOT_H, PANEL, 255);
-    garage_title("ALBUM", K_X " OUTFITS", garage_cards(), OUTFIT_COUNT);
+    garage_title("ALBUM", K_X " OUTFITS", garage_cards(), OUTFITS_SOLD);
     for (int i = 0; i < CARD_COUNT; i++) {
         const bool secret = i == CARD_SECRET, won = garage_has_card(i);
         const int x = secret ? GB_ALB_SECRET_X : GB_ALB_X + i % GB_ALB_COLS * GB_ALB_STEP_X, y = secret ? GB_ALB_SECRET_Y : GB_ALB_Y + i / GB_ALB_COLS * GB_ALB_STEP_Y;
@@ -236,6 +237,6 @@ CONSOLE static void build_album_bottom(void) {
         button(GB_WEAR_OK_X, GB_BUTTON_Y, GB_WEAR_OK_W, GB_BUTTON_H, K_A " LARGE", YELLOW, INK);
         return;
     }
-    if (!won && secret) snprintf(s, sizeof s, "%d MORE TO FIND", OUTFIT_COUNT - garage_cards()); else snprintf(s, sizeof s, K_A " SEE THE OUTFIT");
+    if (!won && secret) snprintf(s, sizeof s, "%d MORE TO FIND", OUTFITS_SOLD - garage_cards()); else snprintf(s, sizeof s, K_A " SEE THE OUTFIT");
     button(GB_OK_X, GB_BUTTON_Y, GB_OK_W, GB_BUTTON_H, s, secret ? OFF : YELLOW, secret ? WHITE : INK);
 }

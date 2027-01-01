@@ -17,6 +17,8 @@ COLOURS = dict(
     furi=((20, 116, 122), 0), furi_mid=((18, 82, 104), 0), furi_low=((22, 52, 86), 0), furi_dark=((12, 58, 74), 0), blossom=((255, 226, 234), 0), blossom_red=((226, 62, 88), 0), cord=((206, 40, 58), 0), brocade=((168, 40, 66), 0),
     obi=((246, 234, 212), 0), obi_shade=((226, 206, 178), 0), obi_gold=((206, 158, 66), 0), obi_pink=((240, 150, 170), 0),
     satin2=((104, 98, 124), 0), crimson_dark=((126, 12, 40), 0), vest_black=((44, 42, 54), 0), vest_satin=((58, 54, 74), 1),
+    capy=((176, 116, 72), 0), capy_dark=((122, 76, 50), 0), capy_line=((84, 50, 40), 0), capy_belly=((244, 216, 172), 0), capy_snout=((206, 152, 104), 0), capy_nose=((58, 34, 32), 0), capy_in=((134, 82, 62), 0), capy_ear=((226, 150, 128), 0), capy_eye=((30, 20, 28), 0),
+    mikan=((255, 150, 32), 0), leaf=((74, 168, 72), 0), stalk=((92, 74, 44), 0),
     royal=((34, 68, 190), 0), royal_light=((66, 116, 238), 0), royal_dark=((18, 32, 104), 0), gem=((110, 206, 255), 1), ruby=((232, 38, 84), 1))
 
 
@@ -709,3 +711,167 @@ def build(model, C, h):
     ear(c, [(-.070, .435, .022, 0), (-.095, .540, .046, 0), (-.125, .680, .058, -.006), (-.150, .800, .050, -.016), (-.166, .880, .018, -.026)], .040)
     ear(c, [(.070, .435, .022, 0), (.092, .530, .044, 0), (.118, .640, .052, .002), (.200, .705, .056, .014), (.300, .690, .046, .030), (.372, .650, .016, .044)], .040)
     lift(c, 0, .6); h.shrink(c)
+
+    # --- capybara: wide one-piece pyjamas. The hood is the animal's head: a broad square muzzle over the forehead, eyes at the sides ----
+    def soft(R, k=3):
+        """the rows of numbers R with k steps between two of them, along a curve"""
+        out = []
+        for j in range(len(R) - 1):
+            p, q, r, t = R[max(j - 1, 0)], R[j], R[j + 1], R[min(j + 2, len(R) - 1)]
+            for i in range(k):
+                u = i / k
+                out.append(tuple(.5 * (2 * b_ + (c_ - a_) * u + (2 * a_ - 5 * b_ + 4 * c_ - d_) * u * u + (3 * b_ - a_ - 3 * c_ + d_) * u ** 3) for a_, b_, c_, d_ in zip(p, q, r, t)))
+        return out + [R[-1]]
+
+    def box_ring(z, rx, ry, cy, n, p):
+        """a section across z: p 1 = ellipse, smaller = squarer"""
+        f = lambda v: math.copysign(abs(v) ** p, v)
+        return [(rx * f(math.sin(2 * math.pi * (k + .5) / n)), cy + ry * f(math.cos(2 * math.pi * (k + .5) / n)), z) for k in range(n)]
+
+    def along(m, S, n, p, mat, ink, x=0.0):
+        """closed shape from sections (z, rx, ry, cy)"""
+        pts = [(x + a_, b_, c_) for q in S for a_, b_, c_ in box_ring(*q, n, p)]
+        L = len(S)
+        m.part(pts, [(l * n + k, l * n + (k + 1) % n, l * n + n + (k + 1) % n, l * n + n + k) for l in range(L - 1) for k in range(n)] + [tuple(range(n)), tuple(range(len(pts) - n, len(pts)))], mat, ink, 0, 88)
+
+    def stroke(m, P, r=.0042, mat="capy_line"):
+        """a fold or a seam: a thin line, pointed at both ends"""
+        P = soft(P, 2)
+        m.tube(P, [max(.0008, r * math.sin(math.pi * k / (len(P) - 1)) ** .6) for k in range(len(P))], mat, 3, 0)
+
+    SUIT = soft([(.330, .100, .090, .004), (.370, .170, .140, .006), (.45, .214, .182, .008), (.58, .236, .208, .010), (.74, .236, .210, .010), (.90, .214, .184, .008), (1.04, .188, .154, .005), (1.15, .172, .134, .002), (1.235, .146, .108, -.002), (1.290, .104, .084, -.006), (1.325, .074, .068, -.006)], 2)
+    def skin_of(a, y, d=0.0):
+        """the point of the suit at the angle a (0 = front) and the height y, d outside it"""
+        for (y0, *u), (y1, *v) in zip(SUIT, SUIT[1:]):
+            if y <= y1:
+                f = max(0, (y - y0) / (y1 - y0))
+                rx, rz, cz = (g + (w - g) * f for g, w in zip(u, v))
+                break
+        return ((rx + d) * math.sin(a), y, cz + (rz + d) * math.cos(a))
+
+    b = model("GIRL_CAPYBARA")
+    rings(b, SUIT, "capy", 24, .024, 88)
+    lift(b, 0, .72)
+    # the belly follows the suit; its edge is a seam
+    n0, BEL = len(b.v), []
+    for k in range(13):
+        t = (1 - math.cos(math.pi * k / 12)) / 2
+        BEL.append((.430 + .770 * t, .74 * math.sin(math.pi * k / 12) ** .9 * (1 - .20 * t)))
+    for (y0, a0), (y1, a1) in zip(BEL, BEL[1:]):
+        for j in range(8):
+            u, v = j / 4 - 1, (j + 1) / 4 - 1
+            b.panel([skin_of(a0 * u, y0, .006), skin_of(a0 * v, y0, .006), skin_of(a1 * v, y1, .006), skin_of(a1 * u, y1, .006)], "capy_belly", F)
+    for i in range(n0, len(b.v)):     # round, not in facets
+        q = b.v[i]
+        x, y, z = q[:3]
+        d = math.sqrt(x * x * .8 + .0001 + z * z)
+        b.v[i] = q[:3] + tuple(round(w * 127) for w in (x * .9 / d, 0, z / d)) + q[6:]
+    lift(b, n0, .38)
+    edge = [skin_of(w, y, .006) for y, w in BEL] + [skin_of(-w, y, .006) for y, w in reversed(BEL)]
+    b.tube(edge + edge[:1], .0060, "capy_dark", 5, 0)
+    b.tube([skin_of(0, y, .0075) for y in (1.19, 1.05, .90, .74, .58, .44)], .0036, "capy_snout", 4, 0)
+    for y in (1.085, .915, .735):     # three round buttons
+        x0, _, z0 = skin_of(0, y, .010)
+        n0 = len(b.v)
+        b.cyl("z", 0, y, z0 - .002, .029, .004, "capy_line", 14, 0)
+        b.cyl("z", 0, y, z0 + .005, .024, .005, "capy_dark", 14, 0)
+        lift(b, n0, .25)
+        for s in (-1, 1):
+            b.cyl("z", s * .0075, y, z0 + .0105, .0036, .001, "capy_line", 6, 0)
+    for s in (-1, 1):                 # folds of the wide cloth: under the arms, at the hips, at the back
+        stroke(b, [skin_of(s * 1.02, 1.120, .002), skin_of(s * .96, 1.050, .002), skin_of(s * 1.06, .975, .002)])
+        stroke(b, [skin_of(s * .98, .560, .002), skin_of(s * 1.16, .500, .002), skin_of(s * 1.42, .470, .002)], .0050)
+        stroke(b, [skin_of(s * 1.10, .660, .002), skin_of(s * 1.26, .610, .002), skin_of(s * 1.44, .590, .002)])
+        stroke(b, [skin_of(s * 2.25, .530, .002), skin_of(s * 2.50, .490, .002), skin_of(s * 2.80, .480, .002)], .0050)
+        stroke(b, [skin_of(s * 2.10, 1.080, .002), skin_of(s * 2.25, 1.010, .002), skin_of(s * 2.20, .930, .002)])
+    stroke(b, [skin_of(math.pi, y, .002) for y in (1.24, 1.05, .90, .78)], .0060)                   # seam of the back
+    for s, fz in ((-1, .014), (1, -.008)):
+        x, n0 = s * .104, len(b.v)
+        LEG = soft([(.108, .058, 0), (.126, .088, .002), (.165, .110, .004), (.230, .118, .005), (.320, .116, .006), (.420, .106, .006)], 2)
+        rings(b, [(y, r, r * 1.06, c + fz) for y, r, c in LEG], "capy", 16, .022, 88, 0, x)
+        rings(b, [(.072, .060, .064, fz), (.084, .066, .070, fz), (.108, .066, .070, fz), (.120, .060, .064, fz)], "capy_dark", 14, .014, 80, 0, x)   # tight cuff
+        lift(b, n0, .72)
+        for a0, y, w in ((-.5, .168, .36), (.55, .186, .30), (.1, .262, .34)):                      # cloth gathered over it
+            at = lambda a, y: (x + .1205 * math.sin(a), y, .004 + fz + .1275 * math.cos(a))
+            stroke(b, [at(a0 - w, y + .012), at(a0, y), at(a0 + w, y + .016)], .0040)
+        x, n0 = s * .112, len(b.v)    # round slippers, two lines for the toes
+        along(b, soft([(-.100 + fz, .030, .026, .034), (-.078 + fz, .058, .042, .044), (.000 + fz, .070, .050, .050), (.080 + fz, .084, .050, .050), (.140 + fz, .078, .044, .044), (.180 + fz, .050, .030, .032)], 2), 14, .86, "capy_dark", .020, x)
+        lift(b, n0, .7)
+        for t in (-1, 1):
+            stroke(b, [(x + t * .026, .034, .186 + fz), (x + t * .030, .062, .175 + fz), (x + t * .030, .088, .142 + fz)], .0065, "capy_nose")
+    n0 = len(b.v)
+    b.ball(0, .640, -.222, .058, 1, "capy_dark", 2, .018)                                           # round tail
+    rings(b, [(1.292, .088, .082, -.004), (1.312, .104, .096, -.004), (1.338, .100, .092, -.004), (1.352, .078, .074, -.004)], "capy", 18, .018, 88)   # the foot of the hood lies on the shoulders
+    lift(b, n0, .7)
+
+    def sleeve_of(m, P, r):
+        n0 = len(m.v)
+        Q = soft([p + (w,) for p, w in zip(P, r)], 3)
+        m.tube([q[:3] for q in Q], [q[3] for q in Q], "capy", 14, .022)
+        d = [(v - u) for u, v in zip(P[-2], P[-1])]
+        k = math.sqrt(sum(v * v for v in d))
+        at = lambda t: tuple(v + w / k * t for v, w in zip(P[-1], d))
+        m.tube([at(-.012), at(-.002), at(.022), at(.030)], [.040, .045, .045, .039], "capy_dark", 12, .014)     # tight cuff
+        lift(m, n0, .72)
+    sleeve_of(b, [(-.085, 1.262, -.002), (-.146, 1.215, 0), (-.200, 1.120, -.002), (-.246, 1.010, .004), (-.272, .925, .022), (-.270, .872, .036), (-.266, .850, .044)], [.040, .074, .082, .084, .080, .060, .038])
+    out = lambda P: [(x - .050, y, z) for x, y, z in P]      # her hand clears the wide hips
+    n0 = len(b.v)
+    h.hand(b, out(h.LEFT_HAND[0]), [out(P) for P in h.LEFT_HAND[1]], out(h.LEFT_HAND[2]))
+    lift(b, n0, .75)
+    for P in ([(-.302, .935, .088), (-.266, .918, .103), (-.230, .930, .095)], [(-.290, 1.050, .068), (-.248, 1.030, .088), (-.210, 1.046, .074)]):
+        stroke(b, P)
+    a = model("GIRL_CAPYBARA_ARM")
+    sleeve_of(a, [(-.060, .004, -.002), (-.010, -.026, 0), (.040, -.092, .012), (.092, -.168, .040), (.136, -.110, .082), (.142, -.040, .112), (.141, -.008, .124)], [.042, .074, .080, .080, .080, .062, .038])
+    h.hand(a, *h.RIGHT_HAND)
+    stroke(a, [(.062, -.130, .102), (.092, -.112, .120), (.116, -.082, .134)])
+
+    def hood(m, fine):
+        """drawn at the size of the heads before they are made smaller, chin at 0"""
+        n, k, n0 = (28, 2, len(m.v)) if fine else (14, 1, len(m.v))
+        H = soft([(.126, .196, .236, .196), (.070, .226, .268, .206), (-.030, .240, .288, .212), (-.130, .224, .272, .206), (-.210, .168, .208, .196), (-.250, .080, .104, .190)], k)
+        H = H[::-1] + [(.131, .170, .215, .198), (.030, .164, .208, .206)]                          # from the back to the rim, then inside as far as the hair
+        L = len(H)
+        pts = [p for q in H for p in box_ring(*q, n, .90)]
+        m.part(pts, [(l * n + j, l * n + (j + 1) % n, l * n + n + (j + 1) % n, l * n + n + j) for l in range(L - 1) for j in range(n)] + [tuple(range(n)), tuple(range(len(pts) - n, len(pts)))],
+               ["capy"] * (n * (L - 2)) + ["capy_in"] * n + ["capy", "capy_in"], .024, 0, 88)
+        rim = box_ring(.130, .176, .221, .197, n, .90)
+        m.tube(rim + rim[:1], .015, "capy_dark", 6 if fine else 4, .012)
+        # the head of the animal: nearly as wide as the hood, flat on top, blunt in front
+        S = soft([(-.190, .104, .050, .430), (-.120, .172, .096, .446), (-.020, .198, .116, .470), (.080, .180, .104, .482), (.160, .160, .092, .480), (.235, .154, .086, .474), (.272, .138, .074, .472), (.290, .098, .048, .472)], k)
+        along(m, S, 20 if fine else 12, .66, lambda q, c: "capy_snout" if c.z > .215 else "capy", .024)
+        for s in (-1, 1):
+            m.ball(s * .078, .516, .276, .024, .80, "capy_nose", 2, 0)               # wide nostrils
+            m.ball(s * .126, .5515, .150, .031, .95, "capy_eye", 2, 0)               # eyes high on the sides
+            if fine:
+                m.ball(s * .126 - .008, .568, .173, .0095, 1, "white2", 1, 0)
+                stroke(m, [(s * .090, .578, .152), (s * .122, .592, .146), (s * .158, .570, .140)], .0085, "capy_line")      # sleepy lid
+            m.ball(s * .160, .574, -.090, .056, 1.0, "capy_dark", 2 if fine else 1, .018)           # small ears, far back
+            if fine:
+                m.ball(s * .164, .579, -.054, .034, 1.0, "capy_ear", 1, 0)
+        if fine:                      # mouth, seam of the hood
+            stroke(m, [(0, .506, .290), (0, .484, .2955), (0, .462, .294)], .0090, "capy_nose")
+            stroke(m, [(-.104, .480, .281), (-.060, .452, .287), (0, .464, .2945), (.060, .452, .287), (.104, .480, .281)], .0090, "capy_nose")
+            stroke(m, [(0, .500, -.160), (0, .400, -.238), (0, .250, -.256), (0, .080, -.236)], .0060)
+        m.ball(0, .648, -.030, .090, .80, "mikan", 3 if fine else 1, .020)                          # mandarin and its leaf
+        m.tube([(0, .710, -.030), (.004, .744, -.032)], [.010, .009], "stalk", 5, .008)
+        slab(m, [(.004, .728, -.022), (.030, .756, -.014), (.066, .766, -.012), (.104, .752, -.018), (.066, .732, -.018), (.030, .724, -.020)], .012, "leaf", .012)
+        lift(m, n0, .66)
+
+    c = model("GIRL_CAPYBARA_HEAD")
+    h.bare_head(c)
+    hair = h.Hair(-.50, .44)
+    rings(c, [(.010, .110, .060, .010), (.090, .152, .084, .014), (.20, .166, .112, .004), (.31, .160, .168, -.006), (.37, .144, .158, -.004), (.415, .104, .118, -.004)], hair, 16, 0, 80)
+    h.fringe(c)
+    hood(c, True)
+    h.shrink(c)
+    q = seated("GIRL_CAPYBARA_SEAT", "capy", "capy", "capy")
+    c = model("GIRL_CAPYBARA_SEAT_HEAD")
+    rings(c, [h.HEAD[0], h.HEAD[2], h.HEAD[4], h.HEAD[6]], h.skin, 10, 0, 80)
+    lift(c, 0, .35)
+    n0 = len(c.v)
+    rings(c, [(.22, .146, .116, -.010), (.33, .156, .164, -.006), (.415, .104, .118, -.004)], h.sh, 10, 0, 80)
+    for P in ([(-.02, .41, .025), (.08, .34, .055), (.160, .21, .004)], [(-.035, .42, .025), (-.110, .32, .055), (-.158, .13, .004)], [(-.04, .40, .02), (-.02, .28, .03), (.014, .14, .003)]):
+        h.lock(c, P, h.sh, .016, .026, 0)
+    lift(c, n0, .6)
+    hood(c, False)
+    h.shrink(c)

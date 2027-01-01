@@ -60,6 +60,7 @@ outfit_designer|DESIGNER CLOTHES.
 outfit_princess|PRINCESS DRESS.
 outfit_kimono|KIMONO.
 outfit_rabbit|BUNNY!
+outfit_capybara|MISTER CAPYBARA! NICE AND EASY!
 dressed_1|WOW, SO CUTE! THANK YOU!
 dressed_2|WELL? DOES IT SUIT ME?
 card_1|TA-DA! A NEW CARD!

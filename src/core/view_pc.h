@@ -656,14 +656,16 @@ static void pc_garage(const Game *g) {
             zone(x + 8, at, w - 16, 25, Z_GARAGE, GA_OUTFIT + i);
             if (i == o) rounded(x + 8, at, w - 16, 25, 6, WHITE, 255);
             rounded(x + 10, at + 2, w - 20, 21, 4, i == garage.outfit ? PC_OFF : PC_HEAD, 255);
-            glyphs(OUTFITS[i].name, x + 18, at + 9, 1, false, WHITE);
-            if (have) snprintf(s, sizeof s, i == garage.outfit ? "WEARING IT" : "YOURS"); else snprintf(s, sizeof s, "%d", OUTFITS[i].price);
+            glyphs(garage_hidden(i) ? "? COLLECT ALL CARDS" : OUTFITS[i].name, x + 18, at + 9, 1, false, WHITE);
+            if (garage_hidden(i)) snprintf(s, sizeof s, "%d/%d", garage_cards(), OUTFITS_SOLD);
+            else if (have) snprintf(s, sizeof s, i == garage.outfit ? "WEARING IT" : "YOURS"); else snprintf(s, sizeof s, "%d", OUTFITS[i].price);
             glyphs(s, x + w - 18 - text_w(s, 1), at + 9, 1, false, have ? CYAN : garage.coins >= OUTFITS[i].price ? YELLOW : DEAR);
             if (!have && garage.coins < OUTFITS[i].price) padlock(x + w - 32 - text_w(s, 1), at + 7, DEAR);
         }
-        if (!mine && !sure) snprintf(s, sizeof s, K_A " BUY %d", price);
+        if (garage_hidden(o)) snprintf(s, sizeof s, "%d/%d CARDS", garage_cards(), OUTFITS_SOLD);
+        else if (!mine && !sure) snprintf(s, sizeof s, K_A " BUY %d", price);
         else snprintf(s, sizeof s, !mine ? K_A " YES, BUY IT" : o == garage.outfit ? "WEARING IT" : K_A " WEAR IT");
-        pc_buy(s, mine ? o == garage.outfit : garage.coins < price, sure, x + 12, y + 234, w - 24);
+        pc_buy(s, garage_hidden(o) || (mine ? o == garage.outfit : garage.coins < price), sure, x + 12, y + 234, w - 24);
     } else if (page == 3) {
         const int k = garage.row, o = garage.trying[k], state = part_state(k, o);
         price = PARTS[k][o].price;

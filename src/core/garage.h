@@ -63,12 +63,14 @@ void garage_load(const char *dir, int legacy_paint);
 bool garage_save(const char *dir);
 static inline int garage_shaken(void) { return garage.shaken; }
 static inline bool garage_owns(int car) { return garage.owned >> car & 1; }
-static inline bool garage_has_outfit(int o) { return garage.clothes >> o & 1; }
-/* The album: every outfit bought gives its card, all of them give the secret one. Nothing more to save. */
-#define CARD_SECRET OUTFIT_COUNT
-#define CARD_COUNT (OUTFIT_COUNT + 1)
+#define CLOTHES_SOLD ((1u << OUTFITS_SOLD) - 1)
+/* The album: every outfit bought gives its card, all of them give the secret one and the mystery outfit. Nothing more to save. */
+static inline bool garage_has_outfit(int o) { return o == OUT_CAPYBARA ? (garage.clothes & CLOTHES_SOLD) == CLOTHES_SOLD : garage.clothes >> o & 1; }
+static inline bool garage_hidden(int o) { return o == OUT_CAPYBARA && !garage_has_outfit(o); } /* the mystery outfit: a dark shape, no name */
+#define CARD_SECRET OUT_CAPYBARA
+#define CARD_COUNT OUTFIT_COUNT
 int garage_cards(void);       /* how many of the outfits' cards are won */
-static inline bool garage_has_card(int i) { return i == CARD_SECRET ? garage_cards() == OUTFIT_COUNT : garage_has_outfit(i); }
+static inline bool garage_has_card(int i) { return garage_has_outfit(i); }
 extern bool garage_has_pictures; /* set by a platform that can draw the cards: without them a purchase brings no show */
 #define REVEAL_PASS 0.4f      /* seconds before a button passes the show: the purchase is two presses of the same one */
 static inline float garage_reveal_turn(void) { return garage.reveal == 2 ? 2.4f : 1.3f; } /* seconds from garage.card_at until the card turns over */
@@ -147,16 +149,17 @@ GarageNote garage_note(const Game *g); /* what to tell the player now */
 #define GB_SWAP_W 124
 #define GB_SWAP_H 26
 #define GB_WEAR_X 8            /* the wardrobe: two columns of outfits */
-#define GB_WEAR_Y 34
+#define GB_WEAR_Y 31
 #define GB_WEAR_W 150
-#define GB_WEAR_H 30           /* room for five rows */
+#define GB_WEAR_H 26           /* room for six rows; the last outfit has one for itself */
 #define GB_WEAR_STEP_X 154
-#define GB_WEAR_STEP_Y 33
+#define GB_WEAR_STEP_Y 28
 #define GB_ALBUM_X 98          /* the wardrobe: the button of the album, between BACK and the one that buys */
 #define GB_ALBUM_W 92
 #define GB_WEAR_OK_X 194
 #define GB_WEAR_OK_W 116
-#define GB_ALB_COLS ((OUTFIT_COUNT + 1) / 2) /* the album: two rows of cards, the secret one beside them */
+#define GB_WEAR_WIDTH(i) ((i) == OUTFIT_COUNT - 1 && OUTFIT_COUNT % 2 ? GB_WEAR_STEP_X + GB_WEAR_W : GB_WEAR_W)
+#define GB_ALB_COLS ((OUTFITS_SOLD + 1) / 2) /* the album: two rows of cards, the secret one beside them */
 #define GB_ALB_X 4
 #define GB_ALB_Y 32
 #define GB_ALB_W 46
