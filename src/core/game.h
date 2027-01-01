@@ -72,7 +72,7 @@
 #define RIVAL_PAY 150         /* coins; the quality of the car does not count */
 #define BOSS_PAY 100
 #define GANG_PAY 40
-#define COMBO_FEVER 10         /* whole lines of coins in a row that start the fever: see streak.h */
+#define COMBO_FEVER 15         /* whole lines of coins in a row that start the fever: see streak.h */
 #define COMBO_SHOW 1.2f        /* seconds the gain of a line is shown */
 #define FEVER_TIME 7.0f
 #define COMBO_LOST_SHOW 2.0f  /* seconds */
