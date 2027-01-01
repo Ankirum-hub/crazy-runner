@@ -11,7 +11,7 @@ static int line_begin(Game *g) {
     return g->line_last;
 }
 static void gain_coins(Game *g, int value) { /* the only way to earn coins on the road */
-    g->coin_part += (float)(value * game_coin_rate(g)) * car_coins(g->car) + 0.0001f;
+    g->coin_part += (float)(value * game_coin_rate(g)) * car_coins(g->car) * (g->charm == CHARM_FORTUNE ? 1.05f : 1.0f) + 0.0001f;
     g->coins += (int)g->coin_part;
     g->coin_part -= (float)(int)g->coin_part;
 }

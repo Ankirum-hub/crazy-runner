@@ -176,7 +176,7 @@ static u32 mouse_input(bool moved) { /* returns the buttons it stands for */
     case Z_GARAGE: garage_done(garage_act(&game, v)); return 0;
     case Z_TAB:
         if (v == 0 && garage.compare) garage_done(garage_act(&game, GA_BACK));
-        for (int n = (v - (garage.wardrobe ? 1 : garage.tools ? 2 : garage.gacha ? 3 : 0) + 4) % 4; n > 0; n--) garage_done(garage_act(&game, GA_SWAP));
+        for (int n = (v - (garage.wardrobe ? 1 : garage.tools ? 2 : garage.tuning ? 3 : garage.gacha ? 4 : 0) + 5) % 5; n > 0; n--) garage_done(garage_act(&game, GA_SWAP));
         return 0;
     case Z_ROW:
         if (v >= OPT_CONTROLS) option_ok(); else if (v == OR_CREDITS) garage_done(menu_act(&game, MA_OK, &used));
@@ -764,6 +764,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
             if (l < 0) { game.state = ST_DEAD; game.end = END_CRASH; game.state_time = 1.1f; garage_bank(&game); game.buy_sure = getenv("CR_SURE") != NULL; }
             else { for (int i = 0; i < MAX_POWER; i++) game.power[i].type = PW_NONE; game.power[0] = (Power){ PW_LETTER, game.t + 14, 0, 1.1f }; game.popup = 1.2f; game.popup_type = PW_LETTER; }
         }
+        if (getenv("CR_CARS")) garage.owned |= (1u << atoi(getenv("CR_CARS"))) - 1; /* tests: the first n cars, the garage grows with them */
         const char *cars = getenv("CR_GARAGE"); /* tests: "coins car steps" shows the garage */
         int coins, car, wait;
         if (cars && sscanf(cars, "%d %d %d", &coins, &car, &wait) == 3) {
@@ -774,6 +775,16 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
             if (getenv("CR_COMPARE")) { garage.car = atoi(getenv("CR_COMPARE")) % CAR_COUNT; garage_act(&game, GA_COMPARE); } /* tests: next to that car */
             Input none = { 0 };
             for (int i = 0; i < wait; i++) { if (i == wait - 30) garage_act(&game, GA_OK); game_step(&game, &none); }
+        }
+        if (getenv("CR_TUNING")) { /* tests: "row number", the page that sells parts for the car shown, after CR_GARAGE */
+            int k = 0, n = 0;
+            sscanf(getenv("CR_TUNING"), "%d %d", &k, &n);
+            garage.owned |= 1u << garage.shown; garage.car = game.car = garage.shown;
+            for (int i = 0; i < 3; i++) garage_done(garage_act(&game, GA_SWAP));
+            garage_done(garage_act(&game, GA_PART + 3 * k));
+            for (int i = garage.trying[k]; i != n; i = (i + 1) % part_count(k)) garage_done(garage_act(&game, GA_RIGHT));
+            Input none = { 0 };
+            for (int i = 0; i < 60; i++) game_step(&game, &none);
         }
         const char *wear = getenv("CR_WARDROBE"); /* tests: "outfit steps", after CR_GARAGE */
         int outfit, more;

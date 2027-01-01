@@ -401,16 +401,17 @@ static void spawn_row(Game *g) {
                 g->power[i] = (Power){ (u8)(rain ? PW_BANK : g->last_power), g->next_row - rel * 0.55f, lane_x(rng_int(&g->rng, LANES)), 1.1f };
                 break;
             }
-        g->next_power = g->time + 18 + 9 * rng_float(&g->rng);
+        g->next_power = g->time + (18 + 9 * rng_float(&g->rng)) * (g->charm == CHARM_LUCK ? 0.85f : 1.0f);
     }
 }
 /* ---- life cycle ----------------------------------------------------------------- */
 void game_start(Game *g, u32 seed, bool demo) {
-    int best = g->best, car = g->car, letters = g->letters;
+    int best = g->best, car = g->car, charm = g->charm, letters = g->letters;
     bool word_done = g->word_done;
     memset(g, 0, sizeof *g);
     g->best = g->mark = best;
     g->car = car;
+    g->charm = charm;
     g->letters = letters;
     g->word_done = word_done;
     g->rng = seed ? seed : 1;
@@ -572,8 +573,8 @@ static void take_power(Game *g, int type) {
         g->bank_lane = lane_at(g->x) < LANES / 2 ? lane_at(g->x) + 1 : lane_at(g->x) - 1;
         g->bank_x = lane_x(g->bank_lane);
     }
-    if (type == PW_MAGNET) g->magnet = MAGNET_TIME;
-    if (type == PW_TURBO) { g->turbo = TURBO_TIME; g->life = 1; }
+    if (type == PW_MAGNET) g->magnet = game_magnet_time(g);
+    if (type == PW_TURBO) { g->turbo = game_turbo_time(g); g->life = 1; }
 }
 
 /* ---- collisions ------------------------------------------------------------------ */

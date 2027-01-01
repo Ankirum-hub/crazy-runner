@@ -31,7 +31,9 @@ m.box(-.70, .70, .13, .21, 1.98, 2.26, "ink", .02, top=(.01, 0, .02), bevel=.012
 m.sym(.72, .822, .15, .27, -.80, .82, "ink", .018, bevel=.02)
 m.box(-.735, .735, .47, .505, -2.30, -2.24, "rubber", .008); m.box(-.70, .70, .445, .475, 2.20, 2.262, "rubber", .008)
 face(m, "REAR", "T86", -2.098, .012); face(m, "NOSE", "T86", 2.075, -.02); face(m, "CHIN", "T86", 2.255)
+m.wing = True
 m.box(-.72, .72, .885, .955, -2.13, -1.93, "ink", .022, top=(.02, .01, .12), bevel=.014)                                     # lip on the hatch
+m.wing = False
 t = T("LAMP_POP", "z", .62, .32, .70, .86, cap=UNLIT)                                                                          # lamps up: this car only comes out at night
 for s in (-1, 1):
     m.box(*sorted((s * .32, s * .64)), .66, .885, 1.56, 1.84, lambda n, c: PAINT if n.y > .4 or abs(n.x) > .6 else "trim", .022, top=(.012, .15, 0), bevel=.015)

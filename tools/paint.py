@@ -771,6 +771,7 @@ def paint_all(gen):
     CELLS = PAGES["cars"]
     paint_cars.draw(); __import__("paint_cars3").draw(); exit_signs()
     __import__("paint_shows").draw(PAGES["atlas"], CELLS)
+    __import__("paint_tuning").draw()
     import paint_cars2
     CELLS = PAGES["cars2"]
     paint_cars2.draw()

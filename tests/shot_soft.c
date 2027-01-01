@@ -300,6 +300,18 @@ int main(int argc, char **argv) {
     if (getenv("CR_OWN")) { garage.car = g.car = atoi(getenv("CR_OWN")); garage.owned |= 1u << garage.car; }
     garage.compare = getenv("CR_COMPARE") != NULL;
     if (getenv("CR_LIVERY")) garage.livery[garage.shown] = (u8)atoi(getenv("CR_LIVERY"));
+    if (getenv("CR_FIT") && sscanf(getenv("CR_FIT"), "%d %d %d %d", a, a + 1, a + 2, a + 3) == 4) { /* rims, wing, neon and charm on board */
+        int c = g.state == ST_GARAGE ? garage.shown : g.car;
+        for (int k = 0; k < PART_CHARM; k++) garage.fit[c][k] = (u8)a[k];
+        g.charm = garage.charm = (u8)a[3];
+    }
+    if (getenv("CR_CARS")) garage.owned |= (1u << atoi(getenv("CR_CARS"))) - 1; /* the first n cars: the garage grows with them */
+    if (getenv("CR_TUNING")) { /* "row number": the page that sells parts */
+        int row = 0, n = 0; sscanf(getenv("CR_TUNING"), "%d %d", &row, &n);
+        garage.car = g.car = garage.shown; garage.owned |= 1u << garage.car;
+        garage_act(&g, GA_SWAP); garage_act(&g, GA_SWAP); garage_act(&g, GA_SWAP);
+        garage_act(&g, GA_PART + 3 * row); for (int i = garage.trying[row]; i != n; i = (i + 1) % part_count(row)) garage_act(&g, GA_RIGHT);
+    }
     if (getenv("CR_PAGE")) { int p = atoi(getenv("CR_PAGE")); garage.wardrobe = p == 1; garage.tools = p == 2; menu.sure = p == 3; menu.row = p == 3 ? PR_QUIT : 0; g.hold = p == 4 ? 1 : 0; if (p == 5) { g.turbo = 4; g.life = 1; } if (p == 6) { g.stomp = 140; g.stomp_time = 0.7f; } }
     if (getenv("CR_STAMPS")) { /* "count [page [place]]": so many stamps; page 1: the book, 2: one has just been given */
         int n = 0, p = 0, at = 0; sscanf(getenv("CR_STAMPS"), "%d %d %d", &n, &p, &at);
@@ -311,8 +323,9 @@ int main(int argc, char **argv) {
     if (getenv("CR_GACHA")) { /* "capsules coins prizes [seconds prize]": the capsule machine; seconds since a capsule was opened */
         int n = 0, c = 0, p = 0, k = 0; float t = -1;
         sscanf(getenv("CR_GACHA"), "%d %d %d %f %d", &n, &c, &p, &t, &k);
-        garage.capsules = n; garage.capsules_won = n; garage.capsule_coins = c; garage.prizes = (u32)p; garage.gacha = g.state == ST_GARAGE;
-        if (t >= 0) { garage.opened = true; garage.opened_at = g.state_time - t; garage.prize = k; garage.prizes |= k < 0 ? 0 : 1u << k; }
+        garage.capsules = n; garage.capsules_won = n; garage.capsule_coins = c; for (int i = 0; i < garage_prize_count(); i++) if (p >> i & 1) garage_prize_give(i);
+        garage.gacha = g.state == ST_GARAGE;
+        if (t >= 0) { garage.opened = true; garage.opened_at = g.state_time - t; garage.prize = k; if (k >= 0) garage_prize_give(k); }
     }
     if (getenv("CR_DAILY")) { /* "day done [page]": the challenge of that day, how far it is; page 1: its own page, 2: just reached */
         int day = 0, n = 0, p = 0; sscanf(getenv("CR_DAILY"), "%d %d %d", &day, &n, &p);
@@ -333,6 +346,7 @@ int main(int argc, char **argv) {
     if (getenv("CR_DAY")) daily.day = atoi(getenv("CR_DAY")); /* 20260401: the season */
     if (getenv("CR_CLOCK")) g.time = (float)atof(getenv("CR_CLOCK")); /* for lightning and fireworks */
     if (getenv("CR_BOOST")) g.boost = (float)atof(getenv("CR_BOOST"));
+    for (int i = M_CAR; i <= M_CAR_LAST; i++) view_mesh_vertices(i, mv[i]); /* with the paint and the wing chosen above */
     const bool console = getenv("CR_CONSOLE") != NULL; /* the two screens of the 3DS side by side */
     if (getenv("CR_MODEL") && sscanf(getenv("CR_MODEL"), "%d %f %f", a, at, at + 1) == 3) view_model(&rl, a[0], at[0], at[1]);
     else view_build(&g, &rl, console ? "START" : "ENTER");

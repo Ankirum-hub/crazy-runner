@@ -26,8 +26,14 @@ typedef struct {
     u32 rival_places;         /* one bit per PlaceId: where a rival was beaten. RIVAL_HOME gives the secret car */
     u8 volume[VOL_COUNT];     /* 0 = silent, VOL_MAX = as mixed */
     int capsules, capsules_won, capsule_coins; /* to open; how many so far; coins of the road put aside for the next one */
-    u32 prizes;               /* MERGE: goes with the prizes of capsules.h */
+    u8 parts[PART_KINDS];     /* tuning parts owned, one bit each; bit 0 always */
+    u8 fit[CAR_MAX][PART_CHARM]; /* rims, wing and neon of each car */
+    u8 charm;                 /* the one that hangs from the mirror */
     /* the garage screen */
+    bool tuning;              /* the page of the rims, wings, neons and charms; never together with the others. It shows the player's own car */
+    int row;                  /* PartKind chosen there */
+    u8 trying[PART_KINDS];    /* what is shown there, owned or not */
+    bool grew;                /* the car just bought made the garage grow */
     bool wardrobe;            /* her clothes instead of the cars */
     bool tools;               /* the page that sells wrenches; never together with wardrobe */
     bool gacha;               /* the page of the capsule machine; never together with the others */
@@ -51,6 +57,20 @@ static inline bool garage_owns(int car) { return garage.owned >> car & 1; }
 static inline bool garage_has_outfit(int o) { return garage.clothes >> o & 1; }
 int garage_outfit(void);      /* what to draw her in: tried on in the wardrobe, worn elsewhere */
 
+int garage_part(int kind, int car); /* what to draw: tried on in the TUNING page, fitted elsewhere */
+static inline bool garage_has_part(int kind, int n) { return garage.parts[kind] >> n & 1; }
+/* The garage itself grows with the collection. */
+#define GARAGE_LEVELS 6
+extern const u8 GARAGE_AT[GARAGE_LEVELS]; /* cars needed for level 1, 2 ... */
+int garage_cars(void);        /* how many are owned */
+int garage_level(void);       /* 1 .. GARAGE_LEVELS */
+/* What a capsule can hold: the rims and the charms. Giving one is like buying it without paying; save afterwards. */
+int garage_prize_count(void);
+bool garage_prize_owned(int i);
+void garage_prize_give(int i);
+const char *garage_prize_name(int i);
+const char *garage_prize_kind(int i);
+
 bool garage_bank(Game *g);    /* puts what the run earned since the last call in the savings; true if there is something to save */
 void garage_daily(Game *g);   /* to call while no run is going on: are there letters today? */
 extern int garage_test_day;   /* tests: the day to believe in, 0 = the clock */
@@ -69,11 +89,6 @@ void garage_feat_text(int win, char *s, size_t n); /* "SHAKE OFF 50 PATROLS" */
 #define CAPSULE_MAX 99
 #define CAPSULE_SHOW 2.3f     /* seconds from the button to the open capsule */
 int garage_capsule_price(void); /* coins to pick up on the road for the next one */
-int garage_prize_count(void);
-bool garage_prize_owned(int i);
-void garage_prize_give(int i);
-const char *garage_prize_name(int i);
-const char *garage_prize_kind(int i);
 int garage_prizes_owned(void);
 float garage_opening(const Game *g); /* seconds since a capsule was opened, -1 = none */
 int garage_fresh(void);       /* a car just won, to announce; -1 = none */
@@ -83,8 +98,8 @@ int garage_milestone(int k);  /* points of all runs together that give wrench nu
 int garage_next_milestone(void);
 bool garage_touch_repair(const Game *g, int x, int y);
 
-typedef enum { GA_NONE, GA_LEFT, GA_RIGHT, GA_PAINT_PREV, GA_PAINT_NEXT, GA_OK, GA_BACK, GA_DRIVE, GA_LIVERY, GA_SWAP /* next page: cars, wardrobe, tools, capsules */, GA_OPEN /* title: the garage */, GA_COMPARE /* opens and closes the comparison */,
-               GA_PAINT = 100, GA_OUTFIT = 200 } GarageAction; /* GA_PAINT + n: that paint, GA_OUTFIT + n: that outfit */
+typedef enum { GA_NONE, GA_LEFT, GA_RIGHT, GA_PAINT_PREV, GA_PAINT_NEXT, GA_OK, GA_BACK, GA_DRIVE, GA_LIVERY, GA_SWAP /* next page: cars, wardrobe, tools, tuning, capsules */, GA_OPEN /* title: the garage */, GA_COMPARE /* opens and closes the comparison */,
+               GA_PAINT = 100, GA_OUTFIT = 200, GA_PART = 300 } GarageAction; /* GA_PAINT + n: that paint, GA_OUTFIT + n: that outfit, GA_PART + 3 * row + 0, 1 or 2: that row of TUNING, the one before, the next */
 enum { GR_REPAINT = 1, GR_SAVE = 2 }; /* what the platform has to do: copy the shown car's vertices again, save */
 bool garage_open(Game *g);    /* from the title or after a run */
 int garage_act(Game *g, int action);  /* in the garage and on the title screen, where only cars already bought are offered */
@@ -94,10 +109,10 @@ GarageNote garage_note(const Game *g); /* what to tell the player now */
 #define GB_ARROW_W 44
 #define GB_ARROW_Y 32
 #define GB_ARROW_H 58
-#define GB_PAINT_X 4
-#define GB_PAINT_Y 144
-#define GB_PAINT_STEP 21
-#define GB_PAINT_SIZE 17
+#define GB_PAINT_X 5
+#define GB_PAINT_Y 143
+#define GB_PAINT_STEP 24
+#define GB_PAINT_SIZE 20
 #define GB_LIVERY_X 17
 #define GB_LIVERY_Y 169
 #define GB_LIVERY_W 286
@@ -119,6 +134,12 @@ GarageNote garage_note(const Game *g); /* what to tell the player now */
 #define GB_WEAR_H 30           /* room for five rows */
 #define GB_WEAR_STEP_X 154
 #define GB_WEAR_STEP_Y 33
+#define GB_PART_X 6            /* TUNING: a row for each PartKind, an arrow at each end */
+#define GB_PART_Y 33
+#define GB_PART_W 308
+#define GB_PART_H 32
+#define GB_PART_STEP 35
+#define GB_PART_NAME 74        /* the first arrow, after the word */
 #define GB_OK_X 104
 #define GB_OK_W 206
 #define GB_BACK_X 10

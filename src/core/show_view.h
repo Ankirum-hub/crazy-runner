@@ -19,6 +19,7 @@ static void draw_rival(const Game *g) {
     Pose q = { side * 0.30f, w->y > 0 ? w->vy * 0.03f : 0, -side * 0.08f, 1 + 0.30f * f, 1 - 0.62f * f, 1 + 0.12f * f };
     int first = out->n_item;
     Item *it = add(M_CAR + RIVAL_CAR[w->place], s, w->x, w->y, q);
+    if (it) { Mat34 m = it->m; add_wing(RIVAL_CAR[w->place], &m); } /* the model hides the wing of the factory when the player bought another for this car */
     if (it && s < 70) {
         Mat34 m = it->m;
         float turn = fmodf(g->dist / (k->wy * k->ws), 6.2831853f);

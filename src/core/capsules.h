@@ -4,17 +4,6 @@
 #define CAPSULE_STEP 250     /* and so many more for each one after it */
 #define CAPSULE_LAST 3250    /* never more than this */
 
-/* MERGE: the prizes are the rims and lucky charms of the tuning branch, which owns the list and the save. Its garage_prize_*
- * functions replace the ones between these two marks, together with the "prizes" line of the save. */
-static const char *const PRIZE[11][2] = { { "LUCKY CHARM", "MANEKI-NEKO" }, { "LUCKY CHARM", "DARUMA" }, { "LUCKY CHARM", "TRAFFIC SAFETY" }, { "LUCKY CHARM", "SAKURA" }, { "LUCKY CHARM", "KOI" },
-    { "LUCKY CHARM", "TANUKI" }, { "RIMS", "GOLD MESH" }, { "RIMS", "WHITE FIVE" }, { "RIMS", "DEEP DISH" }, { "RIMS", "TURBINE" }, { "RIMS", "SAKURA" } };
-int garage_prize_count(void) { return 11; }
-bool garage_prize_owned(int i) { return garage.prizes >> i & 1; }
-void garage_prize_give(int i) { garage.prizes |= 1u << i; }
-const char *garage_prize_kind(int i) { return PRIZE[i][0]; }
-const char *garage_prize_name(int i) { return PRIZE[i][1]; }
-/* MERGE: end */
-
 int garage_prizes_owned(void) {
     int n = 0;
     for (int i = 0; i < garage_prize_count(); i++) n += garage_prize_owned(i);

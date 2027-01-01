@@ -156,7 +156,7 @@ static void lost_them(Game *g, int what) {
 static void start_chase(Game *g) {
     g->chase++;
     int level = g->chase + (g->time > 75) + (g->time > 200);
-    g->police = g->chase_len = level < 2 ? POLICE_TIME : level == 2 ? 11 : 14;
+    g->police = g->chase_len = game_police_time(g) + (level < 2 ? 0 : level == 2 ? 4 : 7);
     g->block = level >= 3 && g->exit.state == EX_NONE ? 1 : 0;
     g->ram = 0; g->ram_t = level >= 2 ? 1.6f : 1e9f;
 }
