@@ -1,11 +1,13 @@
 """Models of the places of the south: Shikoku, Fukuoka, Nagasaki, Kagoshima, Okinawa. Part of place_models.py, which lends its
 shapes (use). Same rules: origin on the ground of the place, the road runs along z and is seen from -z."""
 import math
+import place_models_shore as shore
 
 MATTE, GLOSS, METAL, UNLIT = range(4)
 
 
 def use(tools):
+    globals()["PLACE"] = shore.add(tools, PLACE)
     globals()["_g"] = tools
     for k in ("T", "LIT", "SHADE", "cards", "house", "board", "tower", "hang", "front", "hip_roof", "pole"):
         globals()[k] = tools[k]
@@ -97,13 +99,15 @@ def sag(cell, a, b, y):
 
 # ---- Fukuoka -----------------------------------------------------------------------------------------------------
 def fukuoka(new):
-    m = new("FK_STALL")  # food stall on wheels: roof, red cloth, lanterns, customers on their stools
-    m.box(-3.2, 3.2, 0, .5, -1.2, 1.8, "dark", .04)
-    m.box(-3.2, 3.2, .5, 4.4, -1.0, 1.8, lambda n, c: T("STALL", "z", -3.2, 3.2, 0, 4.4, cap=UNLIT) if n.z < -.5 else T("STALLSIDE", "x", -1.0, 1.8, 0, 4.4, cap=UNLIT) if abs(n.x) > .5 else "dark", .06)
-    m.box(-3.8, 3.8, 4.4, 5.0, -2.0, 2.3, lambda n, c: "flap" if n.y > .3 else "dark", .07, top=(.7, .9, .9))
-    for x in (-3.5, 3.5):
-        m.cyl("y", x, 3.4, -1.6, .48, .62, lambda n, c: T("LANTERN", "z", x - .48, x + .48, 2.78, 4.02, cap=UNLIT) if abs(n.y) < .5 else "black", 8, .05)
-    m.cyl("x", -2.2, .5, 1.9, .5, .08, "tyre", 8, .03); m.cyl("x", 2.2, .5, 1.9, .5, .08, "tyre", 8, .03)
+    def stall(m, far):  # food stall on wheels: roof, red cloth, lanterns, customers on their stools
+        m.box(-3.2, 3.2, 0, .5, -1.2, 1.8, "dark", .04)
+        m.box(-3.2, 3.2, .5, 4.4, -1.0, 1.8, lambda n, c: T("STALL", "z", -3.2, 3.2, 0, 4.4, cap=UNLIT) if n.z < -.5 else T("STALLSIDE", "x", -1.0, 1.8, 0, 4.4, cap=UNLIT) if abs(n.x) > .5 else "dark", .06)
+        m.box(-3.8, 3.8, 4.4, 5.0, -2.0, 2.3, lambda n, c: "flap" if n.y > .3 else "dark", .07, top=(.7, .9, .9))
+        for x in (-3.5, 3.5):
+            m.cyl("y", x, 3.4, -1.6, .48, .62, lambda n, c: T("LANTERN", "z", x - .48, x + .48, 2.78, 4.02, cap=UNLIT) if abs(n.y) < .5 else "black", 8, .05)
+        if far: return
+        m.cyl("x", -2.2, .5, 1.9, .5, .08, "tyre", 8, .03); m.cyl("x", 2.2, .5, 1.9, .5, .08, "tyre", 8, .03)
+    shore.rich.both(new, "FK_STALL", stall)
     m = new("FK_BLOCK"); tower(m, 6, 24, 6, "BLOCK", 1); hang(m, "V_MOTSU", 6, 6, 8, 16.5); front(m, "RAMEN", -5.6, 5.6, 25, 30.6, -5.6)
     m.box(-6, 6, 0, 4.2, -6.9, -6.0, lambda n, c: T("STALL", "z", -6, 6, 0, 4.4, cap=UNLIT) if n.z < -.5 else "red", .06)
     m = new("FK_BLOCK2"); tower(m, 4.6, 17, 6, "BLOCK", 1); front(m, "RAMEN", -4.2, 4.2, 5.2, 9.2, -6.0)
@@ -178,11 +182,13 @@ def kagoshima(new):
     m = new("KG_PALMS")
     for x, z, h in ((-2.8, 1, 8.6), (2.8, -1, 10.6)):
         cards(m, "PALM", x, z, h * .75, h, .2, one=1 if z > 0 else -1)
-    m = new("KG_JARS")  # black vinegar jars, taller than life, in two rows
-    for z in (-1.3, 1.3):
-        for x in (-2.8, 0, 2.8):
-            q = x + (z > 0) * 1.2
-            m.cyl("y", q, .85, z, .72, .85, "police", 7, .06, r2=1.12); m.cyl("y", q, 2.1, z, 1.12, .4, lambda n, c: "cream" if n.y > .9 else "police", 7, .05, r2=.7)
+    def jars(m, far):  # black vinegar jars, taller than life, in two rows
+        for z in (-1.3, 1.3):
+            for x in (-2.8, 0, 2.8):
+                q = x + (z > 0) * 1.2
+                if far: m.cyl("y", q, 1.25, z, .8, 1.25, lambda n, c: "cream" if n.y > .9 else "police", 5, .05, r2=.95); continue
+                m.cyl("y", q, .85, z, .72, .85, "police", 7, .06, r2=1.12); m.cyl("y", q, 2.1, z, 1.12, .4, lambda n, c: "cream" if n.y > .9 else "police", 7, .05, r2=.7)
+    shore.rich.both(new, "KG_JARS", jars)
     m = new("KG_HOUSE"); house(m, 5.4, 3.8, 3.4, 2.6, "HOUSE", "HOUSE", "ROOF", over=1.0)
     m = new("KG_HOUSE2"); house(m, 4.2, 4.4, 3.6, 2.6, "HOUSE", "HOUSE", "ROOF", along="z", over=.8)
     m = new("KG_BREW")  # shochu distillery and its brick chimney

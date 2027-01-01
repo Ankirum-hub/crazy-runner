@@ -172,6 +172,10 @@ static void park_front(int i, float right);
 static void park_things(const Exit *e, int i, int u, float s, bool right, const Biome *b);
 static Node ground_level[NODES]; /* the small road without its way down: where the ground of a city lies */
 
+static u32 small_zone(int id) { /* quarter beside the small road; the lake of Fuji stays with the highway */
+    u32 zone = hash_u32((u32)(id / ZONE_LEN) * 2 + (hand > 0) + 311) & 3;
+    return now.place == PL_FUJI && zone == 2 ? 3 : zone;
+}
 static void build_small_road(const Game *g, int i, int id, float s, const Biome *b) {
     const Exit *e = &g->exit;
     static const Rgb PAVEMENT = { 112, 110, 146 }, KERB = { 160, 158, 186 };
@@ -224,7 +228,7 @@ static void build_small_road(const Game *g, int i, int id, float s, const Biome 
             if (ramp) panel_strip(i, hand * (SIDE_WIDE + 0.05f), 0, 0.98f, LAND[now.place].rail);
             if (now.place == PL_HOKKAIDO && !park) { Uv t = UV(HOKKAIDO_DRIFT); snow_edge(i, hand * (SIDE_WIDE + 0.05f), hand * (SIDE_WIDE - 0.7f), t); }
             if (hand > 0 && beside) continue;
-            build_ground(i, now.place, 50, hash_u32((u32)(id / ZONE_LEN) * 2 + (hand > 0) + 311) & 3);
+            build_ground(i, now.place, 50, small_zone(id));
         }
     }
 models:
@@ -263,6 +267,13 @@ models:
         if (hand > 0 && gap < 40) continue;
         if (hand < 0 && e->kind == EX_KIND_REST && u > e->park && u < e->park + 8) continue; /* the restaurant stands there */
         edge = wide + 0.4f;
-        build_roadside(i, id, s, now.place, 10 + u % 80, hash_u32((u32)(id / ZONE_LEN) * 2 + (hand > 0) + 311) & 3, hand < 0 ? q : q >> 12);
+        u32 zone = small_zone(id);
+        if (hand > 0 && beside) { /* they stand on the slope between the two roads, not at the height of the small one */
+            float d = (highway[i].y - small_road[i].y) * 16 / gap - LAND[now.place].gy * 0.7f;
+            for (int j = i; j <= i + 1; j++) { ground_level[j] = small_road[j]; ground_level[j].y += d; }
+            node = ground_level; widest = 22;
+        }
+        build_roadside(i, id, s, now.place, 10 + u % 80, zone, hand < 0 ? q : q >> 12);
+        node = small_road; widest = 1000;
     }
 }

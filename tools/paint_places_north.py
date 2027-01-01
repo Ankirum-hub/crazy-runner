@@ -2,13 +2,14 @@
 paint_places.py calls setup(its own names), then PAINT[place]() for the page of small pictures and sky(...) for the horizon."""
 import math, random
 import numpy as np
+import paint_places_north_rich as rich
 
 PLACES = ["HIMEJI", "NAGOYA", "MORIOKA", "HAKODATE"]
 SNOWY = {"MORIOKA": ("STORM",), "HAKODATE": ("STORM",)}  # hours with the cold colours of the north
 
 
 def setup(names):
-    globals().update({k: v for k, v in names.items() if not k.startswith("__") and k not in globals()})
+    globals().update({k: v for k, v in names.items() if not k.startswith("__") and k not in globals()}); rich.setup(names)
 
 
 # ---- Himeji: the white castle, its moat, cherry trees in bloom -------------------------------------------
@@ -25,7 +26,7 @@ def himeji():
         c.rect(x - 1.4, 10.6, x + 10.4, 38, (206, 204, 216)); c.rect(x, 12, x + 9, 36.6, (46, 44, 74))
         for q in range(3):
             c.rect(x + 1.3 + q * 2.9, 12, x + 2.6 + q * 2.9, 36.6, (238, 236, 236))
-    c = cell("GABLE", 96, 48, (246, 244, 240), 0)  # curved gable laid on a roof
+    c = cell("CHIDORI", 96, 48, (246, 244, 240), 0)  # curved gable laid on a roof
     pts = [(48 + s * 46 * t, 46 - 42 * (1 - t) ** 1.35) for s, ts in ((-1, np.linspace(1, 0, 14)), (1, np.linspace(0, 1, 14))) for t in ts]
     c.poly(pts, INK)
     c.poly([(48 + (x - 48) * .93, y + 1.6) for x, y in pts], (104, 112, 138))
@@ -443,7 +444,7 @@ def hakodate():
         c.ell(R.random() * 128, R.random() * 128, R.uniform(6, 16), R.uniform(2, 4), (170, 178, 206), .5)
 
 
-PAINT = dict(HIMEJI=himeji, NAGOYA=nagoya, MORIOKA=morioka, HAKODATE=hakodate)
+PAINT = rich.wrap(dict(HIMEJI=himeji, NAGOYA=nagoya, MORIOKA=morioka, HAKODATE=hakodate))
 
 
 # ---- skies --------------------------------------------------------------------------------------------------

@@ -4,6 +4,7 @@
 #include "../gen/places_uv.h"
 #include "../gen/ui_uv.h"
 #include <math.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -190,6 +191,9 @@ static const u16 FAR_SRC[SRC_COUNT] = { /* 0 = none */
     [SRC_REST_SIGN] = SRC_REST_SIGN_FAR, [SRC_REST_GORE] = SRC_REST_GORE_FAR, [SRC_REST_VEND] = SRC_REST_VEND_FAR, [SRC_REST_SHOP] = SRC_REST_SHOP_FAR, [SRC_REST_COFFEE] = SRC_REST_COFFEE_FAR,
     [SRC_REST_RAMEN] = SRC_REST_RAMEN_FAR, [SRC_REST_FUEL] = SRC_REST_FUEL_FAR, [SRC_REST_CAT] = SRC_REST_CAT_FAR, [SRC_REST_PAW] = SRC_REST_PAW_FAR,
     [SRC_COIN] = SRC_COIN_FAR, [SRC_LAMP] = SRC_LAMP_FAR, [SRC_SAKURA] = SRC_SAKURA_FAR,
+#define X(name) [SRC_##name] = SRC_##name##_FAR,
+    SRC_SCENE_FAR(X)
+#undef X
 };
 float view_detail = 1;
 #ifdef CR_PC
@@ -418,7 +422,7 @@ static Item *add(int mesh, float s, float x, float y, Pose p) {
     }
     if (south_radius(mesh) > 0) return place(mesh, &m, s, south_radius(mesh));
     if (bay_radius(mesh) > 0) return place(mesh, &m, s, bay_radius(mesh));
-    return place(mesh, &m, s, mesh == SC(PORTAL) || mesh == SC(PS_GROVE) || mesh == SC(PS_SHRINE) ? 120 : mesh == SC(PS_TOWER) ? 47 : mesh == M_OVERPASS || mesh == SC(SE_PYLON) || mesh == SC(HI_KEEP) || mesh == SC(AO_DELTA) || mesh == SC(SG_BRIDGE) || mesh == SC(NA_TOWER) ? 47 : mesh > M_SCENE && mesh <= M_SCENE_LAST ? 18 : mesh == M_SIGN || mesh == M_SIGN2 || mesh == M_EXIT_SIGN || mesh == M_REST_SIGN || mesh == M_REST_SHOP || (mesh >= M_BOSS_A && mesh <= M_BOSS_DECK) ? 14 : 9);
+    return place(mesh, &m, s, mesh == SC(PORTAL) || mesh == SC(PS_GROVE) || mesh == SC(PS_SHRINE) ? 120 : mesh == SC(TK_RED) ? 90 : mesh == SC(SX_FERRY) ? 30 : mesh == SC(PS_TOWER) ? 47 : mesh == M_OVERPASS || mesh == SC(SE_PYLON) || mesh == SC(HI_KEEP) || mesh == SC(AO_DELTA) || mesh == SC(SG_BRIDGE) || mesh == SC(NA_TOWER) ? 47 : mesh > M_SCENE && mesh <= M_SCENE_LAST ? 18 : mesh == M_SIGN || mesh == M_SIGN2 || mesh == M_EXIT_SIGN || mesh == M_REST_SIGN || mesh == M_REST_SHOP || (mesh >= M_BOSS_A && mesh <= M_BOSS_DECK) ? 14 : 9);
 }
 static void on_model(const Mat34 *m, float x, float y, float z, float *p) {
     for (int k = 0; k < 3; k++) p[k] = m->m[k][0] * x + m->m[k][1] * y + m->m[k][2] * z + m->m[k][3];
@@ -830,12 +834,20 @@ static void build_road(const Game *g, const Biome *b) {
             u32 k = side < 0 ? q : q >> 12; /* dice */
             if (!side_of_highway(i, side)) continue;
             float off = side > 0 ? OTHER + 0.4f : EDGE;
+            int kk = route_at(id);
+            hand = (float)side; edge = off;
+            if (osaka && now_leg >= 0 && side > 0 && abs(kk - MOMENT_AT) < 12) { /* the canal, with its festival boats */
+                if (!((kk - MOMENT_AT) % 5)) { add(SC(OX_BOAT), s + 3 * sinf(clock_now * 0.2f), off + 8.5f + (float)(kk % 2) * 3, -6.9f, PLAIN); shine(i, s, 9, 3, 9, LIT_WARM, 100); layer = L_WORLD; }
+                continue;
+            }
+            if (!osaka && along_track(kk)) { railway(i, s, kk, 3.2f, SC(TRAIN), true); off += TRACK_WIDE; if (park) continue; }
+            if (!osaka && now_leg >= 0 && side < 0 && kk == 60) { Pose t = PLAIN; t.sx = t.sy = t.sz = 0.6f; add(SC(TK_RED), s, -off - 46, -4, t); }
             if (park) {
                 Pose t = PLAIN;
                 t.yaw = (float)(k & 15) * 0.4f; t.sx = t.sy = t.sz = 0.9f + 0.05f * (float)(k >> 4 & 7);
                 if (is_park(id) ? (id + (side > 0)) & 1 : (id + (side > 0 ? 2 : 0)) % 4 == 0) add(M_SAKURA, s, (float)side * (3.4f + off + (float)(k & 3)), -0.6f, t);
             } else if ((id + (side > 0 ? 2 : 0)) % 3 == 0) {
-                add(osaka ? SC(OS_BLOCK) + (int)(k % 5) : M_TOWER_A + (int)(k % 6), s, (float)side * (9.8f + off + (float)(k >> 3 & 7) * 1.3f), 0, PLAIN);
+                add(city_block(osaka, id, side), s, (float)side * (9.8f + off + (float)(k >> 3 & 7) * 1.3f), 0, PLAIN);
             }
         }
     }
@@ -2606,6 +2618,7 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
     fever_glow(g);
     build_effects(g);
     build_weather(g);
+    if (now.place == PL_HOKKAIDO) aurora();
     build_mist_bank();
     build_petals(g);
     build_ash(g);

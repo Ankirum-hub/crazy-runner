@@ -133,12 +133,12 @@ static void build_mood_sky(const Game *g) {
 
 /* ---- cherry trees in flower, outside Tokyo's own parks ---- */
 static bool in_bloom(int id) { return season == SEASON_BLOSSOM && now_leg >= 0 && !place_snowy(now.place) && (now.place == PL_KYOTO || hash_u32((u32)(id / 18) + 4111) % 5 < 3); }
-static int in_season(int mesh) { return season == SEASON_BLOSSOM && (mesh == SC(KY_MAPLE) || mesh == SC(KY_MAPLES) || mesh == SC(KY_GINKGO)) ? M_SAKURA : mesh; }
+static int in_season(int mesh) { return season == SEASON_BLOSSOM && mesh == SC(KX_GROVE) ? M_SAKURA : mesh; }
 static void plant(int i, int id, float s, int place, int k) {
     if (!in_bloom(id) || s > 170 || k < 4 || k > LEG_LEN - TUNNEL_LEN - 6 || on_bridge(place, k) || place == PL_WANGAN || place == PL_HIMEJI /* has its own */) return;
     for (int side = -1; side <= 1; side += 2) {
         hand = (float)side;
-        u32 zone = hash_u32((u32)(id / ZONE_LEN) * 2 + (side > 0) + 77) & 3; /* as in build_country */
+        u32 zone = zone_at(id, place, k);
         if (peaks_water(place, zone) || (place == PL_HARUNA && zone == 0 && side < 0) || (side < 0 && !clear_of_exit(i))) continue;
         if ((side < 0 && place_sea_left(place)) || (id + (side > 0 ? 2 : 0)) % 4) continue;
         u32 q = hash_u32((u32)id * 2654435761u + (u32)side);

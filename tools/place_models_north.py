@@ -1,10 +1,11 @@
 """Models of the roadside of Himeji, Nagoya, Morioka and Hakodate, for place_models.py, whose shapes they use.
 place_models.py calls setup(its own names), then PLACE[page](model). Origin on the ground of the place, seen from -z."""
 import math
+import place_models_north_rich as more
 
 
 def setup(names):
-    globals().update({k: v for k, v in names.items() if not k.startswith("__") and k not in globals()})
+    globals().update({k: v for k, v in names.items() if not k.startswith("__") and k not in globals()}); more.setup(names)
 
 
 def begin(ns):
@@ -46,7 +47,7 @@ def castle_keep(m, x, z, y, w, d, floors, h, base, over=1.7, gables=True):
         hip_roof(m, w + over, d + over, y + h - .3, 2.9 if last else 1.7, .42 if last else (w * .86) / (w + over), x=x, z=z, ink=.1)
         if gables and k % 2 == 1 and not last:
             g = w * .62
-            picture(m, "GABLE", x - g, x + g, y + h - .1, y + h + g * .92, z - d - over * .72)
+            picture(m, "CHIDORI", x - g, x + g, y + h - .1, y + h + g * .92, z - d - over * .72)
         y += h + 1.25
         w *= .84; d *= .84; h *= .95
     y += 1.3
@@ -68,9 +69,6 @@ def himeji(new):
     m.box(-3.2, 3.2, 0, 4.0, -.8, .8, wall("GATE", -3.2, 3.2, 0, 4.0, -.8, .8), .06)
     m.box(-6.4, 6.4, 4.0, 7.0, -2, 2, wall("KEEP", -6.4, 6.4, 4.0, 7.0, -2, 2, "dark", True), .08); hip_roof(m, 7.7, 3.3, 6.8, 2.2, .7, ink=.09)
     m = new("HI_SAKURA"); cards(m, "SAKURA", 0, 0, 8.6, 8.6)
-    m = new("HI_SAKURAS"); group(m, "SAKURA", ((-3.8, 1.5, 9.6, 9.4), (3.4, -1.2, 8.4, 8.2)))
-    for name, cell, roof in (("HI_SHOP", "SHOP", "ROOF"), ("HI_SHOP2", "SHOP2", "ROOF2")):
-        m = new(name); house(m, 6.4, 4.4, 5.8, 2.2, cell, cell, roof, over=.7)
     m = new("HI_LAMPS")  # festival lanterns between two poles
     for x in (-3.4, 3.4):
         m.tube([(x, 0, 0), (x, 4.6, 0)], .08, "trunk", 4, .025)
@@ -161,14 +159,11 @@ def nagoya(new):
 def morioka(new):
     m = new("MO_APPLE"); cards(m, "APPLE", 0, 0, 6.6, 6.6)
     m = new("MO_APPLES"); group(m, "APPLE", ((-4.6, 1.2, 6.6, 6.4), (.2, -1.4, 7.2, 7.0), (5.0, .9, 6.4, 6.2)))
-    m = new("MO_LARCHES"); group(m, "LARCH", ((-4.8, 2, 5.6, 12), (-1.2, -2.5, 6.8, 15), (2.6, 1.5, 6.2, 13.5), (6, -1.4, 5.2, 11)), .25)
     m = new("MO_BANK")  # the old bank, brick and stone, a green dome on its corner
     m.box(-7, 7, 0, 9.4, -5, 5, wall("BANK", -7, 7, 0, 9.4, -5, 5), .09); hip_roof(m, 7.6, 5.6, 9.2, 2.8, .55, ink=.09)
     m.box(-9.6, -5.4, 0, 12.4, -6.2, -2.0, wall("BANK", -11.4, -3.6, 0, 12.4, -8, 0), .09); m.box(-9.9, -5.1, 12.4, 13.0, -6.5, -1.7, "cream", .07)
     m.cyl("y", -7.5, 14.4, -4.1, 2.35, 1.4, "green", 8, .08, r2=1.7); m.ball(-7.5, 15.6, -4.1, 1.75, 1.0, "green", 1, .08); m.tube([(-7.5, 17, -4.1), (-7.5, 19.4, -4.1)], [.12, .04], "yellow", 4, .03)
     m.box(4.6, 6.6, 9.6, 12.8, -3, -1, "flap", .06)
-    m = new("MO_FARM")  # farmhouse bent like an L, the horses live in the short wing
-    house(m, 7.0, 3.8, 3.2, 3.9, "FARM", "FARM", "THATCH", over=1.1); house(m, 3.0, 3.6, 3.0, 3.2, "FARM", "FARM", "THATCH", x=6.2, z=-5.4, along="z", over=.9)
     m = new("MO_HORSES")  # festival horses along the fence
     for x, z, h, turn in ((-2.3, 0, 4.0, 1), (2.4, .9, 3.6, -1)):
         x0, x1 = x - h / 2, x + h / 2
@@ -217,8 +212,6 @@ def hakodate(new):
     m.box(-8.6, 8.6, 0, 8, -4, 4, wall("HALL", -8.6, 8.6, 0, 8, -4, 4), .09); hip_roof(m, 9.3, 4.7, 7.8, 2.6, .7, ink=.09)
     m.box(-2.6, 2.6, 0, 8.6, -5.8, -4, wall("HALL", -8, 8, 0, 8.6, -10, 0), .08)
     m.part([(-3.1, 8.6, -6.2), (3.1, 8.6, -6.2), (0, 11, -6.2), (-3.1, 8.6, -2), (3.1, 8.6, -2), (0, 11, -2)], [(0, 1, 2), (3, 4, 5), (0, 1, 4, 3), (1, 2, 5, 4), (0, 2, 5, 3)], lambda n, c: "yellow" if abs(n.z) > .5 else "dark", .08)
-    m = new("HK_HOUSE"); house(m, 5.0, 4.2, 6.0, 2.4, "HOUSE", "HOUSE", "ROOF2", over=.6)
-    m = new("HK_HOUSES"); house(m, 4.4, 4, 5.8, 2.2, "HOUSE", "HOUSE", "ROOF", along="z", wall=(206, 232, 236)); house(m, 4.2, 3.8, 5.4, 2.4, "HOUSE", "HOUSE", "ROOF2", x=9.4, z=2, y=1.2, along="z", wall=(255, 238, 196))
     m = new("HK_SQUIDBOAT")  # its lamps can be seen from the other side of the strait
     m.loft([(-7, [(1.5, -.5), (2.1, 1.7)]), (2.5, [(1.7, -.5), (2.3, 1.7)]), (7.6, [(.1, -.1), (.6, 2.9)])], lambda n, c: T("BOAT", "x", *((-7, 7.6) if n.x > 0 else (7.6, -7)), -.5, 2.3) if abs(n.x) > .6 else "cream", .08)
     m.box(-1.4, 1.4, 1.6, 4.6, -4.6, -1.2, lambda n, c: "lamp" if abs(n.z) > .5 and c.y > 2 else "white", .06)
@@ -241,4 +234,4 @@ def hakodate(new):
     board(new("HK_SIGN"))
 
 
-PLACE = dict(HIMEJI=himeji, NAGOYA=nagoya, MORIOKA=morioka, HAKODATE=hakodate)
+PLACE = more.wrap(dict(HIMEJI=himeji, NAGOYA=nagoya, MORIOKA=morioka, HAKODATE=hakodate))
