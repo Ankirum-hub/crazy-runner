@@ -2,6 +2,8 @@
 
 Page de présentation du jeu : [README](../README.md).
 
+Images de cette page : `docs/page/`, légères (WebP, deux fois la taille affichée). Après un changement de carte : `python3 tools/paint_page.py`.
+
 Course sans fin sur une autoroute japonaise des années 90, en cel-shading, pour New 3DS et Windows
 (portage PSP envisagé). Vingt-deux voitures à collectionner, une route générée à l'infini, un trafic
 de vingt véhicules, des pièces et la police.

@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/page/key-art.jpg" alt="CRAZY RUNNER: Hinata leans on the guardrail of a misty mountain pass, next to her ANKI HORIZON 31" width="100%"></p>
+<p align="center"><img src="docs/page/key-art.webp" alt="CRAZY RUNNER: Hinata leans on the guardrail of a misty mountain pass, next to her ANKI HORIZON 31" width="100%"></p>
 
 <h1 align="center">CRAZY RUNNER</h1>
 
@@ -17,11 +17,11 @@ Dodge the trucks, jump the cars, outrun the police. How far can you go?
 
 <p align="center">Free homebrew. No ads, nothing to pay: coins are only picked up on the road.</p>
 
-<p align="center"><img src="docs/page/poster-haruna.jpg" alt="CRAZY RUNNER: Hinata and her ANKI HORIZON 31 on Mount Haruna at night, chased by a black car" width="100%"></p>
+<p align="center"><img src="docs/page/poster-haruna.webp" alt="CRAZY RUNNER: Hinata and her ANKI HORIZON 31 on Mount Haruna at night, chased by a black car" width="100%"></p>
 
 ## Meet Hinata
 
-<img src="docs/page/hinata.jpg" alt="Hinata in her street racer jacket" width="44%" align="right">
+<img src="docs/page/hinata.webp" alt="Hinata in her street racer jacket" width="44%" align="right">
 
 Orange hair, purple eyes and a look that says you are already in her way.
 
@@ -36,33 +36,13 @@ She starts with her uniform and an ANKI HORIZON 31. The rest is up to you: nine 
 
 ## Hinata's cards
 
-> **Coming in the next update.** Every outfit in the wardrobe will unlock its own card in an album. Collect all ten and something else turns up.
+Every outfit in the wardrobe unlocks its own card in the album of the garage. Collect all ten and something else turns up.
 
-<table>
-<tr>
-<td width="20%"><img src="docs/cards/school.jpg" alt="Card 01, SCHOOL UNIFORM"></td>
-<td width="20%"><img src="docs/cards/office.jpg" alt="Card 02, OFFICE LADY"></td>
-<td width="20%"><img src="docs/cards/racer.jpg" alt="Card 03, STREET RACER"></td>
-<td width="20%"><img src="docs/cards/maid.jpg" alt="Card 04, MAID"></td>
-<td width="20%"><img src="docs/cards/hakama.jpg" alt="Card 05, HAKAMA"></td>
-</tr>
-<tr>
-<td><img src="docs/cards/idol.jpg" alt="Card 06, IDOL"></td>
-<td><img src="docs/cards/designer.jpg" alt="Card 07, DESIGNER"></td>
-<td><img src="docs/cards/princess.jpg" alt="Card 08, PRINCESS"></td>
-<td><img src="docs/cards/kimono.jpg" alt="Card 09, KIMONO"></td>
-<td><img src="docs/cards/rabbit.jpg" alt="Card 10, BUNNY GIRL"></td>
-</tr>
-</table>
+<p align="center"><img src="docs/page/cards.webp" alt="The ten cards: SCHOOL UNIFORM, OFFICE LADY, STREET RACER, MAID, HAKAMA, IDOL, DESIGNER, PRINCESS, KIMONO and BUNNY GIRL" width="100%"></p>
 
 ## The road
 
-<table>
-<tr>
-<td width="50%"><img src="docs/page/turbo.png" alt="The car entering a tunnel with the turbo on"></td>
-<td width="50%"><img src="docs/page/fever.png" alt="Fever mode on a violet road in Tokyo"></td>
-</tr>
-</table>
+<p align="center"><img src="docs/page/road.webp" alt="Left: the car entering a tunnel with the turbo on. Right: fever mode on a violet road in Tokyo" width="100%"></p>
 
 - **Four lanes, no finish line.** The speed never stops climbing, and the faster you go, the more everything is worth.
 - **Every vehicle is a move.** Jump over the cars, squash yourself flat under the pick-ups, take a ramp and drive along the roofs of the trucks.
@@ -77,35 +57,13 @@ She starts with her uniform and an ANKI HORIZON 31. The rest is up to you: nine 
 
 From the neon of Osaka to the snow of Hokkaido, with a stamp to collect in each one.
 
-<table>
-<tr>
-<td width="50%"><img src="docs/page/tokyo.png" alt="Tokyo"><br><b>TOKYO</b></td>
-<td width="50%"><img src="docs/page/osaka.png" alt="Osaka"><br><b>OSAKA</b></td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/page/hokkaido.png" alt="Hokkaido"><br><b>HOKKAIDO</b></td>
-<td width="50%"><img src="docs/page/ito.png" alt="Ito"><br><b>ITO</b></td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/page/himeji.png" alt="Himeji"><br><b>HIMEJI</b></td>
-<td width="50%"><img src="docs/page/sea.png" alt="Inland Sea"><br><b>INLAND SEA</b></td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/page/aomori.png" alt="Aomori"><br><b>AOMORI</b></td>
-<td width="50%"><img src="docs/page/shirakawa.png" alt="Shirakawa-go"><br><b>SHIRAKAWA-GO</b></td>
-</tr>
-</table>
+<p align="center"><img src="docs/page/places.webp" alt="Eight of the places: TOKYO, OSAKA, HOKKAIDO, ITO, HIMEJI, INLAND SEA, AOMORI and SHIRAKAWA-GO" width="100%"></p>
 
 Also on the map: Kyoto, Nagoya, Mount Fuji, Mount Haruna, the Wangan, Yokohama, Hamamatsu, Morioka, Hakodate, Shikoku, Fukuoka, Nagasaki, Kagoshima, Okinawa, the countryside and a small town.
 
 ## The garage
 
-<table>
-<tr>
-<td width="57%"><img src="docs/page/garage.png" alt="Hinata in her garage, next to the ANKI HORIZON 31"></td>
-<td width="43%"><img src="docs/page/stamps.png" alt="The stamp book, 9 places out of 24"></td>
-</tr>
-</table>
+<p align="center"><img src="docs/page/garage-stamps.webp" alt="Hinata in her garage next to the ANKI HORIZON 31, and the stamp book with 9 places out of 24" width="100%"></p>
 
 - **25 cars** from makers you have almost heard of: ANKI, TOTOCAT, NATSUMI, TANAKA, BORSCHT, FIORINNA, BURITTO… Each one has its own steering, score and coin value.
 - **Three of them are not for sale.** Beat the rival, fill the stamp book, shake off the police: the garage only shows you their shadow.
@@ -155,4 +113,4 @@ Music, voices and their licences are in [CREDITS.md](CREDITS.md). Some of the mu
 
 CRAZY RUNNER is a free fan project. Every brand in it is a parody, and it is not affiliated with Nintendo or any car maker.
 
-<p align="center"><img src="art/logo.png" alt="CRAZY RUNNER" width="320"><br><b>A GAME BY ANKI</b></p>
+<p align="center"><img src="docs/page/logo.webp" alt="CRAZY RUNNER" width="320"><br><b>A GAME BY ANKI</b></p>
