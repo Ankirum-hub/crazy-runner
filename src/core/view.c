@@ -281,7 +281,7 @@ static Node *node; /* the road being built: see exit_view.h */
 static float node0; /* distance from the player to node[0] */
 static RenderList *out;
 
-const int LAYER_AT[L_COUNT + 1] = { 0, 240, 960, 3860, 10260, 11560, 12760, 14160, MAX_DYN };
+const int LAYER_AT[L_COUNT + 1] = { 0, 240, 960, 3860, 11460, 12760, 13960, 15360, MAX_DYN };
 const s16 VIEW_WHITE[2] = { (UV_WHITE_U0 + UV_WHITE_U1) / 2, (UV_WHITE_V0 + UV_WHITE_V1) / 2 };
 typedef struct { s16 u0, v0, u1, v1; } Uv;
 #define UV(name) ((Uv){ UV_##name })
