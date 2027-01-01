@@ -594,7 +594,7 @@ static void pc_garage(const Game *g) {
     }
     glyphs(K_X, tx + 4, 10, 2, false, WHITE);
     snprintf(s, sizeof s, garage_level() < GARAGE_LEVELS ? "GARAGE LV %d  %d/%d" : "GARAGE LV %d", garage_level(), garage_cars(), GARAGE_AT[garage_level() % GARAGE_LEVELS]);
-    if (tx + 40 + text_w(s, 1) < W - 100) glyphs(s, tx + 40, 14, 1, false, (Rgb){ 190, 180, 224 }); /* no room in a narrow window */
+    if (tx + 52 + text_w(s, 1) < W - 88) glyphs(s, tx + 52, 14, 1, false, (Rgb){ 190, 180, 224 }); /* no room in a narrow window */
     snprintf(s, sizeof s, "%d", garage.coins); text(s, W - 14, 10, 2, RIGHT, true, YELLOW); coin_icon(W - 14 - width(s, 2, true) - 18, 10);
     rounded(x, y, w, 274, 10, INK, 200);
     int price = 0;
