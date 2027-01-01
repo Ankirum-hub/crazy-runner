@@ -735,6 +735,9 @@ int main(void) {
         in.steer = in.steer < -1 ? -1 : in.steer > 1 ? 1 : in.steer;
         in.jump = (kd & (KEY_A | KEY_DUP)) != 0;
         in.duck = (kh & (KEY_B | KEY_DDOWN)) != 0 || c.dy < -110;
+#ifdef CR_TURBO_KEY
+        in.turbo = (kd & KEY_Y) != 0;
+#endif
         in.start = (kd & (game.state == ST_DEAD && game.can_repair ? KEY_START : KEY_START | KEY_TOUCH)) != 0; /* a touch beside REPAIR does nothing */
 
 #ifdef CR_SELFTEST

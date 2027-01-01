@@ -399,6 +399,13 @@ int main(int argc, char **argv) {
         garage_act(&g, GA_PART + 3 * row); for (int i = garage.trying[row]; i != n; i = (i + 1) % part_count(row)) garage_act(&g, GA_RIGHT);
     }
     if (getenv("CR_PAGE")) { int p = atoi(getenv("CR_PAGE")); garage.wardrobe = p == 1; garage.tools = p == 2; menu.sure = p == 3; menu.row = p == 3 ? PR_QUIT : 0; g.hold = p == 4 ? 1 : 0; if (p == 5) { g.turbo = 4; g.life = 1; } if (p == 6) { g.stomp = 140; g.stomp_time = 0.7f; } }
+#ifdef CR_TURBO_KEY
+    if (getenv("CR_STOCK")) { /* a turbo in reserve; 2: picked up for the first time, 3: while another one runs */
+        int k = atoi(getenv("CR_STOCK"));
+        g.stock = true; g.stock_at = g.time - 2; garage.turbo_known = k != 2; g.popup = 0;
+        if (k == 3) { g.turbo = 4; g.life = 1; g.boost = TURBO_SPEED; }
+    }
+#endif
     if (getenv("CR_STAMPS")) { /* "count [page [place]]": so many stamps; page 1: the book, 2: one has just been given */
         int n = 0, p = 0, at = 0; sscanf(getenv("CR_STAMPS"), "%d %d %d", &n, &p, &at);
         for (int i = 0; i < n; i++) stamps_give(i * 7 % PL_COUNT);

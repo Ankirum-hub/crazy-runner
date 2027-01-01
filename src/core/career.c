@@ -127,6 +127,9 @@ static void new_run(void) {
     for (int i = 0; i < MISSIONS; i++) career.m[i].run = career.m[i].base = 0;
     career.run_done = career.run_coins = career.run_rank = career.n_news = 0;
     career.news_left = career.time = career.dist = career.t = career.police = career.magnet = career.turbo = career.clean = career.way = 0;
+#ifdef CR_TURBO_KEY
+    career.turbos = 0;
+#endif
     career.under = false;
     career.leg = -1; career.exits = career.reach = 0;
     wish();
@@ -186,7 +189,12 @@ void career_step(Game *g) {
     add[MK_UNDER] = g->under && !career.under;
     add[MK_BOUNCE] = (g->events & EV_STOMP) != 0;
     add[MK_RAMPS] = (g->events & EV_LAUNCH) != 0;
+#ifdef CR_TURBO_KEY
+    add[MK_BONUS] = (g->magnet > career.magnet) + (g->turbos > career.turbos); /* picked up, not launched */
+    career.turbos = g->turbos;
+#else
     add[MK_BONUS] = (g->magnet > career.magnet) + (g->turbo > career.turbo);
+#endif
     add[MK_POLICE] = career.police > 0 && g->police <= 0 && g->state == ST_PLAY;
 #ifdef CR_EXITS_H
     add[MK_EXIT] = g->exit.taken - career.exits;

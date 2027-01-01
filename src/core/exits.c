@@ -243,7 +243,9 @@ void exit_step(Game *g, float dt) {
         if (e->kind == EX_KIND_REST && e->chosen < 0 && -to >= (float)e->gate * SEG_LEN && g->state != ST_DEAD) through_gate(g, e);
         if (end > 0) break;
         e->state = EX_BACK;
+#ifndef CR_TURBO_KEY /* there it goes to the reserve: turbo.h */
         if (g->fuel && g->state != ST_DEAD) { g->fuel = false; game_bonus(g, PW_TURBO); }
+#endif
         e->camera = -EXIT_GAP;
         e->shift += e->len - e->skip;
         g->x -= EXIT_GAP;

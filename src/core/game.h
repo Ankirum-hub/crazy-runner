@@ -30,6 +30,9 @@
 #else
 #error "three lanes or four"
 #endif
+#if defined CR_DEV && !defined CR_TURBO_AUTO && !defined CR_TURBO_KEY
+#define CR_TURBO_KEY          /* a trial of the version for testing: the turbo is kept and launched with Y, see turbo.h. In the game it starts when it is picked up */
+#endif
 #define TRAFFIC_SPEED 10.0f
 #define SPEED_START 28.0f
 #define SPEED_RISE 40.0f      /* what the first minutes add, quickly then slowly: see game_speed */
@@ -114,7 +117,11 @@ typedef enum { PW_NONE, PW_MAGNET, PW_TURBO, PW_SAVED /* only a message: the ext
                PW_LETTER /* the next letter of LETTERS */, PW_WRENCH, PW_REPAIRED, PW_DETOUR /* messages */,
                PW_FEVER, PW_BEST /* messages: see streak.h */, PW_BANK /* the coin rain */,
                PW_LOST, PW_DODGED, PW_BLOCK /* messages: see street.h */,
-               PW_PARKING, PW_REST /* + RestId: what a rest area gave; messages too */, PW_REST_LAST = PW_REST + RS_COUNT - 1, PW_COUNT } PowerType;
+               PW_PARKING, PW_REST /* + RestId: what a rest area gave; messages too */, PW_REST_LAST = PW_REST + RS_COUNT - 1,
+#ifdef CR_TURBO_KEY
+               PW_STOCK /* a turbo in reserve */, PW_SPARE /* one too many: coins */,
+#endif
+               PW_COUNT } PowerType;
 typedef struct { u8 type; float s, x, y; } Power;
 typedef struct { bool on; u8 value; float s, x, y; bool still, side; u8 line; bool rain; } Coin; /* line: see streak.h, 0 = on its own; rain: fell from the truck of the bank; still: belongs to road works; side: on the small road of an exit, x from the middle of that road */
 enum { SITE_WORKS, SITE_TOLL, SITE_BLOCK };
@@ -124,7 +131,12 @@ typedef struct { bool on, first; u8 free; float s; u8 what, fast /* the express 
 typedef struct { float from; u8 coins, taken; bool begun /* by its first coin, at `from` */, spoiled /* one of its coins is gone */, jump; } CoinLine;
 typedef struct { float x, y, z, vx, vy, vz, life; Rgb c; } Spark; /* player-relative */
 
+#ifdef CR_TURBO_KEY
+typedef struct { float steer; bool jump, duck, start, turbo; } Input; /* jump, start, turbo: pressed this step */
+#define SPARE_COINS 10
+#else
 typedef struct { float steer; bool jump, duck, start; } Input; /* jump, start: pressed this step */
+#endif
 typedef enum { ST_TITLE, ST_PLAY, ST_PAUSE, ST_DEAD, ST_GARAGE } State;
 typedef enum { END_NONE, END_CRASH, END_BUSTED } EndReason;
 enum { EV_JUMP = 1, EV_COIN = 2, EV_SCRAPE = 4, EV_CRASH = 8, EV_BUSTED = 16, EV_LAND = 32,
@@ -190,6 +202,11 @@ typedef struct Game {
     float ramen, cat;         /* of a rest area, see exits.h: seconds left */
     bool coffee, fuel;        /* fuel: a turbo waits for the way back to the highway */
     float next_rest;          /* time of the run from which an exit leads to a rest area */
+#ifdef CR_TURBO_KEY
+    bool stock;               /* a turbo in reserve: see turbo.h */
+    float stock_at, turbo_buffer; /* Game.time when it came; seconds a press of Y is remembered */
+    int turbos, launched;     /* in this run: picked up, launched */
+#endif
     float boost;              /* 1, up to TURBO_SPEED with the turbo */
     float safe;               /* while positive, vehicles in the way are knocked aside */
     int life;                 /* extra life of the turbo: survives one crash, ends with it */

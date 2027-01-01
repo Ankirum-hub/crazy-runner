@@ -171,7 +171,12 @@ static void show_panel(const Game *g, int right, int y) {
 static void show_duel(const Game *g, int cx, int y) { /* in the place of the messages */
     static const struct { const char *big, *small; } TIP[TIP_COUNT] = {
         [TIP_WAKE] = { "FOLLOW THE ARROWS!", "BEHIND THE BLACK CAR YOU GO FASTER" }, [TIP_COINS] = { "GRAB COINS!", "EACH ONE BRINGS YOU CLOSER" },
-        [TIP_TURBO] = { "TURBO: PASS IT NOW!", "YOU ARE MUCH FASTER THAN IT" }, [TIP_LEAD] = { "YOU ARE IN FRONT!", "STAY THERE UNTIL 0:00" },
+#ifdef CR_TURBO_KEY
+        [TIP_TURBO] = { "PRESS " K_Y ": TURBO!", "NOW IS THE TIME TO PASS IT" },
+#else
+        [TIP_TURBO] = { "TURBO: PASS IT NOW!", "YOU ARE MUCH FASTER THAN IT" },
+#endif
+        [TIP_LEAD] = { "YOU ARE IN FRONT!", "STAY THERE UNTIL 0:00" },
         [TIP_HIT] = { "YOU LOST GROUND!", "DO NOT TOUCH THE OTHER CARS" } };
     const Show *w = &g->show;
     if (w->kind != SH_RIVAL || w->left <= 0 || w->say_time > 0) return;
