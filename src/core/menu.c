@@ -82,15 +82,24 @@ static int credits_act(Game *g, int a) {
     g->ui_events |= EV_FLAT;
     return 0;
 }
-static int daily_act(Game *g, int a) {
-    if (a == MA_DAILY) { go(MP_STAMPS, 0); g->ui_events |= EV_FLAT; } /* the same key goes from page to page */
-    else if (a == MA_BACK) { go(MP_NONE, 0); g->ui_events |= EV_FLAT; }
+static void turn_page(int a) { /* TODAY, MISSIONS, STAMP BOOK, and round again; the key of the challenge closes the last one */
+    static const u8 ROUND[3] = { MP_DAILY, MP_MISSIONS, MP_STAMPS };
+    int at = menu.page == MP_DAILY ? 0 : menu.page == MP_MISSIONS ? 1 : 2;
+    if (a == MA_DAILY && at == 2) { go(MP_NONE, 0); return; }
+    at = (at + (a == MA_LEFT ? 2 : 1)) % 3;
+    if (at == 0 && !daily.day) at = a == MA_LEFT ? 2 : 1; /* no calendar, no challenge */
+    go((MenuPage)ROUND[at], 0);
+}
+static int daily_act(Game *g, int a) { /* the challenge and the missions; the stamp book has its own cursor */
+    if (a == MA_NEXT || a == MA_DAILY || a == MA_LEFT || a == MA_RIGHT) { turn_page(a); g->ui_events |= EV_FLAT; }
+    else if (a == MA_BACK || a == MA_MISSIONS || a == MA_STAMPS) { go(MP_NONE, 0); g->ui_events |= EV_FLAT; }
     else if (a == MA_OK || a == MA_START) { go(MP_NONE, 0); game_start(g, rng_next(&g->rng), false); }
     return 0;
 }
 static int stamps_act(Game *g, int a) {
     int row = menu.row;
-    if (a == MA_BACK || a == MA_DAILY || a == MA_STAMPS) { go(MP_NONE, 0); g->ui_events |= EV_FLAT; return 0; }
+    if (a == MA_NEXT || a == MA_DAILY || (a == MA_LEFT && row == 0)) { turn_page(a); g->ui_events |= EV_FLAT; return 0; }
+    if (a == MA_BACK || a == MA_MISSIONS || a == MA_STAMPS) { go(MP_NONE, 0); g->ui_events |= EV_FLAT; return 0; }
     if (a == MA_OK || a == MA_START) { go(MP_NONE, 0); game_start(g, rng_next(&g->rng), false); return 0; }
     if (a >= MA_ROW && a < MA_ROW + PL_COUNT) row = a - MA_ROW;
     else if (a == MA_LEFT || a == MA_RIGHT) row += a == MA_RIGHT ? 1 : PL_COUNT - 1;
@@ -103,8 +112,8 @@ int menu_act(Game *g, int a, bool *used) {
     *used = page != MP_NONE;
     if (!page) {
         go(MP_NONE, 0);
-        if (a != MA_BACK && !((a == MA_STAMPS || (a == MA_DAILY && daily.day)) && g->state == ST_TITLE)) return 0;
-        if (g->state == ST_TITLE) go(a == MA_DAILY ? MP_DAILY : a == MA_STAMPS ? MP_STAMPS : MP_OPTIONS, 0);
+        if (a != MA_BACK && !((a == MA_MISSIONS || a == MA_STAMPS || (a == MA_DAILY && daily.day)) && g->state == ST_TITLE)) return 0;
+        if (g->state == ST_TITLE) go(a == MA_DAILY ? MP_DAILY : a == MA_MISSIONS ? MP_MISSIONS : a == MA_STAMPS ? MP_STAMPS : MP_OPTIONS, 0);
         else if (g->state == ST_DEAD && g->state_time > 1) { garage_bank(g); game_start(g, rng_next(&g->rng), true); *used = true; return GR_SAVE; }
         else return 0;
         g->ui_events |= EV_FLAT;
@@ -112,7 +121,7 @@ int menu_act(Game *g, int a, bool *used) {
         return 0;
     }
     menu.page = page;
-    return page == MP_PAUSE ? pause_act(g, a) : page == MP_OPTIONS ? options_act(g, a) : page == MP_DAILY ? daily_act(g, a) : page == MP_STAMPS ? stamps_act(g, a) : credits_act(g, a);
+    return page == MP_PAUSE ? pause_act(g, a) : page == MP_OPTIONS ? options_act(g, a) : page == MP_DAILY || page == MP_MISSIONS ? daily_act(g, a) : page == MP_STAMPS ? stamps_act(g, a) : credits_act(g, a);
 }
 
 static bool in(int x, int y, int x0, int y0, int w, int h) { return x >= x0 && x < x0 + w && y >= y0 && y < y0 + h; }
@@ -121,12 +130,14 @@ int menu_touch(const Game *g, int x, int y) {
     if (!page) {
         if (g->state == ST_TITLE && in(x, y, 0, MB_DAILY_Y - 2, 320, MB_DAILY_H + 4)) return MA_DAILY;
         if (g->state == ST_TITLE && in(x, y, MB_STAMPS_X, MB_OPTIONS_Y - 6, MB_STAMPS_W, MB_OPTIONS_H + 10)) return MA_STAMPS;
+        if (g->state == ST_TITLE && in(x, y, 320 - MB_MISSIONS_W, MB_OPTIONS_Y - 6, MB_MISSIONS_W, MB_OPTIONS_H + 10)) return MA_MISSIONS;
         if (g->state == ST_TITLE) return in(x, y, MB_OPTIONS_X, MB_OPTIONS_Y - 6, MB_OPTIONS_W, MB_OPTIONS_H + 10) ? MA_BACK : MA_NONE;
         return g->state == ST_DEAD && in(x, y, MB_MENU_X, GB_OPEN_Y, MB_MENU_W, GB_OPEN_H) ? MA_BACK : MA_NONE;
     }
     if (page != MP_PAUSE && in(x, y, GB_BACK_X, GB_BUTTON_Y, GB_BACK_W, GB_BUTTON_H)) return MA_BACK;
-    if (page == MP_DAILY || page == MP_STAMPS) {
+    if (page == MP_DAILY || page == MP_MISSIONS || page == MP_STAMPS) {
         int col = (x - MB_BOOK_X) / MB_BOOK_STEP, line = (y - MB_BOOK_Y) / MB_BOOK_ROW;
+        if (in(x, y, MB_TAB_X, 0, 320 - MB_TAB_X, 28)) return MA_NEXT;
         if (in(x, y, GB_OK_X, GB_BUTTON_Y, GB_OK_W, GB_BUTTON_H)) return MA_OK;
         return page == MP_STAMPS && x >= MB_BOOK_X && y >= MB_BOOK_Y && col < MB_BOOK_COLS && line < PL_COUNT / MB_BOOK_COLS ? MA_ROW + line * MB_BOOK_COLS + col : MA_NONE;
     }

@@ -11,7 +11,7 @@ WINCC="${WINCC:-$T/llvm-mingw/bin/x86_64-w64-mingw32-gcc}"
 BLENDER="${BLENDER:-$T/Blender.app/Contents/MacOS/Blender}"
 MAKEROM="${MAKEROM:-$T/bin/makerom}"
 BANNERTOOL="${BANNERTOOL:-$T/bin/bannertool}"
-CORE="src/core/game.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/garage.c src/core/menu.c src/core/outfits.c src/core/places.c src/core/daily.c"
+CORE="src/core/game.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/garage.c src/core/menu.c src/core/outfits.c src/core/places.c src/core/daily.c src/core/career.c"
 N=src/platform/n3ds
 mkdir -p build
 fail() { echo "FAILED: $*" >&2; exit 1; }
@@ -33,7 +33,7 @@ if is test all; then
     echo "shader outputs OK"
     # C3D_TexBind reads the texture before using it: NULL stops the real console, the emulator does not mind
     if grep -nE '^[^*]*C3D_TexBind\(.*NULL' $N/*.c; then fail "C3D_TexBind must never get NULL"; fi
-    G="$HOSTCC -std=gnu11 -O2 -Wall"; DEC="src/core/song.c src/core/voice.c build/decoders.o"
+    G="$HOSTCC -std=gnu11 -O2 -Wall"; DEC="src/core/engine.c src/core/song.c src/core/voice.c build/decoders.o"
     # builds two by two: the machine has two real cores
     $G -c src/core/decoders.c -o build/decoders.o & a=$!
     $HOSTCC -std=c11 -O2 -Wall -Wextra tests/test_core.c $CORE -o build/test_core -lm & b=$!
@@ -48,6 +48,11 @@ if is test all; then
     $G -Wextra tests/test_voice.c src/core/audio.c $DEC $CORE -o build/test_voice -lm & a=$!
     $G -Wextra tests/test_react.c src/core/audio.c $DEC $CORE -o build/test_react -lm || fail "reaction test build"
     $G -Wextra tests/test_daily.c $CORE -o build/test_daily -lm || fail "daily test build"
+    $G -Wextra tests/test_career.c $CORE -o build/test_career -lm || fail "career test build"
+    $G -Wextra tests/test_streak.c src/core/game.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/places.c -o build/test_streak -lm || fail "streak test build"
+    $G -Wextra tests/test_sky.c src/core/places.c src/core/road.c -o build/test_sky -lm || fail "sky test build"
+    $G -Wextra tests/test_talk.c src/core/audio.c $DEC $CORE -o build/test_talk -lm || fail "talk test build"
+    $G -Wextra tests/test_engine.c src/core/engine.c src/core/cars.c -o build/test_engine -lm || fail "engine test build"
     $G -Wextra tests/test_keys.c src/platform/win32/keys.c -o build/test_keys || fail "key test build"
     $G -Wextra tests/test_music.c $DEC $CORE -o build/test_music -lm & b=$!
     wait $a || fail "voice test build"; wait $b || fail "my music test build"
@@ -65,7 +70,9 @@ if is test all; then
     start test_songs assets/romfs/radio
     start test_voice assets/romfs/radio assets/romfs/voice build/voice_test.wav
     start test_music tests/music assets/romfs/radio
-    start test_daily; start test_keys
+    start test_daily; start test_keys; start test_career; start test_streak; start test_sky
+    finish
+    start test_talk assets/romfs/radio assets/romfs/voice; start test_engine
     finish
     start test_react assets/romfs/radio assets/romfs/voice
     finish

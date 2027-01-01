@@ -140,7 +140,7 @@ static void build_front(float s) { /* the way in: instead of build_mouth */
     quad(p[0], p[1], p[2], p[3], (Rgb){ 34, 28, 46 });
 }
 /* the mist hides the sky and whatever is far; near the bridge it is all there is */
-static void build_mist(void) {
+static void build_mist_bank(void) {
     if (mist <= 0) return;
     const float R = 228;
     Rgb c = PASS[PS_MIST].fog;

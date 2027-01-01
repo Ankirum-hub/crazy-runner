@@ -27,6 +27,7 @@ float obstacle_x(const Obstacle *o, float time) {
     return o->kind == K_BOSO && o->fly <= 0 ? o->from_x + 0.5f * LANE_W * sinf(time * 1.9f + (float)o->color) : o->x;
 }
 
+static int line_begin(Game *g);
 /* ---- spawning ------------------------------------------------------------------ */
 static Obstacle *add_kind(Game *g, int type, int kind, float s, float x) {
     static Obstacle none;
@@ -48,7 +49,8 @@ static void add_ob(Game *g, int type, float s, int lane) {
 static void add_coin(Game *g, float s, float x, float y, int value) {
     for (int i = 0; i < MAX_COIN; i++)
         if (!g->coin[i].on) {
-            g->coin[i] = (Coin){ true, (u8)value, s, x, y, false, false };
+            g->coin[i] = (Coin){ true, (u8)value, s, x, y, false, false, 0, false };
+            if (g->line_open) { g->coin[i].line = (u8)g->line_open; if (!g->line[g->line_open].coins++) g->line[g->line_open].from = s; }
             return;
         }
 }
@@ -57,15 +59,19 @@ float coin_x(const Game *g, const Coin *c) {
     return !c->side ? c->x : g->exit.state == EX_AHEAD ? c->x - EXIT_GAP : 1e3f;
 }
 static void coin_line(Game *g, float s, int n, float step, int lane, float y, int value) {
+    if (n >= 3) g->line_open = line_begin(g);
     for (int k = 0; k < n; k++) add_coin(g, s + step * (float)k, lane_x(lane), y, value);
+    g->line_open = 0;
 }
 /* The path of a well-timed jump over something centred on s. */
 static void coin_arc(Game *g, float s, int lane, float rel) {
     float v = JUMP_V, half = v / GRAVITY;
+    g->line[g->line_open = line_begin(g)].jump = true;
     for (int k = -2; k <= 2; k++) {
         float t = (float)k * half * 0.42f;
         add_coin(g, s + t * rel, lane_x(lane), 0.6f + v * v / (2 * GRAVITY) - 0.5f * GRAVITY * t * t, 1);
     }
+    g->line_open = 0;
 }
 
 /* At very high speed what stands SPAWN_AHEAD metres ahead is reached in less than 2.5 s. The rows then come less often,
@@ -243,10 +249,12 @@ static float spawn_special(Game *g, float s, float rel, float hard, int open) {
         a = open == 0 ? 1 : open == LANES - 1 ? open - 1 : open + (rng_int(&g->rng, 2) ? 1 : -1);
         do b = rng_int(&g->rng, LANES); while (b == a || b == open);
         add_kind(g, OB_TRUCK, K_SWEET, s + 2, lane_x(a));
+        g->line_open = line_begin(g);
         for (int k = 0; k < 9; k++) {
             float t = clampf((float)(k - 2) / 5, 0, 1);
             add_coin(g, s - 26 + 3.2f * (float)k, lane_x(a) + (lane_x(open) - lane_x(a)) * t, 0.6f, 1 + (k & 1));
         }
+        g->line_open = 0;
         if (chance(g, 0.6f)) add_ob(g, OB_TRUCK, s + 6, b);
         if (chance(g, 0.4f + 0.3f * hard)) add_low(g, s + 4, 6 - a - b - open, rel, 1);
         return 12;
@@ -274,8 +282,11 @@ static float spawn_special(Game *g, float s, float rel, float hard, int open) {
  * stay empty, so whoever comes from there can always reach it; the others may hold one or two more vehicles. */
 static void spawn_between(Game *g, float s, float rel, float hard, int from, int to) {
     int lo = from < to ? from : to, hi = from < to ? to : from;
-    if (from != to && chance(g, 0.5f)) /* a trail of coins shows the way across */
+    if (from != to && chance(g, 0.5f)) { /* a trail of coins shows the way across */
+        g->line_open = line_begin(g);
         for (int k = 0; k < 5; k++) add_coin(g, s - rel * (0.80f - 0.13f * (float)k), lane_x(from) + (lane_x(to) - lane_x(from)) * (float)k / 4, 0.6f, 1);
+        g->line_open = 0;
+    }
     int room = LANES - 1 - (hi - lo), n = chance(g, 0.60f + 0.30f * hard) + chance(g, 0.10f + 0.35f * hard), last = -1;
     if (g->time < 4) return;
     for (int k = 0; k < n && k < room; k++) {
@@ -370,7 +381,8 @@ static void spawn_row(Game *g) {
         for (int i = 0; i < MAX_POWER; i++)
             if (!g->power[i].type) {
                 g->last_power = chance(g, 0.75f) ? PW_MAGNET + PW_TURBO - g->last_power : g->last_power; /* seldom the same twice in a row */
-                g->power[i] = (Power){ (u8)g->last_power, g->next_row - rel * 0.55f, lane_x(rng_int(&g->rng, LANES)), 1.1f };
+                bool rain = g->time > 20 && !g->demo && hash_u32(g->rng) % BANK_ODDS == 0;
+                g->power[i] = (Power){ (u8)(rain ? PW_BANK : g->last_power), g->next_row - rel * 0.55f, lane_x(rng_int(&g->rng, LANES)), 1.1f };
                 break;
             }
         g->next_power = g->time + 18 + 9 * rng_float(&g->rng);
@@ -381,7 +393,7 @@ void game_start(Game *g, u32 seed, bool demo) {
     int best = g->best, car = g->car, letters = g->letters;
     bool word_done = g->word_done;
     memset(g, 0, sizeof *g);
-    g->best = best;
+    g->best = g->mark = best;
     g->car = car;
     g->letters = letters;
     g->word_done = word_done;
@@ -418,6 +430,8 @@ static void sparks(Game *g, float x, float y, float z, int n, Rgb c) {
     }
 }
 
+#include "streak.h"
+
 void game_record(Game *g) {
     if (!g->demo && g->score > g->best) { g->best = g->score; g->new_best = true; }
 }
@@ -427,7 +441,8 @@ static void finish(Game *g, EndReason why) {
     g->end = why;
     g->buy_sure = false;
     g->shake = 1;
-    g->magnet = g->turbo = 0;
+    g->magnet = g->turbo = g->fever = g->bank = 0;
+    g->combo = 0; g->combo_show = g->combo_lost = 0;
     g->events |= why == END_CRASH ? EV_CRASH : EV_BUSTED;
     if (why == END_CRASH) {
         g->vy = 8; g->grounded = false;
@@ -528,6 +543,11 @@ static void take_power(Game *g, int type) {
         if (++g->letters >= LETTERS_LEN) { g->letters = 0; g->won++; g->popup_type = PW_WRENCH; }
     }
     sparks(g, g->x, g->y + 1, 1.5f, 14, (Rgb){ 255, 255, 255 });
+    if (type == PW_BANK) { /* it comes past on the side with more room */
+        g->bank = BANK_TIME; g->bank_next = 0; g->bank_y = g->bank_vy = 0;
+        g->bank_lane = lane_at(g->x) < LANES / 2 ? lane_at(g->x) + 1 : lane_at(g->x) - 1;
+        g->bank_x = lane_x(g->bank_lane);
+    }
     if (type == PW_MAGNET) g->magnet = MAGNET_TIME;
     if (type == PW_TURBO) { g->turbo = TURBO_TIME; g->life = 1; }
 }
@@ -688,6 +708,8 @@ static void step_play(Game *g, const Input *in, float dt) {
     if (g->turbo > 0 && (g->turbo -= dt) <= 0) { g->turbo = 0; g->life = 0; g->events |= EV_POWER_END; }
     if (g->popup > 0) g->popup -= dt;
     if (g->stomp_time > 0) g->stomp_time -= dt;
+    if (g->combo_show > 0) g->combo_show -= dt;
+    if (g->combo_lost > 0) g->combo_lost -= dt;
     g->top_speed = fmaxf(g->top_speed, v);
 
     /* coins */
@@ -701,13 +723,13 @@ static void step_play(Game *g, const Input *in, float dt) {
             float k = clampf((dz < 14 * pull ? 12.0f : 5.0f) * g->boost * dt, 0, 1);
             c->x += (g->x - cx) * k; cx += (g->x - cx) * k; c->y += (mid - c->y) * k;
         }
+        if (c->line && dz < -4.5f) coin_missed(g, c);
         if (dz < -12) c->on = false;
         else if (fabsf(dz) < 2.3f && fabsf(cx - g->x) < 1.35f && fabsf(c->y - mid) < 1.15f) {
             c->on = false;
             g->picked += c->value;
-            g->coin_part += (float)(c->value * game_coin_rate(g)) * car_coins(g->car) + 0.0001f;
-            g->coins += (int)g->coin_part;
-            g->coin_part -= (float)(int)g->coin_part;
+            gain_coins(g, c->value);
+            coin_taken(g, c);
             game_earn(g, 10.0f * c->value);
             g->events |= EV_COIN;
             sparks(g, cx, c->y, 1.5f, 2, (Rgb){ 255, 230, 90 });
@@ -732,6 +754,9 @@ static void step_play(Game *g, const Input *in, float dt) {
         if (o->type && (o->s - g->t < -22 || o->fly > 1.4f)) o->type = OB_NONE;
     }
     while (!exit_row(g) && g->next_row - g->t < spawn_ahead(g)) spawn_row(g);
+    step_fever(g, fmaxf(v - TRAFFIC_SPEED, 12), dt);
+    step_bank(g, fmaxf(v - TRAFFIC_SPEED, 12), dt);
+    step_best(g);
 
     if (g->police > 0) g->police -= dt;
     g->score = (int)g->points;

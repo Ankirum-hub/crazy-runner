@@ -82,7 +82,8 @@ int main(void) {
     menu_act(&g, MA_DOWN, &used); CHECK(menu.row == 2, "down from the last row: %d", menu.row);
     menu_act(&g, MA_UP, &used); menu_act(&g, MA_RIGHT, &used); CHECK(menu.row == 21, "up, right: %d", menu.row);
     menu_act(&g, MA_BACK, &used); CHECK(menu_page(&g) == MP_NONE, "closed");
-    menu_act(&g, MA_DAILY, &used); menu_act(&g, MA_DAILY, &used); CHECK(menu_page(&g) == MP_STAMPS, "from the challenge to the book");
+    for (int i = 0; i < 3; i++) menu_act(&g, MA_DAILY, &used);
+    CHECK(menu_page(&g) == MP_STAMPS, "from the challenge to the book");
     menu_act(&g, menu_touch(&g, GB_OK_X + 5, GB_BUTTON_Y + 5), &used); CHECK(used && g.state == ST_PLAY && !g.demo, "DRIVE");
     menu_act(&g, MA_STAMPS, &used); CHECK(!used, "only on the title screen");
     printf(bad ? "%d FAILED\n" : "travel OK\n", bad);
