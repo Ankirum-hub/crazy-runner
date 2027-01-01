@@ -56,6 +56,7 @@
 #define STOMP_TIME 0.8f
 #define BOSS_DECK_H 5.4f      /* roof of its second floor */
 #define RIVAL_TIME 60.0f      /* seconds of a duel */
+#define RIVAL_LAST 5.0f       /* the last seconds are counted down */
 #define RIVAL_PAY 150         /* coins; the quality of the car does not count */
 #define BOSS_PAY 100
 #define GANG_PAY 40
@@ -120,6 +121,7 @@ enum { EV_JUMP = 1, EV_COIN = 2, EV_SCRAPE = 4, EV_CRASH = 8, EV_BUSTED = 16, EV
 /* The meetings of the road: see shows.h */
 typedef enum { SH_NONE, SH_RIVAL, SH_BOSS, SH_GANG } ShowKind;
 typedef enum { SAY_NONE, SAY_RIVAL, SAY_WON, SAY_LOST, SAY_BOSS, SAY_CLIMBED, SAY_GANG, SAY_PASSED, SAY_COUNT } ShowSay;
+typedef enum { TIP_NONE, TIP_WAKE, TIP_COINS, TIP_TURBO, TIP_LEAD, TIP_HIT, TIP_COUNT } DuelTip; /* advice during a duel, when it is of use */
 typedef struct {
     u8 kind, last;            /* ShowKind: the one going on, and the one before */
     u8 force;                 /* ShowKind: only this one, for the tests and the pictures */
@@ -134,6 +136,10 @@ typedef struct {
     float wake;               /* 0..1, the player drives in its wake */
     float x, vx, y, vy, flat;
     int lane;
+    float margin;             /* the gap when the time ran out */
+    u8 tip, told_tip[TIP_COUNT]; /* DuelTip on the screen; how often each was given in this duel */
+    float tip_time;           /* seconds left of it; below 0: since it went away */
+    bool led, chased;         /* the player was in front the last time it was looked at; the rival has gone by */
     u32 seen;                 /* the visit to its home where it already showed up */
 } Show;
 

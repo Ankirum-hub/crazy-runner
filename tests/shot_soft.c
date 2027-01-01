@@ -235,10 +235,12 @@ int main(int argc, char **argv) {
         }
         g.invuln = 0;
         if (getenv("CR_GAP")) { /* the rival, posed there on a road without traffic nearby */
-            sscanf(getenv("CR_GAP"), "%f %f", &g.show.gap, &g.show.x); g.show.y = g.popup = g.turbo = g.show.say_time = 0;
+            float left = g.show.left; /* "gap x [seconds left]"; below 0: since the end. CR_TIP=n: that advice (DuelTip) */
+            sscanf(getenv("CR_GAP"), "%f %f %f", &g.show.gap, &g.show.x, &left); g.show.left = left + 1; g.show.y = g.popup = g.turbo = g.show.say_time = 0;
             for (int i = 0; i < MAX_OB; i++) if (fabsf(g.ob[i].s - g.t) < 70) g.ob[i].type = OB_NONE;
             for (int i = 0; i < 60; i++) { Input in = { 0 }; in.steer = fmaxf(-1, fminf(1, -1.8f - g.x)); g.invuln = 1; float gap = g.show.gap, x = g.show.x; game_step(&g, &in); g.show.gap = gap; g.show.x = x; g.show.vx = 0; }
             g.invuln = 0;
+            if (getenv("CR_TIP")) { g.show.tip = (u8)atoi(getenv("CR_TIP")); g.show.tip_time = 2; }
         }
         fprintf(stderr, "show %d, gap %.1f, place %d, height %.1f\n", g.show.kind, g.show.gap, g.show.place, g.y);
     }

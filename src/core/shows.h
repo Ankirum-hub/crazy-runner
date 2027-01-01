@@ -91,7 +91,10 @@ static void rival_start(Game *g) {
     w->x = lane_x(w->lane);
     w->y = w->vy = w->vx = w->flat = 0;
     w->taken = g->picked;
+    w->tip = TIP_NONE; w->tip_time = 0; w->led = w->chased = false;
+    memset(w->told_tip, 0, sizeof w->told_tip);
     show_say(g, SAY_RIVAL, 0);
+    w->say_time = 4; /* what the duel is about */
 }
 /* Which lane suits it: no truck for the next second and a half, few turns, and never right through the player's car. */
 static void rival_drive(Game *g, float dt) {
@@ -128,6 +131,28 @@ static void rival_drive(Game *g, float dt) {
     if (w->y <= 0) w->y = w->vy = 0;
     w->flat = approach(w->flat, duck ? 1 : 0, dt * 9);
 }
+/* One piece of advice at a time, when it is of use, with a pause between two. Nothing in the last seconds. */
+static void rival_tips(Game *g, float dt) {
+    static const u8 TIMES[TIP_COUNT] = { [TIP_WAKE] = 2, [TIP_COINS] = 1, [TIP_TURBO] = 1, [TIP_LEAD] = 2, [TIP_HIT] = 1 };
+    Show *w = &g->show;
+    int tip = TIP_NONE;
+    bool behind = w->gap > 3, passed = false;
+    if (w->tip_time > -9) w->tip_time -= dt;
+    if (w->tip_time <= 0) w->tip = TIP_NONE;
+    if (behind) w->led = false, w->chased = true;
+    else if (w->chased && !w->led && w->gap < -1) w->led = passed = true;
+    if (w->left < RIVAL_LAST + 1) { w->tip = TIP_NONE; return; }
+    if (w->say_time > 0 || !w->chased) return;
+    if (g->events & EV_SCRAPE) tip = TIP_HIT; /* these two do not wait */
+    else if (passed) tip = TIP_LEAD;
+    else if (w->tip_time > -3) return;
+    else if (behind && g->turbo > 1) tip = TIP_TURBO;
+    else if (behind && w->gap < 75 && w->wake < 0.1f && w->told_tip[TIP_WAKE] <= w->told_tip[TIP_COINS]) tip = TIP_WAKE;
+    else if (behind && w->wake < 0.1f) tip = TIP_COINS;
+    if (!tip || w->told_tip[tip] >= TIMES[tip]) return;
+    w->told_tip[tip]++;
+    w->tip = (u8)tip; w->tip_time = 3.2f;
+}
 static void rival_step(Game *g, float dt) {
     Show *w = &g->show;
     if (w->left > 0) {
@@ -145,14 +170,16 @@ static void rival_step(Game *g, float dt) {
         w->taken = g->picked;
         w->gap = clampf(w->gap, -40, 170);
         w->left -= dt;
+        rival_tips(g, dt);
         if (w->left <= 0) {
             w->left = 0; w->gone = STEP;
-            w->won = w->gap < 0;
+            w->won = w->gap < 0; w->margin = w->gap;
             if (w->won) {
                 g->rivals++;
                 g->rival_places |= 1u << w->place | 1u << show_place(g);
                 show_say(g, SAY_WON, RIVAL_PAY);
             } else { show_say(g, SAY_LOST, 0); g->events |= EV_POWER_END; }
+            w->say_time = 3.4f;
         }
     } else { /* the end: it vanishes behind, or into the distance */
         w->gone += dt;
