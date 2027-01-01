@@ -2,10 +2,11 @@
  *   the rival   a black ghost that duels for a minute; it drives through everything, so it never closes the road
  *   the boss    a decorated lorry two lanes wide, to climb by its ramps and to follow along its roof
  *   the gang    bikers in single file, winding over three lanes
+ * On a road of three lanes the boss leaves one free and the gang winds over two.
  * Part of game.c, after its spawning helpers; drawn by show_view.h. The boss and the gang are rows like the others: they
  * leave the lane `open` free from end to end, and test_ways looks for the way past them. */
 
-#define BOSS_LANES_X(side) ((side) ? LANE_W : -LANE_W) /* middle of the two lanes it takes */
+#define BOSS_LANES_X(side) ((side) ? LANE_W * (LANES - 2) / 2 : -LANE_W * (LANES - 2) / 2) /* middle of the two lanes it takes */
 
 static void show_say(Game *g, int what, int pay) {
     Show *w = &g->show;
@@ -16,16 +17,21 @@ static void show_say(Game *g, int what, int pay) {
 static void show_over(Game *g) { g->show.next = g->time + 30 + 14 * rng_float(&g->rng); }
 
 /* ---- the gang ---- */
+#if LANES == 4
+#define GANG_X(lane) lane_x(lane)
+#else
+#define GANG_X(lane) (((float)(lane) - 1.5f) * LANE_W) /* between two lanes */
+#endif
 static float spawn_gang(Game *g, float s, float rel, float hard, int open) {
     int n = 6 + (int)(3 * hard), middle = open ? 1 : 2; /* the lane they wind around; `open` is the one at the other edge */
     float step = fmaxf(rel * 0.27f, 5.5f);
     for (int k = 0; k < n; k++) {
-        Obstacle *o = add_kind(g, OB_SEDAN, K_BIKE, s + step * (float)k, lane_x(middle));
-        o->from_x = lane_x(middle);
+        Obstacle *o = add_kind(g, OB_SEDAN, K_BIKE, s + step * (float)k, GANG_X(middle));
+        o->from_x = GANG_X(middle);
         o->from_s = 0.62f * (float)k; /* where it is in the wave */
         o->color = (u8)(k == n - 1 ? 2 : k & 1); /* the chief rides in front with the flag */
     }
-    for (int k = 0; k + 1 < n; k++) add_coin(g, s + step * ((float)k + 0.5f), lane_x(middle), 0.6f, 2); /* for the bold */
+    for (int k = 0; k + 1 < n; k++) add_coin(g, s + step * ((float)k + 0.5f), GANG_X(middle), 0.6f, 2); /* for the bold */
     coin_line(g, s, 6, 3.2f, open, 0.6f, 1);
     g->show.kind = SH_GANG;
     g->show.from = s - 4; g->show.to = s + step * (float)(n - 1) + 4;
@@ -41,7 +47,7 @@ static float spawn_boss(Game *g, float s, float rel, float hard, int open) {
     int n = (int)(rel * 6.2f / (2 * B));
     n = n < 7 ? 7 : n > 20 ? 20 : n;
     int up = 2 + n / 4, high = n / 3; /* first box with the small ramp on it, boxes with a second deck */
-    int inner = open == 0 ? 2 : 1, outer = open == 0 ? 3 : 0, free = open == 0 ? 1 : 2;
+    int inner = open == 0 ? LANES - 2 : 1, outer = open == 0 ? LANES - 1 : 0, free = LANES < 4 ? open : open == 0 ? 1 : 2;
     int deck = rng_int(&g->rng, 2) ? inner : outer, low = deck == inner ? outer : inner;
     add_kind(g, OB_RAMP, K_BOSS_RAMP, s + R, x);
     for (int l = 0; l < 2; l++) coin_line(g, s - 9, 3, 3.0f, l ? inner : outer, 0.6f, 1);
@@ -64,7 +70,7 @@ static float spawn_boss(Game *g, float s, float rel, float hard, int open) {
             coin_line(g, at - 4, 3, 4.0f, l == inner ? outer : inner, TRUCK_H + 0.6f, 2);
         } else if (k) coin_line(g, at - 4, 3, 4.0f, k & 1 ? inner : outer, TRUCK_H + 0.6f, 2);
         /* down on the road, something to do from time to time, on one lane at a time */
-        if (k < n - 1 && at - busy > rel * 1.7f && chance(g, 0.55f + 0.3f * hard)) {
+        if (k < n - 1 && at - busy > rel * (LANES < 4 ? 2.2f : 1.7f) && chance(g, 0.55f + 0.3f * hard)) {
             int way = rng_int(&g->rng, 2) ? open : free;
             add_low(g, at, way, rel, 1);
             busy = at;

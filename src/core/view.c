@@ -238,6 +238,7 @@ static Rgb car_paint(int car) { /* a racing livery brings the colour of its team
     int l = garage.livery[car];
     return livery_is_team(l) ? LIVERIES[l].team : PAINTS[garage.paint[car]].c;
 }
+#include "narrow.h"
 void view_mesh_vertices(int id, Vtx *out) {
     const Mesh *m = view_mesh(id);
     const int wing = is_car(id) && garage_part(PART_WING, id - M_CAR) ? g_wing_from[source(id)] : 0; /* another wing: that of the factory shrinks to nothing */
@@ -251,6 +252,7 @@ void view_mesh_vertices(int id, Vtx *out) {
         out[i].a = 255;
         if (id >= M_SECRET && id <= M_SECRET_LAST) { out[i].r = 14; out[i].g = 11; out[i].b = 32; if (out[i].nw < 3) out[i].nw = 3; } /* a dark shape, lamps and words too; M_CAR + id keeps its looks for the rival */
     }
+    if (LANES < 4) narrow_model(source(id), out, m->nv);
 }
 
 /* ---- the light of one place at one hour ------------ */
@@ -837,8 +839,9 @@ static void build_road(const Game *g, const Biome *b) {
             int v1 = (4 - (id & 3)) * 512, v0 = v1 - 512;
             Rgb k0 = glow_tint[i], k1 = glow_tint[i + 1];
             const int U = (int)((9.0f - EDGE) / 18 * 2048); /* the picture is 18 m wide */
-            o[0] = o[3] = vtx(p[0], k0, 255, U, v1); o[1] = vtx(p[1], k0, 255, 2048 - U, v1);
-            o[2] = o[4] = vtx(p[2], k1, 255, 2048 - U, v0); o[5] = vtx(p[3], k1, 255, U, v0);
+            const int L = U + ROAD_WORN, R = 2048 - U + ROAD_WORN;
+            o[0] = o[3] = vtx(p[0], k0, 255, L, v1); o[1] = vtx(p[1], k0, 255, R, v1);
+            o[2] = o[4] = vtx(p[2], k1, 255, R, v0); o[5] = vtx(p[3], k1, 255, L, v0);
         }
         if (lane_here(i) && small_at[i] < 0) { build_exit_lane(i, id, b); node = highway; }
         if (tunnel) {

@@ -20,7 +20,7 @@ static float mist; /* 0..1: how thick it is now */
 /* half the outline of the glass tunnel, then the one of the two wooded ways: wide enough for whole trees and whole torii */
 static const float SHELL[2][7][2] = {
     { { TUBE_HW, 0.98f }, { TUBE_HW, 4.4f }, { TUBE_HW, 6.6f }, { TUBE_HW * 0.924f, 9.33f }, { TUBE_HW * 0.707f, 11.64f }, { TUBE_HW * 0.383f, 13.19f }, { 0, 13.73f } },
-    { { 12.8f, 0.98f }, { 12.8f, 5 }, { 12.8f, 10.2f }, { 12.4f, 15 }, { 9.6f, 17 }, { 5, 18 }, { 0, 18.3f } } };
+    { { 12.8f * ROAD_K, 0.98f }, { 12.8f * ROAD_K, 5 }, { 12.8f * ROAD_K, 10.2f }, { 12.4f * ROAD_K, 15 }, { 9.6f * ROAD_K, 17 }, { 5 * ROAD_K, 18 }, { 0, 18.3f } } };
 static void foliage(int i, float x0, float y0, float x1, float y1, Rgb c, bool turn) {
     float a[3], b[3], d[3], e[3];
     Uv t = UV(BLOSSOM);
@@ -135,7 +135,7 @@ static void build_front(float s) { /* the way in: instead of build_mouth */
     bool wood = pass_kind != PS_SEA;
     Node n = sample(s + (wood ? 0.05f : 1.5f)); /* nothing of the shell shows in the other opening */
     float p[4][3];
-    at(&n, TUBE_HW + 0.15f, -1, p[0]); at(&n, OTHER + 1.7f, -1, p[1]); at(&n, OTHER + 1.7f, 11.5f, p[2]); at(&n, TUBE_HW + 0.15f, 11.5f, p[3]);
+    at(&n, TUBE_HW + 0.15f, -1, p[0]); at(&n, TUBE_FAR, -1, p[1]); at(&n, TUBE_FAR, 11.5f, p[2]); at(&n, TUBE_HW + 0.15f, 11.5f, p[3]);
     layer = L_WORLD;
     quad(p[0], p[1], p[2], p[3], (Rgb){ 34, 28, 46 });
 }

@@ -184,6 +184,9 @@ C'est le même code avec `CR_DEV`, que la console prend pour un autre jeu : num�
 défi, timbres, tuning, carte secrète, capybara), les autres voitures et les tenues restent à acheter. Garder Y appuyé au lancement efface sa
 sauvegarde. MY MUSIC lit les morceaux de `/3ds/CrazyRunner/music`. Le « DEV » rouge du logo, de l'icône et de la bannière vient de
 `tools/dev_art.py`, à relancer si l'une de ces images change. Règles : `start_dev` dans `src/core/garage.c`.
+Essai en cours : la version DEV a **trois voies** au lieu de quatre (`CR_LANES=3`, posé par `build.sh dev` ; `CR_LANES=4 ./build.sh dev` rend les quatre).
+Les modèles qui passent au-dessus de la route sont resserrés au chargement (`src/core/narrow.h`). Essais sous Linux : `CR_FLAGS=-DCR_LANES=3 tests/test_core.sh`,
+images : `CR_FLAGS="-DCR_DEV -DCR_LANES=3" tests/shots.sh ...`. Le jeu normal n'est jamais compilé avec cette option.
 
 L'icône, le logo et l'aperçu 3D du menu HOME viennent des images de `art/` : `tools/art.py` (pillow), puis
 `tools/banner3d.py` (Blender) et `tools/banner_cgfx.py` ([pycgfx](https://github.com/skyfloogle/pycgfx)) ; copier le résultat dans

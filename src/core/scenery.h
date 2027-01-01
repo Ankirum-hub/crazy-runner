@@ -230,7 +230,8 @@ static void build_country(int i, int id, float s, int place, int k, float curve,
 
 /* ---- tunnel between two places -------------------------------------------------------------------------- */
 #define TUBE_SIGHT 205.0f /* nothing is seen farther than this inside */
-#define TUBE_HW 9.55f /* half width of the tunnel: the opening of PORTAL in tools/place_models.py */
+#define TUBE_HW (9.55f * ROAD_K) /* half width of the tunnel: the opening of PORTAL in tools/place_models.py */
+#define TUBE_FAR (LANES < 4 ? 18.9f * ROAD_K : OTHER + 1.7f) /* and the far side of the other opening */
 static void build_tube(int i, int id, float s) {
     static const float SHAPE[8][2] = { { TUBE_HW, 4.4f }, { TUBE_HW, 6.6f }, { TUBE_HW * 0.924f, 9.33f }, { TUBE_HW * 0.707f, 11.64f }, { TUBE_HW * 0.383f, 13.19f }, { 0, 13.73f }, { 0, 0 }, { 0, 0 } };
     static const Rgb BAND[5] = { { 128, 118, 128 }, { 112, 102, 116 }, { 92, 84, 104 }, { 76, 70, 94 }, { 66, 62, 86 } }, SODIUM = { 255, 178, 92 }, LAMP = { 255, 226, 160 };
@@ -262,7 +263,7 @@ static void build_mouth(float s) {
     add(SC(PORTAL), s, 0, 0, PLAIN);
     Node n = sample(s + 1.5f);
     float p[4][3];
-    at(&n, TUBE_HW + 0.15f, -1, p[0]); at(&n, OTHER + 1.7f, -1, p[1]); at(&n, OTHER + 1.7f, 11.5f, p[2]); at(&n, TUBE_HW + 0.15f, 11.5f, p[3]);
+    at(&n, TUBE_HW + 0.15f, -1, p[0]); at(&n, TUBE_FAR, -1, p[1]); at(&n, TUBE_FAR, 11.5f, p[2]); at(&n, TUBE_HW + 0.15f, 11.5f, p[3]);
     layer = L_WORLD;
     quad(p[0], p[1], p[2], p[3], BLACK);
 }

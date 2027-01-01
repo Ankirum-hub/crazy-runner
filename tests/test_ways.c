@@ -13,7 +13,7 @@
 #define TICKS (SECONDS * 60 / TICK)
 #define DT (STEP * TICK)
 #define CELL 0.15f
-#define CELLS 93                        /* -6.9 .. 6.9: no slipping past along the rail */
+#define CELLS (LANES == 4 ? 93 : 69)     /* -6.9 .. 6.9 (three lanes: -5.1 .. 5.1): no slipping past along the rail */
 #define SIDE_V (10.5f * 0.89f * 0.93f)  /* sideways speed of a car with 2 bars out of 5, a little less for starting to turn */
 #define HOP (JUMP_V * 0.95f)
 #define AIR 25                          /* steps of a jump */
@@ -143,8 +143,8 @@ int main(int argc, char **argv) {
                 shut++; printf("FAIL seed %d, from %.0f s: no way after %.1f s, special %d\n", s, START[k], t, g.last_special);
                 int i = (int)(t / DT);
                 for (int q = 0; getenv("WAYS") && q < n_seen; q++) if (fabsf(seen[q].o.s - at_t[i]) < (g.speed - 10) * 1.6f)
-                    printf("   %+.2f s  lane %.1f  type %d kind %d\n", (seen[q].o.s - at_t[i]) / (g.speed - 10), obstacle_x(&seen[q].o, at_time[i]) / LANE_W + 1.5f, seen[q].o.type, seen[q].o.kind);
-                for (int q = 0; getenv("WAYS") && q < n_works; q++) { float z = works[q].o.s - TRAFFIC_SPEED * (at_time[i] - works[q].o.from_s) - at_t[i]; if (fabsf(z) < g.speed * 1.6f) printf("   works %+.2f s  lane %.1f  kind %d\n", z / g.speed, works[q].o.x / LANE_W + 1.5f, works[q].o.kind); }
+                    printf("   %+.2f s  lane %.1f  type %d kind %d\n", (seen[q].o.s - at_t[i]) / (g.speed - 10), obstacle_x(&seen[q].o, at_time[i]) / LANE_W + (LANES - 1) * 0.5f, seen[q].o.type, seen[q].o.kind);
+                for (int q = 0; getenv("WAYS") && q < n_works; q++) { float z = works[q].o.s - TRAFFIC_SPEED * (at_time[i] - works[q].o.from_s) - at_t[i]; if (fabsf(z) < g.speed * 1.6f) printf("   works %+.2f s  lane %.1f  kind %d\n", z / g.speed, works[q].o.x / LANE_W + (LANES - 1) * 0.5f, works[q].o.kind); }
             }
         }
         printf("after %4.0f s of driving, %3.0f km/h: %d runs of %d s, %d without a way, %.1f lanes of %d within reach\n", START[k], kmh, n, SECONDS, shut, open / (float)n, LANES);

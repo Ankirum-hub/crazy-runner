@@ -9,8 +9,8 @@ static float bay_radius(int mesh) {
 /* the Wangan: Daikoku and the container port, then the bay bridge, then the refineries */
 enum { BAY_FROM = 100, BAY_TO = 170, BAY_PYLON_1 = 119, BAY_PYLON_2 = 151, PARK_FROM = 48, RUNWAY_TO = 208 };
 enum { ROPE_FROM = 66, ROPE_TO = 126 }; /* cable cars of Yokohama */
-#define BAY_LEFT -12.6f /* legs of WG_PYLON */
-#define BAY_RIGHT 23.6f
+#define BAY_LEFT (-12.6f + ROAD_LESS) /* legs of WG_PYLON */
+#define BAY_RIGHT (23.6f - ROAD_LESS)
 
 static void bay_ground(int i, int place, int k, u32 zone) {
     static const Rgb STONE = { 104, 100, 118 }, STEEL = { 176, 184, 208 }, BAY = { 22, 38, 70 }, LAKE = { 92, 128, 146 }, PAVED = { 104, 98, 118 }, SAND = { 196, 178, 156 }, RUNWAY = { 78, 80, 104 };

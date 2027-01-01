@@ -1,7 +1,7 @@
 /* What stands in the passages between two places: nothing through the shell, nothing where the camera or a vehicle may be. */
 #include "../src/core/view.c"
 #include <stdlib.h>
-#define CAM_X 6.0f   /* the camera stays within, see build_camera */
+#define CAM_X (LANES == 4 ? 6.0f : 4.5f) /* the camera stays within, see build_camera */
 #define CAM_Y 10.1f
 static float half_width(int wood, float y) { /* of the shell at that height */
     for (int k = 0; k < 6; k++) {

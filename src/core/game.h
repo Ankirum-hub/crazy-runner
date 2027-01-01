@@ -16,8 +16,20 @@
 
 #define STEP (1.0f / 60.0f)
 #define LANE_W 3.6f
+#ifdef CR_LANES               /* a trial of the version for testing: -DCR_LANES=3, see build.sh dev. The game itself has four */
+#define LANES CR_LANES
+#else
 #define LANES 4             /* lane 0 is the slow one, on the left */
+#endif
+#if LANES == 4
 #define ROAD_HALF 7.3f        /* where the player's centre stops against the rail: no room to slip past a truck there */
+#define GANG_SWING LANE_W     /* how far the bikers go on each side: over three lanes */
+#elif LANES == 3
+#define ROAD_HALF 5.5f
+#define GANG_SWING (0.5f * LANE_W) /* over two */
+#else
+#error "three lanes or four"
+#endif
 #define TRAFFIC_SPEED 10.0f
 #define SPEED_START 28.0f
 #define SPEED_RISE 40.0f      /* what the first minutes add, quickly then slowly: see game_speed */

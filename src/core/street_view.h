@@ -171,8 +171,8 @@ static void build_toll_panel(const Game *g, int cx, int y) {
     for (int i = 0; i < MAX_SITE; i++) {
         const Site *w = &g->site[i];
         if (!w->on || w->what != SITE_TOLL || !w->told || w->passed) continue;
-        const int CW = 26, x0 = cx - 2 * CW;
-        rounded(x0 - 5, y, 4 * CW + 10, 37, 6, INK, 200);
+        const int CW = 26, x0 = cx - LANES * CW / 2;
+        rounded(x0 - 5, y, LANES * CW + 10, 37, 6, INK, 200);
         text("TOLL GATE", cx, y + 3, 1, CENTER, false, WHITE);
         for (int l = 0; l < LANES; l++) {
             bool open = w->free >> l & 1, fast = l == w->fast, here = lane_at(g->x) == l;
@@ -181,7 +181,7 @@ static void build_toll_panel(const Game *g, int cx, int y) {
             if (here) rounded(x, y + 12, CW, 23, 5, WHITE, 255);
             rounded(x + 2, y + 14, CW - 4, 19, 4, c, 255);
             if (fast) icon(UI_BOLT12, x + 7, y + 17, YELLOW);
-            else text(open ? "O" : "X", cx - 2 * CW + l * CW + CW / 2, y + 17, 2, CENTER, false, open ? WHITE : (Rgb){ 255, 150, 140 });
+            else text(open ? "O" : "X", x0 + l * CW + CW / 2, y + 17, 2, CENTER, false, open ? WHITE : (Rgb){ 255, 150, 140 });
         }
         return;
     }
