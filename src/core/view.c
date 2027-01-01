@@ -1324,6 +1324,7 @@ static void build_actors(const Game *g, const Biome *b) {
     const CarLook *look = &CAR_LOOK[g->car];
     shadow(0, g->x, g->support + 0.045f, look->hw * p.sx, look->hl, SHADE);
     if (!blink) neon(g->car, 0, g->x, g->support + 0.048f, g->yaw, g->state_time, g->y - g->support);
+    layer = L_BEAM; /* headlights on the road */
     if (g->state != ST_DEAD) for (int d = -1; d <= 1; d += 2) headlight(g->car, d, g->x, g->y, g->support, &p, HEAD);
     float turn = fmodf(g->dist / (look->wy * look->ws), 6.2831853f), steer = g->state == ST_DEAD ? 0 : g->yaw * 0.9f;
     Item *car = blink ? NULL : add_car(g->car, 0, g->x, g->y, p, steer, turn);
