@@ -150,3 +150,27 @@ int menu_touch(const Game *g, int x, int y) {
     }
     return x >= MB_ROW_X && x < MB_ROW_X + MB_ROW_W ? MA_ROW + row : MA_NONE;
 }
+
+Intro intro;
+bool intro_step(const Game *g, float dt, int press) {
+    if (!intro.on) return false;
+    intro.clock += dt;
+    if (intro.since < 10) intro.since += dt;
+    if (g->state != ST_TITLE) { /* the opening is for the start of the game only */
+        intro.t = INTRO_END; intro.idle = 0; intro.road = false; intro.since = 10;
+        return false;
+    }
+    if (intro.t < INTRO_END) {
+        intro.t = press == IN_BUTTON ? INTRO_END : fminf(INTRO_END, intro.t + dt);
+        intro.idle = 0; intro.since = 10;
+        return press == IN_BUTTON;
+    }
+    if (intro.road) {
+        if (press != IN_BUTTON) return false;
+        intro.road = false; intro.since = intro.idle = 0;
+        return true;
+    }
+    intro.idle = press || menu_page(g) ? 0 : intro.idle + dt;
+    if (intro.idle >= INTRO_IDLE) { intro.road = true; intro.since = 0; }
+    return false;
+}

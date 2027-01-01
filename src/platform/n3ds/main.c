@@ -81,6 +81,11 @@
 #include "sound.h"
 #include "../../gen/cards.h"
 #include "cards_t3x.h"
+#include "intro_fx_t3x.h"
+#include "intro_wide_t3x.h"
+#include "intro_wide_top_t3x.h"
+#include "intro_near_t3x.h"
+#include "intro_near_top_t3x.h"
 #include "card_school_t3x.h"
 #include "card_office_t3x.h"
 #include "card_racer_t3x.h"
@@ -133,7 +138,7 @@ static void uniform(int u, float x, float y, float z, float w) { C3D_FVUnifSet(G
 
 static bool load_picture(int id, const void *data, size_t size, bool repeat, bool repeat_v) {
     /* video memory is faster; ordinary memory if it is full. The places stay out of it, to leave room for a livery */
-    bool place = (id > TEX_PLACE && id != TEX_SKY && id < TEX_COUNT) || id == TEX_CARD || id == TEX_FRONT || id > TEX_COUNT || id == TEX_SMALL;
+    bool place = (id > TEX_PLACE && id != TEX_SKY && id < TEX_COUNT) || id == TEX_CARD || id == TEX_FRONT || id > TEX_COUNT || (id >= TEX_SMALL && id <= TEX_INTRO_NEAR_TOP);
     Tex3DS_Texture t = place ? NULL : Tex3DS_TextureImport(data, size, &tex[id], NULL, true);
     if (!t) t = Tex3DS_TextureImport(data, size, &tex[id], NULL, false);
     if (!t) return false;
@@ -246,8 +251,74 @@ static void adapt_mesh(int id) {
     view_mesh_vertices(id, v);
     for (int k = 0; k < m->nv; k++) { v[k].a = v[k].nw == 3 ? 0 : 255; v[k].v = (s16)(2048 - v[k].v); }
 }
+#ifdef CR_SELFTEST
+/* Test build: the bot drives in 3D, then the three screens and the timings go to the SD card. */
+static void dump(const char *path, gfxScreen_t s, gfx3dSide_t side, int w) {
+    u8 *fb = gfxGetFramebuffer(s, side, NULL, NULL);
+    GSPGPU_InvalidateDataCache(fb, (u32)(240 * w * 3));
+    FILE *f = fopen(path, "wb");
+    /* row by row through the stack: large writes straight from linear memory arrive scrambled in Azahar */
+    u8 row[720];
+    for (int x = 0; f && x < w; x++) { memcpy(row, fb + x * 720, 720); fwrite(row, 1, 720, f); }
+    if (f) fclose(f);
+}
+#endif
+static C3D_RenderTarget *eye[2], *low;
+static Vtx *dyn[2], *top[2], *bottom[2]; /* two sets: the GPU reads one while the CPU fills the other */
+static void draw_top(const Vtx *panel, int n);
+static int rect_vertices(const Rect *r, int n, Vtx *o);
+/* The opening while the rest loads: once for each piece, outside a frame. It never waits for the chip: if the last picture is not
+ * finished, loading goes on. */
+#define LOAD_STEPS ((M_COUNT + 31) / 32 + 7 + (PL_COUNT - 1) * 2)
+static void loading(void) {
+    static u64 last;
+    static int step, flip;
+    const u64 now = svcGetSystemTick();
+    if (!intro.on) return;
+    intro.load = (float)step++ / LOAD_STEPS;
+    if (intro.load > 1) intro.load = 1;
+    if (last && now - last < SYSCLOCK_ARM11 / 32) return;
+    if (!C3D_FrameBegin(C3D_FRAME_NONBLOCK)) return;
+    if (last) intro.clock += fminf((float)(now - last) / SYSCLOCK_ARM11, 0.1f); /* a long piece does not make the mist jump */
+    last = now;
+    flip ^= 1;
+    rl.dyn = dyn[flip];
+    view_build_loading(&rl);
+    draw_top(top[flip], rect_vertices(rl.top, rl.n_top, top[flip]));
+    C3D_RenderTargetClear(low, C3D_CLEAR_ALL, 0x000000FF, 0);
+    C3D_FrameDrawOn(low);
+    C3D_FrameEnd(0);
+#if CR_SELFTEST == 12
+    static bool seen;
+    if (!seen && intro.load > 0.5f) { seen = true; gspWaitForVBlank(); gspWaitForVBlank(); dump(SAVE_DIR "/intro0.raw", GFX_TOP, GFX_LEFT, 400); }
+#endif
+}
+/* What the opening needs comes first. Without room for its pictures the game does without it. */
+static void forget(int id) { if (tex[id].data) C3D_TexDelete(&tex[id]); memset(&tex[id], 0, sizeof tex[id]); }
+static bool open_intro(void) {
+    bool ok = load_picture(TEX_UI, ui_t3x, ui_t3x_size, false, false) && load_picture(TEX_MATCAP, matcap_t3x, matcap_t3x_size, false, false);
+    if (!ok) return false;
+    /* Both units stay in use for good. Never call C3D_TexBind(1, NULL) to save a read: it looks inside the texture first,
+     * which stops the real console at once; the emulator only logs it. */
+    C3D_TexBind(0, &tex[TEX_UI]);
+    C3D_TexBind(1, &tex[TEX_MATCAP]);
+    intro.on = intro.wide = load_picture(TEX_INTRO, intro_fx_t3x, intro_fx_t3x_size, true, false) &&
+        load_picture(TEX_INTRO_WIDE, intro_wide_t3x, intro_wide_t3x_size, false, false) &&
+        load_picture(TEX_INTRO_WIDE_TOP, intro_wide_top_t3x, intro_wide_top_t3x_size, false, false);
+    loading();
+    if (intro.on && !(load_picture(TEX_INTRO_NEAR, intro_near_t3x, intro_near_t3x_size, false, false) &&
+                      load_picture(TEX_INTRO_NEAR_TOP, intro_near_top_t3x, intro_near_top_t3x_size, false, false))) intro.on = false;
+    return true;
+}
+static void intro_forget_wide(void) { /* a few pictures after its last use; call outside a frame */
+    static int after;
+    if (!intro.wide || intro.t < INTRO_LOGO || ++after < 5) return;
+    intro.wide = false;
+    forget(TEX_INTRO_WIDE); forget(TEX_INTRO_WIDE_TOP);
+}
 static bool upload(void) {
     for (int i = 0; i < M_COUNT; i++) {
+        if (i % 32 == 0) loading();
         const Mesh *m = view_mesh(i);
         if (i >= M_FAR && m == view_mesh(i - M_FAR)) { gpu_mesh[i] = gpu_mesh[i - M_FAR]; continue; }
         gpu_mesh[i].v = linearAlloc(sizeof(Vtx) * m->nv);
@@ -258,14 +329,16 @@ static bool upload(void) {
         memcpy(gpu_mesh[i].i, m->i, sizeof(u16) * (m->ni + m->no));
     }
     int place = 0;
-    bool ok = load_picture(TEX_ATLAS, atlas_t3x, atlas_t3x_size, false, false) && load_picture(TEX_SKY, sky_tokyo_t3x, sky_tokyo_t3x_size, true, false) &&
-           load_picture(TEX_ROAD, road_t3x, road_t3x_size, true, true) && load_picture(TEX_MATCAP, matcap_t3x, matcap_t3x_size, false, false) &&
-           load_picture(TEX_CARS, cars_t3x, cars_t3x_size, false, false) && load_picture(TEX_CARS2, cars2_t3x, cars2_t3x_size, false, false) &&
-           load_picture(TEX_UI, ui_t3x, ui_t3x_size, false, false) && load_picture(TEX_SMALL, cards_t3x, cards_t3x_size, false, false);
-#define LOAD(n) place++; ok = ok && load_picture(TEX_PLACE + place, place_##n##_t3x, place_##n##_t3x_size, false, false) && \
-                          load_picture(TEX_SKY + place, sky_##n##_t3x, sky_##n##_t3x_size, true, false);
+    bool ok = true;
+#define FIRST(id, n, repeat, repeat_v) loading(); ok = ok && load_picture(id, n##_t3x, n##_t3x_size, repeat, repeat_v);
+    FIRST(TEX_ATLAS, atlas, false, false) FIRST(TEX_SKY, sky_tokyo, true, false) FIRST(TEX_ROAD, road, true, true)
+    FIRST(TEX_CARS, cars, false, false) FIRST(TEX_CARS2, cars2, false, false) FIRST(TEX_SMALL, cards, false, false)
+#undef FIRST
+#define LOAD(n) place++; loading(); ok = ok && load_picture(TEX_PLACE + place, place_##n##_t3x, place_##n##_t3x_size, false, false); \
+                 loading(); ok = ok && load_picture(TEX_SKY + place, sky_##n##_t3x, sky_##n##_t3x_size, true, false);
     PLACES(LOAD) /* all at the start, so that nothing stops the game on the road */
 #undef LOAD
+    loading();
     return ok;
 }
 
@@ -289,6 +362,18 @@ static void draw_layer(int l, const C3D_Mtx *pv) {
     C3D_DepthTest(true, GPU_GEQUAL, solid ? GPU_WRITE_ALL : GPU_WRITE_COLOR);
     C3D_TexBind(0, &tex[l == L_SKY ? TEX_SKY + scene->place : l == L_ROAD ? TEX_ROAD : l == L_PLACE ? TEX_PLACE + scene->place : TEX_ATLAS]);
     C3D_DrawArrays(GPU_TRIANGLES, LAYER_AT[l], scene->n[l]);
+}
+static void draw_shots(const C3D_Mtx *proj) { /* see intro_view.h */
+    if (!scene->n_shot) return;
+    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, u_mvp, proj);
+    set_fog(NULL);
+    C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
+    for (int i = 0; i < scene->n_shot; i++) {
+        const struct Shot *s = &scene->shot[i];
+        set_mode(s->add ? D_LIGHT : D_CLEAR);
+        C3D_TexBind(0, &tex[s->tex]);
+        C3D_DrawArrays(GPU_TRIANGLES, s->from, s->n);
+    }
 }
 static C3D_Mtx item_mvp[MAX_ITEM];
 static void set_matrix(const C3D_Mtx *m) {
@@ -340,6 +425,7 @@ static void draw_world(const RenderList *what, C3D_RenderTarget *t, float aspect
     C3D_CullFace(GPU_CULL_NONE);
     use_buffer(scene->dyn);
     if (scene->card) { draw_card(); return; }
+    if (scene->painted) { draw_shots(&proj); return; }
     /* solid things from front to back, so that hidden pixels are not written; see-through things after them */
     draw_items(&pv);
     use_buffer(scene->dyn);
@@ -351,6 +437,7 @@ static void draw_world(const RenderList *what, C3D_RenderTarget *t, float aspect
     draw_layer(L_BEAM, &pv);
     draw_layer(L_SMOKE, &pv);
     draw_layer(L_GLOW, &pv);
+    draw_shots(&proj);
     if (scene->hidden) C3D_SetScissor(GPU_SCISSOR_DISABLE, 0, 0, 0, 0);
 }
 
@@ -378,6 +465,20 @@ static void draw_panel(const Vtx *v, int n, float w, float h, int picture) {
     C3D_TexBind(0, &tex[picture]);
     use_buffer(v);
     C3D_DrawArrays(GPU_TRIANGLES, 0, n);
+}
+
+/* the top screen, for one eye or for both */
+static void draw_top(const Vtx *panel, int n) {
+    float slider = osGet3DSliderState();
+#ifdef CR_SELFTEST
+    slider = 1;
+#endif
+    const float iod = slider * 0.55f;
+    draw_world(&rl, eye[0], C3D_AspectRatioTop, -iod);
+    draw_panel(panel, n, TOP_W, TOP_H, TEX_UI);
+    if (slider <= 0) return;
+    draw_world(&rl, eye[1], C3D_AspectRatioTop, iod);
+    draw_panel(panel, n, TOP_W, TOP_H, TEX_UI);
 }
 
 static int load_best(void) {
@@ -498,18 +599,6 @@ static void boot_begin(void) {
     if (f) { fputs("start " __DATE__ " " __TIME__ "\n", f); fclose(f); }
 }
 
-#ifdef CR_SELFTEST
-/* Test build: the bot drives in 3D, then the three screens and the timings go to the SD card. */
-static void dump(const char *path, gfxScreen_t s, gfx3dSide_t side, int w) {
-    u8 *fb = gfxGetFramebuffer(s, side, NULL, NULL);
-    GSPGPU_InvalidateDataCache(fb, (u32)(240 * w * 3));
-    FILE *f = fopen(path, "wb");
-    /* row by row through the stack: large writes straight from linear memory arrive scrambled in Azahar */
-    u8 row[720];
-    for (int x = 0; f && x < w; x++) { memcpy(row, fb + x * 720, 720); fwrite(row, 1, 720, f); }
-    if (f) fclose(f);
-}
-#endif
 
 /* Memory for what the GPU reads. libctru gives 32 MB at most, too little for the pictures of 24 places, and leaves the rest
  * of the 124 MB of a New 3DS unused. Runs before main, in place of the function of libctru (--wrap in the Makefile). */
@@ -528,7 +617,6 @@ int main(void) {
     gfxInitDefault();
     gfxSet3D(true);
     C3D_Init(C3D_DEFAULT_CMDBUF_SIZE * 2);
-    C3D_RenderTarget *eye[2], *low;
     for (int i = 0; i < 2; i++) {
         eye[i] = C3D_RenderTargetCreate(240, 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8);
         C3D_RenderTargetSetOutput(eye[i], GFX_TOP, i ? GFX_RIGHT : GFX_LEFT, TRANSFER);
@@ -558,16 +646,8 @@ int main(void) {
     AttrInfo_AddLoader(attr, 2, GPU_UNSIGNED_BYTE, 4);
     AttrInfo_AddLoader(attr, 3, GPU_SHORT, 2);
 
-    /* two sets: the GPU reads one while the CPU fills the other */
-    Vtx *dyn[2], *top[2], *bottom[2];
     int saved = load_best(), flip = 0; /* before upload(): the paints are needed there */
-    boot_step("screens");
-    bool ok = same && upload();
-    boot_step(ok ? "models and textures" : same ? "FAILED: models and textures" : "FAILED: shaders");
-    /* Both pictures stay bound for good. Never call C3D_TexBind(1, NULL) to save a read: it looks inside the texture first,
-     * which stops the real console at once; the emulator only logs it. */
-    C3D_TexBind(0, &tex[TEX_ATLAS]);
-    C3D_TexBind(1, &tex[TEX_MATCAP]);
+    bool ok = same;
     for (int i = 0; i < 2; i++) {
         dyn[i] = linearAlloc(sizeof(Vtx) * MAX_DYN);
         top[i] = linearAlloc(sizeof(Vtx) * MAX_RECT * 6);
@@ -576,16 +656,25 @@ int main(void) {
     }
     home.dyn = linearAlloc(sizeof(Vtx) * MAX_DYN);
     ok = ok && home.dyn;
+    boot_step("screens");
+    const u64 began = svcGetSystemTick();
+    ok = ok && open_intro();
+    boot_step(intro.on ? "opening" : "no opening");
+    ok = ok && upload();
+    boot_step(ok ? "models and textures" : same ? "FAILED: models and textures" : "FAILED: shaders");
     bool stats = false;
     float fps = 60, gpu = 0;
     game_init(&game, (u32)svcGetSystemTick(), saved);
     game.car = garage.car; game.letters = garage.letters;
     sound_init(SAVE_DIR);
+    const int took = (int)((svcGetSystemTick() - began) / (SYSCLOCK_ARM11 / 1000));
     char room[160]; /* what is left, to know how much more the game can hold */
-    snprintf(room, sizeof room, "%s, free: %lu of %lu KB for pictures and models, %lu KB of video memory", ok ? "sound" : "FAILED: memory",
+    snprintf(room, sizeof room, "%s, %d ms, free: %lu of %lu KB for pictures and models, %lu KB of video memory", ok ? "sound" : "FAILED: memory", took,
              (unsigned long)linearSpaceFree() / 1024, (unsigned long)__ctru_linear_heap_size / 1024, (unsigned long)vramSpaceFree() / 1024);
     boot_step(room);
     int sent = 0;
+    float intro_dt = 0; /* seconds since the last picture */
+    intro.load = 1;
 #ifdef CR_SELFTEST
     float cmd = 0;
 #endif
@@ -599,6 +688,8 @@ int main(void) {
         if (game.state == ST_TITLE && (kh & KEY_L) && (kh & KEY_R)) break;
         if ((kd & KEY_SELECT) && game.state != ST_GARAGE) stats = !stats; /* there it opens the comparison */
         sound_keys(kd, kh);
+        if (intro_step(&game, intro_dt, kd & ~(u32)(KEY_L | KEY_R | KEY_SELECT) ? IN_BUTTON : kd || kh ? IN_RADIO : IN_NONE)) kd = kh = 0;
+        intro_dt = 0;
         if (garage_input(kd)) kd = kh = 0;
         Input in = { 0 };
         in.steer = c.dx > 20 || c.dx < -20 ? c.dx / 140.0f : 0;
@@ -657,6 +748,10 @@ int main(void) {
         }
         if (turn >= CAR_COUNT) bot_drive(&game, &in);
         if (++frames >= CAR_COUNT * 40) {
+#elif CR_SELFTEST == 12 /* the opening, the title, the road when nobody is there; intro0 comes from loading() */
+        if (frames == 110) dump(SAVE_DIR "/intro1.raw", GFX_TOP, GFX_LEFT, 400);
+        if (frames == 400) { dump(SAVE_DIR "/intro2.raw", GFX_TOP, GFX_LEFT, 400); dump(SAVE_DIR "/intro2r.raw", GFX_TOP, GFX_RIGHT, 400); dump(SAVE_DIR "/intro2b.raw", GFX_BOTTOM, GFX_LEFT, 320); }
+        if (++frames > 1300) {
 #elif CR_SELFTEST == 2 /* the garage instead of the road */
         if (frames == 0) { garage.coins = 1234; garage_open(&game); garage_act(&game, GA_RIGHT); garage_act(&game, GA_RIGHT); garage_act(&game, GA_LIVERY); garage_act(&game, GA_OK); garage.livery[CAR_P520] = LIVERY_COUNT - 1; garage_done(GR_REPAINT); }
         if (frames == 200) sound_keys(KEY_R, 0);
@@ -702,6 +797,7 @@ int main(void) {
         int steps = (int)(now - frame);
         frame = now;
         steps = steps < 1 ? 1 : steps > 4 ? 4 : steps;
+        intro_dt = (float)steps * STEP;
         if (game.state != ST_PLAY && game.state != ST_PAUSE && game.state != ST_DEAD) garage_daily(&game);
         for (int i = 0; i < steps; i++) { game_step(&game, &in); daily_step(&game); career_step(&game); sound_step(&game); in.jump = in.start = false; }
         if (game.best != saved) save_best(saved = game.best);
@@ -722,21 +818,13 @@ int main(void) {
         sound_hud(&view_radio, (float)steps * STEP);
         load_livery();
         load_card();
+        intro_forget_wide();
         view_build(&game, &rl, "START");
         if (flip) view_build_low(&game, &home); /* one buffer is enough: it is drawn in every second picture only */
         int nt = rect_vertices(rl.top, rl.n_top, top[flip]), nb = rect_vertices(rl.bottom, rl.n_bottom, bottom[flip]), ns = rect_vertices(rl.small, rl.n_small, bottom[flip] + nb);
 
-        float slider = osGet3DSliderState(), iod = slider * 0.55f;
-#ifdef CR_SELFTEST
-        slider = 1; iod = 0.55f;
-#endif
         C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
-        draw_world(&rl, eye[0], C3D_AspectRatioTop, -iod);
-        draw_panel(top[flip], nt, TOP_W, TOP_H, TEX_UI);
-        if (slider > 0) {
-            draw_world(&rl, eye[1], C3D_AspectRatioTop, iod);
-            draw_panel(top[flip], nt, TOP_W, TOP_H, TEX_UI);
-        }
+        draw_top(top[flip], nt);
         if (flip) { /* the dashboard is redrawn 30 times a second, the screen keeps the last one */
             if (home.n_item) draw_world(&home, low, C3D_AspectRatioBot, 0);
             else {

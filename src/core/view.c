@@ -2623,6 +2623,8 @@ static void choose_place(const Game *g, bool stay) {
 
 #ifdef CR_PC
 #include "view_pc.h"
+#else
+#include "intro_view.h"
 #endif
 
 #include "album_view.h"
@@ -2643,7 +2645,7 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
     rl->focus = FOCUS;
     memset(rl->n, 0, sizeof rl->n);
     rl->n_item = rl->n_top = rl->n_bottom = rl->n_small = 0;
-    rl->card = false; rl->deep = 1;
+    rl->card = rl->painted = false; rl->n_shot = 0; rl->deep = 1;
     choose_place(g, g->state == ST_GARAGE);
     clock_now = g->state_time;
     const Biome *b = bio;
@@ -2665,6 +2667,9 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
 #endif
         return;
     }
+#ifndef CR_PC
+    if (intro_shown(g)) { build_intro(); build_title(g, start_label); build_bottom(g, start_label); return; }
+#endif
     drive_dist = g->dist;
     oncoming = g->dist * 1.55f;
     build_nodes(g);
@@ -2685,7 +2690,7 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
 #ifdef CR_PC
     pc_hud(g);
 #else
-    build_top(g, start_label);
+    if (g->state == ST_TITLE && intro.on) build_title(g, start_label); else build_top(g, start_label);
     build_bottom(g, start_label);
 #endif
 }
@@ -2697,7 +2702,7 @@ void view_build_low(const Game *g, RenderList *rl) {
     last = g->state_time;
     memset(rl->n, 0, sizeof rl->n);
     rl->n_item = rl->n_top = rl->n_bottom = rl->n_small = 0;
-    rl->card = false; rl->deep = 1;
+    rl->card = rl->painted = false; rl->n_shot = 0; rl->deep = 1;
     if (g->state != ST_TITLE || (menu_page(g) && !VIEW_ONE)) { car = -1; return; }
     if (d > 0 && d < 0.5f) clock += d;
     if (car != garage.car) { car = garage.car; since = clock; }
@@ -2721,7 +2726,7 @@ void view_model(RenderList *rl, int mesh, float angle, float height) {
     rl->place = page >= TEX_PLACE ? page - TEX_PLACE : 0;
     memset(rl->n, 0, sizeof rl->n);
     rl->n_item = rl->n_top = rl->n_bottom = rl->n_small = 0;
-    rl->card = false; rl->deep = 1;
+    rl->card = rl->painted = false; rl->n_shot = 0; rl->deep = 1;
     rl->fog = rl->clear = (Rgb){ 120, 124, 150 }; rl->fog_near = 100; rl->fog_far = 236;
     game_start(&g, 1, false);
     build_nodes(&g);

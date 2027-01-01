@@ -23,6 +23,27 @@ MenuPage menu_page(const Game *g);        /* what the bottom screen shows now */
 int menu_act(Game *g, int action, bool *used);
 int menu_touch(const Game *g, int x, int y); /* an action */
 
+/* The opening of the console and its title screen (drawn in intro_view.h). The platform sets `on` once the pictures are in
+ * memory, and `load` while the rest of the game loads; then it calls intro_step every frame, before the game reads the buttons. */
+typedef struct {
+    bool on;         /* false: no pictures (Windows, or no memory left), the title stands over the road */
+    bool wide;       /* the wide picture is in memory: until the view has come closer */
+    float load;      /* 0..1 */
+    float clock;     /* seconds since the start: mist, lights */
+    float t;         /* since everything is loaded; stays at INTRO_END */
+    float idle;      /* since the last button on the title screen */
+    bool road;       /* nobody is there: the car drives by itself */
+    float since;     /* since road has changed */
+} Intro;
+extern Intro intro;
+#define INTRO_MOVE 0.3f      /* the bar stays full that long, then the view comes closer */
+#define INTRO_LOGO 2.9f      /* there it stops, the logo drops in */
+#define INTRO_END 3.4f       /* PRESS START */
+#define INTRO_IDLE 15.0f
+#define INTRO_FADE 0.35f     /* each half of the change between the picture and the road */
+enum { IN_NONE, IN_RADIO /* somebody is there, but the title does not need it */, IN_BUTTON };
+bool intro_step(const Game *g, float dt, int press); /* true: the press was for the opening, or to come back from the road */
+
 #define MB_ROW_X 40           /* pause: four wide buttons */
 #define MB_ROW_Y 36
 #define MB_ROW_W 240
