@@ -350,7 +350,12 @@ int main(int argc, char **argv) {
         int road = 0;
         sscanf(getenv("CR_INTRO"), "%f %f %f %f %d", &intro.load, &intro.t, &intro.since, &intro.clock, &road);
         intro.on = intro.wide = true; intro.road = road; g.state = ST_TITLE; garage.coins = 6876;
-        load(TEX_INTRO, "intro_fx", false); load(TEX_INTRO_WIDE, "intro_wide", false); load(TEX_INTRO_WIDE_TOP, "intro_wide_top", false); load(TEX_INTRO_NEAR, "intro_near", false); load(TEX_INTRO_NEAR_TOP, "intro_near_top", false);
+#ifdef CR_DEV
+        load(TEX_INTRO, "intro_fx_dev", false); garage.coins = COINS_DEV; garage.wrenches = WRENCHES_DEV;
+#else
+        load(TEX_INTRO, "intro_fx", false);
+#endif
+        load(TEX_INTRO_WIDE, "intro_wide", false); load(TEX_INTRO_WIDE_TOP, "intro_wide_top", false); load(TEX_INTRO_NEAR, "intro_near", false); load(TEX_INTRO_NEAR_TOP, "intro_near_top", false);
     }
     if (getenv("CR_CAR")) garage.shown = atoi(getenv("CR_CAR"));
     if (getenv("CR_OWN")) { garage.car = g.car = atoi(getenv("CR_OWN")); garage.owned |= 1u << garage.car; }

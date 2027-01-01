@@ -61,11 +61,20 @@ extern Garage garage;
 /* legacy_paint: paint of the only car in versions without a garage, used when there is no save yet */
 void garage_load(const char *dir, int legacy_paint);
 bool garage_save(const char *dir);
+#ifdef CR_DEV
+void garage_forget(const char *dir); /* deletes the save: the next garage_load starts again */
+#endif
 static inline int garage_shaken(void) { return garage.shaken; }
 static inline bool garage_owns(int car) { return garage.owned >> car & 1; }
 #define CLOTHES_SOLD ((1u << OUTFITS_SOLD) - 1)
+static inline bool garage_all_clothes(void) { return (garage.clothes & CLOTHES_SOLD) == CLOTHES_SOLD; }
+#ifdef CR_DEV /* the version for testing (build.sh dev): see start_dev in garage.c */
+#define GARAGE_DEV true
+#else
+#define GARAGE_DEV false
+#endif
 /* The album: every outfit bought gives its card, all of them give the secret one and the mystery outfit. Nothing more to save. */
-static inline bool garage_has_outfit(int o) { return o == OUT_CAPYBARA ? (garage.clothes & CLOTHES_SOLD) == CLOTHES_SOLD : garage.clothes >> o & 1; }
+static inline bool garage_has_outfit(int o) { return o == OUT_CAPYBARA ? GARAGE_DEV || garage_all_clothes() : garage.clothes >> o & 1; }
 static inline bool garage_hidden(int o) { return o == OUT_CAPYBARA && !garage_has_outfit(o); } /* the mystery outfit: a dark shape, no name */
 #define CARD_SECRET OUT_CAPYBARA
 #define CARD_COUNT OUTFIT_COUNT
@@ -94,8 +103,16 @@ bool garage_bank(Game *g);    /* puts what the run earned since the last call in
 void garage_daily(Game *g);   /* to call while no run is going on: are there letters today? */
 extern int garage_test_day;   /* tests: the day to believe in, 0 = the clock */
 #define WRENCH_PRICE 3000 /* chosen by Sacha */
-#define WRENCH_MAX 99
+#ifdef CR_DEV
+#define COINS_MAX 99999999
+#define COINS_DEV 10000000    /* to start with, chosen by Sacha */
+#define WRENCH_MAX 9999
+#define WRENCHES_DEV 1000
+#define CAPSULES_DEV 10
+#else
 #define COINS_MAX 9999999
+#define WRENCH_MAX 99
+#endif
 bool garage_add_wrench(int n); /* false when the box is full; save afterwards */
 int garage_crash_price(const Game *g); /* of a wrench bought after a crash: doubles each time within a run */
 int garage_goal(void);        /* the cheapest car the savings do not reach yet, -1 = none */

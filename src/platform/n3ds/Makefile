@@ -44,6 +44,16 @@ GFXBUILD	:=	$(BUILD)
 ROMFS		:=	../../../assets/romfs
 #GFXBUILD	:=	$(ROMFS)/gfx
 
+# make DEV=1: the version for testing, beside the game (../../../build.sh dev). The pictures of gfx_dev take the place of those of gfx.
+ifeq ($(DEV),1)
+TARGET		:=	CrazyRunnerDev
+APP_TITLE	:=	Crazy Runner DEV
+BUILD		:=	build_dev
+GRAPHICS	:=	gfx_dev gfx
+GFXBUILD	:=	$(BUILD)
+ICON		:=	gfx_dev/icon.png
+endif
+
 #---------------------------------------------------------------------------------
 # options for code generation
 #---------------------------------------------------------------------------------
@@ -53,7 +63,7 @@ CFLAGS	:=	-g -Wall -O2 -std=gnu11 -ffast-math -mword-relocations \
 			-ffunction-sections \
 			$(ARCH)
 
-CFLAGS	+=	$(INCLUDE) -D__3DS__ $(if $(SELFTEST),-DCR_SELFTEST=$(SELFTEST))
+CFLAGS	+=	$(INCLUDE) -D__3DS__ $(if $(SELFTEST),-DCR_SELFTEST=$(SELFTEST)) $(if $(filter 1,$(DEV)),-DCR_DEV)
 
 CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions -std=gnu++11
 
@@ -90,7 +100,7 @@ CPPFILES	:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.cpp)))
 SFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.s)))
 PICAFILES	:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.v.pica)))
 SHLISTFILES	:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.shlist)))
-GFXFILES	:=	$(foreach dir,$(GRAPHICS),$(notdir $(wildcard $(dir)/*.t3s)))
+GFXFILES	:=	$(foreach dir,$(filter-out gfx_dev,$(GRAPHICS)),$(notdir $(wildcard $(dir)/*.t3s)))
 BINFILES	:=	$(foreach dir,$(DATA),$(notdir $(wildcard $(dir)/*.*)))
 
 #---------------------------------------------------------------------------------
@@ -232,6 +242,10 @@ $(OUTPUT).elf	:	$(OFILES)
 $(T3XFILES) : %.t3x : %.t3s $(TOPDIR)/../../gen/%.png
 	$(SILENTMSG) $(notdir $<)
 	$(SILENTCMD)tex3ds -i $< -H $*.h -d $*_picture.d -o $*.t3x
+
+ifeq ($(DEV),1)
+intro_fx.t3x : $(TOPDIR)/gfx_dev/intro_fx.png
+endif
 
 $(T3XFILES:.t3x=.h) : %.h : %.t3x ;
 

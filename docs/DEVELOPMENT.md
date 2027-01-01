@@ -178,6 +178,13 @@ Outils : [w64devkit](https://github.com/skeeto/w64devkit) (variable `W64DEVKIT`)
 Pour le `.cia` : [makerom](https://github.com/3DSGuy/Project_CTR) (variable `MAKEROM`) et
 [bannertool](https://github.com/carstene1ns/3ds-bannertool) (variable `BANNERTOOL`).
 
+**Version DEV** (pour les essais, sur Mac ou Linux) : `./build.sh 3ds && ./build.sh dev` donne aussi `build/CrazyRunnerDev.cia` et `.3dsx`.
+C'est le même code avec `CR_DEV`, que la console prend pour un autre jeu : numéro 0xFADE1, nom « Crazy Runner DEV », dossier
+`/3ds/CrazyRunnerDev`. Elle commence avec 10 000 000 de pièces, 1 000 clefs et 10 capsules ; tout ce qui se gagne en jouant est là (voitures de
+défi, timbres, tuning, carte secrète, capybara), les autres voitures et les tenues restent à acheter. Garder Y appuyé au lancement efface sa
+sauvegarde. MY MUSIC lit les morceaux de `/3ds/CrazyRunner/music`. Le « DEV » rouge du logo, de l'icône et de la bannière vient de
+`tools/dev_art.py`, à relancer si l'une de ces images change. Règles : `start_dev` dans `src/core/garage.c`.
+
 L'icône, le logo et l'aperçu 3D du menu HOME viennent des images de `art/` : `tools/art.py` (pillow), puis
 `tools/banner3d.py` (Blender) et `tools/banner_cgfx.py` ([pycgfx](https://github.com/skyfloogle/pycgfx)) ; copier le résultat dans
 `src/platform/n3ds/cia/banner.cgfx`. Pour revenir à une bannière plate : `makebanner -i banner.png` dans `build.ps1`.

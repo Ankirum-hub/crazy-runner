@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds Crazy Runner on a Mac; build.ps1 does the same on Windows. Usage: ./build.sh [win|3ds|release|test|models|all]
+# Builds Crazy Runner on a Mac; build.ps1 does the same on Windows. Usage: ./build.sh [win|3ds|release|dev|test|models|all] (dev: after 3ds or release)
 # Tools: in $CR_TOOLS (default: ../outils), and devkitPro in /opt/devkitpro.
 set -eo pipefail
 cd "$(dirname "$0")"
@@ -52,6 +52,7 @@ if is test all; then
     $G -Wextra tests/test_travel.c $CORE -o build/test_travel -lm || fail "travel test build"
     $G -Wextra tests/test_passages.c src/gen/meshes.c $CORE -o build/test_passages -lm || fail "passages test build"
     $G -Wextra tests/test_career.c $CORE -o build/test_career -lm || fail "career test build"
+    $G -Wextra -DCR_DEV tests/test_dev.c $CORE -o build/test_dev -lm || fail "test of the DEV version build"
     $G -Wextra tests/test_streak.c src/core/game.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/places.c src/core/travel.c -o build/test_streak -lm || fail "streak test build"
     $G -Wextra tests/test_sky.c src/core/places.c src/core/road.c -o build/test_sky -lm || fail "sky test build"
     $G -Wextra tests/test_talk.c src/core/audio.c $DEC $CORE -o build/test_talk -lm || fail "talk test build"
@@ -75,7 +76,7 @@ if is test all; then
     start test_music tests/music assets/romfs/radio
     start test_daily; start test_keys; start test_streak; start test_sky
     finish
-    start test_talk assets/romfs/radio assets/romfs/voice; start test_engine; start test_career # not beside test_daily: both write build/garage.txt
+    start test_talk assets/romfs/radio assets/romfs/voice; start test_engine; start test_dev; start test_career # not beside test_daily: both write build/garage.txt
     finish
     start test_react assets/romfs/radio assets/romfs/voice; start test_travel; start test_passages
     finish
@@ -93,20 +94,42 @@ if is win all; then
     echo "OK build/CrazyRunner.exe"
 fi
 
-if is 3ds release all; then
+# package NAME "TITLE" banner.png icon.png settings.rsf: the .cia from NAME.elf
+package() {
+    # never the 3D banner (-ci cia/banner.cgfx): it crashed the HOME menu of a real console on 26 December 2026
+    "$BANNERTOOL" makebanner -i "$3" -a $N/cia/banner.wav -o "build/$1.bnr"
+    "$BANNERTOOL" makesmdh -s "$2" -l "Endless highway runner" -p "A GAME BY ANKI" -i "$4" -f visible,allow3d,recordusage -o "build/$1.icn"
+    v=$(git rev-list --count HEAD) # grows with each commit: the same number twice may leave the old icon in the HOME menu
+    { [ "$v" -ge 1 ] && [ "$v" -le 1023 ]; } || fail "no version number for the .cia"
+    "$MAKEROM" -f cia -o "build/$1.cia" -major $((v >> 4)) -micro $((v & 15)) -elf "$N/$1.elf" -rsf "$5" \
+        -icon "build/$1.icn" -banner "build/$1.bnr" -target t -exefslogo
+    echo "OK build/$1.cia (version $v)"
+}
+if is 3ds release dev all; then
     export DEVKITPRO="${DEVKITPRO:-/opt/devkitpro}"; export DEVKITARM="${DEVKITARM:-$DEVKITPRO/devkitARM}"
     export PATH="$DEVKITPRO/tools/bin:$PATH"
     [ -d "$DEVKITARM" ] || fail "devkitARM is missing in $DEVKITARM"
+fi
+if is 3ds release all; then
     rm -f $N/CrazyRunner.3dsx # make does not notice new songs
     make -C $N -j3
     cp $N/CrazyRunner.3dsx build/; echo "OK build/CrazyRunner.3dsx"
-    # never the 3D banner (-ci cia/banner.cgfx): it crashed the HOME menu of a real console on 26 December 2026
-    "$BANNERTOOL" makebanner -i $N/cia/banner.png -a $N/cia/banner.wav -o build/banner.bnr
-    "$BANNERTOOL" makesmdh -s "Crazy Runner" -l "Endless highway runner" -p "A GAME BY ANKI" -i $N/icon.png -f visible,allow3d,recordusage -o build/icon.icn
-    v=$(git rev-list --count HEAD) # grows with each commit: the same number twice may leave the old icon in the HOME menu
-    { [ "$v" -ge 1 ] && [ "$v" -le 1023 ]; } || fail "no version number for the .cia"
-    "$MAKEROM" -f cia -o build/CrazyRunner.cia -major $((v >> 4)) -micro $((v & 15)) -elf $N/CrazyRunner.elf -rsf $N/cia/app.rsf \
-        -icon build/icon.icn -banner build/banner.bnr -target t -exefslogo
-    echo "OK build/CrazyRunner.cia (version $v)"
+    package CrazyRunner "Crazy Runner" $N/cia/banner.png $N/icon.png $N/cia/app.rsf
+fi
+# The version for testing: the same code with CR_DEV. For the console it is another game (number, name, folder on the SD card).
+if is dev; then
+    # the pictures take a quarter of an hour to convert: those of the game are used again, except the one with the logo
+    mkdir -p $N/build_dev
+    for f in $N/build/*.t3x; do
+        n="$(basename "$f" .t3x)"
+        if [ "$n" = intro_fx ] || [ ! -s "$f" ] || [ ! -s "$N/build/$n.h" ] || [ "$f" -ot "src/gen/$n.png" ] || [ "$f" -ot "$N/gfx/$n.t3s" ] || [ "$N/build_dev/$n.t3x" -nt "$f" ]; then continue; fi
+        cp "$f" "$N/build_dev/$n.t3x"; cp "$N/build/$n.h" "$N/build_dev/$n.h"
+    done
+    sed -e 's/CrazyRun$/CrazyDev/' -e 's/CTR-P-CRZR$/CTR-P-CRZD/' -e 's/0xFA831$/0xFADE1/' $N/cia/app.rsf > build/dev.rsf
+    [ "$(grep -cE ': (CrazyDev|CTR-P-CRZD|0xFADE1)$' build/dev.rsf)" = 3 ] || fail "the numbers of the DEV version: see app.rsf"
+    rm -f src/platform/n3ds/CrazyRunnerDev.3dsx # make does not notice new songs
+    make -C $N -j3 DEV=1
+    cp $N/CrazyRunnerDev.3dsx build/; echo "OK build/CrazyRunnerDev.3dsx"
+    package CrazyRunnerDev "Crazy Runner DEV" $N/gfx_dev/banner.png $N/gfx_dev/icon.png build/dev.rsf
 fi
 if is release; then mkdir -p 3ds; cp build/CrazyRunner.3dsx build/CrazyRunner.cia 3ds/; echo "OK 3ds/"; fi

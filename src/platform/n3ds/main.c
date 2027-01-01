@@ -117,7 +117,13 @@
 #define TRANSFER (GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(0) | GX_TRANSFER_RAW_COPY(0) | \
     GX_TRANSFER_IN_FORMAT(GX_TRANSFER_FMT_RGBA8) | GX_TRANSFER_OUT_FORMAT(GX_TRANSFER_FMT_RGB8) | \
     GX_TRANSFER_SCALING(GX_TRANSFER_SCALE_NO))
+#ifdef CR_DEV /* the version for testing, installed beside the game: never the same files */
+#define SAVE_DIR "sdmc:/3ds/CrazyRunnerDev"
+#define PHOTO_DIR "sdmc:/DCIM/301CRDEV"
+#else
 #define SAVE_DIR "sdmc:/3ds/CrazyRunner"
+#define PHOTO_DIR "sdmc:/DCIM/300CRAZY"
+#endif
 #define SAVE_FILE SAVE_DIR "/best.txt"
 
 typedef enum { P_MODEL, P_LOOSE, P_INK, P_COUNT } Program;
@@ -484,6 +490,9 @@ static void draw_top(const Vtx *panel, int n) {
 
 static int load_best(void) {
     int v = 0, paint = 0;
+#ifdef CR_DEV
+    for (int i = 0; i < 10; i++) { hidScanInput(); if (hidKeysHeld() & KEY_Y) { garage_forget(SAVE_DIR); break; } gspWaitForVBlank(); } /* Y held while it starts: everything from the beginning */
+#endif
     FILE *f = fopen(SAVE_FILE, "r");
     if (f) { 
         int n = fscanf(f, "%d %d", &v, &paint); /* the paint: from versions without a garage */
@@ -523,9 +532,9 @@ static void save_card(void) {
     snprintf(from, sizeof from, "romfs:/cards/%s.jpg", NAME[i]);
     snprintf(to, sizeof to, SAVE_DIR "/cards/hinata-%02d-%s.jpg", i + 1, NAME[i]);
     int done = copy_file(from, to);
-    mkdir("sdmc:/DCIM", 0777); mkdir("sdmc:/DCIM/300CRAZY", 0777);
+    mkdir("sdmc:/DCIM", 0777); mkdir(PHOTO_DIR, 0777);
     snprintf(from, sizeof from, "romfs:/cards/%s.mpo", NAME[i]);
-    snprintf(to, sizeof to, "sdmc:/DCIM/300CRAZY/HINA%04d.MPO", i + 1);
+    snprintf(to, sizeof to, PHOTO_DIR "/HINA%04d.MPO", i + 1);
     if (done && copy_file(from, to)) done = 2;
     garage_card_saved(&game, done);
 }

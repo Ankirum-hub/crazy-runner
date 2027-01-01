@@ -67,8 +67,12 @@ void sound_init(const char *save_dir) {
     mkdir("sdmc:/3ds", 0777);
     mkdir(save_dir, 0777);
     char music[64];
+#ifdef CR_DEV
+    snprintf(music, sizeof music, "sdmc:/3ds/CrazyRunner/music"); /* the songs of the game itself, only read */
+#else
     snprintf(music, sizeof music, "%s/music", save_dir); /* made here so that the player finds it */
     mkdir(music, 0777);
+#endif
     snprintf(save, sizeof save, "%s/radio.txt", save_dir);
     FILE *f = fopen(save, "r");
     if (f) { if (fscanf(f, "%d", &station) != 1) station = 0; fclose(f); }

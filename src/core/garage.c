@@ -20,6 +20,25 @@ static int outfit_of(const char *key) {
     for (int i = 0; i < OUTFIT_COUNT; i++) if (!strcmp(OUTFITS[i].key, key)) return i;
     return -1;
 }
+#ifdef CR_DEV
+/* The version for testing starts with coins for everything that is sold (cars, outfits), plenty of wrenches, and with everything that
+ * is won by playing: the challenge cars, the stamps, the tuning, capsules; the secret card and its outfit: garage_has_outfit. */
+static void start_dev(void) {
+    garage.coins = COINS_DEV;
+    garage.wrenches = WRENCHES_DEV;
+    garage.capsules = CAPSULES_DEV;
+    for (int i = 0; i < CAR_COUNT; i++) if (CARS[i].win) garage.owned |= 1u << i;
+    for (int k = 0; k < PART_KINDS; k++) garage.parts[k] = (u8)((1 << part_count(k)) - 1);
+    for (int i = 0; i < PL_COUNT; i++) stamps_give(i);
+    garage.shaken = 50;
+    garage.rival_places = 1u << RIVAL_HOME;
+}
+void garage_forget(const char *dir) {
+    static const char *const NAME[] = { "garage.txt", "garage.new", "best.txt" };
+    char p[300];
+    for (int i = 0; i < 3; i++) { snprintf(p, sizeof p, "%s/%s", dir, NAME[i]); remove(p); }
+}
+#endif
 static void reset(void) {
     memset(&garage, 0, sizeof garage);
     daily_reset();
@@ -29,6 +48,9 @@ static void reset(void) {
     for (int k = 0; k < PART_KINDS; k++) garage.parts[k] = 1;
     for (int i = 0; i < VOL_COUNT; i++) garage.volume[i] = VOL_MAX;
     for (int i = 0; i < CAR_COUNT; i++) garage.paint[i] = CARS[i].paint;
+#ifdef CR_DEV
+    start_dev();
+#endif
 }
 static bool read_file(const char *path) {
     char line[96], key[32], part[3][16];
@@ -301,7 +323,7 @@ static int reveal_act(Game *g, int action) {
     }
     if (t < REVEAL_PASS) return 0;
     g->ui_events |= EV_FLAT;
-    if (garage.reveal == 1 && garage_has_card(CARD_SECRET)) { reveal(g, 2); return 0; } /* this outfit was the last one */
+    if (garage.reveal == 1 && garage_all_clothes()) { reveal(g, 2); return 0; } /* this outfit was the last one */
     garage.album = garage.turned = false;
     garage.reveal = 0;
     garage.shown_at = g->state_time;
@@ -360,7 +382,7 @@ static int wardrobe_act(Game *g, int action) {
         else if (buy(g, OUTFITS[o].price)) {
             garage.clothes |= 1u << o;
             garage.card_new |= 1u << o;
-            if (garage_has_card(CARD_SECRET)) garage.card_new |= 1u << CARD_SECRET;
+            if (garage_all_clothes()) garage.card_new |= 1u << CARD_SECRET;
             if (garage_has_pictures) reveal(g, 1);
         } else return 0;
         garage.outfit = o;

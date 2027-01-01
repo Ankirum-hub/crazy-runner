@@ -2356,7 +2356,7 @@ CONSOLE static void build_garage_top(const Game *g) {
     build_radio_popup(64);
     GarageNote n = garage_note(g);
     if (n == NOTE_NONE) return;
-    snprintf(s, sizeof s, n == NOTE_POOR ? "%d MORE COINS NEEDED" : n == NOTE_SURE ? "BUY IT FOR %d COINS?" : n == NOTE_BOUGHT ? w ? garage_has_card(CARD_SECRET) ? "SECRET CARD AND OUTFIT WON!" : "NEW CARD IN THE ALBUM!" : garage.grew ? "YOUR GARAGE HAS GROWN!" : "IT IS YOURS!" : "BUY IT FIRST",
+    snprintf(s, sizeof s, n == NOTE_POOR ? "%d MORE COINS NEEDED" : n == NOTE_SURE ? "BUY IT FOR %d COINS?" : n == NOTE_BOUGHT ? w ? garage_all_clothes() ? "SECRET CARD AND OUTFIT WON!" : "NEW CARD IN THE ALBUM!" : garage.grew ? "YOUR GARAGE HAS GROWN!" : "IT IS YOURS!" : "BUY IT FIRST",
              n == NOTE_POOR ? price - garage.coins : price);
     rect(0, 196, TOP_W, 26, INK, 190);
     text(s, TOP_W / 2, 202, 2, CENTER, false, n == NOTE_BOUGHT ? CYAN : n == NOTE_SURE ? YELLOW : DEAR);

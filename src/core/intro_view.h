@@ -77,6 +77,10 @@ static float ease(float t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 
 static void paint_logo(float x, float y, float w) { /* a little before the screen */
     static const float N[4] = { 1.14f, 1.14f, 1.14f, 1.14f }, UVS[4] = { 2 * 4, 132 * 8, 254 * 4, 245 * 8 };
     shot_quad(TEX_INTRO, false, x, y, x + w, y + w * 113 / 252, N, UVS, (Rgb){ 255, 255, 255 }, 1, 1);
+#ifdef CR_DEV /* "DEV" over its lower right corner: gfx_dev/intro_fx.png, made by tools/dev_art.py */
+    static const float D[4] = { 1.18f, 1.18f, 1.18f, 1.18f }, UVD[4] = { 340 * 4, 132 * 8, 508 * 4, 252 * 8 };
+    shot_quad(TEX_INTRO, false, x + w * 0.77f, y + w * 0.31f, x + w * 1.15f, y + w * (0.31f + 0.38f * 120 / 168), D, UVD, (Rgb){ 255, 255, 255 }, 1, 1);
+#endif
 }
 static bool intro_shown(const Game *g) { return intro.on && g->state == ST_TITLE && !intro.road; }
 static void paint_stage(void) {
