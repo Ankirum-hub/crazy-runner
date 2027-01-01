@@ -170,7 +170,7 @@ static float track(const CarLook *c, int front) { return front || !c->wxr ? c->w
 int view_livery_loaded;
 int view_card_loaded;
 int view_card(const Game *g) {
-    return g->state != ST_GARAGE || !garage.album ? 0 : garage.card == CARD_SECRET || garage_has_card(garage.card) ? garage.card + 1 : CARD_COUNT + 1;
+    return g->state != ST_GARAGE || !garage.album ? 0 : garage_has_card(garage.card) ? garage.card + 1 : garage.card == CARD_SECRET ? CARD_COUNT + 2 : CARD_COUNT + 1;
 }
 int view_livery(const Game *g) { return garage.livery[g->state == ST_GARAGE ? garage.shown : g->car]; }
 static bool is_car(int id) { return id >= M_CAR && id <= M_CAR_LAST; }

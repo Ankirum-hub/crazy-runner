@@ -44,7 +44,7 @@ CONSOLE static void build_album(const Game *g) {
     layer = L_SHADOW;
     pic(q[0], q[1], q[2], q[3], UV(SHADOW), (Rgb){ 6, 4, 14 }, (Rgb){ 6, 4, 14 }, 200);
 }
-static const char *card_name(int i) { return i == CARD_SECRET ? "SECRET CARD" : OUTFITS[i].name; }
+static const char *card_name(int i) { return i == CARD_SECRET ? garage_has_card(i) ? CARD_SECRET_NAME : "SECRET CARD" : OUTFITS[i].name; }
 CONSOLE static void build_album_top(const Game *g) {
     char s[64];
     const int i = garage.card, n = garage_cards(), x = 192;
@@ -63,7 +63,7 @@ CONSOLE static void build_album_top(const Game *g) {
     rect(x, 79, 196, 3, k, 255);
     if (secret) snprintf(s, sizeof s, "THE LAST ONE"); else snprintf(s, sizeof s, "CARD %d OF %d", i + 1, OUTFIT_COUNT);
     text(s, x, 92, 1, LEFT, false, WHITE);
-    if (won) text(secret ? "COMING SOON" : "IN YOUR ALBUM", x, 110, 2, LEFT, false, secret ? YELLOW : CYAN);
+    if (won) text(secret ? "SECRET CARD!" : "IN YOUR ALBUM", x, 110, 2, LEFT, false, secret ? YELLOW : CYAN);
     else {
         padlock(x, 111, DEAR);
         text("LOCKED", x + 18, 110, 2, LEFT, false, DEAR);
@@ -91,7 +91,8 @@ CONSOLE static void build_album_bottom(void) {
         const int x = secret ? GB_ALB_SECRET_X : GB_ALB_X + i % GB_ALB_COLS * GB_ALB_STEP_X, y = secret ? GB_ALB_SECRET_Y : GB_ALB_Y + i / GB_ALB_COLS * GB_ALB_STEP_Y;
         if (i == at) rounded(x - 2, y - 2, GB_ALB_W + 4, GB_ALB_H + 4, 4, YELLOW, 255);
         rect(x, y, GB_ALB_W, GB_ALB_H, i == at ? INK : won || secret ? CARD_RGB[i] : INK, 255);
-        if (won || secret) out->small[out->n_small++] = (Rect){ (s16)(x + 2), (s16)(y + 2), CARD_SMALL_W, CARD_SMALL_H, CARD_SMALL_U(i), CARD_SMALL_V(i), CARD_SMALL_U(i) + CARD_SMALL_W * 8, CARD_SMALL_V(i) + CARD_SMALL_H * 16,
+        const int k = i + !won, u = CARD_SMALL_U(k), v = CARD_SMALL_V(k); /* after the secret card comes the one that hides it */
+        if (won || secret) out->small[out->n_small++] = (Rect){ (s16)(x + 2), (s16)(y + 2), CARD_SMALL_W, CARD_SMALL_H, (s16)u, (s16)v, (s16)(u + CARD_SMALL_W * 8), (s16)(v + CARD_SMALL_H * 16),
             255, 255, 255, 255 };
         else {
             rect(x + 2, y + 2, GB_ALB_W - 4, GB_ALB_H - 4, SHUT, 255);

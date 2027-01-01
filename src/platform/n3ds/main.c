@@ -93,6 +93,7 @@
 #include "card_rabbit_t3x.h"
 #include "card_secret_t3x.h"
 #include "card_back_t3x.h"
+#include "card_mystery_t3x.h"
 
 #define TRANSFER (GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(0) | GX_TRANSFER_RAW_COPY(0) | \
     GX_TRANSFER_IN_FORMAT(GX_TRANSFER_FMT_RGBA8) | GX_TRANSFER_OUT_FORMAT(GX_TRANSFER_FMT_RGB8) | \
@@ -152,7 +153,7 @@ static void load_card(void) {
 #define CARD(n) { card_##n##_t3x, card_##n##_t3x_size },
     const struct { const void *data; size_t size; } P[] = { { NULL, 0 }, CARD_FILES(CARD) };
 #undef CARD
-    _Static_assert(sizeof P / sizeof *P == CARD_COUNT + 2, "run tools/paint_cards.py");
+    _Static_assert(sizeof P / sizeof *P == CARD_COUNT + 3, "run tools/paint_cards.py");
     int want = view_card(&game);
     static int failed;
     if (!want || want == view_card_loaded || want == failed) return;

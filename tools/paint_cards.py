@@ -1,4 +1,4 @@
-"""Paints the cards of Hinata's album (src/core/garage.h, CARD_): one per outfit, a secret one, and the back of those not won yet.
+"""Paints the cards of Hinata's album (src/core/garage.h, CARD_): one per outfit, a secret one, and what hides those not won yet.
 Usage: python3 tools/paint_cards.py [folder with new pictures <outfit>.png]     Needs pillow, numpy and the Inter font.
 art/cards/<key>.jpg are the pictures without a frame, made for this game with ChatGPT; the key is that of src/core/outfits.c.
 Makes src/gen/card_<key>.png (256x512, drawn 2:3 by the game), src/gen/cards.png (the small ones), src/gen/cards.h, the .t3s
@@ -12,6 +12,7 @@ at = lambda *p: os.path.join(ROOT, *p)
 LOOK = {"school": ("uniform", (232, 64, 84)), "office": ("office-lady", (70, 150, 214)), "racer": ("street-racer", (52, 190, 178)), "maid": ("maid", (186, 176, 222)),
         "hakama": ("hakama", (236, 128, 168)), "idol": ("idol", (255, 110, 196)), "designer": ("designer", (222, 176, 84)), "princess": ("princess-dress", (70, 104, 232)),
         "kimono": ("kimono", (40, 158, 138)), "rabbit": ("bunny-girl", (150, 92, 206))}
+SECRET = ("secrete", "SWIMMER")  # file name of its picture, name on the card
 GOLD, INK, CREAM = (255, 200, 66), (22, 16, 34), (255, 250, 236)
 W, H = 1024, 1536
 TW, TH = 42, 63          # a small card
@@ -93,7 +94,7 @@ def back():  # a rising sun behind the logo of the game
     return im
 
 
-def secret():
+def mystery():  # the secret card before it is won
     im = rays((64, 40, 20), (92, 60, 24), W / 2, H * .44)
     glow = Image.new("L", (W, H), 0)
     ImageDraw.Draw(glow).ellipse([W / 2 - 300, H * .44 - 300, W / 2 + 300, H * .44 + 300], fill=190)
@@ -110,7 +111,7 @@ def small(im, colour):
 
 def main():
     if len(sys.argv) > 1:
-        for key, (name, _) in LOOK.items():
+        for key, (name, _) in [*LOOK.items(), ("secret", SECRET)]:
             p = os.path.join(sys.argv[1], name + ".png")
             if os.path.exists(p): Image.open(p).convert("RGB").save(at("art/cards", key + ".jpg"), quality=93, subsampling=0)
     sheet = Image.new("RGBA", (256, 128), (0, 0, 0, 0))
@@ -121,19 +122,22 @@ def main():
         im, colour = fitted(Image.open(p).convert("RGB")), LOOK[key][1]
         full[key] = framed(im, colour, name, "%02d" % (i + 1))
         sheet.paste(small(im, colour), (i % 6 * TW, i // 6 * TH))
-    full["secret"] = framed(secret(), GOLD, "SECRET CARD", "??")
-    sheet.paste(small(secret(), GOLD), (len(CARDS) % 6 * TW, len(CARDS) // 6 * TH))
+    im = fitted(Image.open(at("art/cards/secret.jpg")).convert("RGB"))
+    full["secret"] = framed(im, GOLD, SECRET[1], "%02d" % (len(CARDS) + 1))
     full["back"] = framed(back(), (150, 120, 210), None, None)
+    full["mystery"] = framed(mystery(), GOLD, "SECRET CARD", "??")
+    for i, im in ((len(CARDS), im), (len(CARDS) + 1, mystery())): sheet.paste(small(im, GOLD), (i % 6 * TW, i // 6 * TH))
     sheet.save(at("src/gen/cards.png"), optimize=True)
     for key, im in full.items():
         im.resize((256, 512), Image.LANCZOS).save(at("src/gen/card_%s.png" % key), optimize=True)
         open(at("src/platform/n3ds/gfx/card_%s.t3s" % key), "w").write("-f etc1a4 -q high -m triangle ../../../gen/card_%s.png\n" % key)
-        if key not in ("secret", "back"):
+        if key in LOOK:  # the secret one stays out of the web page
             web = Image.new("RGB", (W, H), (255, 255, 255)); web.paste(im, (0, 0), im)
             web.resize((640, 960), Image.LANCZOS).save(at("docs/cards", key + ".jpg"), quality=88)
     open(at("src/platform/n3ds/gfx/cards.t3s"), "w").write("-f rgb565 ../../../gen/cards.png\n")
     o = ["/* Made by tools/paint_cards.py. Do not edit by hand. */", "#ifndef CR_CARDS_GEN_H", "#define CR_CARDS_GEN_H",
-         "#define CARD_FILES(X) " + " ".join("X(%s)" % k for k in full) + " /* card_*.png: the outfits in their order, the secret one, the back */",
+         "#define CARD_FILES(X) " + " ".join("X(%s)" % k for k in full) + " /* card_*.png: the outfits in their order, the secret one, the back of an outfit's card not won yet, the same for the secret one */",
+         "#define CARD_SECRET_NAME \"%s\"" % SECRET[1],
          "#define CARD_SMALL_W %d" % TW, "#define CARD_SMALL_H %d" % TH,
          "#define CARD_SMALL_U(i) ((i) %% 6 * %d)   /* in cards.png, in the units of Vtx */" % (TW * 8), "#define CARD_SMALL_V(i) ((i) / 6 * %d)" % (TH * 16),
          "#define CARD_COLOURS " + ", ".join("{ %d, %d, %d }" % c for c in [LOOK[k][1] for k, _ in CARDS] + [GOLD]), "#endif", ""]
