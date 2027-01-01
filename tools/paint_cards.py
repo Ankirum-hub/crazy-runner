@@ -23,7 +23,7 @@ GRID_W, GRID_H = 8, 12   # of her relief
 src = open(at("src/core/outfits.c")).read()
 order = re.findall(r"(OUT_\w+)", re.search(r"typedef enum \{(.*?)\}", open(at("src/core/outfits.h")).read()).group(1))
 rows = {i: (k, n) for i, k, n in re.findall(r'\[(OUT_\w+)\]\s*=\s*\{\s*"(\w+)",\s*"([^"]+)"', src)}
-CARDS = [rows[i] for i in order]
+CARDS = [rows[i] for i in order if i != "OUT_SWIMMER"]  # that one is on the secret card
 
 
 def font(size, style="BlackItalic"):

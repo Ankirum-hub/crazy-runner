@@ -91,6 +91,9 @@ static const struct { u16 src; Rgb paint; } INST[M_FAR] = {
     [M_GIRL_RABBIT_ARM] = { SRC_GIRL_RABBIT_ARM, { 0, 0, 0 } },
     [M_GIRL_RABBIT_SEAT] = { SRC_GIRL_RABBIT_SEAT, { 0, 0, 0 } },
     [M_GIRL_RABBIT_HAT] = { SRC_GIRL_RABBIT_HAT, { 0, 0, 0 } },
+    [M_GIRL_SWIMMER] = { SRC_GIRL_SWIMMER, { 0, 0, 0 } },
+    [M_GIRL_SWIMMER_ARM] = { SRC_GIRL_SWIMMER_ARM, { 0, 0, 0 } },
+    [M_GIRL_SWIMMER_SEAT] = { SRC_GIRL_SWIMMER_SEAT, { 0, 0, 0 } },
 };
 /* The model of each car of cars.h. Lengths in metres. */
 typedef struct {
@@ -1082,8 +1085,9 @@ static const GirlLook GIRL_LOOK[OUTFIT_COUNT] = { /* in the order of OutfitId */
     { M_GIRL_PRINCESS, M_GIRL_PRINCESS_ARM, M_GIRL_PRINCESS_SEAT, M_GIRL_PRINCESS_HAT },
     { M_GIRL_KIMONO, M_GIRL_KIMONO_ARM, M_GIRL_KIMONO_SEAT, M_GIRL_KIMONO_HAT },
     { M_GIRL_RABBIT, M_GIRL_RABBIT_ARM, M_GIRL_RABBIT_SEAT, M_GIRL_RABBIT_HAT },
+    { M_GIRL_SWIMMER, M_GIRL_SWIMMER_ARM, M_GIRL_SWIMMER_SEAT, 0 },
 };
-static const GirlLook *girl_look(void) { return &GIRL_LOOK[garage_outfit()]; }
+static const GirlLook *girl_look(void) { const int o = garage_outfit(); return &GIRL_LOOK[garage_hidden(o) ? OUT_UNIFORM : o]; } /* the dark shape of the mystery outfit is that of the uniform: it gives nothing away */
 /* a part of her hung at (x, y, z) of its parent, turned by yaw, pitch and roll */
 static void add_limb(int mesh, const Mat34 *m, float s, float x, float y, float z, float yaw, float pitch, float roll) {
     Mat34 h = hinge(m, x, y, z, yaw, pitch), r = h;
@@ -2081,7 +2085,12 @@ static void build_wardrobe(const Game *g) {
     layer = L_BEAM;
     lay(-1.1f, 1.1f, -1.1f, 1.1f, 0.012f, UV(POOL), RING, 100, 2); /* flat on the road: the 3DS draws it over her shoes otherwise */
     shadow(0, 0, 0.008f, 0.05f, 0.02f, SHADE);
+    const int first = out->n_item;
     add_girl(0, 0, 0, 3.1415927f + 0.22f + 6.2831853f * k, g->state_time);
+    if (!garage_hidden(garage.tried)) return;
+    for (int i = first; i < out->n_item; i++) { out->item[i].outline = 0; for (int j = 0; j < 3; j++) out->item[i].light[j] = 0; }
+    const float e[3] = { 0, 1.0f, 0.9f }, f[3] = { 0, 1.15f, 0.9f }; /* light from behind, so that the shape stands out */
+    glow(e, 1.9f, (Rgb){ 90, 190, 255 }, 170); glow(f, 1.1f, RING, 120);
 }
 /* The workshop behind the car on the title screen. Few, large surfaces: the console draws it on top of the road of the
  * demo, which costs almost all it can do (see tests/gpu_cost.c, CR_TITLE). */
@@ -2299,14 +2308,17 @@ CONSOLE static void build_garage_top(const Game *g) {
     const Part *tune = garage.tuning ? &PARTS[kind][part] : NULL;
     bool tools = garage.tools, mine = tune ? garage_has_part(kind, part) : tools ? false : w ? garage_has_outfit(garage.tried) : garage_owns(garage.shown);
     int price = tune ? tune->price : tools ? WRENCH_PRICE : w ? w->price : c->price;
+    const bool hidden = w && garage_hidden(garage.tried);
     panel = out->top; panel_n = &out->n_top;
     rect(0, 0, TOP_W, 43, INK, 170);
+    if (hidden) pixels("?", TOP_W / 2 - 10, 84, 7, YELLOW); /* on the dark shape */
     if (tune) snprintf(s, sizeof s, "%s%s", tune->name, !part || kind == PART_NEON ? kind == PART_NEON && part ? " NEON" : kind == PART_RIMS ? " RIMS" : kind == PART_WING ? " LOOK" : "" : kind == PART_RIMS ? " RIMS" : kind == PART_CHARM ? " CHARM" : "");
-    else if (w || tools) snprintf(s, sizeof s, "%s", tools ? "REPAIR WRENCH" : w->name);
+    else if (w || tools) snprintf(s, sizeof s, "%s", tools ? "REPAIR WRENCH" : hidden ? "???" : w->name);
     else snprintf(s, sizeof s, "%s %s", c->brand, c->model);
     bool wide = text_w(s, 3) > 280; /* a long name would run into the coins */
     text(s, 8, wide ? 12 : 9, wide ? 2 : 3, LEFT, true, YELLOW);
-    if (!mine) snprintf(s, sizeof s, "PRICE %d COINS", price);
+    if (hidden) snprintf(s, sizeof s, "COLLECT ALL %d CARDS   %d/%d", OUTFITS_SOLD, garage_cards(), OUTFITS_SOLD);
+    else if (!mine) snprintf(s, sizeof s, "PRICE %d COINS", price);
     else if (tune) snprintf(s, sizeof s, kind == PART_CHARM ? part == garage.charm ? "ON YOUR MIRROR" : "IN YOUR GARAGE" : part == garage.fit[garage.car][kind] ? "ON THIS CAR" : "IN YOUR GARAGE");
     else if (w) snprintf(s, sizeof s, garage.tried == garage.outfit ? "HINATA WEARS IT" : "IN HER WARDROBE");
     else snprintf(s, sizeof s, garage.shown == garage.car ? "YOUR CAR" : "IN YOUR GARAGE");
@@ -2323,7 +2335,7 @@ CONSOLE static void build_garage_top(const Game *g) {
     build_radio_popup(64);
     GarageNote n = garage_note(g);
     if (n == NOTE_NONE) return;
-    snprintf(s, sizeof s, n == NOTE_POOR ? "%d MORE COINS NEEDED" : n == NOTE_SURE ? "BUY IT FOR %d COINS?" : n == NOTE_BOUGHT ? w ? garage_has_card(CARD_SECRET) ? "ALL CARDS: SECRET CARD WON!" : "NEW CARD IN THE ALBUM!" : garage.grew ? "YOUR GARAGE HAS GROWN!" : "IT IS YOURS!" : "BUY IT FIRST",
+    snprintf(s, sizeof s, n == NOTE_POOR ? "%d MORE COINS NEEDED" : n == NOTE_SURE ? "BUY IT FOR %d COINS?" : n == NOTE_BOUGHT ? w ? garage_has_card(CARD_SECRET) ? "SECRET CARD AND OUTFIT WON!" : "NEW CARD IN THE ALBUM!" : garage.grew ? "YOUR GARAGE HAS GROWN!" : "IT IS YOURS!" : "BUY IT FIRST",
              n == NOTE_POOR ? price - garage.coins : price);
     rect(0, 196, TOP_W, 26, INK, 190);
     text(s, TOP_W / 2, 202, 2, CENTER, false, n == NOTE_BOUGHT ? CYAN : n == NOTE_SURE ? YELLOW : DEAR);
@@ -2443,20 +2455,30 @@ CONSOLE static void build_wardrobe_bottom(const Game *g) {
     garage_title("HINATA", K_X " TOOLS", o + 1, OUTFIT_COUNT);
     for (int i = 0; i < OUTFIT_COUNT; i++) {
         int x = GB_WEAR_X + i % 2 * GB_WEAR_STEP_X, y = GB_WEAR_Y + i / 2 * GB_WEAR_STEP_Y;
+        const int w = GB_WEAR_WIDTH(i);
         bool have = garage_has_outfit(i);
-        rounded(x, y, GB_WEAR_W, GB_WEAR_H, 6, i == o ? WHITE : INK, 255);
-        rounded(x + 2, y + 2, GB_WEAR_W - 4, GB_WEAR_H - 4, 4, i == garage.outfit ? OFF : HEAD, 255);
-        glyphs(OUTFITS[i].name, x + 8, y + 5, 1, false, WHITE); /* no shadow: it would double the number of rectangles */
+        rounded(x, y, w, GB_WEAR_H, 6, i == o ? WHITE : INK, 255);
+        rounded(x + 2, y + 2, w - 4, GB_WEAR_H - 4, 4, i == garage.outfit ? OFF : HEAD, 255);
+        if (garage_hidden(i)) { /* the mystery outfit: only the way to win it */
+            snprintf(s, sizeof s, "COLLECT ALL %d CARDS", OUTFITS_SOLD);
+            glyphs("?", x + 10, y + 6, 2, false, YELLOW);
+            glyphs(s, x + 30, y + 10, 1, false, WHITE);
+            snprintf(s, sizeof s, "%d/%d", garage_cards(), OUTFITS_SOLD);
+            glyphs(s, x + w - 10 - text_w(s, 1), y + 10, 1, false, CYAN);
+            continue;
+        }
+        glyphs(OUTFITS[i].name, x + 8, y + 4, 1, false, WHITE); /* no shadow: it would double the number of rectangles */
         if (have) snprintf(s, sizeof s, i == garage.outfit ? "WEARING IT" : "YOURS");
         else snprintf(s, sizeof s, "%d COINS", OUTFITS[i].price);
-        glyphs(s, x + 8, y + 17, 1, false, have ? CYAN : garage.coins >= OUTFITS[i].price ? YELLOW : DEAR);
-        if (!have && garage.coins < OUTFITS[i].price) padlock(x + GB_WEAR_W - 18, y + 14, DEAR);
+        glyphs(s, x + 8, y + 15, 1, false, have ? CYAN : garage.coins >= OUTFITS[i].price ? YELLOW : DEAR);
+        if (!have && garage.coins < OUTFITS[i].price) padlock(x + GB_WEAR_W - 18, y + 11, DEAR);
     }
     if (view_debug[0]) text(view_debug, 50, 28, 1, LEFT, false, YELLOW);
     button(GB_BACK_X, GB_BUTTON_Y, GB_BACK_W, GB_BUTTON_H, K_B " BACK", OFF, WHITE);
-    if (!mine && !sure) snprintf(s, sizeof s, K_A " BUY %d", OUTFITS[o].price);
+    if (garage_hidden(o)) snprintf(s, sizeof s, "%d/%d CARDS", garage_cards(), OUTFITS_SOLD);
+    else if (!mine && !sure) snprintf(s, sizeof s, K_A " BUY %d", OUTFITS[o].price);
     else snprintf(s, sizeof s, !mine ? K_A " YES, BUY" : o == garage.outfit ? "WEARING IT" : K_A " WEAR IT");
-    bool dim = mine ? o == garage.outfit : !rich;
+    bool dim = garage_hidden(o) || (mine ? o == garage.outfit : !rich);
     button(GB_ALBUM_X, GB_BUTTON_Y, GB_ALBUM_W, GB_BUTTON_H, garage.card_new ? K_Y " NEW!" : K_Y " ALBUM", garage.card_new ? POWER_RGB[PW_SAVED] : CYAN, INK);
     button(GB_WEAR_OK_X, GB_BUTTON_Y, GB_WEAR_OK_W, GB_BUTTON_H, s, dim ? OFF : sure ? PINK : YELLOW, dim ? WHITE : INK);
 }

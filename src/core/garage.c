@@ -48,7 +48,7 @@ static bool read_file(const char *path) {
             garage.paint[i] = (u8)paint_of(i, b);
             if (c >= 0 && c < LIVERY_COUNT) garage.livery[i] = (u8)c;
         } else if (sscanf(line, "wear %31s", key) == 1) { if ((a = outfit_of(key)) >= 0) garage.outfit = a; }
-        else if (sscanf(line, "outfit %31s", key) == 1) { if ((a = outfit_of(key)) >= 0) garage.clothes |= 1u << a; }
+        else if (sscanf(line, "outfit %31s", key) == 1) { if ((a = outfit_of(key)) >= 0 && a < OUTFITS_SOLD) garage.clothes |= 1u << a; }
         else if (sscanf(line, "part %31s %15s", key, part[0]) == 2) {
             for (int k = 0; k < PART_KINDS; k++) if (!strcmp(key, PART_KIND_NAME[k]) && (a = part_find(k, part[0])) >= 0) garage.parts[k] |= (u8)(1 << a);
         } else if (sscanf(line, "fit %31s %15s %15s %15s", key, part[0], part[1], part[2]) == 4) {
@@ -100,7 +100,7 @@ bool garage_save(const char *dir) {
     fprintf(f, "coins %d\ndrive %s\n", garage.coins, CARS[garage.car].key);
     for (int i = 0; i < CAR_COUNT; i++) fprintf(f, "car %s %d %d %d\n", CARS[i].key, garage_owns(i), garage.paint[i], garage.livery[i]);
     fprintf(f, "wear %s\n", OUTFITS[garage.outfit].key); /* versions without a wardrobe skip these lines */
-    for (int i = 0; i < OUTFIT_COUNT; i++) if (garage_has_outfit(i)) fprintf(f, "outfit %s\n", OUTFITS[i].key);
+    for (int i = 0; i < OUTFITS_SOLD; i++) if (garage_has_outfit(i)) fprintf(f, "outfit %s\n", OUTFITS[i].key);
     for (int k = 0; k < PART_KINDS; k++) for (int i = 1; i < part_count(k); i++) if (garage_has_part(k, i)) fprintf(f, "part %s %s\n", PART_KIND_NAME[k], PARTS[k][i].key);
     for (int i = 0; i < CAR_COUNT; i++) {
         const u8 *n = garage.fit[i];
@@ -277,7 +277,7 @@ bool garage_open(Game *g) {
     if (won >= 0) { note(g, NOTE_BOUGHT, 4); g->ui_events |= EV_POWER; }
     return true;
 }
-int garage_cards(void) { int n = 0; for (int i = 0; i < OUTFIT_COUNT; i++) n += garage_has_outfit(i); return n; }
+int garage_cards(void) { int n = 0; for (int i = 0; i < OUTFITS_SOLD; i++) n += garage_has_outfit(i); return n; }
 static void look_at_card(Game *g, int i) { garage.card = i; garage.card_at = g->state_time; garage.saved_until = 0; garage.card_new &= ~(1u << i); g->ui_events |= EV_FLAT; }
 void garage_card_saved(const Game *g, int what) { garage.saved = what; garage.saved_until = g->state_time + 6; }
 static int album_act(Game *g, int action) {
@@ -296,7 +296,7 @@ static int album_act(Game *g, int action) {
     case GA_PAINT_PREV: case GA_PAINT_NEXT: /* the other row; the secret card stands beside both */
         if (i == CARD_SECRET) return 0;
         i += i < GB_ALB_COLS ? GB_ALB_COLS : -GB_ALB_COLS;
-        look_at_card(g, i < OUTFIT_COUNT ? i : OUTFIT_COUNT - 1);
+        look_at_card(g, i < OUTFITS_SOLD ? i : OUTFITS_SOLD - 1);
         return 0;
     case GA_OK:
         if (garage_has_card(i)) { garage.album_big = true; look_at_card(g, i); return 0; }
@@ -328,6 +328,7 @@ static int wardrobe_act(Game *g, int action) {
         do o = (o + (action == GA_PAINT_NEXT ? 2 : cells - 2)) % cells; while (o >= OUTFIT_COUNT); /* the last row may be half empty */
         try_on(g, o); g->ui_events |= EV_FLAT; return 0;
     case GA_OK:
+        if (garage_hidden(o)) { g->ui_events |= EV_POWER_END; return 0; }
         if (garage_has_outfit(o)) g->ui_events |= EV_COIN;
         else if (buy(g, OUTFITS[o].price)) {
             garage.clothes |= 1u << o;
@@ -504,7 +505,7 @@ int garage_act(Game *g, int action) {
 static bool in(int x, int y, int x0, int y0, int w, int h) { return x >= x0 && x < x0 + w && y >= y0 && y < y0 + h; }
 static int touch_album(int x, int y) {
     if (garage.album_big) return GA_BACK;
-    for (int i = 0; i < OUTFIT_COUNT; i++)
+    for (int i = 0; i < OUTFITS_SOLD; i++)
         if (in(x, y, GB_ALB_X + i % GB_ALB_COLS * GB_ALB_STEP_X, GB_ALB_Y + i / GB_ALB_COLS * GB_ALB_STEP_Y, GB_ALB_W, GB_ALB_H)) return GA_CARD + i;
     if (in(x, y, GB_ALB_SECRET_X, GB_ALB_SECRET_Y, GB_ALB_W, GB_ALB_H)) return GA_CARD + CARD_SECRET;
     if (garage_has_card(garage.card) && y >= GB_BUTTON_Y && x >= GB_ALBUM_X && x < GB_WEAR_OK_X) return in(x, y, GB_ALBUM_X, GB_BUTTON_Y, GB_ALBUM_W, GB_BUTTON_H) ? GA_SAVE_CARD : GA_NONE;
@@ -519,7 +520,7 @@ int garage_touch(int x, int y) {
     if (in(x, y, GB_SWAP_X, 0, GB_SWAP_W, GB_SWAP_H)) return GA_SWAP;
     if (garage.wardrobe) {
         for (int i = 0; i < OUTFIT_COUNT; i++)
-            if (in(x, y, GB_WEAR_X + i % 2 * GB_WEAR_STEP_X, GB_WEAR_Y + i / 2 * GB_WEAR_STEP_Y, GB_WEAR_W, GB_WEAR_H)) return GA_OUTFIT + i;
+            if (in(x, y, GB_WEAR_X + i % 2 * GB_WEAR_STEP_X, GB_WEAR_Y + i / 2 * GB_WEAR_STEP_Y, GB_WEAR_WIDTH(i), GB_WEAR_H)) return GA_OUTFIT + i;
         if (in(x, y, GB_ALBUM_X, GB_BUTTON_Y, GB_ALBUM_W, GB_BUTTON_H)) return GA_ALBUM;
         if (in(x, y, GB_ALBUM_X + GB_ALBUM_W, GB_BUTTON_Y, GB_WEAR_OK_X - GB_ALBUM_X - GB_ALBUM_W, GB_BUTTON_H)) return GA_NONE; /* between the two buttons */
     } else if (garage.tuning) {

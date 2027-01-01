@@ -76,6 +76,7 @@ outfit_designer|calm|デザイナーズ・ブランド。|DESIGNER CLOTHES.
 outfit_princess|calm|お姫様のドレス。|PRINCESS DRESS.
 outfit_kimono|calm|お着物。|KIMONO.
 outfit_rabbit|happy|うさぎさん！|BUNNY!
+outfit_swimmer|happy|泳ぐの、大好き！|I LOVE SWIMMING!
 dressed_1|happy|わあ、かわいい！ありがとう！|WOW, SO CUTE! THANK YOU!
 dressed_2|happy|どう？似合うかな？|WELL? DOES IT SUIT ME?
 

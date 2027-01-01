@@ -1,7 +1,7 @@
 /* Pictures of the game without a graphics card: the same sums as src/platform/win32/main.c, done by the processor. For
  * Linux machines; see tests/shots.sh, which prepares the textures. Usage: shot_soft out.ppm steps seed ["place hour" [segment]]
  * In the environment: CR_OUTFIT=n Hinata's clothes, CR_CAR=n, CR_MODEL="mesh angle height" one model alone, CR_WARDROBE="coins car outfit steps"
- * the wardrobe, CR_ALBUM="cards card big seconds [saved]" the album with so many cards, CR_LOW=1 only the lower screen, large.
+ * the wardrobe, CR_CLOTHES=n she owns the first n outfits, CR_ALBUM="cards card big seconds [saved]" the album with so many cards, CR_LOW=1 only the lower screen, large.
  * segment: how far into the leg of the road (0 to LEG_LEN) the car is put after the bot has driven `steps`. */
 #include "../src/core/view.h"
 #include "../src/core/stamps.h"
@@ -191,6 +191,7 @@ int main(int argc, char **argv) {
     game_start(&g, seed, false);
     if (getenv("CR_TIME")) { g.time = (float)atof(getenv("CR_TIME")); g.speed = game_speed(g.time); g.next_row = 2 * g.speed; } /* as after so many seconds of driving */
     for (int i = 0; i < steps; i++) { Input in = { 0 }; bot_drive(&g, &in); game_step(&g, &in); }
+    if (getenv("CR_CLOTHES")) garage.clothes = (1u << atoi(getenv("CR_CLOTHES"))) - 1;
     if (getenv("CR_OUTFIT")) garage.outfit = garage.tried = atoi(getenv("CR_OUTFIT")) % OUTFIT_COUNT;
     if (getenv("CR_CAR")) g.car = garage.car = atoi(getenv("CR_CAR")) % CAR_COUNT;
     if (argc > 5) { /* moves the car along its leg; the road itself has no memory of where it starts */
@@ -370,7 +371,7 @@ int main(int argc, char **argv) {
     if (getenv("CR_BOOST")) g.boost = (float)atof(getenv("CR_BOOST"));
     for (int i = M_CAR; i <= M_CAR_LAST; i++) view_mesh_vertices(i, mv[i]); /* with the paint and the wing chosen above */
     const bool console = getenv("CR_CONSOLE") != NULL; /* the two screens of the 3DS side by side */
-    if (getenv("CR_MODEL") && sscanf(getenv("CR_MODEL"), "%d %f %f", a, at, at + 1) == 3) view_model(&rl, a[0], at[0], at[1]);
+    if (getenv("CR_MODEL") && sscanf(getenv("CR_MODEL"), "%d %f %f", a, at, at + 1) == 3) { view_build(&g, &rl, "ENTER"); view_model(&rl, a[0], at[0], at[1]); } /* the first call sets the lens */
     else view_build(&g, &rl, console ? "START" : "ENTER");
     load(TEX_ATLAS, "atlas", true); load(TEX_ROAD, "road", true); load(TEX_MATCAP, "matcap", false); load(TEX_CARS, "cars", true); load(TEX_CARS2, "cars2", true); load(TEX_UI, "ui", false);
     char name[64];

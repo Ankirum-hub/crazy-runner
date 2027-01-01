@@ -530,8 +530,8 @@ int main(int argc, char **argv) {
     game_init(&g, 3, 777); garage_open(&g);
     garage_act(&g, GA_SWAP);
     CHECK(garage.wardrobe && garage_outfit() == OUT_UNIFORM, "opens on what she wears");
-    garage_act(&g, GA_LEFT); garage_act(&g, GA_OK);
-    CHECK(garage_outfit() == OUTFIT_COUNT - 1 && garage_note(&g) == NOTE_POOR && garage.clothes == 1, "the last outfit is too dear");
+    garage_act(&g, GA_LEFT); garage_act(&g, GA_LEFT); garage_act(&g, GA_OK); /* past the mystery outfit */
+    CHECK(garage_outfit() == OUTFITS_SOLD - 1 && garage_note(&g) == NOTE_POOR && garage.clothes == 1, "the last outfit is too dear");
     for (int o = 0; o < OUTFIT_COUNT; o++) { /* up and down stay in the column and come back, also with a half empty last row */
         int n = 0;
         garage_act(&g, GA_OUTFIT + o);
@@ -556,7 +556,7 @@ int main(int argc, char **argv) {
     garage.clothes &= ~(1u << OUT_KIMONO | 1u << OUT_RABBIT); garage.outfit = OUT_MAID;
     CHECK(garage_touch(GB_SWAP_X + 5, 10) == GA_SWAP && garage_touch(160, GB_LIVERY_Y + 5) == GA_LIVERY, "touch, cars");
     garage.wardrobe = true;
-    CHECK(garage_touch(20, 45) == GA_OUTFIT && garage_touch(300, 150) == GA_OUTFIT + OUT_PRINCESS && garage_touch(20, 180) == GA_OUTFIT + OUT_KIMONO && garage_touch(300, 180) == GA_OUTFIT + OUT_RABBIT && garage_touch(200, 215) == GA_OK, "touch, clothes");
+    CHECK(garage_touch(20, 45) == GA_OUTFIT && garage_touch(300, 120) == GA_OUTFIT + OUT_PRINCESS && garage_touch(20, 150) == GA_OUTFIT + OUT_KIMONO && garage_touch(300, 150) == GA_OUTFIT + OUT_RABBIT && garage_touch(20, 180) == GA_OUTFIT + OUT_SWIMMER && garage_touch(300, 180) == GA_OUTFIT + OUT_SWIMMER && garage_touch(200, 215) == GA_OK, "touch, clothes");
     garage.wardrobe = false;
 
     /* the album behind the wardrobe: an outfit bought gives its card, all of them the secret one */
@@ -567,16 +567,28 @@ int main(int argc, char **argv) {
       CHECK(garage.album && garage.card == garage.tried && garage_cards() == 1 && garage_has_card(0) && !garage_has_card(1) && !garage_has_card(CARD_SECRET), "the first card only");
       garage_act(&g, GA_RIGHT); CHECK(garage.card == 1 && garage.tried == 0, "the card turns, not the outfit");
       garage_act(&g, GA_OK); CHECK(!garage.album && !garage.album_big && garage.wardrobe && garage.tried == 1, "a locked card leads to its outfit");
-      for (int o = 1; o < OUTFIT_COUNT; o++) {
-          CHECK(!garage_has_card(CARD_SECRET), "the secret card waits for all the others");
+      garage_act(&g, GA_OUTFIT + OUT_SWIMMER); CHECK(garage.tried == OUT_SWIMMER && garage_hidden(OUT_SWIMMER), "the mystery outfit is there from the start");
+      garage_act(&g, GA_OK); CHECK(!garage_act(&g, GA_OK) && garage.coins == 1000000 && garage.outfit == 0 && garage.clothes == 1, "but it is not for sale");
+      for (int o = 1; o < OUTFITS_SOLD; o++) {
+          CHECK(!garage_has_card(CARD_SECRET) && garage_hidden(OUT_SWIMMER), "the secret card waits for all the others");
           garage_act(&g, GA_OUTFIT + o); garage_act(&g, GA_OK); garage_act(&g, GA_OK);
           CHECK(garage_has_card(o) && (garage.card_new >> o & 1), "a new card with the outfit");
       }
-      CHECK(garage_has_card(CARD_SECRET) && garage_cards() == OUTFIT_COUNT && (garage.card_new >> CARD_SECRET & 1), "all the cards give the secret one");
+      CHECK(garage_has_card(CARD_SECRET) && garage_cards() == OUTFITS_SOLD && !garage_hidden(OUT_SWIMMER) && (garage.card_new >> CARD_SECRET & 1), "all the cards give the secret one");
+      { int had = garage.coins; garage_act(&g, GA_OUTFIT + OUT_SWIMMER);
+        CHECK(garage_act(&g, GA_OK) == GR_SAVE && garage.outfit == OUT_SWIMMER && garage.coins == had, "the swimsuit comes with the secret card, for nothing");
+        Garage kept = garage; u32 all = garage.clothes;
+        CHECK(garage_save("build"), "saved"); memset(&garage, 0, sizeof garage); garage_load("build", 0);
+        CHECK(garage.clothes == all && all == CLOTHES_SOLD && garage.outfit == OUT_SWIMMER && garage_has_card(CARD_SECRET), "and is still worn the next day");
+        garage.clothes &= ~(1u << OUT_IDOL); garage_save("build"); garage_load("build", 0);
+        CHECK(garage.outfit == OUT_UNIFORM && garage_hidden(OUT_SWIMMER), "a save without all the outfits does not give it");
+        FILE *old = fopen("build/garage.txt", "w"); fputs("coins 5\nwear kimono\n", old); for (int o = 0; o < OUTFITS_SOLD; o++) fprintf(old, "outfit %s\n", OUTFITS[o].key); fputs("end\n", old); fclose(old);
+        garage_load("build", 0); CHECK(garage.coins == 5 && garage.outfit == OUT_KIMONO && garage_has_outfit(OUT_SWIMMER), "a save of the version before, complete: it is there at once");
+        garage = kept; }
       garage_act(&g, GA_ALBUM);
       for (int i = 0; i < CARD_COUNT; i++) garage_act(&g, GA_RIGHT);
       CHECK(!garage.card_new, "every card was looked at");
-      for (int i = 0; i < OUTFIT_COUNT; i++) { garage_act(&g, GA_CARD + i); garage_act(&g, GA_PAINT_NEXT); CHECK(garage.card != i && garage.card < OUTFIT_COUNT, "the other row"); garage_act(&g, GA_PAINT_NEXT); CHECK(garage.card == i, "and back"); }
+      for (int i = 0; i < OUTFITS_SOLD; i++) { garage_act(&g, GA_CARD + i); garage_act(&g, GA_PAINT_NEXT); CHECK(garage.card != i && garage.card < OUTFITS_SOLD, "the other row"); garage_act(&g, GA_PAINT_NEXT); CHECK(garage.card == i, "and back"); }
       CHECK(garage_touch(GB_ALB_SECRET_X + 5, GB_ALB_SECRET_Y + 5) == GA_CARD + CARD_SECRET && garage_touch(GB_ALB_X + GB_ALB_STEP_X + 3, GB_ALB_Y + GB_ALB_STEP_Y + 3) == GA_CARD + GB_ALB_COLS + 1, "touch, cards");
       CHECK(garage_act(&g, GA_SAVE_CARD) == GR_CARD, "the last card, won, can be saved"); garage_card_saved(&g, 2); CHECK(garage.saved == 2 && garage.saved_until > g.state_time, "and the player is told");
       CHECK(garage_touch(GB_ALBUM_X + 9, GB_BUTTON_Y + 5) == GA_SAVE_CARD && garage_touch(GB_WEAR_OK_X + 9, GB_BUTTON_Y + 5) == GA_OK, "touch, save and large");
