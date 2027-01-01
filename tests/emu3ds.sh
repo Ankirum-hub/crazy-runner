@@ -16,11 +16,15 @@ for f in $n/build/*.t3x; do
 done
 make -C $n -j3 TARGET=selftest BUILD=build_selftest$test SELFTEST=$test > build/selftest.log 2>&1 || { tail -20 build/selftest.log; fail "the 3DS build"; }
 grep -i 'warning' build/selftest.log
-rm -f "$out"/stats.txt "$out"/*.raw "$user/log/azahar_log.txt"
-"$az" "$root/$n/selftest.3dsx" > build/azahar.log 2>&1 & pid=$!
-i=0; while [ $i -lt "${WAIT:-90}" ] && [ ! -s "$out/stats.txt" ] && kill -0 $pid 2>/dev/null; do sleep 1; i=$((i + 1)); done
-sleep 1; kill $pid 2>/dev/null; wait $pid 2>/dev/null
-[ -s "$out/stats.txt" ] || { tail -5 build/azahar.log "$user/log/azahar_log.txt"; fail "no result after $i s"; }
+rm -f "$out"/boot.txt "$out"/stats.txt "$out"/*.raw "$user/log/azahar_log.txt"
+# Through "open": started directly, Azahar stops on a warning. What works on an Intel Mac, in its settings: use_hw_shader=false (MoltenVK
+# crashes otherwise), frame_limit=0 (the limiter falls asleep) and output_type=1, no sound (opening the sound output can hang).
+list() { ps -Ao pid,command | grep -F "$az $root/$n/selftest.3dsx" | grep -v grep | awk '{ print $1 }' | sort; }
+before=$(list); open -n -a "${az%/Contents/MacOS/*}" --args "$root/$n/selftest.3dsx"; sleep 3
+pid=$(comm -13 <(echo "$before") <(list) | head -1); [ -n "$pid" ] || fail "Azahar did not start"
+i=0; while [ $i -lt "${WAIT:-300}" ] && [ ! -s "$out/stats.txt" ] && kill -0 $pid 2>/dev/null; do sleep 1; i=$((i + 1)); done
+sleep 2; kill $pid 2>/dev/null; sleep 1; kill -9 $pid 2>/dev/null
+[ -s "$out/stats.txt" ] || { tail -5 "$out/boot.txt" "$user/log/azahar_log.txt"; fail "no result after $i s"; }
 cat "$out/stats.txt"
 # the emulator forgives accesses to memory that does not exist; the real console stops
 bad=$(grep -c UnmappedAccess "$user/log/azahar_log.txt")
