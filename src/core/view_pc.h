@@ -426,11 +426,7 @@ static void pc_menu(const Game *g, MenuPage page) { /* the page of the console's
 }
 static void pc_hud(const Game *g) {
     static const char *const SAY[PW_COUNT] = { "", "MAGNET!", "TURBO!", "SAVED!", "", "+1 WRENCH!", "REPAIRED!", "DETOUR!", "COIN FEVER!", "NEW BEST!", "COIN RAIN!", "LOST THEM!", "DODGED!", "ROAD BLOCK!",
-                "" /* the choice is shown instead */, "COFFEE!", "RAMEN!", "FULL TANK!", "LUCKY CAT!",
-#ifdef CR_TURBO_KEY
-                "TURBO READY!", "+10 COINS!",
-#endif
-            };
+                "" /* the choice is shown instead */, "COFFEE!", "RAMEN!", "FULL TANK!", "LUCKY CAT!" };
     pc_begin();
     const int W = view_w;
     MenuPage page = menu_page(g);

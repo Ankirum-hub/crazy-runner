@@ -30,8 +30,8 @@
 #else
 #error "three lanes or four"
 #endif
-#if defined CR_DEV && !defined CR_TURBO_AUTO && !defined CR_TURBO_KEY
-#define CR_TURBO_KEY          /* a trial of the version for testing: the turbo is kept and launched with Y, see turbo.h. In the game it starts when it is picked up */
+#if defined CR_DEV && !defined CR_PASS_KEY && !defined CR_NO_PASS
+#define CR_PASS_KEY           /* a trial of the version for testing: Y passes the rival, see pass.h */
 #endif
 #define TRAFFIC_SPEED 10.0f
 #define SPEED_START 28.0f
@@ -117,11 +117,7 @@ typedef enum { PW_NONE, PW_MAGNET, PW_TURBO, PW_SAVED /* only a message: the ext
                PW_LETTER /* the next letter of LETTERS */, PW_WRENCH, PW_REPAIRED, PW_DETOUR /* messages */,
                PW_FEVER, PW_BEST /* messages: see streak.h */, PW_BANK /* the coin rain */,
                PW_LOST, PW_DODGED, PW_BLOCK /* messages: see street.h */,
-               PW_PARKING, PW_REST /* + RestId: what a rest area gave; messages too */, PW_REST_LAST = PW_REST + RS_COUNT - 1,
-#ifdef CR_TURBO_KEY
-               PW_STOCK /* a turbo in reserve */, PW_SPARE /* one too many: coins */,
-#endif
-               PW_COUNT } PowerType;
+               PW_PARKING, PW_REST /* + RestId: what a rest area gave; messages too */, PW_REST_LAST = PW_REST + RS_COUNT - 1, PW_COUNT } PowerType;
 typedef struct { u8 type; float s, x, y; } Power;
 typedef struct { bool on; u8 value; float s, x, y; bool still, side; u8 line; bool rain; } Coin; /* line: see streak.h, 0 = on its own; rain: fell from the truck of the bank; still: belongs to road works; side: on the small road of an exit, x from the middle of that road */
 enum { SITE_WORKS, SITE_TOLL, SITE_BLOCK };
@@ -131,9 +127,8 @@ typedef struct { bool on, first; u8 free; float s; u8 what, fast /* the express 
 typedef struct { float from; u8 coins, taken; bool begun /* by its first coin, at `from` */, spoiled /* one of its coins is gone */, jump; } CoinLine;
 typedef struct { float x, y, z, vx, vy, vz, life; Rgb c; } Spark; /* player-relative */
 
-#ifdef CR_TURBO_KEY
-typedef struct { float steer; bool jump, duck, start, turbo; } Input; /* jump, start, turbo: pressed this step */
-#define SPARE_COINS 10
+#ifdef CR_PASS_KEY
+typedef struct { float steer; bool jump, duck, start, pass; } Input; /* jump, start, pass: pressed this step */
 #else
 typedef struct { float steer; bool jump, duck, start; } Input; /* jump, start: pressed this step */
 #endif
@@ -202,10 +197,9 @@ typedef struct Game {
     float ramen, cat;         /* of a rest area, see exits.h: seconds left */
     bool coffee, fuel;        /* fuel: a turbo waits for the way back to the highway */
     float next_rest;          /* time of the run from which an exit leads to a rest area */
-#ifdef CR_TURBO_KEY
-    bool stock;               /* a turbo in reserve: see turbo.h */
-    float stock_at, turbo_buffer; /* Game.time when it came; seconds a press of Y is remembered */
-    int turbos, launched;     /* in this run: picked up, launched */
+#ifdef CR_PASS_KEY
+    float pass, pass_wait;    /* see pass.h: seconds left of the burst, and until the next one */
+    int passes;               /* in this run */
 #endif
     float boost;              /* 1, up to TURBO_SPEED with the turbo */
     float safe;               /* while positive, vehicles in the way are knocked aside */
@@ -301,6 +295,13 @@ static inline float game_coin_rate(const Game *g) { return (g->turbo > 0 ? 2.0f 
 static inline float game_police_time(const Game *g) { return g->charm == CHARM_SAFETY ? 5.0f : POLICE_TIME; }
 static inline float game_magnet_time(const Game *g) { return (MAGNET_TIME + (g->charm == CHARM_BONDS ? 3.0f : 0)) * (g->coffee ? 2.0f : 1.0f); }
 static inline float game_turbo_time(const Game *g) { return TURBO_TIME + (g->charm == CHARM_WIND ? 1.5f : 0); }
+#ifdef CR_PASS_KEY
+#define PASS_NEAR 14.0f       /* metres behind the rival from which the burst takes the car past it */
+static inline bool game_can_pass(const Game *g) { /* the turbo from the road does it by itself */
+    const Show *w = &g->show;
+    return g->state == ST_PLAY && w->kind == SH_RIVAL && w->left > 0 && w->left < RIVAL_TIME - 5 && w->say_time <= 0 && w->gap > 2 && w->gap < PASS_NEAR && g->pass <= 0 && g->pass_wait <= 0 && g->turbo <= 0;
+}
+#endif
 void game_bonus(Game *g, int type); /* PowerType: as if the car had picked it up */
 static inline int game_combo_pay(int combo) { return combo < 2 ? 0 : combo < 5 ? 1 : combo < 8 ? 2 : 3; } /* coins, for the line that brings the combo there */
 void game_earn(Game *g, float points); /* the only way to score */

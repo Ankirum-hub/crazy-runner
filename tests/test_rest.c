@@ -68,13 +68,9 @@ int main(void) {
             visit(side, 0, what);
             float now = game_rate(&g) / g.speed / g.speed_mul;
             if (what == RS_COFFEE) { game_bonus(&g, PW_MAGNET); CHECK(g.magnet == 2 * MAGNET_TIME, "coffee: a magnet of %.0f s", g.magnet); }
-            if (what == RS_RAMEN) { CHECK(game_coin_rate(&g) == coin * 1.5f, "ramen"); g.turbo = TURBO_TIME; g.life = 1; CHECK(game_coin_rate(&g) == 3, "with the turbo"); }
+            if (what == RS_RAMEN) { CHECK(game_coin_rate(&g) == coin * 1.5f, "ramen"); game_bonus(&g, PW_TURBO); CHECK(game_coin_rate(&g) == 3, "with the turbo"); }
             if (what == RS_CAT) CHECK(fabsf(now / rate - 1.5f) < 0.01f, "cat: %.2f", now / rate);
-#ifdef CR_TURBO_KEY
-            if (what == RS_FUEL) CHECK(g.stock && g.turbo <= 0 && !g.fuel, "a turbo in reserve");
-#else
             if (what == RS_FUEL) CHECK(g.turbo > TURBO_TIME - 0.1f && g.life && !g.fuel, "a turbo on the way back");
-#endif
             run(REST_TIME + 1);
             CHECK(g.state == ST_PLAY && g.ramen <= 0 && g.cat <= 0 && g.turbo <= 0 && game_coin_rate(&g) == 1, "%d must end", what);
             CHECK(g.coffee == (what == RS_COFFEE), "the coffee lasts until the next rest area");

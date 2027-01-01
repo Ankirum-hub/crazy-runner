@@ -54,9 +54,6 @@ typedef struct {
     int shown;                /* the car on the turntable, owned or not */
     float shown_at, note_until; /* on the clock Game.state_time */
     GarageNote note;          /* see garage_note */
-#ifdef CR_TURBO_KEY
-    bool turbo_known;         /* Y has launched a turbo: no more explanation */
-#endif
     u32 fresh;                /* challenge cars just won, not looked at yet: one bit each */
 } Garage;
 extern Garage garage;

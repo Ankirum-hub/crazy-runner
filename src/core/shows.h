@@ -152,11 +152,7 @@ static void rival_tips(Game *g, float dt) {
     if (g->events & EV_SCRAPE) tip = TIP_HIT; /* these two do not wait */
     else if (passed) tip = TIP_LEAD;
     else if (w->tip_time > -3) return;
-#ifdef CR_TURBO_KEY
-    else if (behind && g->stock && g->turbo <= 0 && !w->told_tip[TIP_TURBO] && w->gap < (w->left < 20 ? 60 : 30)) tip = TIP_TURBO; /* it brings the car about 20 m nearer */
-#else
     else if (behind && g->turbo > 1) tip = TIP_TURBO;
-#endif
     else if (behind && w->gap < 75 && w->wake < 0.1f && w->told_tip[TIP_WAKE] <= w->told_tip[TIP_COINS]) tip = TIP_WAKE;
     else if (behind && w->wake < 0.1f) tip = TIP_COINS;
     if (!tip || w->told_tip[tip] >= TIMES[tip]) return;
@@ -172,6 +168,9 @@ static void rival_step(Game *g, float dt) {
         float away = w->gap > 60 ? 0.8f : w->gap > 0 ? 1.7f : 2.3f;
         away -= 6.5f * w->wake;
         if (g->turbo > 0) away -= 5;
+#ifdef CR_PASS_KEY
+        if (g->pass > 0) away -= PASS_PULL;
+#endif
         if (g->events & EV_SCRAPE) w->kick = 16;
         away += w->kick * 1.5f;
         w->kick -= w->kick * 1.5f * dt;

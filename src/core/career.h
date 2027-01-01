@@ -44,9 +44,6 @@ typedef struct {
     float news_left;
     /* the game at the last step */
     float time, dist, t, police, magnet, turbo, clean;
-#ifdef CR_TURBO_KEY
-    int turbos;
-#endif
     bool under;
     int leg, exits;
     int reach;                /* the leg of the place that a mission asked for, 0 = not looked up yet */

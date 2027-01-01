@@ -53,12 +53,12 @@ if is test all; then
     $G -Wextra tests/test_passages.c src/gen/meshes.c $CORE -o build/test_passages -lm || fail "passages test build"
     $G -Wextra tests/test_career.c $CORE -o build/test_career -lm || fail "career test build"
     $G -Wextra -DCR_DEV tests/test_dev.c $CORE -o build/test_dev -lm || fail "test of the DEV version build"
-    $G -Wextra -DCR_DEV -DCR_LANES=3 tests/test_turbo.c $CORE -o build/test_turbo -lm || fail "test of the turbo launched with Y build"
+    $G -Wextra -DCR_DEV -DCR_LANES=3 tests/test_pass.c $CORE -o build/test_pass -lm || fail "test of Y in the duel build"
     # the road of three lanes of the version for testing
     L3="$G -Wextra -DCR_LANES=3"
     $L3 tests/test_ways.c src/core/game.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/places.c src/core/travel.c -o build/test_ways3 -lm || fail "three lanes: ways test build"
     $L3 tests/test_works.c ${CORE#src/core/game.c} -o build/test_works3 -lm || fail "three lanes: works test build"
-    $L3 -DCR_TURBO_KEY tests/test_shows.c $CORE -o build/test_shows3 -lm || fail "three lanes: meetings test build"
+    $L3 -DCR_PASS_KEY tests/test_shows.c $CORE -o build/test_shows3 -lm || fail "three lanes: meetings test build"
     $G -Wextra tests/test_streak.c src/core/game.c src/core/road.c src/core/exits.c src/core/bot.c src/core/cars.c src/core/places.c src/core/travel.c -o build/test_streak -lm || fail "streak test build"
     $G -Wextra tests/test_sky.c src/core/places.c src/core/road.c -o build/test_sky -lm || fail "sky test build"
     $G -Wextra tests/test_talk.c src/core/audio.c $DEC $CORE -o build/test_talk -lm || fail "talk test build"
@@ -84,7 +84,7 @@ if is test all; then
     finish
     start test_talk assets/romfs/radio assets/romfs/voice; start test_engine; start test_dev; start test_career # not beside test_daily: both write build/garage.txt
     finish
-    start test_works3; start test_shows3; start test_turbo
+    start test_works3; start test_shows3; start test_pass
     finish
     for k in $(seq 0 $((n - 1))); do start test_ways3 "$k" "$n"; done; finish
     start test_react assets/romfs/radio assets/romfs/voice; start test_travel; start test_passages
