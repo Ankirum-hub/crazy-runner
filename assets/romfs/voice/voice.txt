@@ -62,6 +62,10 @@ outfit_kimono|KIMONO.
 outfit_rabbit|BUNNY!
 dressed_1|WOW, SO CUTE! THANK YOU!
 dressed_2|WELL? DOES IT SUIT ME?
+card_1|TA-DA! A NEW CARD!
+card_2|LOOK, LOOK! WE GOT A CARD!
+card_3|WOW, I LOVE THIS CARD!
+card_secret_1|YES! ALL THE CARDS! I LOVE SWIMMING!
 exit_1|LET'S TAKE A DETOUR!
 rest_1|LET'S TAKE A SHORT BREAK!
 rest_2|A PARKING AREA!

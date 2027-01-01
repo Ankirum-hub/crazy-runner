@@ -48,6 +48,8 @@ typedef struct {
     int saved;                /* there, until saved_until: what the platform could write of the card, 0 nothing, 1 the picture, 2 also the one in 3D */
     float saved_until;
     u32 card_new;             /* won since the game was started and not looked at yet, one bit each */
+    int reveal;               /* the show of a card just won: 0 = none, 1 = the one of an outfit, 2 = the secret one; only with album */
+    bool turned;              /* there: the card shows its face */
     int tried;                /* the outfit she tries on there, owned or not */
     int shown;                /* the car on the turntable, owned or not */
     float shown_at, note_until; /* on the clock Game.state_time */
@@ -67,6 +69,9 @@ static inline bool garage_has_outfit(int o) { return garage.clothes >> o & 1; }
 #define CARD_COUNT (OUTFIT_COUNT + 1)
 int garage_cards(void);       /* how many of the outfits' cards are won */
 static inline bool garage_has_card(int i) { return i == CARD_SECRET ? garage_cards() == OUTFIT_COUNT : garage_has_outfit(i); }
+extern bool garage_has_pictures; /* set by a platform that can draw the cards: without them a purchase brings no show */
+#define REVEAL_PASS 0.4f      /* seconds before a button passes the show: the purchase is two presses of the same one */
+static inline float garage_reveal_turn(void) { return garage.reveal == 2 ? 2.4f : 1.3f; } /* seconds from garage.card_at until the card turns over */
 int garage_outfit(void);      /* what to draw her in: tried on in the wardrobe, worn elsewhere */
 
 int garage_part(int kind, int car); /* what to draw: tried on in the TUNING page, fitted elsewhere */

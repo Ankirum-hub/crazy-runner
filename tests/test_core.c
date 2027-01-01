@@ -587,6 +587,24 @@ int main(int argc, char **argv) {
       garage_act(&g, GA_BACK); CHECK(garage.album && !garage.album_big, "small again");
       garage_act(&g, GA_BACK); CHECK(!garage.album && garage.wardrobe, "back to the wardrobe"); garage_act(&g, GA_ALBUM);
       garage_act(&g, GA_DRIVE); CHECK(g.state == ST_PLAY && !garage.album && !garage.wardrobe, "to the road from the album");
+      /* a card just won turns over in large, where the platform can draw it */
+      garage_has_pictures = true; garage.clothes = ((1u << OUTFIT_COUNT) - 1) & ~6u; garage.coins = 1000000; garage.card_new = 0;
+      game_init(&g, 3, 777); garage_open(&g); garage_act(&g, GA_SWAP);
+#define WAIT(s) for (float end = g.state_time + (s); g.state_time < end;) { game_step(&g, &(Input){ 0 }); garage_act(&g, GA_NONE); }
+      for (int o = 1; o < 3; o++) {
+          garage_act(&g, GA_OUTFIT + o); garage_act(&g, GA_OK); CHECK(!garage.reveal, "not before it is paid");
+          CHECK(garage_act(&g, GA_OK) == GR_SAVE && garage.reveal == 1 && garage.card == o && !garage.turned && garage_has_card(o) && garage.outfit == o, "the card is won at once, its back comes first");
+          garage_act(&g, GA_OK); CHECK(garage.reveal == 1, "one press too many does not pass the show");
+          if (o == 2) { WAIT(1.0f); CHECK(!garage.turned, "not yet"); WAIT(0.4f); CHECK(garage.turned && !(garage.card_new >> o & 1), "it shows its face"); }
+          else WAIT(0.5f);
+          CHECK(garage_touch(160, 100) == GA_BACK, "a touch passes it");
+          if (o == 1) { garage_act(&g, GA_DRIVE); CHECK(!garage.reveal && !garage.album && garage.wardrobe && g.state == ST_GARAGE && garage.card_new == 2, "passed: back to the wardrobe, the card waits in the album"); }
+      }
+      garage_act(&g, GA_LEFT); CHECK(garage.reveal == 2 && garage.card == CARD_SECRET && !garage.turned, "the last outfit brings the secret card");
+      WAIT(2.5f); CHECK(garage.turned && garage.reveal == 2, "which turns over too");
+      garage_act(&g, GA_SWAP); CHECK(!garage.reveal && !garage.turned && !garage.album && garage.wardrobe && garage_outfit() == 2, "then the wardrobe");
+      garage_has_pictures = false;
+#undef WAIT
       garage.clothes = clothes; garage.outfit = outfit; garage.coins = coins; garage.card_new = 0; }
 
     /* wrenches for sale: the third page */

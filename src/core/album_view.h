@@ -32,23 +32,62 @@ static void card_plane(const CardPose *p, float z, float grow, Uv t) {
     for (int i = 0; i < 4; i++) card_point(p, 0.5f * (float)S[i][0], 0.75f * (float)S[i][1], z, grow, q[i]);
     pic(q[0], q[1], q[2], q[3], t, (Rgb){ 255, 255, 255 }, (Rgb){ 255, 255, 255 }, 255);
 }
+/* A card just won: it rises, trembles, turns over in a burst of light. s = seconds since it shows its face, below 0 before. */
+#define GOLD_CARD (Rgb){ 255, 206, 84 }
+static float reveal_time(const Game *g) { return garage.turned ? g->state_time - garage.card_at - garage_reveal_turn() : fminf(g->state_time - garage.card_at - garage_reveal_turn(), -0.001f); }
+static void reveal_pose(float s, float t, CardPose *p) {
+    const float in = expf(-7 * t), u = fmaxf(0, 1 + s / garage_reveal_turn()), last = fmaxf(0, 1 + s / 0.24f);
+    const float yaw = s < 0 ? 0.35f * in + 0.07f * u * u * sinf(t * 34) + 1.5f * last * last : -1.5f * expf(-5.5f * s) * cosf(4.5f * s) + 0.12f * sinf(s * 0.9f);
+    p->cx = 0;
+    p->cy = ALBUM_Y + 0.05f - 1.9f * in + (s < 0 ? 0 : 0.10f * expf(-4 * s) * sinf(fminf(s * 9, 3.1416f)));
+    p->c = cosf(yaw); p->s = sinf(yaw);
+}
+static void reveal_light(float s, float t, Rgb k, bool gold) {
+    const float u = s < 0 ? fmaxf(0, 1 + s / garage_reveal_turn()) : 1, open = s < 0 ? 0.8f * u : 1 + 0.5f * expf(-3 * s), at[3] = { 0, ALBUM_Y + 0.05f, 0.45f };
+    layer = L_BEAM;
+    sprite(at, 1.3f * open + 0.5f, 1.3f * open + 0.5f, 0, UV(GLOW), k, (int)(s < 0 ? 60 + 160 * u * u : 190));
+    const int rays = gold ? 18 : 12;
+    for (int i = 0; i < rays; i++) { /* rays that turn slowly behind it */
+        const float a = 6.2832f * (float)i / (float)rays + t * 0.22f, l = (i & 1 ? 1.5f : 1.15f) * open, c = cosf(a), sn = sinf(a), w = i & 1 ? 0.10f : 0.16f;
+        const float q[4][3] = { { at[0] - 0.02f * sn, at[1] + 0.02f * c, 0.44f }, { at[0] + 0.02f * sn, at[1] - 0.02f * c, 0.44f },
+            { at[0] + l * c + w * l * sn, at[1] + l * sn - w * l * c, 0.44f }, { at[0] + l * c - w * l * sn, at[1] + l * sn + w * l * c, 0.44f } };
+        const Uv g = UV(GLOW); /* from the bright middle of the glow to its edge */
+        const s16 um = (s16)((g.u0 + g.u1) / 2), vm = (s16)((g.v0 + g.v1) / 2);
+        pic(q[0], q[1], q[2], q[3], (Uv){ um, g.v0, um, vm }, i % 3 ? k : (Rgb){ 255, 244, 214 }, i % 3 ? k : (Rgb){ 255, 244, 214 }, s < 0 ? (int)(110 * u) : 120);
+    }
+    if (s < 0) return;
+    layer = L_GLOW; /* in front of the card, outside of its picture soon enough */
+    const float f = expf(-6 * s), near[3] = { 0, ALBUM_Y + 0.05f, -0.10f };
+    if (f > 0.02f) sprite(near, 0.9f + 0.8f * (1 - f), 1.2f + 0.8f * (1 - f), 0, UV(GLOW), (Rgb){ 255, 250, 236 }, (int)(255 * f));
+    const int stars = gold ? 40 : 24;
+    for (int i = 0; i < stars; i++) { /* they fly out, slow down and fade; the secret card throws them again and again */
+        const float h = (float)i * 0.618f, life = 1.3f + 0.7f * fmodf(h * 5, 1), v = gold ? fmodf(s + (i & 1 ? 0 : life * 0.5f) * (s > 1), life) : s;
+        if (v >= life) continue;
+        const float a = 6.2832f * fmodf(h * 3.7f, 1), far = 0.74f + (0.45f + 0.55f * fmodf(h * 9, 1)) * (1 - expf(-3.2f * v)), r = (0.030f + 0.022f * (float)(i % 3)) * (1 - v / life);
+        const float e[3] = { far * 1.15f * cosf(a), ALBUM_Y + 0.05f + far * sinf(a) - 0.16f * v * v, -0.06f - 0.04f * (float)(i % 4) };
+        sprite(e, r, r, s * 2 + h * 6, UV(STAR), i % 3 ? k : (Rgb){ 255, 250, 230 }, 255);
+    }
+}
 CONSOLE static void build_album(const Game *g) {
     const float t = g->state_time - garage.card_at, clock = g->state_time;
     const bool big = garage.album_big, won = garage_has_card(garage.card);
-    const Rgb k = won || garage.card == CARD_SECRET ? CARD_RGB[garage.card] : (Rgb){ 110, 96, 160 }, top = mix((Rgb){ 14, 10, 28 }, k, 0.10f), foot = mix((Rgb){ 14, 10, 28 }, k, 0.42f);
+    const float shown = reveal_time(g);
+    const Rgb k = garage.reveal == 2 ? GOLD_CARD : won || garage.card == CARD_SECRET ? CARD_RGB[garage.card] : (Rgb){ 110, 96, 160 }, top = mix((Rgb){ 14, 10, 28 }, k, 0.10f), foot = mix((Rgb){ 14, 10, 28 }, k, 0.42f);
     const float hop = expf(-6 * t);
     /* large: no wider than the screen, it slides slowly from her face to her feet and back */
     const float yaw = (big ? 0.07f : 0.15f) * sinf(clock * 0.9f) - 1.45f * hop;
-    const CardPose p = { big ? 0 : ALBUM_X, ALBUM_Y + (big ? -0.30f * cosf(0.45f * fmaxf(0, t - 1)) : 0.012f * sinf(clock * 1.3f)), album_distance(), cam_eye[1], cosf(yaw), sinf(yaw) };
+    CardPose p = { big ? 0 : ALBUM_X, ALBUM_Y + (big ? -0.30f * cosf(0.45f * fmaxf(0, t - 1)) : 0.012f * sinf(clock * 1.3f)), album_distance(), cam_eye[1], cosf(yaw), sinf(yaw) };
+    if (garage.reveal) reveal_pose(shown, t, &p);
     out->card = true;
     out->deep = big ? 5.1f : 6.4f; /* with the 3D slider at its end the scenery is 9 pixels apart, 13 in large */
     layer = L_WORLD;
     const float w[4][3] = { { -3, -1, 0.5f }, { 3, -1, 0.5f }, { 3, 3, 0.5f }, { -3, 3, 0.5f } };
     quad2(w[0], w[1], w[2], w[3], foot, top);
+    if (garage.reveal) reveal_light(shown, t, k, garage.reveal == 2);
     const float halo[3] = { p.cx * 1.25f, ALBUM_Y, 0.42f };
     layer = L_BEAM;
-    sprite(halo, 1.5f, 1.5f, 0, UV(GLOW), k, won ? 150 : 70);
-    for (int i = 0; i < 18 && won; i++) { /* sparks that rise behind it */
+    if (!garage.reveal) sprite(halo, 1.5f, 1.5f, 0, UV(GLOW), k, won ? 150 : 70);
+    for (int i = 0; i < 18 && won && !garage.reveal; i++) { /* sparks that rise behind it */
         const float s = (float)i * 0.618f, u = fmodf(clock * (0.05f + 0.03f * (float)(i % 3)) + s, 1), r = (0.018f + 0.012f * (float)(i % 4)) * sinf(3.1416f * u);
         const float e[3] = { -1.75f + 1.7f * fmodf(s * 7.3f, 1) + 0.06f * sinf(clock + s * 20), 0.1f + 1.8f * u, 0.22f + 0.06f * (float)(i % 4) };
         sprite(e, r, r, clock * 0.5f + s, UV(STAR), i % 3 ? k : (Rgb){ 255, 244, 214 }, 200);
@@ -127,6 +166,41 @@ CONSOLE static void build_album_top(const Game *g) {
     snprintf(s, sizeof s, "< > CARD    %s    " K_X " OUTFITS    " K_START " DRIVE", won ? K_A " LARGE    " K_Y " SAVE" : secret ? K_B " BACK" : K_A " TRY IT ON");
     glyphs(s, (TOP_W - text_w(s, 1)) / 2, TOP_H - 12, 1, false, WHITE);
     build_radio_popup(4);
+}
+static void reveal_word(const char *s, int x, float t, Rgb c) { /* it comes in large from the side and stops with a knock */
+    if (t <= 0) return;
+    const float in = expf(-11 * t), side = x < TOP_W / 2 ? -1 : 1;
+    text(s, x + (int)(side * 150 * in), 98, 3, CENTER, true, c);
+}
+CONSOLE static void build_reveal_top(const Game *g) {
+    const float s = reveal_time(g);
+    const bool secret = garage.reveal == 2;
+    panel = out->top; panel_n = &out->n_top;
+    if (s < 0) {
+        if (secret) { text("ALL", 58, 98, 3, CENTER, true, CYAN); text("CARDS!", 342, 98, 3, CENTER, true, CYAN); }
+        return;
+    }
+    if (s < 0.22f) rect(0, 0, TOP_W, TOP_H, WHITE, (int)(210 * (1 - s / 0.22f))); /* one flash */
+    reveal_word(secret ? "SECRET" : "NEW", 58, s - 0.12f, YELLOW);
+    reveal_word("CARD!", 342, s - 0.26f, YELLOW);
+    if (s > 1.6f) text(K_A " OK", 342, TOP_H - 20, 1, CENTER, false, WHITE);
+}
+CONSOLE static void build_reveal_bottom(void) {
+    static const Rgb PANEL = { 36, 28, 58 };
+    char s[64];
+    const int n = garage_cards(), i = garage.card;
+    const bool secret = garage.reveal == 2;
+    panel = out->bottom; panel_n = &out->n_bottom;
+    rect(0, 0, BOT_W, BOT_H, PANEL, 255);
+    text(secret ? "THE LAST ONE" : "HINATA'S ALBUM", BOT_W / 2, 40, 1, CENTER, false, CYAN);
+    const char *name = !garage.turned ? "? ? ?" : secret ? CARD_SECRET_NAME : OUTFITS[i].name;
+    text(name, BOT_W / 2, 62, text_w(name, 3) > BOT_W - 20 ? 2 : 3, CENTER, true, garage.turned ? YELLOW : WHITE);
+    rect(60, 92, 200, 3, garage.turned ? CARD_RGB[i] : CARD_RGB[CARD_SECRET], 255);
+    if (secret) snprintf(s, sizeof s, "ALL %d CARDS COLLECTED!", OUTFIT_COUNT); else snprintf(s, sizeof s, "%d / %d CARDS", n, OUTFIT_COUNT);
+    text(s, BOT_W / 2, 118, 1, CENTER, false, n == OUTFIT_COUNT ? YELLOW : WHITE);
+    rounded(60, 138, 200, 12, 5, INK, 255);
+    rounded(62, 140, 196 * n / OUTFIT_COUNT, 8, 4, n == OUTFIT_COUNT ? YELLOW : CYAN, 255);
+    button((BOT_W - GB_OK_W) / 2, GB_BUTTON_Y, GB_OK_W, GB_BUTTON_H, garage.turned ? K_A " OK" : K_A " PASS", YELLOW, INK);
 }
 CONSOLE static void build_album_bottom(void) {
     static const Rgb PANEL = { 36, 28, 58 }, OFF = { 62, 52, 88 }, SHUT = { 50, 38, 80 };

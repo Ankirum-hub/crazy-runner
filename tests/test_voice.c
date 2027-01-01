@@ -22,6 +22,7 @@ static void frame(bool bot) {
     const char *v;
     if (bot) bot_drive(&g, &in);
     game_step(&g, &in);
+    if (g.state == ST_GARAGE) garage_act(&g, GA_NONE);
     audio_step(&g);
     while (audio_decode()) {}
     v = voice_caption();
@@ -59,7 +60,7 @@ int main(int argc, char **argv) {
     printf("%d lines, %.0f s\n", n, (double)all);
     /* the scene */
     check(audio_init(argv[1], argv[2], NULL, 0, 5), "init");
-    static const char *const NEED[] = { "title", "garage", "pause", "options", "resume", "go", "sure", "bought", "poor", "locked", "choose", "exit", "rest", "rest_coffee", "rest_ramen", "rest_fuel", "rest_cat", "magnet", "turbo", "saved", "police", "crash", "busted", "best", "wardrobe", "dressed", "letter_last", "wrench", "repaired" };
+    static const char *const NEED[] = { "title", "garage", "pause", "options", "resume", "go", "sure", "bought", "poor", "locked", "choose", "exit", "rest", "rest_coffee", "rest_ramen", "rest_fuel", "rest_cat", "magnet", "turbo", "saved", "police", "crash", "busted", "best", "wardrobe", "dressed", "card", "card_secret", "letter_last", "wrench", "repaired" };
     for (size_t i = 0; i < sizeof NEED / sizeof *NEED; i++) check(voice_has(NEED[i]), NEED[i]);
     for (int i = 0; i < CAR_COUNT; i++) { snprintf(s, sizeof s, "car_%s", CARS[i].key); if (!voice_has(s)) printf("NOTE no line \"%s\": Hinata does not say this name, see tools/voice/lines.txt\n", s); }
     for (int i = 1; i < LIVERY_COUNT; i++) { snprintf(s, sizeof s, "livery_%s", LIVERIES[i].file); if (!voice_has(s)) printf("NOTE no line \"%s\"\n", s); }
@@ -85,6 +86,9 @@ int main(int argc, char **argv) {
     garage_act(&g, GA_RIGHT); run(1.5f); heard("outfit", "OFFICE LADY", NULL);
     garage_act(&g, GA_OK); run(2); heard("sure for an outfit", "BUY", NULL);
     garage_act(&g, GA_OK); run(3); heard("dressed", "SO CUTE", "SUIT ME"); check(garage_has_outfit(OUT_OFFICE), "outfit is owned");
+    garage_has_pictures = true; garage.coins = OUTFITS[garage.tried + 1].price;
+    garage_act(&g, GA_RIGHT); run(2); said[0] = 0; garage_act(&g, GA_OK); run(2); said[0] = 0; garage_act(&g, GA_OK); run(1); check(garage.reveal == 1 && !said[0], "silence before the card turns");
+    run(2); heard("card", "CARD", NULL); garage_act(&g, GA_OK); run(1); check(!garage.reveal && !said[0], "no more words"); garage_has_pictures = false;
     garage_act(&g, GA_RIGHT); garage_act(&g, GA_OK); run(3); heard("poor for an outfit", "COINS", "SAVE UP");
     garage_act(&g, GA_SWAP); run(1); check(!said[0], "back to the cars in silence");
     garage_act(&g, GA_DRIVE); run(1.0f); check(said[0] != 0, "go"); said[0] = 0;

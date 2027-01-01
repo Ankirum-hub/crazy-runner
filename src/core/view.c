@@ -170,6 +170,7 @@ static float track(const CarLook *c, int front) { return front || !c->wxr ? c->w
 int view_livery_loaded;
 int view_card_loaded;
 int view_card(const Game *g) {
+    if (g->state == ST_GARAGE && garage.album && garage.reveal && !garage.turned) return CARD_COUNT + garage.reveal; /* its back, or the question mark */
     return g->state != ST_GARAGE || !garage.album ? 0 : garage_has_card(garage.card) ? garage.card + 1 : garage.card == CARD_SECRET ? CARD_COUNT + 2 : CARD_COUNT + 1;
 }
 int view_livery(const Game *g) { return garage.livery[g->state == ST_GARAGE ? garage.shown : g->car]; }
@@ -2645,7 +2646,7 @@ void view_build(const Game *g, RenderList *rl, const char *start_label) {
     if (g->state == ST_GARAGE) {
         indoors(rl);
         garage_camera();
-        if (garage.album) { build_album(g); build_album_top(g); build_album_bottom(); return; }
+        if (garage.album) { build_album(g); if (garage.reveal) { build_reveal_top(g); build_reveal_bottom(); } else { build_album_top(g); build_album_bottom(); } return; }
         build_workshop();
         build_decor(g->state_time, true);
         if (garage.wardrobe) build_wardrobe(g); else if (mirror_page()) build_mirror(g->state_time); else if (garage.gacha) build_gacha(garage_opening(g), g->state_time); else build_garage(g->state_time - garage.shown_at, g->state_time);

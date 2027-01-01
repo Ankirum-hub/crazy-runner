@@ -390,6 +390,7 @@ static int load_best(void) {
         fclose(f);
     }
     garage_load(SAVE_DIR, paint);
+    garage_has_pictures = true;
     return v;
 }
 static void save_best(int v) {
@@ -616,11 +617,13 @@ int main(void) {
         if (++frames > 200) {
 #elif CR_SELFTEST == 10 /* the album: a card in large, then the page */
         if (frames == 0) { garage.clothes |= 0x3F; garage_open(&game); garage_act(&game, GA_SWAP); garage_act(&game, GA_ALBUM); }
+        if (frames == 420) { garage.reveal = 2; garage.turned = false; garage.album = true; garage.card = CARD_SECRET; garage.clothes = (1u << OUTFIT_COUNT) - 1; garage.card_at = game.state_time; } /* the show of a card just won */
+        if (frames == 620) { dump(SAVE_DIR "/reveal.raw", GFX_TOP, GFX_LEFT, 400); garage_act(&game, GA_OK); }
         if (frames >= 20 && frames < 140 && frames % 10 == 0) garage_act(&game, GA_RIGHT); /* every card is loaded once */
         if (frames == 150) { garage_act(&game, GA_CARD + OUT_IDOL); garage_act(&game, GA_OK); }
         if (frames == 310) garage_done(garage_act(&game, GA_SAVE_CARD));
         if (frames == 300) { dump(SAVE_DIR "/big.raw", GFX_TOP, GFX_LEFT, 400); garage_act(&game, GA_BACK); }
-        if (++frames > 420) {
+        if (++frames > 660) {
 #elif CR_SELFTEST == 6 /* the wrenches */
         if (frames == 0) { garage.coins = 9876; garage.letters = 3; garage.total = 48210; game.word_done = false; garage_open(&game); garage_act(&game, GA_SWAP); garage_act(&game, GA_SWAP); for (int i = 0; i < 3; i++) garage_act(&game, GA_OK); }
         if (++frames > 200) {

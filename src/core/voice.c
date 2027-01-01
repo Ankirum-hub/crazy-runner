@@ -190,12 +190,16 @@ void voice_step(const Game *g) {
             if (livery) soon(id, 0.3f, false); else next[0] = 0;
         }
         if (g->events & EV_COIN) { next[0] = 0; voice_say(wardrobe ? "dressed" : "choose"); }
+        static int card_said; /* the card just won: she speaks when it shows its face */
+        const int face = garage.turned ? garage.reveal : 0;
+        if (face != card_said) { card_said = face; if (face) { next[0] = 0; voice_say(face == 2 ? "card_secret" : "card"); } }
         if (garage.note != NOTE_NONE && garage.note_until != note_until) {
             static const char *const SAY[] = { "", "poor", "sure", "bought", "locked" }; /* order of GarageNote */
             static GarageNote last;
             note_until = garage.note_until;
             next[0] = 0;
             if (garage_mystery(garage.shown) && !wardrobe && !garage.tools) last = NOTE_NONE; /* not for sale: her lines speak of buying */
+            else if (garage.reveal) next[0] = 0;
             else if (garage.note != last || !speaking()) voice_say(wardrobe && garage.note == NOTE_BOUGHT ? "dressed" : SAY[garage.note]);
             last = garage.note;
         }
